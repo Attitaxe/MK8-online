@@ -1,8 +1,10 @@
 """Write the common portable source payload from tracked project files."""
+import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
-import stat
+import tarfile
 import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -18,6 +20,8 @@ PROVIDER_SOURCES = ("tools/build_fg_provider.py", "tools/gen_fg_blobs.py", "tool
 HOST_FILES = ("mk8drecomp.exe", "mk8drecomp.dll.a")
 FFMPEG_FILES = ("avcodec-63.dll", "avformat-63.dll", "avutil-61.dll", "swscale-10.dll")
 FFMPEG_NOTICES = ("manifest.json", "LICENSE.md", "COPYING.LGPLv2.1", "configuration.txt")
+WINDOWS_PAYLOAD = "launcher-source.zip"
+LINUX_PAYLOAD = "launcher-source.tar.gz"
 
 
 def tracked(*folders):
@@ -57,23 +61,34 @@ def payload_files(windows, importer, host, host_manifest, ffmpeg):
         yield path, path.relative_to(ROOT).as_posix()
 
 
+def read_source(path):
+    if path.is_symlink():
+        raise ValueError(f"Link na fonte: {path}")
+    return path.read_bytes()
+
+
 def write_payload(payload, windows, *, importer=None, host=None, host_manifest=None, ffmpeg=None):
     importer = importer or ROOT / "tools/mk8-import"
     host = host or ROOT / "prebuilt/host"
     host_manifest = host_manifest or host / "manifest.json"
     ffmpeg = ffmpeg or ROOT / "prebuilt/ffmpeg"
-    pending = payload.with_suffix(".pending.zip")
+    pending = payload.with_name(payload.name + ".pending")
+    files = payload_files(windows, importer, host, host_manifest, ffmpeg)
     try:
-        with ZipFile(pending, "w", ZIP_DEFLATED) as archive:
-            for path, name in payload_files(windows, importer, host, host_manifest, ffmpeg):
-                if path.is_symlink():
-                    raise ValueError(f"Link na fonte: {path}")
-                entry = ZipInfo(name)
-                if not windows:
-                    entry.create_system = 3
-                    mode = 0o755 if name == "tools/mk8-import/dotnet/dotnet" else 0o644
-                    entry.external_attr = (stat.S_IFREG | mode) << 16
-                archive.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED)
+        if windows:
+            with ZipFile(pending, "w", ZIP_DEFLATED) as archive:
+                for path, name in files:
+                    archive.writestr(ZipInfo(name), read_source(path), compress_type=ZIP_DEFLATED)
+        else:
+            with (pending.open("wb") as raw,
+                  gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as compressed,
+                  tarfile.open(fileobj=compressed, mode="w") as archive):
+                for path, name in files:
+                    data = read_source(path)
+                    entry = tarfile.TarInfo(name)
+                    entry.size = len(data)
+                    entry.mode = 0o755 if name == "tools/mk8-import/dotnet/dotnet" else 0o644
+                    archive.addfile(entry, io.BytesIO(data))
         audit_archive(pending)
         pending.replace(payload)
     finally:

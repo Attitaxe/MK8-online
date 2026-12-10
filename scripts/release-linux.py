@@ -12,12 +12,13 @@ import tarfile
 import tempfile
 
 from downloads import fetch
+from launcher_payload import LINUX_PAYLOAD
 import linux_packages
 from package_guard import ForbiddenArtifact, audit_archive, audit_tree
 from recomplauncher import write as write_recomplauncher
 from release import DIST, ROOT, TARGET, TAURI, VERSION, sha256, workspace_version
 
-PAYLOAD = TARGET / "portable/launcher-source.zip"
+PAYLOAD = TARGET / "portable" / LINUX_PAYLOAD
 
 TOOL_URL = "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
 TOOL_SHA256 = "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"

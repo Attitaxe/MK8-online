@@ -8,6 +8,8 @@ In the released 0.7.1 launcher on Ubuntu 24.04, an extractor failure followed by
 
 The patched tarball and AppImage passed fresh setup, retry after an injected extraction failure and setup with an older same-PID staging directory present. The regression also confirmed that a file occupying the program folder path is preserved and identified in the error. The original Ubuntu computer still needs a retest.
 
+The original Ubuntu computer also returned `No such file or directory (os error 2)` during Prepare folders. A test with `bsdtar` absent reproduced that error. Installing `libarchive-tools` fixed it on the original computer. The installer now unpacks its embedded Linux tar.gz with the launcher's existing Rust archive code. The installer package tests block `bsdtar` during first startup.
+
 ## Quit on the main F1 menu (#313) — 2026-12-06
 
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.

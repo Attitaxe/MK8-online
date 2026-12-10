@@ -62,7 +62,12 @@ def stop_group(child):
 def run(entry, arguments, folder):
     local = folder / "custom game data"
     xdg = folder / "xdg"
-    env = dict(os.environ, XDG_DATA_HOME=str(xdg))
+    # The launcher installer must be able to unpack its embedded payload before installing system tools.
+    extractor = folder / "bsdtar"
+    extractor.write_text("#!/bin/sh\necho 'unexpected dependency on bsdtar' >&2\nexit 1\n",
+                         encoding="utf-8")
+    extractor.chmod(0o755)
+    env = dict(os.environ, XDG_DATA_HOME=str(xdg), PATH=str(folder) + os.pathsep + os.environ["PATH"])
     env.pop("APPIMAGE", None)
     env.pop("MK8_PACKAGE_ROOT", None)
     log = folder / "smoke.log"
@@ -81,24 +86,6 @@ def run(entry, arguments, folder):
         verify_payload(importer.parents[2])
     finally:
         stop_group(child)
-
-
-def smoke_failed_unpack(entry, folder):
-    # A failed extractor must not leave a staging directory that can block the next attempt.
-    extractor = folder / "bsdtar"
-    extractor.write_text("#!/bin/sh\necho 'smoke: intentional extraction failure' >&2\nexit 1\n",
-                         encoding="utf-8")
-    extractor.chmod(0o755)
-    xdg = folder / "xdg"
-    env = dict(os.environ, XDG_DATA_HOME=str(xdg), PATH=str(folder) + os.pathsep + os.environ["PATH"])
-    for key in ("APPIMAGE", "MK8_PACKAGE_ROOT"):
-        env.pop(key, None)
-    result = subprocess.run([entry, "--headless", "--data-dir", folder / "data"],
-                            env=env, cwd=folder, capture_output=True, text=True, timeout=30)
-    versions = xdg / "MK8-online/versions"
-    if (result.returncode == 0 or "smoke: intentional extraction failure" not in result.stderr
-            or any(versions.iterdir())):
-        raise RuntimeError(f"Failed payload extraction left a staging directory:\n{result.stderr}")
 
 
 def smoke_update(asset, folder, rollback):
@@ -183,10 +170,7 @@ def main():
             if suffix == ".tar.gz":
                 with tarfile.open(asset) as archive:
                     archive.extractall(folder, filter="data")
-                entry = folder / "MK8-online/AppRun"
-                with tempfile.TemporaryDirectory(prefix="mk8-unpack-smoke-") as unpack:
-                    smoke_failed_unpack(entry, Path(unpack))
-                run(entry, [], folder)
+                run(folder / "MK8-online/AppRun", [], folder)
             else:
                 run(asset, ["--appimage-extract-and-run"], folder)
         print(f"{asset.name}: startup and embedded importer passed")

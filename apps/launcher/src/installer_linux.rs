@@ -1,6 +1,8 @@
+#[cfg(any(mk8_portable, test))]
+use std::fs;
 use std::path::Path;
 #[cfg(mk8_portable)]
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 pub fn free_gib(path: &Path) -> Option<f64> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
@@ -45,7 +47,7 @@ pub fn data_root() -> Result<PathBuf, crate::Error> {
     default_data_root()
 }
 
-#[cfg(mk8_portable)]
+#[cfg(any(mk8_portable, test))]
 fn create_folder(path: &Path) -> Result<(), crate::Error> {
     fs::create_dir_all(path).map_err(|error| {
         format!(
@@ -62,39 +64,45 @@ pub fn project_root() -> Result<std::path::PathBuf, crate::Error> {
     let root = base
         .join("versions")
         .join(&env!("MK8_LAUNCHER_PAYLOAD_ID")[..16]);
+    prepare_payload(&root, include_bytes!(env!("MK8_LAUNCHER_PAYLOAD")))?;
+    Ok(root)
+}
+
+#[cfg(any(mk8_portable, test))]
+fn prepare_payload(root: &Path, payload: &[u8]) -> Result<(), crate::Error> {
     if root.is_dir() {
-        return Ok(root);
+        return Ok(());
     }
     create_folder(root.parent().ok_or("Pasta das versões indisponível")?)?;
     // An interrupted install can leave a directory behind, and Linux reuses PIDs.
     let nonce = u64::from_le_bytes(mk8_transport::random());
     let stage = root.with_extension(format!("{}-{nonce:016x}", std::process::id()));
     fs::create_dir(&stage)?;
-    let extracted = (|| -> Result<(), crate::Error> {
-        let archive = stage.join("payload.zip");
-        fs::write(&archive, include_bytes!(env!("MK8_LAUNCHER_PAYLOAD")))?;
-        let output = std::process::Command::new("bsdtar")
-            .args(["-xf"])
-            .arg(&archive)
-            .arg("-C")
-            .arg(&stage)
-            .output()?;
-        if !output.status.success() {
-            return Err(format!(
-                "Falha ao preparar o launcher: {}",
-                String::from_utf8_lossy(&output.stderr)
-            )
-            .into());
-        }
-        fs::remove_file(archive)?;
-        Ok(())
-    })();
-    if extracted.is_err() {
+    let archive = flate2::read::GzDecoder::new(payload);
+    if let Err(error) = tar::Archive::new(archive).unpack(&stage) {
         let _ = fs::remove_dir_all(&stage);
+        return Err(format!("Falha ao preparar o launcher: {error}").into());
     }
-    extracted?;
-    crate::publish_payload(&stage, &root, std::time::Duration::from_secs(15))?;
-    Ok(root)
+    crate::publish_payload(&stage, root, std::time::Duration::from_secs(15))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_payload_leaves_no_prepared_or_staging_directory() {
+        let nonce = u64::from_le_bytes(mk8_transport::random());
+        let folder = std::env::temp_dir().join(format!("mk8-payload-{nonce:016x}"));
+        let target = folder.join("version");
+        let error = prepare_payload(&target, b"invalid gzip").unwrap_err();
+        let empty = fs::read_dir(&folder).unwrap().next().is_none();
+        fs::remove_dir(&folder).unwrap();
+        assert!(empty);
+        assert!(error
+            .to_string()
+            .starts_with("Falha ao preparar o launcher:"));
+    }
 }
 
 #[cfg(mk8_portable)]
