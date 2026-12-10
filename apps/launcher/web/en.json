@@ -272,6 +272,7 @@
   "Voltar": "Back",
   "Instalando…": "Installing…",
   "Preparando": "Preparing",
+  "Não foi possível preparar a pasta {0}: {1}": "Could not prepare the folder {0}: {1}",
   "Preparar as pastas": "Prepare folders",
   "Copiar o MK8-online": "Copy MK8-online",
   "Preparar os arquivos do launcher": "Prepare launcher files",

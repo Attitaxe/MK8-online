@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Nova tentativa no instalador do launcher Linux — 10/12/2026
+
+No launcher 0.7.1 publicado, em Ubuntu 24.04, uma falha de extração seguida de outro clique em Instalar na mesma janela chegou a Preparar as pastas e mostrou `File exists (os error 17)`. A tentativa anterior havia deixado uma pasta temporária nomeada com o PID do instalador. Cada tentativa agora usa uma pasta única e remove essa pasta quando a extração falha. Erros de pasta indicam o caminho envolvido.
+
+O tarball e o AppImage corrigidos passaram pela instalação inicial, pela nova tentativa após falha de extração induzida e pela instalação com uma pasta temporária anterior do mesmo PID. O teste também confirmou que um arquivo ocupando o caminho da pasta do programa é preservado e identificado no erro. Falta o reteste no computador Ubuntu original.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
