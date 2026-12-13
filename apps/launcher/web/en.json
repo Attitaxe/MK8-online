@@ -1513,6 +1513,8 @@
   "Nenhum amigo neste filtro. Tente Todos ou ajuste a busca.": "No friends match this filter. Try All or change the search.",
   "Cria um halo ao redor de objetos brilhantes.": "Adds a glow around bright objects.",
   "Oculta o cursor parado em tela cheia.": "Hides the mouse pointer when idle in fullscreen.",
+  "Botão Home abre as configurações": "Home button opens settings",
+  "Desligado: o Home fica com o sistema (Steam); Select+Start, F1 e a chave inglesa continuam abrindo as configurações.": "Off: Home is left to the system (Steam); Select+Start, F1 and the wrench still open settings.",
   "Mostra as taxas de quadros do jogo e da imagem exibida.": "Shows the game and display frame rates.",
   "Mostra quanto de memória o jogo está usando.": "Shows how much memory the game is using.",
   "Suaviza contornos serrilhados na imagem.": "Smooths jagged edges in the image.",
