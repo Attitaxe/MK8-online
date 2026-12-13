@@ -363,3 +363,41 @@ Above-cap vertex staging imports a second range instead of copying on the CPU (`
 | Build | p50 | p10 | min | >33ms | >50ms | FATAL | 30fps-mode |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | +full 200cc cup, user-verified menu recipe (388 windows) | 60.0 | 56.6 | 37.4 | — | — (peak within run noise) | 0 | 0 (4 races, replays rp00-rp03 saved in the session; parity by capture) |
+
+## First low-end test PC: Intel UHD 620 laptop — 2026-12-13
+
+The first runs on a 2-core laptop: Core i3-10110U (2 cores, 4 threads), Intel UHD Graphics 620 (Intel driver 31.0.101.2145, Vulkan 1.3.215; the laptop maker's older driver was replaced), 12 GB of RAM, 6051 MB of it shared with the GPU, 1280x720 window. Cold shader cache in every run, `scripts/test-race.py`.
+
+The review of the merged performance changes found and fixed these, each with a test that fails without the fix:
+- `shader_budget.py`: a draw skipped for its program is skipped before `begin_pass`, so a new target whose first draws all waited on programs was never cleared, and the driver's leftover memory reached the screen. On this PC the first frame of the course fly-over showed blue and magenta stripes in 2 of 5 Mario Kart Stadium entries. A target now has to have had a pass (`TexBackend.mk8_begun`) before its draws can be skipped. After the fix: 0 of 11 entries corrupted, and the worst entry frame stayed at 0.8–1.3 s.
+- `tex_dynamic.py`: the 600-frame backstop never came due. Each sample match reset its reference, so a texture whose sampled bytes stayed put was never hashed in full again. The skip now defers only the next periodic pass.
+- `present_barrier.py`: the acquired image's layout transition had a `NONE` source stage, so it was not ordered after the acquire semaphore wait (`COLOR_ATTACHMENT_OUTPUT`). It now uses that stage. The lock-free `dp.pending` check is an acquire load.
+- `prog_memo.py`: the memo returned the previous program after `nvnProgramSetShaders` reused a program object. It now compares the stage code addresses.
+- `rgba_upload.py`: the movie frame copy ran under `pending_lock`, which the render thread takes. It now runs outside it.
+
+Full 200cc Mushroom Cup (`--full-cup --timeout 1500`; the 850 s default ran out once on this PC at Sweet Sweet Canyon): 4 races in 818 s, all tracks drawn correctly, 0 FATAL.
+
+| Run | p50 | p10 | min | >33 ms | >50 ms | worst | FATAL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Full cup, dynamic resolution (378 windows) | 59.9 | 50.6 | 10.3 | 46 | 24 | 4,661 ms (course entry, cold cache) | 0 |
+
+Per course (`[mk8:perf]`): Mario Kart Stadium 56.0 fps average (game speed 93%), Water Park 57.3 (96%), Sweet Sweet Canyon 58.1 (97%). First visits with a cold cache stall 4–6 s at the course entry.
+
+Resolution, Mario Kart Stadium, frames 3000–9000:
+
+| Resolution | Average | p10 | Render-thread GPU wait per 2 s |
+| --- | --- | --- | --- |
+| 100% (720p) | 31.8 | 27.8 | 1,400 ms |
+| Dynamic (ends at 50%) | 56.0 | 47.9 | 665 ms |
+| 50% | 56.1 | 49.0 | 628 ms |
+
+The GPU limits this PC. Dynamic resolution, the default on integrated GPUs, does the right thing here. It sees frame times only: the Vulkan path passes no GPU time to `output_scale`.
+
+Tried and rejected: importing the guest heap here. The shared heap is 200 MB under the 6.25 GB limit, even though the import is capped to 1 GB. With a 1 GB import, the title screen ran at 22 fps (60 without). The Intel Windows driver handles imported host memory poorly, so integrated Intel GPUs with 16 GB of RAM or more, which do pass the limit, may be slower with the import.
+
+Left for this class of PC:
+1. Without the import, a draw that reads vertex data written by a compute dispatch waits for the GPU on the CPU: about 60,000 waits per race, and 550–660 ms of waiting every 2 s. This caps the 50% runs at about 56 fps. A GPU-side buffer for compute output read as vertex data would remove those waits.
+2. Check the heap import on another Intel iGPU with 16 GB or more, and leave it off on Intel under Windows if it is as slow there.
+3. Cold course entries (4–6 s): warm pipelines ahead (`MK8_PIPELINE_WARM`) or a shipped cache for 2-core CPUs.
+4. GPU timestamps for dynamic resolution on Vulkan, so it does not lower the resolution when the CPU is the limit.
+5. 0.8–1.3 GB uploaded every 2 s by the per-draw storage-buffer copies.

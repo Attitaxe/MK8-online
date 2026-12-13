@@ -437,3 +437,41 @@ Vertex staging acima do teto importa uma segunda faixa em vez de copiar na CPU (
 | Build | p50 | p10 | min | >33ms | >50ms | FATAL | modo 30fps |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | +copa 200cc completa, receita verificada pelo usuário (388 janelas) | 60,0 | 56,6 | 37,4 | — | — (pico dentro do ruído) | 0 | 0 (4 corridas, replays rp00-rp03 salvos na sessão; paridade por captura) |
+
+## Primeiro PC fraco de teste: notebook com Intel UHD 620 — 2026-12-13
+
+Primeiros testes num notebook de 2 núcleos: Core i3-10110U (2 núcleos, 4 threads), Intel UHD Graphics 620 (driver Intel 31.0.101.2145, Vulkan 1.3.215; o driver antigo do fabricante foi trocado), 12 GB de RAM, 6051 MB compartilhados com a GPU, janela de 1280x720. Cache de shaders frio em todas as execuções, `scripts/test-race.py`.
+
+A revisão das mudanças de desempenho integradas encontrou e corrigiu estes problemas, cada um com um teste que falha sem a correção:
+- `shader_budget.py`: um draw pulado por causa do programa é pulado antes do `begin_pass`, então um alvo novo cujos primeiros draws esperavam programas nunca era limpo, e a memória que sobrou do driver aparecia na tela. Neste PC o primeiro quadro do sobrevoo da pista mostrou listras azuis e magenta em 2 de 5 entradas no Mario Kart Stadium. Agora um alvo precisa ter tido um passo (`TexBackend.mk8_begun`) antes que seus draws possam ser pulados. Depois da correção: 0 de 11 entradas corrompidas, e o pior quadro da entrada ficou entre 0,8 e 1,3 s.
+- `tex_dynamic.py`: o backstop de 600 quadros nunca chegava a vencer. Cada amostra igual zerava a referência, então uma textura cujos bytes amostrados não mudavam nunca mais recebia hash completo. Agora o pulo só adia a próxima checagem periódica.
+- `present_barrier.py`: a transição de layout da imagem adquirida tinha estágio de origem `NONE`, então não ficava ordenada depois da espera do semáforo do acquire (`COLOR_ATTACHMENT_OUTPUT`). Agora usa esse estágio. A checagem sem lock de `dp.pending` é uma leitura com acquire.
+- `prog_memo.py`: o memo devolvia o programa anterior quando `nvnProgramSetShaders` reaproveitava o objeto de programa. Agora compara os endereços de código dos estágios.
+- `rgba_upload.py`: a cópia do quadro de vídeo rodava dentro do `pending_lock`, que a thread de render usa. Agora roda fora dele.
+
+Copa do Cogumelo completa em 200cc (`--full-cup --timeout 1500`; o padrão de 850 s acabou uma vez neste PC, no Sweet Sweet Canyon): 4 corridas em 818 s, todas as pistas desenhadas corretamente, 0 FATAL.
+
+| Execução | p50 | p10 | mín | >33 ms | >50 ms | pior | FATAL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Copa completa, resolução dinâmica (378 janelas) | 59,9 | 50,6 | 10,3 | 46 | 24 | 4.661 ms (entrada de pista, cache frio) | 0 |
+
+Por pista (`[mk8:perf]`): Mario Kart Stadium 56,0 fps de média (velocidade do jogo 93%), Water Park 57,3 (96%), Sweet Sweet Canyon 58,1 (97%). Primeiras visitas com cache frio travam 4 a 6 s na entrada da pista.
+
+Resolução, Mario Kart Stadium, quadros 3000 a 9000:
+
+| Resolução | Média | p10 | Espera da thread de render pela GPU a cada 2 s |
+| --- | --- | --- | --- |
+| 100% (720p) | 31,8 | 27,8 | 1.400 ms |
+| Dinâmica (termina em 50%) | 56,0 | 47,9 | 665 ms |
+| 50% | 56,1 | 49,0 | 628 ms |
+
+Quem limita este PC é a GPU. A resolução dinâmica, padrão nas GPUs integradas, faz o certo aqui. Ela só enxerga o tempo de quadro: o caminho Vulkan não passa tempo de GPU para o `output_scale`.
+
+Testado e descartado: importar o heap do jogo aqui. O heap compartilhado fica 200 MB abaixo do limite de 6,25 GB, mesmo com a importação limitada a 1 GB. Com 1 GB importado, a tela de título rodou a 22 fps (60 sem). O driver Intel do Windows lida mal com memória importada, então GPUs Intel integradas com 16 GB de RAM ou mais, que passam do limite, podem ficar mais lentas com a importação.
+
+Pendente para esta classe de PC:
+1. Sem a importação, um draw que lê vértices escritos por um dispatch de compute espera a GPU na CPU: cerca de 60.000 esperas por corrida e 550 a 660 ms de espera a cada 2 s. Isso limita as execuções em 50% a cerca de 56 fps. Um buffer no lado da GPU para saída de compute lida como vértice eliminaria essas esperas.
+2. Testar a importação do heap em outra iGPU Intel com 16 GB ou mais, e deixá-la desligada na Intel no Windows se for igualmente lenta lá.
+3. Entradas de pista com cache frio (4 a 6 s): pré-aquecer pipelines (`MK8_PIPELINE_WARM`) ou distribuir um cache para CPUs de 2 núcleos.
+4. Timestamps de GPU para a resolução dinâmica no Vulkan, para ela não baixar a resolução quando o limite é a CPU.
+5. 0,8 a 1,3 GB enviados a cada 2 s pelas cópias por draw dos storage buffers.
