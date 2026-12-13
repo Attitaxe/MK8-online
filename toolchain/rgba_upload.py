@@ -1,11 +1,11 @@
 """Reuse the pending RGBA buffer when it already fits (movie path).
 
 renderer_upload_rgba() (movie/video decoded frames) did malloc+memcpy+free per
-frame under pending_lock. Video frames are almost always the same size, so free
-+ malloc every frame is pure churn. Reuse the pending buffer when its current
-allocation fits (size derived from the stored pending_stride/pending_h, no struct
-change); only malloc on first use or growth. Drop path (consumer takes ownership)
-is unchanged. Fail-closed: anchor must match exactly once.
+frame. Video frames are almost always the same size: when the renderer has not taken
+the pending frame yet, reuse its buffer if it fits (size derived from the stored
+pending_stride/pending_h, no struct change) instead of free + malloc; otherwise malloc.
+The copy runs outside pending_lock, which upload_pending takes on the render thread.
+The drop path (the consumer takes ownership) is unchanged. Fail-closed: anchor must match exactly once.
 """
 
 OLD = """void renderer_upload_rgba(NvnTexture *t, const void *rgba, uint32_t w, uint32_t h, uint32_t stride) {
@@ -25,17 +25,19 @@ NEW = """void renderer_upload_rgba(NvnTexture *t, const void *rgba, uint32_t w, 
     TexBackend *b = t->backend;
     if (!b) return;  // the game binds the texture before decoding into it; first frames may arrive earlier
     size_t need = (size_t)stride * h;
+    // MK8 (toolchain/rgba_upload.py): reuse the pending slot when it fits (a frame the renderer has not taken yet;
+    // video frames repeat the same size). The slot is taken under pending_lock and filled outside it, so the
+    // renderer's upload_pending never waits for a whole frame copy; meanwhile it sees no pending frame, as before
+    // the first one.
     pthread_mutex_lock(&pending_lock);
-    // MK8 (toolchain/rgba_upload.py): reuse the pending slot when it fits
-    // (video frames repeat the same size; avoids malloc/free churn per frame).
     size_t have = b->pending_rgba ? (size_t)b->pending_stride * b->pending_h : 0;
-    void *copy = (b->pending_rgba && have >= need) ? b->pending_rgba : NULL;
-    if (!copy) {
-        free(b->pending_rgba);
-        copy = malloc(need ? need : 1);
-        if (!copy) { pthread_mutex_unlock(&pending_lock); return; }
-    }
+    void *copy = NULL;
+    if (b->pending_rgba && have >= need) { copy = b->pending_rgba; b->pending_rgba = NULL; }
+    pthread_mutex_unlock(&pending_lock);
+    if (!copy && !(copy = malloc(need ? need : 1))) return;
     memcpy(copy, rgba, need);
+    pthread_mutex_lock(&pending_lock);
+    free(b->pending_rgba);  // (a frame that did not fit, or one stored meanwhile: this one replaces it)
     b->pending_rgba = copy;
     b->pending_w = w; b->pending_h = h; b->pending_stride = stride;
     b->gpu_owned = true;
