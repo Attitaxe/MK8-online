@@ -342,3 +342,6 @@ Next validation: instrument creation/finalization and references per pool (descr
 ## Guest compiled at -O2 — 2026-12
 
 Generated guest modules now compile at `-O2` (was `-O1`; still capped by the portable `x86-64-v2` target, no AVX). Short PROF GP runs (race segment, wrapper envs) vs the `-O1` baseline: exec 6.88 → 6.40–7.42 ms/frame across three runs, race-window medians 55.7–56.5 vs 54.7 fps, 0 FATAL — inside run-to-run noise, no harm observed; guest compile time grows ~18%. Kept for the consistent non-negative direction, which matters more under split-screen load.
+## Texture check backoff — 2026-12
+
+`toolchain/tex_dynamic.py`: the periodic safety-net full hash samples first (full only on sample mismatch or a 600-frame absolute backstop), stable textures are rechecked at a backed-off cadence, and the dynamic flag cools down after repeated stable full hashes. Measured under PROF: full texture checks −80% (`tex` span 145→74 ms per ~110-frame window), no FPS change beyond noise, 0 FATAL. Upload causes are split in the PROF print (new/periodic/restyle/skip + bytes by path: plain/ASTC/BC-soft).

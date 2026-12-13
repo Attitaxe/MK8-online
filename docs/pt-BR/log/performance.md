@@ -416,3 +416,6 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ## Guest compilado em -O2 — 2026-12
 
 Módulos guest gerados agora compilam em `-O2` (antes `-O1`; ainda limitados ao alvo portátil `x86-64-v2`, sem AVX). Corridas curtas de GP com PROF (segmento de corrida, envs do wrapper) vs baseline `-O1`: exec 6,88 → 6,40–7,42 ms/quadro em três corridas, medianas de janela de corrida 55,7–56,5 vs 54,7 fps, 0 FATAL — dentro do ruído entre corridas, sem dano observado; tempo de compilação do guest cresce ~18%. Mantido pela direção consistentemente não-negativa, que tende a valer mais sob carga de split-screen.
+## Backoff de checagem de texturas — 2026-12
+
+`toolchain/tex_dynamic.py`: o hash completo periódico de segurança amostra primeiro (completo só em divergência da amostra ou backstop absoluto de 600 frames), texturas estáveis são rechecadas em cadência espaçada e a flag dynamic esfria após hashes completos estáveis repetidos. Medido sob PROF: checks completos −80% (span `tex` 145→74 ms por janela de ~110 frames), sem mudança de FPS além do ruído, 0 FATAL. As causas de upload são separadas no print do PROF (novo/periódico/restyle/skip + bytes por caminho: plain/ASTC/BC-soft).
