@@ -15,14 +15,16 @@ reflection probes (cubes, the BC3 cube array) a single time. Skipping those left
 and the track and the karts were drawn black (Sweet Sweet Canyon and Thwomp Ruins on a cold shader cache,
 08/11/2026: mean luma 5 against 106 with the full wait). Draws into any other target wait in full, as upstream.
 
-Nor is a draw skipped into a target that no draw has reached since it was created (TexBackend.mk8_drawn): its
-image holds no contents yet, and a skipped pass that fills it left the driver's leftover memory on screen. On an
-Intel UHD 620 under Windows (2 cores, cold shader cache, 13/12/2026) the first frame of the course fly-over showed
-blue and magenta stripes in 2 of 5 Mario Kart Stadium entries; that first draw now waits in full, and later frames
-keep the budget (a skipped draw then leaves the previous frame's contents).
+Nor is a draw skipped into a target no render pass has begun on since it was created (TexBackend.mk8_begun). A
+target's first pass clears it (begin_pass: renderer_texture_first_write), but a draw skipped for its program is
+skipped before begin_pass, so a new target whose first draws all waited on programs was never cleared, and the
+driver's leftover memory reached the screen: on an Intel UHD 620 under Windows (2 cores, cold shader cache,
+13/12/2026) the first frame of the course fly-over showed blue and magenta stripes in 2 of 5 Mario Kart Stadium
+entries. Such a draw now waits in full; once a pass (a draw's or a clear's) has begun on every target, the budget
+applies again, and a skipped draw only leaves the previous contents.
 """
 
-VK_FIELD = """    bool mk8_drawn;  // MK8 (toolchain/shader_budget.py): a draw into it has run since it was created
+VK_FIELD = """    bool mk8_begun;  // MK8 (toolchain/shader_budget.py): a render pass has begun on it (its first-write clear ran)
 } TexBackend;"""
 
 WAIT_FOR = """
@@ -98,16 +100,16 @@ static bool mk8_split_scene(void) {
     int delta = (int)c->width * 9 - (int)c->height * 8;
     return delta >= -8 && delta <= 8;
 }
-// Every target of the draw is screen-sized (redrawn each frame) and was drawn before: skipping it costs a frame of
-// one object. Targets drawn once (probes, cube maps, baked maps), not created yet or never drawn are never skipped.
-static bool mk8_targets_drawn(void) {
+// Every target of the draw is screen-sized (redrawn each frame) and has had a pass: skipping it costs a frame of one
+// object. Targets drawn once (probes, cube maps, baked maps), not created yet or never cleared are never skipped.
+static bool mk8_targets_begun(void) {
     for (int i = 0; i < st.rt.ncolor; i++)
-        if (st.rt.color[i] && (!st.rt.color[i]->backend || !((const TexBackend *)st.rt.color[i]->backend)->mk8_drawn))
+        if (st.rt.color[i] && (!st.rt.color[i]->backend || !((const TexBackend *)st.rt.color[i]->backend)->mk8_begun))
             return false;
-    return !st.rt.depth || (st.rt.depth->backend && ((const TexBackend *)st.rt.depth->backend)->mk8_drawn);
+    return !st.rt.depth || (st.rt.depth->backend && ((const TexBackend *)st.rt.depth->backend)->mk8_begun);
 }
 static bool mk8_targets_redrawn(void) {
-    if (!mk8_targets_drawn()) return false;  // (no contents yet: the first draw waits, see the module notes)
+    if (!mk8_targets_begun()) return false;  // (not cleared yet: the draw waits, see the module notes)
     if (mk8_split_scene()) return true;
     int n = 0;
     for (int i = 0; i < st.rt.ncolor; i++) {
@@ -176,12 +178,17 @@ SITES = [
 """,
     ),
     (
-        """    if (atomic_load(&pp->state) != BUILD_READY) SKIP_DRAW();
+        """        ca[i].imageView = v;
 """,
-        """    if (atomic_load(&pp->state) != BUILD_READY) SKIP_DRAW();
-    for (int i = 0; i < st.rt.ncolor; i++)  // (toolchain/shader_budget.py: its targets now have contents)
-        if (st.rt.color[i] && st.rt.color[i]->backend) ((TexBackend *)st.rt.color[i]->backend)->mk8_drawn = true;
-    if (st.rt.depth && st.rt.depth->backend) ((TexBackend *)st.rt.depth->backend)->mk8_drawn = true;
+        """        ca[i].imageView = v;
+        b->mk8_begun = true;  // (toolchain/shader_budget.py: cleared below on its first write)
+""",
+    ),
+    (
+        """            if (b->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) { da = a; has_d = true; pass_depth = b->format; }
+""",
+        """            if (b->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) { da = a; has_d = true; pass_depth = b->format; }
+            b->mk8_begun = true;  // (toolchain/shader_budget.py)
 """,
     ),
     (
