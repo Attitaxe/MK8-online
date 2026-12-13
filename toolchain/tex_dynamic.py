@@ -10,17 +10,19 @@ costs ~0.5-1 ms/frame of pure hashing.
 Sample-first: when only the periodic net would force a full (not dynamic,
 new, restyle or watch-hit), compare the cheap sample first. On a match, skip
 the full and defer the next periodic by 120 frames; an absolute backstop
-forces a full at least every 600 frames so sample-blind drift can't persist
-past ~10 s (vs ~2 s today). A mismatch, restyle, dynamic flag, new texture
-or failed watch all still take the exact old full path. New TexBackend field
-full_sample_frame tracks the backstop (zero-init: first periodic forces full,
-the safe direction).
+forces a full when the last one is 600 frames old, so sample-blind drift can't
+persist past ~10-12 s (vs ~2 s before). (A sample match must not move the
+backstop: an earlier version reset it on every skip, and a texture whose
+sampled bytes stayed put was never fully hashed again.) A mismatch, restyle,
+dynamic flag, new texture or failed watch all still take the exact old full
+path. New TexBackend field full_sample_frame tracks the backstop: every full
+hash sets it, the first upload included.
 """
 
 VK_ANCHOR = "    uint64_t data_hash, sample_hash, checked_frame, full_frame;"
 
 VK_NEW = """    uint64_t data_hash, sample_hash, checked_frame, full_frame;
-    uint64_t full_sample_frame;  // MK8 (toolchain/tex_dynamic.py): last periodic sample-pass (600-frame absolute backstop)
+    uint64_t full_sample_frame;  // MK8 (toolchain/tex_dynamic.py): frame of the last full hash (600-frame absolute backstop)
     uint32_t stable_checks;  // MK8 (toolchain/tex_dynamic.py): consecutive clean checks (check backoff when high)"""
 
 PERIODIC_OLD = """    bool periodic = frame - b->full_frame >= 120 && (full_hash_budget >= total || full_hash_budget == 4 << 20);
@@ -38,7 +40,7 @@ PERIODIC_NEW = """    bool periodic = frame - b->full_frame >= 120 && (full_hash
             full = true;
             full_hash_budget -= total < full_hash_budget ? total : full_hash_budget;
         } else {
-            b->full_sample_frame = frame;
+            b->full_frame = frame;  // (the next periodic pass in 120 frames; full_sample_frame keeps the last full)
             b->stable_checks++;
             prof_up_skip++;
         }
