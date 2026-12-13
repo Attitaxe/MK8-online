@@ -2,22 +2,27 @@
 
 image_barrier() uses ALL_COMMANDS on both sides for every transition. The two transitions
 on the present hot path need far less: a just-acquired swapchain image has no prior work
-(the acquire semaphore covers visibility), and the present transition only needs
-color-attachment completion. Readback/screenshot paths keep the generic barrier.
+in this queue, but its layout transition must still follow the acquire semaphore's wait,
+which vk_submit_extra places at COLOR_ATTACHMENT_OUTPUT: the barrier's source stage is that
+stage (with no access), which chains the transition after the wait. The present transition
+only needs color-attachment completion. Readback/screenshot paths keep the generic barrier.
 vk_present_flush() takes dp_lock every frame to wait on a condition that is almost
 always already false; check dp.pending first (same thread sets it, present thread
-clears it, so the lock-free check is exact).
+clears it, so the lock-free check is exact). The check is an acquire load: seeing it
+cleared orders this thread after the present thread's work, as taking the lock did.
 """
 
 BARRIER = "static void image_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImageLayout to) {"
 
 HELPERS = """// MK8 (toolchain/present_barrier.py): present-path-only barriers with narrowed stages.
-// A just-acquired image has no prior work (the acquire semaphore covers visibility);
+// A just-acquired image has no prior work here, but the transition must wait for the
+// acquire semaphore: its wait stage (COLOR_ATTACHMENT_OUTPUT) is the barrier's source
+// stage, so the layout change is chained after it (srcStage NONE would not be);
 // the present transition only needs color-attachment completion. Readback/screenshot
 // paths keep the generic image_barrier() below.
 static void image_barrier_acquired(VkCommandBuffer cb, VkImage img) {
     VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = VK_PIPELINE_STAGE_2_NONE, .srcAccessMask = VK_ACCESS_2_NONE,
+                               .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, .srcAccessMask = VK_ACCESS_2_NONE,
                                .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                                .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, .image = img,
@@ -53,12 +58,12 @@ FLUSH_BEGIN = """    uint64_t t_a0 = SDL_GetTicksNS();  // MK8 (toolchain/submit
     vk_present_flush();  // (the swapchain is the present thread's until its present is issued)
     uint64_t t_a1 = SDL_GetTicksNS();"""
 FLUSH_BEGIN_NEW = """    uint64_t t_a0 = SDL_GetTicksNS();  // MK8 (toolchain/submit_profile.py)
-    if (dp.pending) vk_present_flush();  // (the swapchain is the present thread's until its present is issued)
+    if (__atomic_load_n(&dp.pending, __ATOMIC_ACQUIRE)) vk_present_flush();  // (the swapchain is the present thread's until its present is issued)
     uint64_t t_a1 = SDL_GetTicksNS();"""
 FLUSH_END = (
     "if (!present_at) vk_present_flush();  // (the real frame before it is shown first)"
 )
-FLUSH_END_NEW = "if (!present_at && dp.pending) vk_present_flush();  // (the real frame before it is shown first)"
+FLUSH_END_NEW = "if (!present_at && __atomic_load_n(&dp.pending, __ATOMIC_ACQUIRE)) vk_present_flush();  // (the real frame before it is shown first)"
 
 
 def replace(text, old, new):

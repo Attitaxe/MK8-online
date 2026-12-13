@@ -1,6 +1,7 @@
 """Present-path barriers are narrowed; readback/screenshot paths keep the generic one."""
 
 import sys
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,6 +48,14 @@ class PresentBarrierTests(unittest.TestCase):
             self.assertIn("image_barrier_present_image", text)
             self.assertIn("image_barrier_acquired", text)
             self.assertIn(present_barrier.ACQUIRE_NEW, text)
+            # The acquired image's transition is chained after the acquire semaphore's wait: the barrier's source
+            # stage is the stage vk_submit_extra waits at (a NONE source stage would order nothing before it).
+            exec_text = (runtime / "nvn/vulkan/exec.c").read_text(encoding="utf-8")
+            wait = re.search(r"VkSemaphoreSubmitInfo wt(?:\[\d+\])? = \{+[^}]*\.semaphore = wait,\s*\.stageMask = (VK_PIPELINE_STAGE_2_\w+)",
+                             exec_text)  # (wt[2] once a later patch adds the interpolation wait)
+            self.assertIsNotNone(wait)
+            acquired = text[text.index("static void image_barrier_acquired("):text.index("static void image_barrier(VkCommandBuffer")]
+            self.assertIn(".srcStageMask = " + wait.group(1) + ",", acquired)
             # (dlss_fg extends the FG condition below; assert the narrowed call + layouts, not spacing)
             self.assertIn(
                 "image_barrier_present_image(cb, g_vk.sc_images[cur_frame.image],",
