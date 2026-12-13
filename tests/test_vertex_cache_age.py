@@ -90,7 +90,10 @@ class VertexCacheAgeTests(unittest.TestCase):
             text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
             self.assertIn('void vc_flush(void) {\n    mk8_vc_sweep();\n', text)
             cache = text[text.index('#define VC_PAGE'):text.index('// The page tables (vc_page_gen')]
-            sweep = text[text.index('// MK8 (toolchain/vertex_cache_age.py)'):text.index('void vc_flush(void) {')]
+            end = text.index('void vc_flush(void) {')
+            # (toolchain/vcache_above.py puts its staging import right before vc_flush: Vulkan calls the sweep never makes)
+            stage = text.find('// MK8 (toolchain/vcache_above.py): second host-pointer import')
+            sweep = text[text.index('// MK8 (toolchain/vertex_cache_age.py)'):stage if 0 <= stage < end else end]
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*CACHE*/', cache).replace('/*SWEEP*/', sweep), encoding='utf-8')
             exe = out/'harness.exe'

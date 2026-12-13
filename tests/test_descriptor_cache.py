@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
-from host import prepare_host_sources
+from host import DEPS, prepare_host_sources
 from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 import descriptor_cache
 
@@ -110,7 +110,7 @@ class DescriptorCacheTests(unittest.TestCase):
                 "-O1",
                 "-UNDEBUG",
                 "-pthread",
-                "-I/usr/include",
+                "-I" + str(DEPS / "include"),  # (the pinned Vulkan headers, as the runtime build uses)
                 str(source),
                 str(ROOT / "runtime/mk8/graphics/descriptor_cache.c"),
                 "-o",

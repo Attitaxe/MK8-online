@@ -113,8 +113,13 @@ const NvnTexEntry *mk8_texpool_cube(NvnDescPool *d, uint32_t id) { (void)d;(void
 '''
             draw_slots = r'''
 static float tex_sc[2][64][2];static uint32_t tex_wh[2][64][2];
+/* PROF counters of the draw prologue (toolchain/predraw_profile.py): off here. */
+static bool prof;static uint64_t prof_pre_cw,prof_pre_prog,prof_pre_fsh,prof_pre_misc,prof_pre_snap;
+static uint64_t SDL_GetTicksNS(void) { return 0; }
 static bool draw_slots(ShaderInfo *fi,VkDescriptorImageInfo out[64]) {
- struct { ShaderInfo *fi; } program={fi}, *pr=&program;
+ /* (shadow_arrays_known: toolchain/shadow_skip.py works the per-program flag out on the first draw) */
+ struct { ShaderInfo *fi; bool shadow_arrays_known, has_shadow_arrays; } program={fi}, *pr=&program;
+ uint64_t prof_tfs_=0;(void)prof_tfs_; /* (set before the slots in draw_; read by the misc split after them) */
  #define SKIP_DRAW() return false
 ''' + pre + r'''
  /* A busy view cache replaces the color view between preparation and binding. */
