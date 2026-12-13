@@ -291,20 +291,31 @@ static void stats(void) {
         (unsigned long long)atomic_load(&n_stored));
 }
 
-ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+ShaderInfo *mk8_translate_lookup(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+    // Lock-free fast path for the translate-lock hoist (toolchain/translation_cache.py): the pack index and file
+    // are only touched under g_lock, and every writer of maxwell_gmem_base/size stores the same HEAP constants,
+    // so concurrent lookups are safe. NULL on a miss, or when the cache is off/bypassed, without translating.
     pthread_once(&g_once, init_once);
-    if (!g_on || bypass() || !blob) return maxwell_translate(blob, max_size, stage, key);
+    if (!g_on || bypass() || !blob) return NULL;
     uint64_t t0 = plat_now_ns();
     Hash2 h = translate_key(blob, max_size, stage, key);
     pthread_mutex_lock(&g_lock);
     ShaderInfo *si = pack_read(h, stage);
     pthread_mutex_unlock(&g_lock);
-    if (si) {
-        atomic_fetch_add(&ns_read, plat_now_ns() - t0);
-        atomic_fetch_add(&n_read, 1);
-        stats();
-        return si;
-    }
+    if (!si) return NULL;
+    atomic_fetch_add(&ns_read, plat_now_ns() - t0);
+    atomic_fetch_add(&n_read, 1);
+    stats();
+    return si;
+}
+
+ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+    ShaderInfo *si = mk8_translate_lookup(blob, max_size, stage, key);
+    if (si) return si;
+    pthread_once(&g_once, init_once);
+    if (!g_on || bypass() || !blob) return maxwell_translate(blob, max_size, stage, key);
+    uint64_t t0 = plat_now_ns();
+    Hash2 h = translate_key(blob, max_size, stage, key);
     si = maxwell_translate(blob, max_size, stage, key);
     atomic_fetch_add(&ns_made, plat_now_ns() - t0);
     atomic_fetch_add(&n_made, 1);

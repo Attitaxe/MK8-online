@@ -62,6 +62,15 @@ static bool mk8_ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo 
     mk8_cw_direct++;
     return true;
 }
+// k == 1 holds compiler-baked constants (never written by the game): bind in place without
+// waiting for a compute write. gpu_read_mark keeps the UpdateUniformBuffer backstop exact.
+static bool mk8_ubo_const(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out) {
+    if (!mk8_ubo_direct_ok(addr, size)) return false;
+    gpu_read_mark(addr, size);
+    *out = (VkDescriptorBufferInfo){gmem_buf, addr - HEAP_BASE, size};
+    mk8_cw_direct++;
+    return true;
+}
 static bool mk8_cw_stage_pending(int stage) {  // (a range the GPU will read in place needs no wait)
     for (int i = 0; mk8_cw_any && i < 18; i++) {
         uint64_t a = st.ubuf[stage][i].addr, s = st.ubuf[stage][i].size ? st.ubuf[stage][i].size : 0x10000;
@@ -107,8 +116,17 @@ NEW_FLUSH = '''    if (!no_flush && cp->si->uses_gmem_store) {
             // Keep later uploads after this dispatch without waiting for the GPU on the CPU.
             static int submit = -1;
             if (submit < 0) { const char *e = getenv("MK8_COMPUTE_SUBMIT"); submit = !e || atoi(e) != 0; }
-            if (submit) renderer_submit();  // pending CPU-read ranges survive submission until a real wait
-            if (++mk8_cw_deferred % 3000 == 0)
+            if (submit) {
+                // MK8 (toolchain/compute_flush.py): a submit per dispatch costs a kernel round-trip each
+                // (~50 dispatches/frame stalled this CPU); batch them, flushing every MK8_CW_SUBMIT_EVERY
+                // deferred dispatches (default 1: today's behaviour). Reads still flush on demand in
+                // mk8_cw_before_draw, so correctness is unchanged: barriers + marks order the GPU work.
+                static int every = -1;
+                if (every < 0) { const char *e = getenv("MK8_CW_SUBMIT_EVERY"); every = e ? atoi(e) : 1; if (every < 1) every = 1; }
+                if (mk8_cw_deferred % every == 0) renderer_submit();
+            }
+            ++mk8_cw_deferred;
+            if (mk8_cw_deferred % 3000 == 0)
                 LOG("[mk8] compute results: %llu dispatches deferred, %llu waits for CPU copies, %llu unguarded copies\\n",
                     (unsigned long long)mk8_cw_deferred, (unsigned long long)mk8_cw_flushes, (unsigned long long)mk8_cw_missed);
         }
@@ -138,6 +156,17 @@ def prepare(runtime):
                    READERS + 'static void dispatch_compute(uint32_t gx, uint32_t gy, uint32_t gz) {\n')
     text = replace(text, DISPATCH_START, '    if (mk8_cw_stage_pending(5)) mk8_cw_flush("compute results (read by a dispatch)");\n' + DISPATCH_START)
     text = replace(text, OLD_FLUSH, NEW_FLUSH)
+    # k==1 const bind (immutable compiler constants: direct, no compute wait needed).
+    text = replace(
+        text,
+        """        if (size < si->cbuf_size[1]) size = si->cbuf_size[1];
+        return ubo_span(guest_copy(ss->code_addr + ss->const_offset, size), size);  // (constant: shared per submission)
+""",
+        """        if (size < si->cbuf_size[1]) size = si->cbuf_size[1];
+        { VkDescriptorBufferInfo c0; if (mk8_ubo_const(ss->code_addr + ss->const_offset, size, &c0)) return c0; }
+        return ubo_span(guest_copy(ss->code_addr + ss->const_offset, size), size);  // (constant: shared per submission)
+""",
+    )
     text = replace(text, 'static void draw(CmdRec *r, bool indexed) {\n', DRAW + 'static void draw(CmdRec *r, bool indexed) {\n')
     text = replace(text, '    if (!st.program) SKIP_DRAW();\n    // Culling both faces',
                    '    if (!st.program) SKIP_DRAW();\n    mk8_cw_before_draw(r, indexed);\n    // Culling both faces')
@@ -160,6 +189,7 @@ def prepare(runtime):
                    '                                      VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |\n')
     text = replace(text, '// Constant buffer k of a stage (renderer.m bind_cbufs), copied into transient memory.\n',
                    'static bool mk8_ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out);  // (compute_flush.py)\n'
+                   'static bool mk8_ubo_const(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out);  // (compute_flush.py)\n'
                    '// Constant buffer k of a stage (renderer.m bind_cbufs), copied into transient memory.\n')
     text = replace(text, '    return ubo_span(guest_copy(r.addr, size), size);\n}\n',
                    '    { VkDescriptorBufferInfo direct; if (mk8_ubo_direct(r.addr, size, &direct)) return direct; }\n'

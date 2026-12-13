@@ -9,16 +9,98 @@ appends it. translate.c is unchanged (tests compile it alone); the compile-ahead
 MK8_TRANSLATION_CACHE=0 turns it off.
 """
 
-CALL = '= maxwell_translate('
-BOUNDARY = 'static pthread_mutex_t translate_lock = PTHREAD_MUTEX_INITIALIZER;'
-DECLARATION = ('// MK8 (toolchain/translation_cache.py): maxwell_translate, read from cache/xlate when this runtime stored it\n'
-               'ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key);\n')
+CALL = "= maxwell_translate("
+BOUNDARY = "static pthread_mutex_t translate_lock = PTHREAD_MUTEX_INITIALIZER;"
+DECLARATION = (
+    "// MK8 (toolchain/translation_cache.py): maxwell_translate, read from cache/xlate when this runtime stored it\n"
+    "ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key);\n"
+    "// MK8 (toolchain/translation_cache.py): pack lookup without translating (NULL on a miss); hits need no translator lock\n"
+    "ShaderInfo *mk8_translate_lookup(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key);\n"
+)
+
+
+LOCKED_PROGRAM = """    pthread_mutex_lock(&translate_lock);
+    if (p->code[2]) p->vkey.vs_fn = 1;  // (a geometry stage follows: it applies the clip-space epilogue)
+    p->vi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[0], p->cmax[0], STAGE_VERTEX, &p->vkey);
+    uint32_t to_fs = p->vi->out_mask;  // varyings the fragment stage gets
+    if (p->vi->msl && p->code[2]) {
+        p->gkey = p->vkey;
+        p->gkey.vs_fn = 0;
+        p->gkey.vs_out_mask = p->vi->out_mask;
+        p->gi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[2], p->cmax[2], STAGE_GEOMETRY, &p->gkey);
+        to_fs = p->gi->out_mask;
+    }
+    if (p->vi->msl && (!p->gi || p->gi->msl)) {
+        p->fkey.vs_out_mask = to_fs;
+        p->fi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[1], p->cmax[1], STAGE_FRAGMENT, &p->fkey);
+    }
+    pthread_mutex_unlock(&translate_lock);"""
+
+
+HOISTED_PROGRAM = """    // MK8 (toolchain/translation_cache.py): cache hits need no translator, so look each stage up outside
+    // translate_lock; only a miss takes the lock (double-checked through the pack: two threads racing a
+    // first-seen shader translate it once). Stage order is kept: each vs_out_mask key needs the stage before.
+    if (p->code[2]) p->vkey.vs_fn = 1;  // (a geometry stage follows: it applies the clip-space epilogue)
+    p->vi = mk8_translate_lookup((const uint8_t *)(uintptr_t)p->code[0], p->cmax[0], STAGE_VERTEX, &p->vkey);
+    if (!p->vi) {
+        pthread_mutex_lock(&translate_lock);
+        p->vi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[0], p->cmax[0], STAGE_VERTEX, &p->vkey);
+        pthread_mutex_unlock(&translate_lock);
+    }
+    uint32_t to_fs = p->vi->out_mask;  // varyings the fragment stage gets
+    if (p->vi->msl && p->code[2]) {
+        p->gkey = p->vkey;
+        p->gkey.vs_fn = 0;
+        p->gkey.vs_out_mask = p->vi->out_mask;
+        p->gi = mk8_translate_lookup((const uint8_t *)(uintptr_t)p->code[2], p->cmax[2], STAGE_GEOMETRY, &p->gkey);
+        if (!p->gi) {
+            pthread_mutex_lock(&translate_lock);
+            p->gi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[2], p->cmax[2], STAGE_GEOMETRY, &p->gkey);
+            pthread_mutex_unlock(&translate_lock);
+        }
+        to_fs = p->gi->out_mask;
+    }
+    if (p->vi->msl && (!p->gi || p->gi->msl)) {
+        p->fkey.vs_out_mask = to_fs;
+        p->fi = mk8_translate_lookup((const uint8_t *)(uintptr_t)p->code[1], p->cmax[1], STAGE_FRAGMENT, &p->fkey);
+        if (!p->fi) {
+            pthread_mutex_lock(&translate_lock);
+            p->fi = mk8_translate_cached((const uint8_t *)(uintptr_t)p->code[1], p->cmax[1], STAGE_FRAGMENT, &p->fkey);
+            pthread_mutex_unlock(&translate_lock);
+        }
+    }"""
+
+
+LOCKED_COMPUTE = """    pthread_mutex_lock(&translate_lock);
+    cp->si = mk8_translate_cached((const uint8_t *)(uintptr_t)ss->code_addr, ss->const_offset ? ss->const_offset : 0x10000, STAGE_COMPUTE, &k);
+    pthread_mutex_unlock(&translate_lock);"""
+
+
+HOISTED_COMPUTE = """    // MK8 (toolchain/translation_cache.py): compute translations join the same hoist: the game thread only
+    // takes translate_lock when the pack misses.
+    cp->si = mk8_translate_lookup((const uint8_t *)(uintptr_t)ss->code_addr, ss->const_offset ? ss->const_offset : 0x10000, STAGE_COMPUTE, &k);
+    if (!cp->si) {
+        pthread_mutex_lock(&translate_lock);
+        cp->si = mk8_translate_cached((const uint8_t *)(uintptr_t)ss->code_addr, ss->const_offset ? ss->const_offset : 0x10000, STAGE_COMPUTE, &k);
+        pthread_mutex_unlock(&translate_lock);
+    }"""
 
 
 def prepare(runtime):
-    path = runtime/'nvn/vulkan/exec.c'
-    text = path.read_text(encoding='utf-8')
-    if text.count(CALL) != 4 or text.count(BOUNDARY) != 1 or 'mk8_translate_cached' in text:
-        raise ValueError('Translation cache boundary changed: nvn/vulkan/exec.c')
-    text = text.replace(CALL, '= mk8_translate_cached(').replace(BOUNDARY, DECLARATION + BOUNDARY)
-    path.write_text(text, encoding='utf-8')
+    path = runtime / "nvn/vulkan/exec.c"
+    text = path.read_text(encoding="utf-8")
+    if (
+        text.count(CALL) != 4
+        or text.count(BOUNDARY) != 1
+        or "mk8_translate_cached" in text
+    ):
+        raise ValueError("Translation cache boundary changed: nvn/vulkan/exec.c")
+    text = text.replace(CALL, "= mk8_translate_cached(").replace(
+        BOUNDARY, DECLARATION + BOUNDARY
+    )
+    if text.count(LOCKED_PROGRAM) != 1 or text.count(LOCKED_COMPUTE) != 1:
+        raise ValueError("Translation lock hoist boundary changed: nvn/vulkan/exec.c")
+    text = text.replace(LOCKED_PROGRAM, HOISTED_PROGRAM).replace(
+        LOCKED_COMPUTE, HOISTED_COMPUTE
+    )
+    path.write_text(text, encoding="utf-8")
