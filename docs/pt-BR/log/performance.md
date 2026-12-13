@@ -430,3 +430,10 @@ Hits do cache de tradução não serializam mais no `translate_lock` (lookup dup
 ## Reduções diversas de CPU — 2026-12
 
 Vertex staging acima do teto importa uma segunda faixa em vez de copiar na CPU (`vcache_above`); o catálogo de warm de pipelines cresce para 8192 receitas com contadores de motivo de skip; programas sem shadow samplers pulam o scan de 64 slots (`misc` −10% sob PROF, paridade ok); o compile-ahead roteia pelo pack de tradução compartilhado; o slot RGBA pendente (vídeo) é reutilizado quando cabe; scans de escrita pendente ganham reject rápido por bounding-box (`pending_box`); `predraw_profile` separa o prólogo do draw em contadores diagnósticos cw/prog/fsh. Nenhum FATAL nas corridas medidas.
+## Harness de corrida: copa 200cc completa automatizada — 2026-12
+
+`scripts/test-race.py grand-prix --full-cup` reproduz o fluxo de menus do Grand Prix 200cc verificado pelo usuário (título → 1P → Grand Prix → 4xDOWN por 50/100/150/espelho até 200cc → confirmar classe/personagem/kart/copa) e segura A para acelerar e avançar os resultados, cobrindo as quatro corridas (janela de 46.000 frames, replays rp00–rp03 salvos por sessão). A mesma mudança remove o DOWN pré-menu que selecionava 2P por engano em boots rápidos e adiciona a captura de input ao vivo (`toolchain/input_capture.py` + `scripts/input-capture.py`, formato de replay `LARECOMP_INPUT`) para derivar novas receitas de sessões jogadas.
+
+| Build | p50 | p10 | min | >33ms | >50ms | FATAL | modo 30fps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| +copa 200cc completa, receita verificada pelo usuário (388 janelas) | 60,0 | 56,6 | 37,4 | — | — (pico dentro do ruído) | 0 | 0 (4 corridas, replays rp00-rp03 salvos na sessão; paridade por captura) |

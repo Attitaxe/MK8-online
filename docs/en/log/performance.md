@@ -356,3 +356,10 @@ Translation-cache hits no longer serialize on `translate_lock` (double-checked p
 ## Miscellaneous CPU reductions — 2026-12
 
 Above-cap vertex staging imports a second range instead of copying on the CPU (`vcache_above`); the pipeline warm catalog grows to 8192 recipes with skip-reason counters; programs without shadow samplers skip the 64-slot shadow scan (`misc` −10% under PROF, parity ok); compile-ahead routes through the shared translation pack; the pending RGBA (video) slot is reused when it fits; pending-write scans get a bounding-box fast reject (`pending_box`); `predraw_profile` splits the draw prologue into cw/prog/fsh diagnostic counters. No FATAL in the measured runs.
+## Race harness: automated full 200cc cup — 2026-12
+
+`scripts/test-race.py grand-prix --full-cup` drives the user-verified 200cc Grand Prix menu flow (title → 1P → Grand Prix → 4xDOWN through 50/100/150/mirror to 200cc → confirm class/character/kart/cup) and holds A to accelerate and advance results, covering all four races (46,000-frame window, replays rp00–rp03 saved per session). The same change drops the pre-menu DOWN that misselected 2P on fast boots, and adds live-input capture (`toolchain/input_capture.py` + `scripts/input-capture.py`, `LARECOMP_INPUT` replay format) for deriving new recipes from played sessions.
+
+| Build | p50 | p10 | min | >33ms | >50ms | FATAL | 30fps-mode |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| +full 200cc cup, user-verified menu recipe (388 windows) | 60.0 | 56.6 | 37.4 | — | — (peak within run noise) | 0 | 0 (4 races, replays rp00-rp03 saved in the session; parity by capture) |
