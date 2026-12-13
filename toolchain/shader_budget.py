@@ -14,7 +14,16 @@ may be skipped. The game draws some targets once: at race start, while the track
 reflection probes (cubes, the BC3 cube array) a single time. Skipping those left them empty for the whole race,
 and the track and the karts were drawn black (Sweet Sweet Canyon and Thwomp Ruins on a cold shader cache,
 08/11/2026: mean luma 5 against 106 with the full wait). Draws into any other target wait in full, as upstream.
+
+Nor is a draw skipped into a target that no draw has reached since it was created (TexBackend.mk8_drawn): its
+image holds no contents yet, and a skipped pass that fills it left the driver's leftover memory on screen. On an
+Intel UHD 620 under Windows (2 cores, cold shader cache, 13/12/2026) the first frame of the course fly-over showed
+blue and magenta stripes in 2 of 5 Mario Kart Stadium entries; that first draw now waits in full, and later frames
+keep the budget (a skipped draw then leaves the previous frame's contents).
 """
+
+VK_FIELD = """    bool mk8_drawn;  // MK8 (toolchain/shader_budget.py): a draw into it has run since it was created
+} TexBackend;"""
 
 WAIT_FOR = """
 // MK8 (toolchain/shader_budget.py): wait for a queued or running job at most max_ms; 1 when it is done.
@@ -89,9 +98,16 @@ static bool mk8_split_scene(void) {
     int delta = (int)c->width * 9 - (int)c->height * 8;
     return delta >= -8 && delta <= 8;
 }
-// Every target of the draw is screen-sized (redrawn each frame): skipping it costs a frame of one object. Targets
-// drawn once (probes, cube maps, baked maps) or not created yet are never skipped.
+// Every target of the draw is screen-sized (redrawn each frame) and was drawn before: skipping it costs a frame of
+// one object. Targets drawn once (probes, cube maps, baked maps), not created yet or never drawn are never skipped.
+static bool mk8_targets_drawn(void) {
+    for (int i = 0; i < st.rt.ncolor; i++)
+        if (st.rt.color[i] && (!st.rt.color[i]->backend || !((const TexBackend *)st.rt.color[i]->backend)->mk8_drawn))
+            return false;
+    return !st.rt.depth || (st.rt.depth->backend && ((const TexBackend *)st.rt.depth->backend)->mk8_drawn);
+}
 static bool mk8_targets_redrawn(void) {
+    if (!mk8_targets_drawn()) return false;  // (no contents yet: the first draw waits, see the module notes)
     if (mk8_split_scene()) return true;
     int n = 0;
     for (int i = 0; i < st.rt.ncolor; i++) {
@@ -160,6 +176,15 @@ SITES = [
 """,
     ),
     (
+        """    if (atomic_load(&pp->state) != BUILD_READY) SKIP_DRAW();
+""",
+        """    if (atomic_load(&pp->state) != BUILD_READY) SKIP_DRAW();
+    for (int i = 0; i < st.rt.ncolor; i++)  // (toolchain/shader_budget.py: its targets now have contents)
+        if (st.rt.color[i] && st.rt.color[i]->backend) ((TexBackend *)st.rt.color[i]->backend)->mk8_drawn = true;
+    if (st.rt.depth && st.rt.depth->backend) ((TexBackend *)st.rt.depth->backend)->mk8_drawn = true;
+""",
+    ),
+    (
         """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) job_run_or_wait(g_tq, &pr->tjob);
 """,
         """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) return;  // (toolchain/shader_budget.py: prefetch never blocks; the draw waits within budget)
@@ -176,6 +201,10 @@ def replace(text, old, new):
 
 
 def prepare(runtime):
+    header = runtime / "nvn/vulkan/vk.h"
+    fields = header.read_text(encoding="utf-8")
+    if "toolchain/shader_budget.py" not in fields:
+        header.write_text(replace(fields, "} TexBackend;", VK_FIELD), encoding="utf-8")
     buildsync = runtime / "nvn/buildsync.c"
     text = buildsync.read_text(encoding="utf-8")
     execute = runtime / "nvn/vulkan/exec.c"

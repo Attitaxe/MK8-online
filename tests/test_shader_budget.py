@@ -41,7 +41,7 @@ class ShaderBudgetTests(unittest.TestCase):
 #include "nvn/vulkan/vk.h"
 void rt_log(const char *fmt, ...) { (void)fmt; }
 /* the draw's targets: a screen-sized one (redrawn each frame) or a 32x32 probe cube (drawn once) */
-static TexBackend screen_b = {.scalable = true}, probe_b = {.scalable = false};
+static TexBackend screen_b = {.scalable = true, .mk8_drawn = true}, probe_b = {.scalable = false, .mk8_drawn = true};
 static NvnTexture screen_t, probe_t;
 static struct { struct { int ncolor; NvnTexture *color[8]; NvnTexture *depth; } rt; } st;
 static void target(NvnTexture *t) { st.rt.ncolor = 1; st.rt.color[0] = t; }
@@ -62,6 +62,8 @@ int main(int argc, char **argv) {
     if (!mk8_targets_redrawn()) return 40;
     screen_t.target = 4; if (mk8_targets_redrawn()) return 41; screen_t.target = 1;
     screen_t.flags = 0; if (mk8_targets_redrawn()) return 42; screen_t.flags = 8;
+    // A target no draw has reached yet has no contents: its draws are never skipped.
+    screen_b.mk8_drawn = false; if (mk8_targets_redrawn()) return 43; screen_b.mk8_drawn = true;
     if (argc > 1 && !strcmp(argv[1], "timing")) {
         JobQueue *q = jobq_create(1);
         BuildJob a = {0};
@@ -102,6 +104,7 @@ int main(int argc, char **argv) {
         depth.width--; if (mk8_targets_redrawn()) return 27; depth.width++;
         st.rt.depth = NULL; if (mk8_targets_redrawn()) return 28; st.rt.depth = &depth;
         depth.backend = NULL; if (mk8_targets_redrawn()) return 29; depth.backend = &probe_b;
+        probe_b.mk8_drawn = false; if (mk8_targets_redrawn()) return 34; probe_b.mk8_drawn = true;
         color.width = depth.width = 128; color.height = depth.height = 144;
         if (mk8_targets_redrawn()) return 30;
         color.width = depth.width = 960; color.height = depth.height = 960;
@@ -151,6 +154,12 @@ int main(int argc, char **argv) {
     screen_t.backend = NULL; target(&screen_t);
     frame_no++;
     if (!mk8_job_ready(q, &d) || atomic_load(&d.state) != JOB_DONE) return 9;
+    /* nor one whose screen-sized target no draw has reached yet (its image has no contents) */
+    BuildJob e = {0};
+    jobq_submit(q, &e, slow, (void *)(uintptr_t)60);
+    screen_t.backend = &screen_b; screen_b.mk8_drawn = false; target(&screen_t);
+    frame_no++;
+    if (!mk8_job_ready(q, &e) || atomic_load(&e.state) != JOB_DONE) return 11;
     return mk8_sb_skips == 2 ? 0 : 10;
 }
 ''', encoding='utf-8')
@@ -176,6 +185,7 @@ int main(int argc, char **argv) {
             (runtime/'nvn/vulkan').mkdir(parents=True)
             (runtime/'nvn/buildsync.c').write_text('int x;\n')
             (runtime/'nvn/vulkan/exec.c').write_text('int y;\n')
+            (runtime/'nvn/vulkan/vk.h').write_text('int z;\n')
             with self.assertRaises(ValueError):
                 shader_budget.prepare(runtime)
 
