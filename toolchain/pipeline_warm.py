@@ -21,21 +21,27 @@ unavoidable and the replay could only compete with them; the replay is skipped t
 """
 from pathlib import Path
 
-DECLARE = 'typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic int state; BuildJob job; bool async; } Pipe;  // state: BUILD_*\n'
-DECLARED = DECLARE + 'static void mk8_pipe_record(const PipeKey *k);  // MK8 (toolchain/pipeline_warm.py)\n'
+DECLARE = "typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic int state; BuildJob job; bool async; } Pipe;  // state: BUILD_*\n"
+DECLARED = (
+    DECLARE
+    + "static void mk8_pipe_record(const PipeKey *k);  // MK8 (toolchain/pipeline_warm.py)\n"
+)
 
-OFFLINE_DECL = 'static uint64_t g_prog_creates, g_cs_creates;  // programs made (game thread): the scan\'s and the draws\' share\n'
-OFFLINE_DECLARED = OFFLINE_DECL + 'static _Thread_local int pw_offline;  // MK8 (toolchain/pipeline_warm.py): replay builds outside the game queues\n'
-TRANSLATE_TAIL = '    run_build(false, &p->cjob, compile_program, p);\n'
-TRANSLATE_OFFLINE = '    if (pw_offline) compile_program(p); else run_build(false, &p->cjob, compile_program, p);  // MK8 (toolchain/pipeline_warm.py)\n'
+OFFLINE_DECL = "static uint64_t g_prog_creates, g_cs_creates;  // programs made (game thread): the scan's and the draws' share\n"
+OFFLINE_DECLARED = (
+    OFFLINE_DECL
+    + "static _Thread_local int pw_offline;  // MK8 (toolchain/pipeline_warm.py): replay builds outside the game queues\n"
+)
+TRANSLATE_TAIL = "    run_build(false, &p->cjob, compile_program, p);\n"
+TRANSLATE_OFFLINE = "    if (pw_offline) compile_program(p); else run_build(false, &p->cjob, compile_program, p);  // MK8 (toolchain/pipeline_warm.py)\n"
 
-TAIL = '''    int v = r == VK_SUCCESS ? BUILD_READY : BUILD_FAILED;
+TAIL = """    int v = r == VK_SUCCESS ? BUILD_READY : BUILD_FAILED;
     if (pp->async) build_finish(&pp->state, v);
     else atomic_store(&pp->state, v);
 }
-'''
+"""
 
-WARM = r'''
+WARM = r"""
 #ifdef __linux__
 #include <unistd.h>
 #endif
@@ -45,7 +51,7 @@ WARM = r'''
 #define PW_MAGIC 0x4d4b3850u  /* "MK8P" */
 #define PW_VERSION 2u
 #define PW_TAB 16384
-#define PW_MAX 4096
+#define PW_MAX 8192  // MK8: catalog outgrew 4096 (4250+ recipes, replay capped); replay all of it
 #define PW_SECONDS 120
 #define PW_CODE_MAX 8192u
 typedef struct {
@@ -58,6 +64,7 @@ typedef struct {
 static pthread_mutex_t pw_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t pw_seen[PW_TAB];
 static int pw_n, pw_total, pw_loaded, pw_fp_ok, pw_off = -1;
+static int pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read;  // MK8: warm skip reasons (diagnostic)
 static FILE *pw_fp;
 static _Thread_local int pw_quiet;
 
@@ -149,7 +156,7 @@ static volatile int pw_stop;
 // One recipe: a private program, translated and compiled from the recorded bytes, then one pipeline. Nothing enters
 // the game's program or pipeline tables, and no game queue is used; a recipe that no longer matches only fails here.
 static void pw_replay(const PwHeader *h, uint8_t *code[3], int *built, int *skipped) {
-    if ((h->stage_mask & 4u) && !g_vk.geometry) { (*skipped)++; return; }
+    if ((h->stage_mask & 4u) && !g_vk.geometry) { (*skipped)++; pw_skip_geo++; return; }
     Prog *p = calloc(1, sizeof *p);
     if (!p) { (*skipped)++; return; }
     for (int i = 0; i < 3; i++) {
@@ -168,6 +175,7 @@ static void pw_replay(const PwHeader *h, uint8_t *code[3], int *built, int *skip
         if (p->gi) maxwell_free(p->gi);
         free(p);
         (*skipped)++;
+        pw_skip_xlate++;  // MK8: recorded bytes no longer translate (stale recipe)
         return;
     }
     Pipe tmp;
@@ -181,6 +189,7 @@ static void pw_replay(const PwHeader *h, uint8_t *code[3], int *built, int *skip
         (*built)++;
     } else {
         (*skipped)++;
+        pw_skip_build++;  // MK8: driver refused the replayed build
     }
     if (p->layout) vkDestroyPipelineLayout(g_vk.dev, p->layout, NULL);
     for (int i = 0; i < 3; i++)
@@ -211,6 +220,7 @@ static void *pw_thread(void *arg) {
         if (h.magic != PW_MAGIC || h.version != PW_VERSION || h.len[0] > h.cmax[0] || h.len[1] > h.cmax[1] ||
             h.len[2] > h.cmax[2] || h.cmax[0] > 0x10000 || h.cmax[1] > 0x10000 || h.cmax[2] > 0x10000) {
             skipped++;
+            pw_skip_ver++;  // MK8: stale/corrupt recipe header
             continue;
         }
         uint8_t *code[3] = {NULL, NULL, NULL};
@@ -221,14 +231,14 @@ static void *pw_thread(void *arg) {
             if (!code[i] || fread(code[i], 1, h.len[i], f) != h.len[i]) { ok = false; break; }
         }
         if (ok) pw_replay(&h, code, &built, &skipped);
-        else skipped++;
+        else { skipped++; pw_skip_read++; }  // MK8: truncated recipe bytes
         for (int i = 0; i < 3; i++) free(code[i]);
         if (!ok) break;
-        if (n % 256 == 0) LOG("[mk8:pipelines] warm: %d recipes, %d built, %d skipped, %.0f s\n", n, built, skipped,
+        if (n % 256 == 0) LOG("[mk8:pipelines] warm: %d recipes, %d built, %d skipped (ver %d geo %d xlate %d build %d read %d), %.0f s\n", n, built, skipped, pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read,
                               (double)(SDL_GetTicksNS() - t0) / 1e9);
     }
     fclose(f);
-    LOG("[mk8:pipelines] warm done: %d recipes, %d built, %d skipped, %.0f s\n", n, built, skipped,
+    LOG("[mk8:pipelines] warm done: %d recipes, %d built, %d skipped (ver %d geo %d xlate %d build %d read %d), %.0f s\n", n, built, skipped, pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read,
         (double)(SDL_GetTicksNS() - t0) / 1e9);
     return NULL;
 }
@@ -246,36 +256,52 @@ void mk8_pipeline_warm_start(void) {
     pthread_t t;
     if (pthread_create(&t, NULL, pw_thread, NULL) == 0) pthread_detach(t);
 }
-'''
+"""
 
-FRAME_END = 'void vk_frame_end(const char *shot_path) { frame_end(shot_path, 0); }\n'
-FRAME_END_AT = 'void vk_frame_end_at(const char *shot_path, uint64_t present_at_ns) { frame_end(shot_path, present_at_ns ? present_at_ns : 1); }\n'
-WARM_DECL = 'extern void mk8_pipeline_warm_start(void);  // MK8 (toolchain/pipeline_warm.py)\n'
-FRAME_END_WARM = WARM_DECL + 'void vk_frame_end(const char *shot_path) { mk8_pipeline_warm_start(); frame_end(shot_path, 0); }\n'
-FRAME_END_AT_WARM = (WARM_DECL
-                     + 'void vk_frame_end_at(const char *shot_path, uint64_t present_at_ns) { mk8_pipeline_warm_start(); '
-                       'frame_end(shot_path, present_at_ns ? present_at_ns : 1); }\n')
+FRAME_END = "void vk_frame_end(const char *shot_path) { frame_end(shot_path, 0); }\n"
+FRAME_END_AT = "void vk_frame_end_at(const char *shot_path, uint64_t present_at_ns) { frame_end(shot_path, present_at_ns ? present_at_ns : 1); }\n"
+WARM_DECL = (
+    "extern void mk8_pipeline_warm_start(void);  // MK8 (toolchain/pipeline_warm.py)\n"
+)
+FRAME_END_WARM = (
+    WARM_DECL
+    + "void vk_frame_end(const char *shot_path) { mk8_pipeline_warm_start(); frame_end(shot_path, 0); }\n"
+)
+FRAME_END_AT_WARM = (
+    WARM_DECL
+    + "void vk_frame_end_at(const char *shot_path, uint64_t present_at_ns) { mk8_pipeline_warm_start(); "
+    "frame_end(shot_path, present_at_ns ? present_at_ns : 1); }\n"
+)
 
 
 def prepare(runtime: Path):
-    exec_c = runtime / 'nvn/vulkan/exec.c'
-    text = exec_c.read_text(encoding='utf-8')
-    if 'mk8_pipe_record' not in text:
+    exec_c = runtime / "nvn/vulkan/exec.c"
+    text = exec_c.read_text(encoding="utf-8")
+    if "mk8_pipe_record" not in text:
         if text.count(DECLARE) != 1:
-            raise ValueError('Pipeline record declaration boundary changed upstream')
+            raise ValueError("Pipeline record declaration boundary changed upstream")
         if text.count(TAIL) != 1:
-            raise ValueError('Pipeline build tail boundary changed upstream')
+            raise ValueError("Pipeline build tail boundary changed upstream")
         if text.count(OFFLINE_DECL) != 1 or text.count(TRANSLATE_TAIL) != 1:
-            raise ValueError('Program translation boundary changed upstream')
-        text = text.replace(OFFLINE_DECL, OFFLINE_DECLARED, 1).replace(TRANSLATE_TAIL, TRANSLATE_OFFLINE, 1)
+            raise ValueError("Program translation boundary changed upstream")
+        text = text.replace(OFFLINE_DECL, OFFLINE_DECLARED, 1).replace(
+            TRANSLATE_TAIL, TRANSLATE_OFFLINE, 1
+        )
         text = text.replace(DECLARE, DECLARED, 1).replace(
-            TAIL, '    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n' + TAIL + WARM, 1)
-        exec_c.write_text(text, encoding='utf-8')
-    device_c = runtime / 'nvn/vulkan/device.c'
-    text = device_c.read_text(encoding='utf-8')
-    if 'mk8_pipeline_warm_start' in text:
+            TAIL,
+            "    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n"
+            + TAIL
+            + WARM,
+            1,
+        )
+        exec_c.write_text(text, encoding="utf-8")
+    device_c = runtime / "nvn/vulkan/device.c"
+    text = device_c.read_text(encoding="utf-8")
+    if "mk8_pipeline_warm_start" in text:
         return
     if text.count(FRAME_END) != 1 or text.count(FRAME_END_AT) != 1:
-        raise ValueError('Present boundary changed upstream')
-    text = text.replace(FRAME_END, FRAME_END_WARM, 1).replace(FRAME_END_AT, FRAME_END_AT_WARM, 1)
-    device_c.write_text(text, encoding='utf-8')
+        raise ValueError("Present boundary changed upstream")
+    text = text.replace(FRAME_END, FRAME_END_WARM, 1).replace(
+        FRAME_END_AT, FRAME_END_AT_WARM, 1
+    )
+    device_c.write_text(text, encoding="utf-8")

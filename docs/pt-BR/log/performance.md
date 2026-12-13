@@ -427,3 +427,6 @@ Medido (GP curto sob PROF, mesma família de build): span `key` de pipeline −2
 ## Reduções de CPU em submit/present — 2026-12
 
 Hits do cache de tradução não serializam mais no `translate_lock` (lookup duplo-checado fora do lock; misses traduzem uma vez), o scan de prefetch de shaders nunca bloqueia a thread do frame, dispatches de compute agrupam submits (`MK8_CW_SUBMIT_EVERY`, default 1 = comportamento anterior; `MK8_COMPUTE_SUBMIT=0` desliga de vez), barreiras de present estreitadas com caminho rápido sem lock, constantes zero e constantes imutáveis do compilador ligam no lugar. Medido na máquina de testes i7-2600/RX 580 nas ondas deste log (GP de 163 janelas com p10 54,7 após a primeira onda); nenhum FATAL em nenhuma corrida.
+## Reduções diversas de CPU — 2026-12
+
+Vertex staging acima do teto importa uma segunda faixa em vez de copiar na CPU (`vcache_above`); o catálogo de warm de pipelines cresce para 8192 receitas com contadores de motivo de skip; programas sem shadow samplers pulam o scan de 64 slots (`misc` −10% sob PROF, paridade ok); o compile-ahead roteia pelo pack de tradução compartilhado; o slot RGBA pendente (vídeo) é reutilizado quando cabe; scans de escrita pendente ganham reject rápido por bounding-box (`pending_box`); `predraw_profile` separa o prólogo do draw em contadores diagnósticos cw/prog/fsh. Nenhum FATAL nas corridas medidas.

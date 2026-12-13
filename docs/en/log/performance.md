@@ -353,3 +353,6 @@ Measured (short GP under PROF, same build family): pipeline `key` span −29%; s
 ## Submit/present CPU reductions — 2026-12
 
 Translation-cache hits no longer serialize on `translate_lock` (double-checked pack lookup outside the lock; misses translate once), the shader prefetch scan never blocks the frame thread, compute dispatches batch submits (`MK8_CW_SUBMIT_EVERY`, default 1 = previous behavior; `MK8_COMPUTE_SUBMIT=0` disables entirely), present barriers narrowed with a lock-free fast path, constant-zero and immutable compiler constants bind in place. Measured on the i7-2600/RX 580 test PC in this log's waves below (163-window GP at p10 54.7 after the first wave); no FATAL in any run.
+## Miscellaneous CPU reductions — 2026-12
+
+Above-cap vertex staging imports a second range instead of copying on the CPU (`vcache_above`); the pipeline warm catalog grows to 8192 recipes with skip-reason counters; programs without shadow samplers skip the 64-slot shadow scan (`misc` −10% under PROF, parity ok); compile-ahead routes through the shared translation pack; the pending RGBA (video) slot is reused when it fits; pending-write scans get a bounding-box fast reject (`pending_box`); `predraw_profile` splits the draw prologue into cw/prog/fsh diagnostic counters. No FATAL in the measured runs.

@@ -101,6 +101,8 @@ class PipelineWarmTests(unittest.TestCase):
             self.assertEqual(exec_c.count('mk8_pipe_record(const PipeKey *k);'), 1)
             self.assertIn('PW_MAGIC 0x4d4b3850u', exec_c)
             self.assertIn('PW_VERSION 2u', exec_c)
+            self.assertIn('#define PW_MAX 8192', exec_c)
+            self.assertIn('pw_skip_xlate', exec_c)
             self.assertIn('mk8_pipeline_warm_start(); frame_end(shot_path, 0);', device_c)
             self.assertIn('mk8_pipeline_warm_start(); frame_end(shot_path, present_at_ns', device_c)
             # A second preparation of the same tree must not duplicate anything.

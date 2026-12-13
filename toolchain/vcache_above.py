@@ -82,6 +82,98 @@ FLUSH_NEW = '''        if (nc) {
 '''
 
 
+STAGE_DECL = """
+// MK8 (toolchain/vcache_above.py): second host-pointer import covering the heap above the
+// capped main import, used purely as a vkCmdCopyBuffer source (no fetches, no shader reads).
+static void mk8_stage_reset(void);
+static bool mk8_stage_ensure(void);
+static VkBuffer mk8_stage_buf = VK_NULL_HANDLE;
+static VkDeviceMemory mk8_stage_mem = VK_NULL_HANDLE;
+static uint64_t mk8_stage_for;
+static bool mk8_stage_ensure(void) {
+    if (mk8_stage_buf && mk8_stage_for != gmem_size) mk8_stage_reset();  // (heap regrew: rebuild below)
+    if (mk8_stage_buf) return true;
+    if (!gmem_buf || !gmem_size) return false;
+    uint64_t base = HEAP_BASE + gmem_size, size = HEAP_MAX - gmem_size;
+    PFN_vkGetMemoryHostPointerPropertiesEXT props =
+        (PFN_vkGetMemoryHostPointerPropertiesEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetMemoryHostPointerPropertiesEXT");
+    VkMemoryHostPointerPropertiesEXT mp = {.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
+    if (!props || props(g_vk.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, (void *)(uintptr_t)base, &mp) != VK_SUCCESS ||
+        !mp.memoryTypeBits)
+        return false;
+    VkImportMemoryHostPointerInfoEXT imp = {.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
+                                            .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
+                                            .pHostPointer = (void *)(uintptr_t)base};
+    VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &imp,
+                               .allocationSize = size, .memoryTypeIndex = (uint32_t)__builtin_ctz(mp.memoryTypeBits)};
+    VkDeviceMemory mem;
+    if (vkAllocateMemory(g_vk.dev, &ai, NULL, &mem) != VK_SUCCESS) return false;
+    VkExternalMemoryBufferCreateInfo eb = {.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
+                                           .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT};
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &eb, .size = size,
+                             .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT};
+    VkBuffer buf;
+    if (vkCreateBuffer(g_vk.dev, &bi, NULL, &buf) != VK_SUCCESS) { vkFreeMemory(g_vk.dev, mem, NULL); return false; }
+    vkBindBufferMemory(g_vk.dev, buf, mem, 0);
+    mk8_stage_buf = buf;
+    mk8_stage_mem = mem;
+    mk8_stage_for = gmem_size;
+    LOG("[vk] guest heap staging import: %llu MB above the %llu MB import\\n",
+        (unsigned long long)(size >> 20), (unsigned long long)(gmem_size >> 20));
+    return true;
+}
+static void mk8_stage_reset(void) {
+    if (!mk8_stage_buf) return;
+    vk_wait_seq(submit_seq);  // (may still be a copy source in flight)
+    vkDestroyBuffer(g_vk.dev, mk8_stage_buf, NULL);
+    vkFreeMemory(g_vk.dev, mk8_stage_mem, NULL);
+    mk8_stage_buf = VK_NULL_HANDLE;
+    mk8_stage_mem = VK_NULL_HANDLE;
+    mk8_stage_for = 0;
+}
+static VkSpan mk8_stage_span(uint64_t lo, uint64_t hi) {
+    if (mk8_stage_ensure() && lo >= HEAP_BASE + mk8_stage_for && hi <= HEAP_BASE + HEAP_MAX)
+        return (VkSpan){mk8_stage_buf, lo - (HEAP_BASE + mk8_stage_for), NULL};
+    return vk_transient_copy((const void *)(uintptr_t)(HEAP_BASE + lo), hi - lo, 256);
+}
+"""
+
+
+STAGE_ANCHOR = 'void vc_flush(void) {'
+
+
+STAGE_BRANCH_OLD = """            if (gmem_size && e->hi > gmem_size) {  // MK8 (toolchain/vcache_above.py): above the import, from guest memory
+                VkSpan sp = vk_transient_copy((const void *)(uintptr_t)(HEAP_BASE + e->lo), e->hi - e->lo, 256);
+                src = sp.buf;
+                adj = sp.off - e->lo;
+            }"""
+
+
+STAGE_BRANCH_NEW = """            if (gmem_size && e->hi > gmem_size) {  // MK8 (toolchain/vcache_above.py): above the import, from the staging import
+                VkSpan sp = mk8_stage_span(e->lo, e->hi);
+                src = sp.buf;
+                adj = sp.off - e->lo;
+            }"""
+
+
+STAGE_RESET_OLD = """    gmem_size = gmem_tried = 0;
+"""
+
+
+STAGE_RESET_NEW = """    gmem_size = gmem_tried = 0;
+    mk8_stage_reset();
+"""
+
+
+def replace_branch(text):
+    if text.count(STAGE_BRANCH_OLD) != 1:
+        raise ValueError('vcache stage boundary changed: above-cap branch')
+    text = text.replace(STAGE_BRANCH_OLD, STAGE_BRANCH_NEW, 1)
+    if text.count(STAGE_RESET_OLD) != 1:
+        raise ValueError('vcache stage boundary changed: reset')
+    return text.replace(STAGE_RESET_OLD, STAGE_RESET_NEW, 1)
+
+
 def prepare(runtime: Path):
     ex = runtime/'nvn/vulkan/exec.c'
     text = ex.read_text(encoding='utf-8')
@@ -91,4 +183,8 @@ def prepare(runtime: Path):
         if text.count(old) != 1:
             raise ValueError('vcache above boundary changed: ' + old.strip()[:50])
         text = text.replace(old, new, 1)
+    if text.count(STAGE_ANCHOR) != 1:
+        raise ValueError('vcache stage boundary changed: vc_flush')
+    text = text.replace(STAGE_ANCHOR, STAGE_DECL + STAGE_ANCHOR, 1)
+    text = replace_branch(text)
     ex.write_text(text, encoding='utf-8')
