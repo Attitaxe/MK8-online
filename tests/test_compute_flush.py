@@ -103,6 +103,8 @@ static __thread const char *wait_why;
 static int flushes;
 static void mk8_cw_clear(void);
 static void renderer_flush(void) { flushes++; mk8_cw_clear(); }
+static bool mk8_cwg_unsafe;  /* (compute_gpu.py: off here, as with the heap imported) */
+static bool mk8_cwg_settled(uint64_t a, uint64_t n, bool gpu) { (void)a; (void)n; (void)gpu; return false; }
 '''
             checks = r'''
 int main(void) {
@@ -180,6 +182,7 @@ static void mk8_cw_clear(void);
 static void mk8_cw_flush(const char *why) { (void)why; flushes++; mk8_cw_clear(); }
 static uint64_t plat_now_ns(void) { return 1000; }
 static uint64_t ns_to_gpu_ticks(uint64_t ns) { return ns; }
+static bool mk8_cwg_unsafe;  /* (compute_gpu.py) */
 ''' + track + r'''
 static void run(CmdRec *r) {
     switch (r->op) {

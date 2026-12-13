@@ -728,6 +728,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dynres_median(runtime)
     from build_priority import prepare as prepare_build_priority
     prepare_build_priority(runtime)
+    from compute_gpu import prepare as prepare_compute_gpu  # (last: its boundaries are the final exec.c text)
+    prepare_compute_gpu(runtime)
     return runtime
 
 

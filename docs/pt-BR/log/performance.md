@@ -475,3 +475,30 @@ Pendente para esta classe de PC:
 3. Entradas de pista com cache frio (4 a 6 s): pré-aquecer pipelines (`MK8_PIPELINE_WARM`) ou distribuir um cache para CPUs de 2 núcleos.
 4. Timestamps de GPU para a resolução dinâmica no Vulkan, para ela não baixar a resolução quando o limite é a CPU.
 5. 0,8 a 1,3 GB enviados a cada 2 s pelas cópias por draw dos storage buffers.
+
+## Resultados de compute na GPU sem importar o heap — 2026-12-13
+
+GPUs integradas com pouca memória compartilhada não importam o heap do jogo (`toolchain/shared_vram.py`). Nesses PCs um dispatch de compute não tinha caminho até a memória do jogo: o `gfast_prepare` retornava antes de preencher a tabela de endereços, leituras e escritas iam para o buffer de zeros de 4 KB ligado no lugar do heap, e os resultados se perdiam. Mesmo assim, todo draw cujo intervalo de vértices ou índices dividia uma página de 64 KB com os storage buffers do dispatch esperava esse dispatch na CPU. No notebook com Intel UHD 620 (i3-10110U) isso dava uma espera por dispatch, cerca de 225.000 esperas por copa 200cc.
+
+`toolchain/compute_gpu.py` (ligado por padrão sem a importação, `MK8_CW_GPU=0` volta ao caminho antigo):
+- O dispatch recebe a mesma tabela de endereços que teria com a importação, sobre uma cópia dos seus storage buffers na memória transitória. Os trechos que dispatches anteriores ainda detêm são copiados na GPU, então uma cadeia de dispatches vê os resultados uns dos outros. Depois de um dispatch que escreve, cada intervalo vira um resultado vivo (intervalo do jogo, buffer e offset, submissão).
+- Um stream de vértices ou um intervalo de índices de 16/32 bits contido no resultado vivo mais novo que o sobrepõe liga esse buffer direto. Uma leitura que não sobrepõe nenhum resultado vivo não espera (intervalos de bytes em vez de páginas de 64 KB). Uma sobreposição parcial espera como antes.
+- O resultado volta para a memória do jogo quando sua submissão termina: depois de cada espera pela GPU (SyncWait, flushes e report values usam `vk_wait_seq`), depois de cada submit e antes de o anel transitório reutilizar o chunk. Um resultado ligado segura o chunk até os draws que o leem terminarem.
+- Storage buffers fora do heap ou acima de 8 MB, ou mais de 16 intervalos, ficam no caminho antigo e fazem toda leitura esperar até o próximo flush. Com o heap importado nada muda.
+
+Imagem: as capturas do sobrevoo e da contagem (quadros 1500 a 3000) batem pixel a pixel com o caminho antigo até o quadro 2100. Depois, só diferem onde a própria corrida diverge entre execuções (posições, itens), como acontece entre duas execuções do caminho antigo. O clarão branco na largada aparece nos dois modos, no quadro 2400 ou 2430 conforme a execução. As quatro pistas da copa aparecem corretas.
+
+Medido no mesmo notebook **na bateria** (CPU a 2,1 de 2,6 GHz), por isso mais lento que as execuções na tomada da seção do PC fraco. Só linhas da mesma sessão são comparáveis. A copa do caminho antigo rodou depois, com menos bateria.
+
+| Execução | Média | p10 | Espera da thread de render pela GPU a cada 2 s | Esperas de compute |
+| --- | --- | --- | --- | --- |
+| Mario Kart Stadium, 50%, quadros 3000–9000, `MK8_CW_GPU=1` | 36,9 | 28,7 | 420 ms | 182 |
+| Igual, `MK8_CW_GPU=0` | 31,3 | 24,3 | 623 ms | 29.999 |
+| Copa completa, resolução dinâmica, `MK8_CW_GPU=1` (653 janelas) | 32,7 | 25,2 | 572 ms | 1.876 |
+| Copa completa, resolução dinâmica, `MK8_CW_GPU=0` (685 janelas) | 31,1 | 22,9 | 654 ms | 224.999 |
+
+As esperas por resultados de compute caem 99%. No profiler, as checagens de compute antes dos draws levam 25 a 56 ms a cada 2 s em vez de 300 a 450 ms. As duas copas tiveram 0 FATAL. O 0,1% low foi 8 fps com o caminho novo e 11 com o antigo, e os quadros acima de 50 ms foram 1.076 contra 1.026. Quem limita este PC continua sendo a GPU. Repetir a copa na tomada para medir o ganho em regime.
+
+Contadores (`[mk8] compute results on the GPU:` a cada 3000 dispatches), copa completa: 216.000 dispatches, 1,5 GB copiados na entrada, 771.754 cópias na GPU a partir de resultados anteriores, 657.163 ligações de vértice/índice, 1,4 GB devolvidos, 0 dispatches no caminho antigo.
+
+Os storage buffers dos estágios de draw continuam copiados por draw da memória do jogo (`gfx_gmap`): um resultado vivo ali só é visto depois de devolvido. O contador dessas leituras ficou em 0 nestas execuções.
