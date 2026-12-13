@@ -101,6 +101,7 @@
     split_screen_60fps: 'Substitui o limite de 30 FPS ao jogar com 3 ou 4 jogadores. Recomenda-se uma GPU potente.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',
     auto_hide_cursor: 'Oculta o cursor parado em tela cheia.',
+    home_opens_menu: 'Desligado: só Select+Start abre as configurações; o Home fica com o sistema (Steam).',
     frame_skipping: 'Reduz a frequência de atualização das vistas quando a renderização da corrida atrasa.',
     show_fps: 'Mostra as taxas de quadros do jogo e da imagem exibida.',
     show_memory: 'Mostra quanto de memória o jogo está usando.',

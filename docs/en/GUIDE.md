@@ -156,7 +156,7 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 Native is the default in-game menu theme. Neon pairs violet with teal, Glacier uses ice blue, and Ember pairs copper with burgundy. All three use the game’s panels and cursors. In-game notices follow the selected colors.
 
-Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
+Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
 Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. After signing in to Nextendo, it also lists live MK8 rooms and friends. The optional **native settings menu** adds a wrench entry to the game's main menu.
 

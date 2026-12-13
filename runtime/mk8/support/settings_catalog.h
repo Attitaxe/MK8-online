@@ -48,6 +48,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     C(PROMPTS, CONTROLS, "Button icons", prompts, prompts, NULL, PROMPTS_AUTO, ALWAYS, "Choose controller button icons.") \
     S(RUMBLE_INTENSITY, CONTROLS, "Rumble intensity", NUMBER, "0% turns rumble off for all players.") \
     S(STICK_DEADZONE, CONTROLS, "Stick dead zone", NUMBER, "Ignore small analog stick movements.") \
+    T(HOME_OPENS_MENU, CONTROLS, "Home opens settings", home_opens_menu, true, ALWAYS, "Off: only Select+Start opens them.") \
     S(DEVICE, CONTROLS, "Mapping device", CHOICE, "Choose bindings to edit.") \
     S(RESET, CONTROLS, "Reset these bindings", ACTION, "Restore this device's defaults.")
 

@@ -18,6 +18,10 @@
         if (opt_int(deadzone.label, &percent, 0, MK8_STICK_DEADZONE_MAX, 1, MK8_STICK_DEADZONE_DEFAULT, "%d%%", deadzone.help, NULL))
             mk8_set_stick_deadzone(percent);
     }
+    {
+        const Mk8MenuOption &home = *mk8_menu_option(MK8_MENU_HOME_OPENS_MENU);
+        opt_toggle(home.label, home.toggle, home.default_index != 0, home.help);
+    }
     ImGui::Spacing();
     header("System language");
     {
