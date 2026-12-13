@@ -175,13 +175,6 @@ def run(args):
     shutil.copyfile(args.mii_profile or LOCAL / 'mii-profile.json', profile)
 
     full_cup = getattr(args, 'full_cup', False)
-    if full_cup and args.mode != 'grand-prix':
-        raise SystemExit('--full-cup needs grand-prix mode')
-    if full_cup:
-        if args.last_frame == 3400:
-            args.last_frame = 46000
-        if args.timeout == 180:
-            args.timeout = 850
     script = race_input(args.mode, args.last_frame, args.course, CUPS.index(args.cup), args.track,
                         args.character, full_cup=full_cup)
     env = {key: value for key, value in os.environ.items()
@@ -262,6 +255,14 @@ if __name__ == '__main__':
     parser.add_argument('--nextendo', action='store_true', help='Authenticate in this process before boot; requires MK8_NEXTENDO_TEST=1')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()
+    if args.full_cup:
+        # (before the capture check below, so --shots/--shot-step can span the whole cup)
+        if args.mode != 'grand-prix':
+            parser.error('--full-cup needs grand-prix mode')
+        if args.last_frame == 3400:
+            args.last_frame = 46000
+        if args.timeout == 180:
+            args.timeout = 850
     if args.mode != 'time-trial' and (args.course != 'stadium' or args.cup != 'mushroom' or args.track is not None):
         parser.error('--course, --cup and --track require time-trial')
     if (args.shots < 1 or args.shot_step < 1 or args.last_frame <= args.shot_step * (args.shots - 1)
