@@ -185,7 +185,6 @@ int main(int argc, char **argv) {
             (runtime/'nvn/vulkan').mkdir(parents=True)
             (runtime/'nvn/buildsync.c').write_text('int x;\n')
             (runtime/'nvn/vulkan/exec.c').write_text('int y;\n')
-            (runtime/'nvn/vulkan/vk.h').write_text('int z;\n')
             with self.assertRaises(ValueError):
                 shader_budget.prepare(runtime)
 

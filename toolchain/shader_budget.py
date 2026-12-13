@@ -208,25 +208,21 @@ def replace(text, old, new):
 
 
 def prepare(runtime):
-    header = runtime / "nvn/vulkan/vk.h"
-    fields = header.read_text(encoding="utf-8")
-    if "toolchain/shader_budget.py" not in fields:
-        header.write_text(replace(fields, "} TexBackend;", VK_FIELD), encoding="utf-8")
     buildsync = runtime / "nvn/buildsync.c"
     text = buildsync.read_text(encoding="utf-8")
     execute = runtime / "nvn/vulkan/exec.c"
     current = execute.read_text(encoding="utf-8")
     if "mk8_job_wait_for" in text and "mk8_job_ready" in current:
         return  # already prepared
-    buildsync.write_text(
-        replace(
-            text,
-            "void build_test_delay(void) {\n",
-            WAIT_FOR + "\nvoid build_test_delay(void) {\n",
-        ),
-        encoding="utf-8",
-    )
-    text = replace(current, ANCHOR, BUDGET + ANCHOR)
+    # (every boundary is checked before anything is written)
+    waits = replace(text, "void build_test_delay(void) {\n", WAIT_FOR + "\nvoid build_test_delay(void) {\n")
+    budget = replace(current, ANCHOR, BUDGET + ANCHOR)
     for old, new in SITES:
-        text = replace(text, old, new)
-    execute.write_text(text, encoding="utf-8")
+        budget = replace(budget, old, new)
+    header = runtime / "nvn/vulkan/vk.h"
+    fields = header.read_text(encoding="utf-8")
+    if "toolchain/shader_budget.py" not in fields:
+        fields = replace(fields, "} TexBackend;", VK_FIELD)
+    header.write_text(fields, encoding="utf-8")
+    buildsync.write_text(waits, encoding="utf-8")
+    execute.write_text(budget, encoding="utf-8")
