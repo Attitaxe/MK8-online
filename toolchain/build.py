@@ -634,6 +634,8 @@ def try_runtime_update(config, local, identity, profile, upstream, modules):
 
 
 if __name__ == "__main__":
+    from messages import configure, translate
+    language = configure()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--local", required=True, type=Path)
@@ -645,7 +647,7 @@ if __name__ == "__main__":
     try:
         config = json.loads(args.config.read_text(encoding="utf-8-sig"))
         if args.check:
-            errors = preflight(config)
+            errors = [translate(error, language) for error in preflight(config)]
             print(json.dumps({"ok": not errors, "errors": errors}, ensure_ascii=False))
             sys.exit(bool(errors))
         with exclusive_build(args.local.resolve()):

@@ -224,6 +224,7 @@ pub struct Setup {
     state: State,
     detail: String,
     log: PathBuf,
+    pub language: String,
 }
 
 impl Default for Setup {
@@ -238,6 +239,7 @@ impl Default for Setup {
             state: State::Idle,
             detail: "Nenhuma instalação de ferramentas iniciada nesta sessão.".into(),
             log: PathBuf::new(),
+            language: "en".into(),
         }
     }
 }
@@ -319,17 +321,29 @@ impl Setup {
         if !python.is_file() {
             return Err("Prepare as ferramentas antes de instalar um mod.".into());
         }
+        let script = include_str!("../../../toolchain/import_mod.py");
+        let catalog: serde_json::Value =
+            serde_json::from_str(include_str!("../web/en.json")).unwrap();
+        let translations: std::collections::BTreeMap<_, _> = catalog
+            .as_object()
+            .unwrap()
+            .keys()
+            .filter(|source| script.contains(source.as_str()))
+            .map(|source| {
+                (
+                    source,
+                    mk8_build_manager::messages::translate(&self.language, source),
+                )
+            })
+            .collect();
+        let script = format!(
+            "import json\ntranslations = json.loads({:?})\ntry:\n exec(compile({:?}, 'import_mod.py', 'exec'))\nexcept ValueError as error:\n raise ValueError(translations.get(str(error), str(error))) from None\n",
+            serde_json::to_string(&translations).unwrap(), script,
+        );
         let step = Step::new(
             "Instalação de mod RomFS",
             python,
-            &[
-                &"-I",
-                &"-u",
-                &"-c",
-                &include_str!("../../../toolchain/import_mod.py"),
-                &package,
-                &target,
-            ],
+            &[&"-I", &"-u", &"-c", &script, &package, &target],
         );
         self.start_steps_guarded(root, local, vec![step], &local.join("mods-import.log"))
     }
@@ -380,7 +394,11 @@ impl Setup {
 
     fn append(&self, text: &str) {
         if let Ok(mut file) = OpenOptions::new().append(true).open(&self.log) {
-            let _ = writeln!(file, "{text}");
+            let _ = writeln!(
+                file,
+                "{}",
+                mk8_build_manager::messages::translate(&self.language, text)
+            );
         }
     }
 
@@ -405,6 +423,10 @@ impl Setup {
         cmd.args(&step.args)
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
+            .env(
+                "MK8_TOOL_LANGUAGE",
+                mk8_build_manager::messages::language(&self.language),
+            )
             .stdin(Stdio::null());
         match log.try_clone() {
             Ok(out) => {
@@ -527,12 +549,12 @@ impl Setup {
                     (std::cmp::Ordering::Equal, State::Cancelled) => "cancelled",
                     _ => "pending",
                 };
-                json!({"name": step.name, "state": state})
+                json!({"name": mk8_build_manager::messages::translate(&self.language, &step.name), "state": state})
             })
             .collect();
         json!({
             "state": self.state.name(),
-            "detail": self.detail,
+            "detail": mk8_build_manager::messages::translate(&self.language, &self.detail),
             "completed": self.current.min(self.steps.len()),
             "total": self.steps.len(),
             "steps": steps,
@@ -755,10 +777,11 @@ pub fn tool_checks(root: &Path) -> Vec<Value> {
     ]
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     fn cmd(name: &str, code: u8) -> Step {
         Step::new(
             name,
@@ -853,23 +876,30 @@ mod tests {
         assert!(!fs::read_to_string(&log).unwrap().contains("tres"));
     }
 
-    #[cfg(windows)]
     #[test]
     fn failed_step_shows_the_python_error_message() {
         let log = temp("python-error");
         let mut setup = Setup::default();
         let step = Step::new(
             "dlc",
-            "cmd.exe",
+            if cfg!(windows) { "python" } else { "python3" },
             &[
-                &"/C",
-                &"echo Traceback (most recent call last):& echo ValueError: DLC: ticket ausente ou incompatível.& exit 1",
+                &"-c",
+                &"raise ValueError('DLC: ticket ausente ou incompatível.')",
             ],
         );
         setup.start(vec![step], &log).unwrap();
         wait(&mut setup);
+        let output = fs::read_to_string(&log).unwrap();
+        assert!(
+            output.contains("ValueError: DLC: ticket ausente ou incompatível."),
+            "{output}"
+        );
         let detail = setup.status()["detail"].as_str().unwrap().to_owned();
-        assert!(detail.contains("DLC: ticket ausente"), "{detail}");
+        assert!(
+            detail.contains("DLC: missing or incompatible ticket."),
+            "{detail}"
+        );
         assert!(!detail.contains("ValueError"), "{detail}");
         assert_eq!(
             python_error("x\nsubprocess.CalledProcessError: Command 'a' returned 1.\n").as_deref(),
@@ -878,6 +908,7 @@ mod tests {
         assert_eq!(python_error("== Etapa 1/1: dlc ==\nexit: 1\n"), None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn missing_program_is_a_failure_not_success() {
         let log = temp("missing");
@@ -892,6 +923,7 @@ mod tests {
         assert!(!setup.poll());
     }
 
+    #[cfg(windows)]
     #[test]
     fn python_requires_a_working_local_interpreter_not_just_a_file() {
         let root = temp("python-check").with_file_name("python-root");
@@ -903,6 +935,7 @@ mod tests {
         assert_eq!(python_check(&root)["ok"], false);
     }
 
+    #[cfg(windows)]
     #[test]
     fn parses_pins_and_script_version() {
         let fetch = format!(
@@ -922,6 +955,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn libraries_are_ready_only_after_the_dlls_were_prefetched() {
         if std::env::var_os("MK8_NATIVE_TOOLS").is_some() {

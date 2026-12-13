@@ -81,6 +81,47 @@ class LanguageTests(unittest.TestCase):
         expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
         self.assertEqual(raw, log.text_content())
         self.assertEqual(warning, notice.text_content())
+        import sys
+        sys.path.insert(0, str(ROOT / "toolchain"))
+        from messages import translate
+        for origin in ("en", "es"):
+            localized = translate(raw, origin)
+            page.evaluate("raw => i18n.log(document.getElementById('log'), raw)", localized)
+            for target in ("en", "es", "pt-BR"):
+                page.select_option("#language", target)
+                expect(page.locator("html")).to_have_attribute("lang", target)
+                expect(log).to_have_text(translate(raw, target))
+        filename = "ValueError: DLC: arquivo não corresponde ao perfil: Instalar"
+        page.evaluate("raw => i18n.log(document.getElementById('log'), raw)", translate(filename, "es"))
+        page.select_option("#language", "en")
+        expect(log).to_have_text("ValueError: DLC: file does not match the profile: Instalar")
+
+    def test_unsupported_saved_locale_and_catalog_failures(self):
+        for saved, failed, language, text in (("fr", "", "en", "Installation"),
+                                              ("en", "es.json", "en", "Installation"),
+                                              ("en", "en.json", "en", "Could not load the selected language."),
+                                              ("es", "es.json", "es", "No se pudo cargar el idioma seleccionado."),
+                                              ("pt-BR", "en.json", "pt-BR", "Não foi possível carregar o idioma.")):
+            with self.subTest(saved=saved, failed=failed):
+                page = self.browser.new_page(locale="es-MX")
+                def route(request):
+                    path = request.request.url.removeprefix("http://mk8.test/")
+                    if not path:
+                        request.fulfill(content_type="text/html", body=(
+                            f'<meta charset="utf-8"><meta name="mk8-language" content="{saved}"><meta name="mk8-token" content="test">'
+                            '<body><p>Instalação</p><script src="/i18n.js"></script>'
+                            '<script>i18n.ready.catch(() => {});</script></body>'))
+                    elif path == failed:
+                        request.fulfill(status=503, body="unavailable")
+                    else:
+                        request.fulfill(path=WEB / path)
+                page.route("http://mk8.test/**", route)
+                try:
+                    page.goto("http://mk8.test/")
+                    expect(page.locator("html")).to_have_attribute("lang", language)
+                    expect(page.locator("body")).to_contain_text(text)
+                finally:
+                    page.close()
 
     def start_launcher(self, folder):
         state_file = folder / "launcher.json"
@@ -243,6 +284,57 @@ class LanguageTests(unittest.TestCase):
                     process.terminate()
                 process.wait(timeout=10)
 
+    def test_mod_import_runs_in_selected_language(self):
+        from zipfile import ZipFile
+        from test_tool_language import messages
+        with tempfile.TemporaryDirectory(prefix="mk8-mod-language-") as temporary:
+            folder = Path(temporary)
+            archive = folder / "Instalar.zip"
+            process, url = self.start_launcher(folder)
+            page = self.browser.new_page(locale="es-MX")
+            try:
+                page.goto(url)
+                token = page.locator('meta[name="mk8-token"]').get_attribute("content")
+                for code in ("en", "es", "pt-BR", "unsupported"):
+                    if code == "unsupported":
+                        (folder / "language.json").write_text(json.dumps(code), encoding="utf-8")
+                        page.reload()
+                        expect(page.locator("html")).to_have_attribute("lang", "en")
+                    else:
+                        page.locator("#language").select_option(code)
+                        expect(page.locator("html")).to_have_attribute("lang", code)
+                    for entry, state, name in (("empty.txt", "failed", "Instalar"),
+                                               ("Course/Instalar.txt", "done", f"Instalar-{code}")):
+                        with ZipFile(archive, "w") as package:
+                            package.writestr(entry, "synthetic fixture")
+                        response = page.request.post(url + "/api/mods/import", headers={"X-MK8-Token": token},
+                                                     data=json.dumps({"name": name, "path": str(archive)}))
+                        self.assertTrue(response.json()["ok"], response.text())
+                        self.assertEqual(response.json()["data"]["state"], "running", response.text())
+                        deadline = time.monotonic() + 10
+                        while True:
+                            current = page.request.get(url + "/api/status", headers={"X-MK8-Token": token}).json()["data"]["mod_import"]
+                            if current["state"] != "running" or time.monotonic() >= deadline:
+                                break
+                            time.sleep(0.05)
+                        self.assertEqual(current["state"], state, current)
+                        log = (folder / "mods-import.log").read_text(encoding="utf-8")
+                        self.assertIn(messages.translate("Instalação de mod RomFS", code), log)
+                        target = folder / "user-no-mii/mods" / name / "romfs"
+                        if state == "failed":
+                            expected = messages.translate("Não encontrei arquivos RomFS no ZIP.", code)
+                            self.assertIn("ValueError: " + expected, log, current)
+                            self.assertFalse(target.exists())
+                        else:
+                            self.assertIn(messages.translate("== Concluído ==", code), log)
+                            self.assertEqual((target / entry).read_text(), "synthetic fixture")
+                page.goto(url + "/mii-model.html")
+                expect(page.get_by_text("GLB model (up to 8 MiB)", exact=True)).to_be_visible()
+            finally:
+                page.close()
+                process.terminate()
+                process.wait(timeout=10)
+
     def test_rebuild_control_uses_existing_preparation(self):
         """Recompilação visível, bilíngue e bloqueada durante operações, sem arquivos comerciais."""
         page = self.browser.new_page(locale="en-US", viewport={"width": 1365, "height": 1024})
@@ -303,7 +395,7 @@ class LanguageTests(unittest.TestCase):
                     request.fulfill(body=file.read_bytes(), content_type=binary[file.suffix])
 
         page.route("http://mk8.test/**", route)
-        page.goto("http://mk8.test/")
+        page.goto("http://mk8.test/#install")
         page.get_by_role("button", name="Install", exact=True).click()
         rebuild = page.locator("#build")
         expect(rebuild).to_have_text("Rebuild game")
@@ -328,6 +420,9 @@ class LanguageTests(unittest.TestCase):
         page.get_by_label("Language", exact=True).select_option("pt-BR")
         expect(rebuild).to_have_text("Recompilar jogo")
         page.get_by_label("Idioma", exact=True).select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        page.get_by_role("button", name="Install", exact=True).click()
+        page.locator("#flow-step-1").click()
         rebuild.click()
         expect(page.locator("#build-done")).to_be_visible()
         page.wait_for_function("!busy")

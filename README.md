@@ -29,7 +29,7 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 ## Features
 
 - **Native build:** the game runs as a native Windows or Linux executable, with no emulator.
-- **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish.
+- **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish. Tool jobs inherit the selected launcher language; unsupported languages fall back to English.
 - **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap. In the preview, the body plays the game's own animations and shows the chosen height and build.
 - **Online play:** native matchmaking through [Nextendo](https://nextendo.network/) shows your account's country flag in the race roster. With the updated runtime, Nextendo sign-in survives a launcher restart on Windows and [Linux with a desktop keyring](docs/en/LINUX.md#nextendo-sign-in). Steam rooms support friend invites.
 - **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and Nextendo Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.

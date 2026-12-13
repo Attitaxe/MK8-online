@@ -38,13 +38,10 @@ pub struct HeadlessPrepare {
 
 /// One progress line for RecompLauncher: the launcher's own English text when it has one.
 pub(crate) fn headless_text(text: &str) -> String {
-    static ENGLISH: OnceLock<Value> = OnceLock::new();
-    let english = ENGLISH.get_or_init(|| {
-        serde_json::from_str(include_str!("../web/en.json")).unwrap_or(Value::Null)
-    });
-    let text = text.trim();
-    let text = english[text].as_str().unwrap_or(text);
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    mk8_build_manager::messages::translate("en", text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[derive(Clone, Copy)]
@@ -89,6 +86,7 @@ pub struct App {
     browser_language: String,
     // The pending preparation's preference for a runtime update.
     prepare_after_setup: Option<bool>,
+    prepare_language: String,
     prepare_dlc: Option<PathBuf>,
     prepare_dlc_running: bool,
     room_menu: u64,
@@ -251,6 +249,7 @@ impl App {
             username,
             browser_language: String::new(),
             prepare_after_setup: None,
+            prepare_language: "en".into(),
             prepare_dlc: None,
             prepare_dlc_running: false,
             room_menu: 0,
@@ -894,6 +893,7 @@ impl App {
             )
             .filter(|p| p.is_file())
             .ok_or("Selecione as chaves do seu console para importar o DLC.")?;
+            self.dlc_import.language = self.prepare_language.clone();
             self.dlc_import
                 .start_dlc(&self.root, &self.local, &package, &keys, false)
         })();
@@ -901,6 +901,10 @@ impl App {
             Ok(()) => self.prepare_dlc_running = true,
             Err(error) => self.build.record_start(Err(error)),
         }
+    }
+
+    fn tool_language(&self) -> String {
+        crate::language::selected(&self.local, &self.browser_language)
     }
 
     fn start_build(&mut self, prefer_runtime_update: bool) -> Result<()> {
@@ -920,6 +924,7 @@ impl App {
             &self.local.join("config.json"),
             &self.local,
             prefer_runtime_update,
+            &self.prepare_language,
         )
     }
 
@@ -1502,6 +1507,7 @@ impl App {
                     }
                     drop(guards);
                     drop(pipeline);
+                    self.ctgp_import.language = self.tool_language();
                     self.ctgp_import.start_ctgp(
                         &self.root,
                         &self.local,
@@ -1544,6 +1550,7 @@ impl App {
                     .unwrap_or(false);
                 drop(guards);
                 drop(pipeline);
+                self.dlc_import.language = self.tool_language();
                 self.dlc_import
                     .start_dlc(&self.root, &self.local, package, &keys, reinstall)?;
                 Ok(json!({"message": "Importação do DLC iniciada."}))
@@ -1607,6 +1614,7 @@ impl App {
                     &self.root,
                     &self.local,
                     &settings,
+                    &self.tool_language(),
                 )?);
                 self.fsr_page()
             }
@@ -1680,8 +1688,9 @@ impl App {
                         "Feche o jogo e aguarde a operação atual antes de preparar o Mii.".into(),
                     );
                 }
-                let (command, pending) =
+                let (mut command, pending) =
                     mk8_installer::mii_native::prepare(&self.root, &self.local)?;
+                command.env("MK8_TOOL_LANGUAGE", self.tool_language());
                 let child = mk8_build_manager::supervisor::spawn(
                     &command,
                     &self.root,
@@ -1757,8 +1766,9 @@ impl App {
                             .into(),
                     );
                 }
-                let (command, generation) =
+                let (mut command, generation) =
                     mk8_installer::mii_resources::generate(&self.root, &self.local)?;
+                command.env("MK8_TOOL_LANGUAGE", self.tool_language());
                 let child = mk8_build_manager::supervisor::spawn(
                     &command,
                     &self.root,
@@ -1923,12 +1933,14 @@ impl App {
                         .ok_or("Selecione as chaves do seu console para importar o DLC.")?;
                     Some(PathBuf::from(package))
                 };
+                self.prepare_language = self.tool_language();
                 self.tools = setup::tool_checks(&self.root);
                 if self.tools.iter().all(|tool| tool["ok"] == true) {
                     self.start_build(prefer_runtime_update)?;
                     self.prepare_dlc = dlc;
                     Ok(json!({"message":"Preparando o jogo."}))
                 } else {
+                    self.setup.language = self.prepare_language.clone();
                     self.setup.start_guarded(&self.root, &self.local)?;
                     self.prepare_dlc = dlc;
                     self.prepare_after_setup = Some(prefer_runtime_update);
@@ -1945,6 +1957,10 @@ impl App {
                         "Aguarde ou cancele a preparação antes de instalar ferramentas.".into(),
                     );
                 }
+                if self.setup.running() {
+                    return Err("A instalação de ferramentas já está em andamento.".into());
+                }
+                self.setup.language = self.tool_language();
                 self.setup.start_guarded(&self.root, &self.local)?;
                 Ok(json!({"message":"Instalação de ferramentas iniciada. Acompanhe o progresso."}))
             }
@@ -1972,9 +1988,13 @@ impl App {
                 if self.game.is_some() {
                     return Err("Feche o jogo antes de preparar uma instalação.".into());
                 }
-                if self.setup.running() || self.imports_running() {
+                if self.setup.running()
+                    || self.imports_running()
+                    || self.build.poll().state == "running"
+                {
                     return Err("Aguarde a operação atual terminar.".into());
                 }
+                self.prepare_language = self.tool_language();
                 self.start_build(false)?;
                 Ok(json!({"message":"Preparação iniciada. Acompanhe o diagnóstico."}))
             }
@@ -2266,6 +2286,7 @@ impl App {
                         .ok_or("Selecione um arquivo ZIP do mod.")?;
                     let target = romfs_mods::prepare_import(&self.local, name()?)?;
                     drop(guards);
+                    self.mod_import.language = self.tool_language();
                     self.mod_import
                         .start_mod_import(&self.root, &self.local, &archive, &target)?;
                     return Ok(self.mod_import.status());
@@ -3046,9 +3067,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             .find(|h| h.field.equiv("X-MK8-Language"))
         {
             let language = language.value.as_str();
-            if crate::language::valid(language) {
-                language.clone_into(&mut app.browser_language);
-            }
+            mk8_build_manager::messages::language(language).clone_into(&mut app.browser_language);
         }
         if method == Method::Get && path == "/api/report/download" {
             match report::download(&app.local, app.last_report.as_deref()) {
@@ -3700,6 +3719,33 @@ mod tests {
         assert!(!app.stick_deadzone_supported());
         drop(app);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn duplicate_setup_keeps_the_running_operations_language() {
+        let root = std::env::temp_dir().join(format!("mk8-language-job-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        crate::language::write(&root, &json!({"language":"en"})).unwrap();
+        app.setup.language = "es".into();
+        app.setup
+            .start(
+                vec![setup::Step {
+                    name: "Ferramentas".into(),
+                    program: "sleep".into(),
+                    args: vec!["30".into()],
+                }],
+                &root.join("setup.log"),
+            )
+            .unwrap();
+        let result = app.handle(&Method::Post, "/api/setup", "{}");
+        let language = app.setup.language.clone();
+        app.setup.cancel().unwrap();
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+        assert!(result.is_err());
+        assert_eq!(language, "es");
     }
 
     #[test]

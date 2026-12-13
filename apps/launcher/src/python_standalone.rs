@@ -102,7 +102,12 @@ pub fn install(root: &Path) -> Result<PathBuf> {
     let archive = local.join(format!("python-{VERSION}-standalone.tar.gz"));
     no_link(&archive)?;
     if verify(&archive).is_err() {
-        println!("Baixando CPython {VERSION} x64 (python-build-standalone, 35 MB)…");
+        println!(
+            "{}",
+            mk8_build_manager::messages::tool(&format!(
+                "Baixando CPython {VERSION} x64 (python-build-standalone, 35 MB)…"
+            ))
+        );
         let partial = local.join(format!("python-download-{}.tar.gz", id()));
         let result = run(crate::update::curl()
             .args([
@@ -126,7 +131,10 @@ pub fn install(root: &Path) -> Result<PathBuf> {
         result?;
     }
     verify(&archive)?;
-    println!("Extraindo CPython com SHA-256 verificado…");
+    println!(
+        "{}",
+        mk8_build_manager::messages::tool("Extraindo CPython com SHA-256 verificado…")
+    );
     let stage = local.join(format!("cpython-staging-{}", id()));
     fs::create_dir(&stage).map_err(|e| e.to_string())?;
     let extracted = run(Command::new("tar")

@@ -174,6 +174,10 @@ static void rtld_init_main(Cpu *c) {
 
 
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(ROOT / "toolchain"))
+    from messages import configure
+    configure()
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream", type=Path, default=ROOT / "upstream/smm2recomp")
     parser.add_argument("--output", type=Path, required=True)

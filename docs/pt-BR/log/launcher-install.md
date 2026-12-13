@@ -97,7 +97,13 @@ Os ícones do GitHub e do Discord ficam no rodapé da navegação do launcher. C
 
 ## Idioma dos painéis de log e avisos do launcher
 
-Os painéis de log e avisos da compilação, das ferramentas, do DLC e do CTGP usam o idioma selecionado no launcher para as mensagens reconhecidas no catálogo. Os avisos traduzem também o nome da etapa e o motivo conhecido da falha. A troca de idioma atualiza os painéis e avisos abertos. Os caminhos das exceções, códigos de saída e saídas brutas das ferramentas continuam disponíveis nos arquivos originais para diagnóstico.
+Os processos de compilação, instalação de ferramentas, DLC, CTGP, mods, Mii e FSR recebem o idioma selecionado no launcher por `MK8_TOOL_LANGUAGE`: `en`, `es` ou `pt-BR`. Opções não suportadas usam inglês. Cada operação captura o idioma ao iniciar, incluindo as etapas posteriores de ferramentas/compilação/DLC; trocar a interface ou recusar um pedido duplicado não muda a operação em andamento. As entradas Python também aceitam `--language CODE` ou `--language=CODE` e passam a escolha normalizada às ferramentas filhas.
+
+Os diagnósticos do projeto usam os catálogos compartilhados de inglês/espanhol do launcher, com as chaves de origem em português. Painéis de log e avisos abertos podem exibir uma saída já localizada no idioma atual da interface. A leitura do progresso da compilação e do FSR reconhece os três idiomas. Caminhos, nomes de arquivos, hashes, argumentos de comandos, campos de protocolo, trechos de código e saídas desconhecidas de terceiros não são traduzidos; o idioma do próprio jogo continua separado. Os pacotes portáteis das ferramentas incluem os dois catálogos.
+
+As verificações Linux exercitam o launcher compilado pelo servidor local no Chromium, persistência do idioma, importações de mods sintéticos bem-sucedidas e recusadas, supervisor de tarefas, opção de CLI, fallback para inglês e troca do idioma de logs abertos. Capturas de desktop e celular foram inspecionadas. Passam os testes do workspace Rust, formatação, Clippy e regressões Python de catálogos/importação/Mii/ferramentas/providers/pacote. A execução no Windows, preparação real do jogo e instalação do FSR dependente de GPU não foram exercitadas; não há qualificação de gameplay.
+
+A CI Windows de `3880d61` expôs uma diferença de codificação em `failed_step_shows_the_python_error_message`: a simulação com `cmd.exe echo` gravava um diagnóstico acentuado em codificação OEM num log UTF-8, impedindo a correspondência exata no catálogo. O teste agora lança uma exceção Python real pelo ambiente UTF-8 de produção, confere os bytes originais do log e mantém a asserção em inglês. Essa regressão também roda no Linux; a execução Windows corrigida continua pendente.
 
 ## Temas nativos da candidata Windows 0.6.4
 

@@ -9,7 +9,12 @@ PLACEHOLDER = re.compile(r"\{\d+\}")
 
 
 def catalog(name):
-    return json.loads((WEB / name).read_text(encoding="utf-8"))
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError(f"Duplicate keys in {name}")
+        return result
+    return json.loads((WEB / name).read_text(encoding="utf-8"), object_pairs_hook=unique)
 
 
 class CatalogTests(unittest.TestCase):
@@ -20,6 +25,7 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertTrue(value.strip())
                 self.assertEqual(sorted(PLACEHOLDER.findall(value)), sorted(PLACEHOLDER.findall(english[key])))
+                self.assertEqual(sorted(PLACEHOLDER.findall(english[key])), sorted(PLACEHOLDER.findall(key)))
 
     def test_pickers_offer_every_catalog(self):
         for page in ("index.html", "setup.html"):

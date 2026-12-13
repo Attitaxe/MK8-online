@@ -28,6 +28,7 @@ class LauncherPayloadTests(unittest.TestCase):
             sources = {
                 "runtime/mk8/graphics/fsr.cpp", "runtime/mk8/graphics/ffx/LICENSE",
                 "tools/fsr4-linux/src/provider/ffx_provider.cpp", "tools/fg-linux/CMakeLists.txt",
+                "toolchain/messages.py", "apps/launcher/web/en.json", "apps/launcher/web/es.json",
             }
             for name in (*sources, "LICENSE", "toolchain/mii_assembly.html",
                          "runtime/mk8/windows.manifest", "runtime/mk8/windows.rc"):
