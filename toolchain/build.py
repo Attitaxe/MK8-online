@@ -216,7 +216,7 @@ def build(config, local, prefer_runtime_update=False):
         if host.done():
             host.result()
         result = compile_modules(prepared, job / "generated", job / "native-optimized", profile["modules"],
-                                 optimization='-O1', cache=local / "native-tools/objects")
+                                 optimization='-O2', cache=local / "native-tools/objects")
         result["identity"] = identity
         atomic_json(local / "native.json", result)
         native_at = time.perf_counter()

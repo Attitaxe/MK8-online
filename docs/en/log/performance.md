@@ -338,3 +338,7 @@ Next validation: instrument creation/finalization and references per pool (descr
 ### Parallel compilers on Linux (Steam Deck)
 
 `native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.
+
+## Guest compiled at -O2 — 2026-12
+
+Generated guest modules now compile at `-O2` (was `-O1`; still capped by the portable `x86-64-v2` target, no AVX). Short PROF GP runs (race segment, wrapper envs) vs the `-O1` baseline: exec 6.88 → 6.40–7.42 ms/frame across three runs, race-window medians 55.7–56.5 vs 54.7 fps, 0 FATAL — inside run-to-run noise, no harm observed; guest compile time grows ~18%. Kept for the consistent non-negative direction, which matters more under split-screen load.
