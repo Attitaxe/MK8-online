@@ -3,7 +3,7 @@
 The draw prologue builds ShaderKeys and hashes them per draw
 (byte-at-a-time over code addresses + keys + rt kinds, plus a table walk),
 even though consecutive draws usually repeat the same program and state.
-A 64-entry direct-mapped memo (NvnProgram*, vkey, fkey -> Prog*) skips the
+A 64-entry direct-mapped memo (NvnProgram*, stage code addresses, vkey, fkey -> Prog*) skips the
 hash and the walk on hits; misses fall through to the exact old path and
 fill the slot. Cleared in vk_exec_reset alongside prog_tab (a reset leaks
 Progs: a stale entry would dangle). Covers all get_program callers (draws,
@@ -18,7 +18,23 @@ TAB_NEW = """static uint32_t prog_tab_capacity, prog_tab_count;
 // Draw-thread only (same assumption as the texture memo); cleared with
 // prog_tab in vk_exec_reset (a reset leaks Progs: stale entries would dangle).
 #define MK8_PGM_N 64
-static struct { NvnProgram *np; ShaderKey vk, fk; Prog *pr; } mk8_pgmem[MK8_PGM_N];"""
+// The stage code addresses are part of the entry: nvnProgramSetShaders rewrites them on the
+// same NvnProgram, and the table hash in get_program covers them too.
+static struct { NvnProgram *np; uint64_t code[3]; bool gs; ShaderKey vk, fk; Prog *pr; } mk8_pgmem[MK8_PGM_N];
+static inline bool mk8_pgmem_same(uint32_t s, const NvnProgram *np, bool gs) {
+    if (mk8_pgmem[s].np != np || mk8_pgmem[s].gs != gs) return false;
+    for (int i = 0; i < (gs ? 3 : 2); i++)
+        if (mk8_pgmem[s].code[i] != np->stages[i].code_addr) return false;
+    return true;
+}
+static inline void mk8_pgmem_fill(uint32_t s, NvnProgram *np, bool gs, const ShaderKey *vk, const ShaderKey *fk, Prog *pr) {
+    mk8_pgmem[s].np = np;
+    mk8_pgmem[s].gs = gs;
+    for (int i = 0; i < 3; i++) mk8_pgmem[s].code[i] = i < (gs ? 3 : 2) ? np->stages[i].code_addr : 0;
+    memcpy(&mk8_pgmem[s].vk, vk, sizeof *vk);
+    memcpy(&mk8_pgmem[s].fk, fk, sizeof *fk);
+    mk8_pgmem[s].pr = pr;
+}"""
 
 RESET_ANCHOR = "    prog_tab_count = 0;"
 
@@ -30,7 +46,7 @@ CHECK_OLD = """    bool gs = (np->stage_mask & 4) && np->stages[2].code_addr && 
 
 CHECK_NEW = """    bool gs = (np->stage_mask & 4) && np->stages[2].code_addr && g_vk.geometry;
     uint32_t mslot = ((uint32_t)((uintptr_t)np >> 4)) & (MK8_PGM_N - 1);
-    if (mk8_pgmem[mslot].np == np && !memcmp(&mk8_pgmem[mslot].vk, vkey, sizeof *vkey) &&
+    if (mk8_pgmem_same(mslot, np, gs) && !memcmp(&mk8_pgmem[mslot].vk, vkey, sizeof *vkey) &&
         !memcmp(&mk8_pgmem[mslot].fk, fkey, sizeof *fkey))
         return mk8_pgmem[mslot].pr;  // MK8 (toolchain/prog_memo.py): memo hit
     uint64_t h = 0xcbf29ce484222325ull;"""
@@ -38,10 +54,7 @@ CHECK_NEW = """    bool gs = (np->stage_mask & 4) && np->stages[2].code_addr && 
 HIT_OLD = "    if (prog_tab[slot].key) return prog_tab[slot].prog;"
 
 HIT_NEW = """    if (prog_tab[slot].key) {
-        mk8_pgmem[mslot].np = np;  // MK8 (toolchain/prog_memo.py): fill on hit
-        memcpy(&mk8_pgmem[mslot].vk, vkey, sizeof *vkey);
-        memcpy(&mk8_pgmem[mslot].fk, fkey, sizeof *fkey);
-        mk8_pgmem[mslot].pr = prog_tab[slot].prog;
+        mk8_pgmem_fill(mslot, np, gs, vkey, fkey, prog_tab[slot].prog);  // MK8 (toolchain/prog_memo.py): fill on hit
         return prog_tab[slot].prog;
     }"""
 
@@ -53,10 +66,7 @@ MISS_OLD = """    prog_tab_count++;
 MISS_NEW = """    prog_tab_count++;
     prog_tab[slot].key = h;
     prog_tab[slot].prog = p;
-    mk8_pgmem[mslot].np = np;  // MK8 (toolchain/prog_memo.py): fill on miss
-    memcpy(&mk8_pgmem[mslot].vk, vkey, sizeof *vkey);
-    memcpy(&mk8_pgmem[mslot].fk, fkey, sizeof *fkey);
-    mk8_pgmem[mslot].pr = p;
+    mk8_pgmem_fill(mslot, np, gs, vkey, fkey, p);  // MK8 (toolchain/prog_memo.py): fill on miss
     for (int i = 0; i < (gs ? 3 : 2); i++) {"""
 
 
