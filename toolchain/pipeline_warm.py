@@ -8,7 +8,7 @@ Every successful vkCreateGraphicsPipelines records its full key and the shader b
 (cache/pipeline_recipes2.bin). The guest moves its shader blobs between runs, so the bytes travel with the recipe and
 the replay translates from them. At the first presented frame a low-priority thread replays those keys, creating and
 destroying the pipelines: the driver cache is filled before the race needs them, so the first draw finds a cache hit
-instead of compiling on the frame path. The replay is bounded (4096 recipes, 120 s, 8 KiB per stage), deduplicated
+instead of compiling on the frame path. The replay is bounded (8192 recipes, 120 s, 8 KiB per stage), deduplicated
 across runs, and skips recipes that no longer translate.
 
 The replay never calls get_program(): the program table belongs to the game thread, and a second writer poisoned it
@@ -17,7 +17,8 @@ for one vkCreateGraphicsPipelines, and frees it, so a stale recipe can only wast
 compiles on its own thread instead of the game's build queues: a queue-based replay once made the prefetch wait 79.8 s.
 
 A missing or tiny cache/vk_pipelines.bin means a cold driver cache, where the game's own on-demand compiles are
-unavoidable and the replay could only compete with them; the replay is skipped then. MK8_PIPELINE_WARM=0 disables it.
+unavoidable and the replay could only compete with them; the replay is skipped then. Recording and replay are opt-in:
+MK8_PIPELINE_WARM=1 turns both on.
 """
 from pathlib import Path
 
