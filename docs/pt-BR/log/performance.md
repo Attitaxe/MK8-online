@@ -449,7 +449,7 @@ A revisão das mudanças de desempenho integradas encontrou e corrigiu estes pro
 - `prog_memo.py`: o memo devolvia o programa anterior quando `nvnProgramSetShaders` reaproveitava o objeto de programa. Agora compara os endereços de código dos estágios.
 - `rgba_upload.py`: a cópia do quadro de vídeo rodava dentro do `pending_lock`, que a thread de render usa. Agora roda fora dele.
 
-Copa do Cogumelo completa em 200cc (`--full-cup --timeout 1500`; o padrão de 850 s acabou uma vez neste PC, no Sweet Sweet Canyon): 4 corridas em 818 s, todas as pistas desenhadas corretamente, 0 FATAL.
+Copa do Cogumelo completa em 200cc (`--full-cup`; o limite de 850 s acabou uma vez neste PC, no Sweet Sweet Canyon, e o padrão agora é 1500 s): 4 corridas em 818 s, todas as pistas desenhadas corretamente, 0 FATAL.
 
 | Execução | p50 | p10 | mín | >33 ms | >50 ms | pior | FATAL |
 | --- | --- | --- | --- | --- | --- | --- | --- |

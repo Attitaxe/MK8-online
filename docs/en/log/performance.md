@@ -375,7 +375,7 @@ The review of the merged performance changes found and fixed these, each with a 
 - `prog_memo.py`: the memo returned the previous program after `nvnProgramSetShaders` reused a program object. It now compares the stage code addresses.
 - `rgba_upload.py`: the movie frame copy ran under `pending_lock`, which the render thread takes. It now runs outside it.
 
-Full 200cc Mushroom Cup (`--full-cup --timeout 1500`; the 850 s default ran out once on this PC at Sweet Sweet Canyon): 4 races in 818 s, all tracks drawn correctly, 0 FATAL.
+Full 200cc Mushroom Cup (`--full-cup`; its 850 s timeout ran out once on this PC at Sweet Sweet Canyon, and the default is now 1500 s): 4 races in 818 s, all tracks drawn correctly, 0 FATAL.
 
 | Run | p50 | p10 | min | >33 ms | >50 ms | worst | FATAL |
 | --- | --- | --- | --- | --- | --- | --- | --- |
