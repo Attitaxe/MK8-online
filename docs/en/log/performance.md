@@ -338,3 +338,30 @@ Next validation: instrument creation/finalization and references per pool (descr
 ### Parallel compilers on Linux (Steam Deck)
 
 `native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.
+
+## Compute results on the GPU without the heap import — 2026-12-13
+
+Integrated GPUs with little shared memory do not import the guest heap (`toolchain/shared_vram.py`). On those PCs a compute dispatch had no path to guest memory: `gfast_prepare` returned before filling the address table, loads and stores went to the 4 KB zero buffer bound in place of the heap, and the results were lost. Every draw whose vertex or index range shared a 64 KB page with the dispatch's storage buffers still waited on the CPU for that dispatch. On the Intel UHD 620 laptop (i3-10110U) that came to one wait per dispatch, about 225,000 waits per 200cc cup.
+
+`toolchain/compute_gpu.py` (on by default without the import, `MK8_CW_GPU=0` restores the old path):
+- A dispatch gets the same address table as with the import, over a copy of its storage buffers in transient memory. Ranges that earlier dispatches still hold are copied on the GPU, so a chain of dispatches sees each other's results. After a storing dispatch, each range becomes a live result (guest range, buffer and offset, submission).
+- A vertex stream or 16/32-bit index range inside the newest live result that overlaps it binds that buffer directly. A read that overlaps no live result needs no wait (byte ranges instead of 64 KB pages). A partial overlap waits as before.
+- A result goes back to guest memory once its submission is done: after each GPU wait (SyncWait, flushes and report values use `vk_wait_seq`), after each submit, and before the transient ring reuses its chunk. A bound result keeps its chunk until the draws that read it are done.
+- Storage buffers outside the heap or over 8 MB, or more than 16 ranges, keep the old path and make every read wait until the next flush. With the heap imported nothing changes.
+
+Image: fly-over and countdown captures (frames 1500–3000) match the old path pixel for pixel up to frame 2100; later frames differ only where the race itself diverges between runs (positions, items), as it does between two runs of the old path. The white flash at the start line appears in both modes, at frame 2400 or 2430 depending on the run. All four tracks of the cup render correctly.
+
+Measured on the same laptop **on battery** (CPU at 2.1 of 2.6 GHz), so slower than the plugged-in runs in the low-end section. Only rows from the same session are comparable. The old-path cup ran second, at a lower battery level.
+
+| Run | Average | p10 | Render-thread GPU wait per 2 s | Compute waits |
+| --- | --- | --- | --- | --- |
+| Mario Kart Stadium, 50%, frames 3000–9000, `MK8_CW_GPU=1` | 36.9 | 28.7 | 420 ms | 182 |
+| Same, `MK8_CW_GPU=0` | 31.3 | 24.3 | 623 ms | 29,999 |
+| Full cup, dynamic resolution, `MK8_CW_GPU=1` (653 windows) | 32.7 | 25.2 | 572 ms | 1,876 |
+| Full cup, dynamic resolution, `MK8_CW_GPU=0` (685 windows) | 31.1 | 22.9 | 654 ms | 224,999 |
+
+Waits on compute results drop by 99%. In the profiler, compute checks before draws take 25–56 ms per 2 s instead of 300–450 ms. Both cups had 0 FATAL. The 0.1% low was 8 fps with the new path and 11 with the old, and the over-50-ms count was 1,076 against 1,026. The GPU still limits this PC. Repeat the cup plugged in to get the steady-state gain.
+
+Counters (`[mk8] compute results on the GPU:` every 3000 dispatches), full cup: 216,000 dispatches, 1.5 GB copied in, 771,754 GPU copies from earlier results, 657,163 vertex/index binds, 1.4 GB written back, 0 dispatches kept on the old path.
+
+Draw-stage storage buffers are still copied per draw from guest memory (`gfx_gmap`): a live result there is seen only once written back. The counter for those reads stayed at 0 in these runs.
