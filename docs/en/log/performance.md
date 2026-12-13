@@ -345,3 +345,8 @@ Generated guest modules now compile at `-O2` (was `-O1`; still capped by the por
 ## Texture check backoff — 2026-12
 
 `toolchain/tex_dynamic.py`: the periodic safety-net full hash samples first (full only on sample mismatch or a 600-frame absolute backstop), stable textures are rechecked at a backed-off cadence, and the dynamic flag cools down after repeated stable full hashes. Measured under PROF: full texture checks −80% (`tex` span 145→74 ms per ~110-frame window), no FPS change beyond noise, 0 FATAL. Upload causes are split in the PROF print (new/periodic/restyle/skip + bytes by path: plain/ASTC/BC-soft).
+## Pipeline lookup memoization — 2026-12
+
+`toolchain/pipe_memo.py` memoizes the last (program, PipeKey) → pipeline lookup (64-entry direct-mapped, cleared with the pipeline table on reset) and `toolchain/prog_memo.py` memoizes program lookup; both run after `pipeline_key_cache` (key computation cache) and `descriptor_scan.py` (precomputed per-program binding partition, skips the empty rscale pass). Misses fall through to the exact old paths.
+
+Measured (short GP under PROF, same build family): pipeline `key` span −29%; short-GP p10 48.2 → 55.7 with 0 FATAL and image parity by capture. `descriptor_sets.py`'s late-binding collection is skipped when the scan partition is present (equivalent); its zero-uniform sharing is kept.

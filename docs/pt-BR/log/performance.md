@@ -419,3 +419,8 @@ Módulos guest gerados agora compilam em `-O2` (antes `-O1`; ainda limitados ao 
 ## Backoff de checagem de texturas — 2026-12
 
 `toolchain/tex_dynamic.py`: o hash completo periódico de segurança amostra primeiro (completo só em divergência da amostra ou backstop absoluto de 600 frames), texturas estáveis são rechecadas em cadência espaçada e a flag dynamic esfria após hashes completos estáveis repetidos. Medido sob PROF: checks completos −80% (span `tex` 145→74 ms por janela de ~110 frames), sem mudança de FPS além do ruído, 0 FATAL. As causas de upload são separadas no print do PROF (novo/periódico/restyle/skip + bytes por caminho: plain/ASTC/BC-soft).
+## Memoização de lookup de pipeline — 2026-12
+
+`toolchain/pipe_memo.py` memoiza o último lookup (programa, PipeKey) → pipeline (64 entradas direct-mapped, limpo com a tabela de pipelines no reset) e `toolchain/prog_memo.py` memoiza o lookup de programa; ambos rodam depois de `pipeline_key_cache` (cache de computação da chave) e de `descriptor_scan.py` (partição de bindings pré-computada por programa, pula a passada rscale vazia). Misses caem no caminho antigo exato.
+
+Medido (GP curto sob PROF, mesma família de build): span `key` de pipeline −29%; p10 do GP curto 48,2 → 55,7 com 0 FATAL e paridade de imagem por captura. A coleta de late bindings do `descriptor_sets.py` é pulada quando a partição do scan está presente (equivalente); o compartilhamento zero-uniform dele é mantido.
