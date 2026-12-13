@@ -321,7 +321,7 @@ fn fill(
     let info = json!({
         "reason": reason,
         "created_unix": stamp(),
-        "launcher_version": env!("CARGO_PKG_VERSION"),
+        "launcher_version": env!("MK8_LAUNCHER_VERSION"),
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "windows": windows_version(),

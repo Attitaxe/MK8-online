@@ -13,7 +13,7 @@ import time
 import urllib.request
 
 from package_guard import audit_tree
-from release import DIST, sha256, workspace_version
+from release import DIST, launcher_version, sha256, workspace_version
 
 # The Linux package installs the launcher and builds the host runtime from this payload. If any of these
 # disappears, the package starts but the first "Build the game" cannot produce the current runtime.
@@ -111,7 +111,7 @@ def smoke_update(asset, folder, rollback):
         return {"dev": info.st_dev, "inode": info.st_ino}
 
     before, after = identity(target), identity(candidate)
-    journal = {"before": before, "after": after, "version": workspace_version(),
+    journal = {"before": before, "after": after, "version": launcher_version(),
                "nonce": "smoke", "data": str(data), "format": "Tar", "headless": True, "port": port}
     (stage / "journal.json").write_text(json.dumps(journal), encoding="utf-8")
     log = folder / "updater.log"

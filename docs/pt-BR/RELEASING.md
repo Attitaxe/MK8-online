@@ -23,6 +23,8 @@ git push origin master v0.5.0
 
 A tag dispara `.github/workflows/release.yml`. O Windows compila o FFmpeg em um runner Linux, monta o instalador e o ZIP no Windows e abre a edição portátil para verificar a chave do runtime extraído. O job Linux compila o AppImage e o tar.gz, inicia o launcher e exercita o importador e a recuperação do atualizador. O job de publicação depende das duas plataformas e verifica os arquivos SHA-256. Uma tag com sufixo ou a tag histórica `v0.3.0` é publicada como pré-release.
 
+Os pacotes do `ci.yml` (pushes e pull requests, não tags) definem `MK8_BUILD_COMMIT`, e o launcher mostra `<versão>-<commit curto>` (por exemplo `0.7.1-462f801`) na barra lateral, na instalação e no relatório de diagnóstico. As tags de release mantêm a versão simples. Os nomes dos arquivos não mudam.
+
 O código Linux faz parte da árvore principal: a mesma tag gera os pacotes Windows e Linux, e o empacotador Linux confere a versão com a tag.
 
 Revise `docs/releases/<versão>.md`: a primeira linha define o título e o restante compõe as notas, junto do SHA-256 e dos avisos gerados. Ao pedir para uma IA preparar a release, peça que ela atualize `docs/{en,pt-BR}/STATUS.md` e `ROADMAP.md` com a evidência nova (detalhes datados em `docs/{en,pt-BR}/log/`), rode a verificação do README e só então crie a tag.
