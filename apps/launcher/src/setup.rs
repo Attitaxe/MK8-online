@@ -340,10 +340,14 @@ impl Setup {
             "import json\ntranslations = json.loads({:?})\ntry:\n exec(compile({:?}, 'import_mod.py', 'exec'))\nexcept ValueError as error:\n raise ValueError(translations.get(str(error), str(error))) from None\n",
             serde_json::to_string(&translations).unwrap(), script,
         );
+        // (-I ignores PYTHONUTF8/PYTHONIOENCODING, which spawn_current sets: -X utf8 keeps the translated
+        // messages UTF-8 in mods-import.log instead of the Windows code page)
         let step = Step::new(
             "Instalação de mod RomFS",
             python,
-            &[&"-I", &"-u", &"-c", &script, &package, &target],
+            &[
+                &"-I", &"-X", &"utf8", &"-u", &"-c", &script, &package, &target,
+            ],
         );
         self.start_steps_guarded(root, local, vec![step], &local.join("mods-import.log"))
     }
