@@ -499,3 +499,19 @@ Fixed scales again with the vertex cache (Stadium, frames 3000–9000):
 **What the game waits for, and the power budget (same day).** Timing `nvnSyncWait` (a throwaway build) showed the game waiting, once a frame, on the fence queued with the previous present. In the slow stretches that wait comes ~10 ms after the present and lasts ~10 ms: ~3 ms for the translation to reach the fence, then ~6.5 ms for the GPU. Each frame goes out in two large submissions of ~440 draws, plus small ones. Submitting at a pass start once 100 draws were pending (`MK8_SUBMIT_DRAWS`, not committed) cut the wait from ~600 to ~450 ms per 2 s but not the frame rate: 54.4 fps over three runs against 54.3 without it. The CPU explains why. The i3 runs at ~3.1 GHz with the game closed but ~1.75 GHz during the race (83% of its 2.1 GHz base), because its 15 W are shared with the GPU. Work moved off the critical path only moves the power elsewhere, which is also why a smaller resolution helps even where the GPU is not the limit. On this machine the gains left come from doing less total work (CPU and GPU), not from overlapping it better. On a desktop with separate power budgets, the same overlap may pay off.
 
 **Windows power plan (same day).** With the Maximum Performance plan in place of the machine's custom plan, the CPU ran at ~2.2 GHz mid-race instead of ~1.75 GHz, but the frame rate barely moved: 55.2 / p10 49.3 and 55.2 / 49.5, against 54.9 / 47.8 averaged over four runs with the custom plan (53.5–56.7). The GPU takes the power back. The custom plan was restored afterwards.
+
+## Native 1080p on the Intel UHD 620 laptop — 2026-12-14
+
+Full Grand Prix cup with the window and the render at the game's own sizes (`LARECOMP_WINDOW=1920x1080`, `LARECOMP_SCALE=1`; the 3D is drawn at 1440x810, then composed at 1920x1080 as on the console), warm pipeline cache from 0.4-scale runs. Images correct on all four courses, 0 errors.
+
+| Course | fps average (game speed) | 1% low | frames over 50 ms |
+|---|---|---|---|
+| Menus | 28.6 (48%) | 14 | 129 |
+| Mario Kart Stadium | 30.5 (51%) | 15 | 755 |
+| Water Park | 36.3 (60%) | 27 | 14 |
+| Sweet Sweet Canyon | 34.6 (58%) | 27 | 12 |
+
+The game's logic advances once per frame, so the race itself runs at about half speed. At this size the GPU is the limit: 21.7 ms of GPU work per frame (frame 7000, Stadium). The main geometry pass takes 4.6 ms, the G-buffer pass 2.4 ms and two full-screen post passes at 1440x810 2.1 and 1.4 ms. The final 1080p composition takes 2.6 ms and feedback copies (a target read while it is drawn) 2.0 ms. GPU idle between submissions is 4.1 ms. Stadium's lows came from pipelines missing from the 0.4-scale cache: 5–19 compiles every 2 s, with skipped draws and 80–160 ms frames.
+
+- Removing the full barrier at each pass start (throwaway build) corrupted the image in black tiles on this driver: those barriers are required.
+- Submitting at a pass start once 100 draws are pending (`toolchain/early_submit.py`, `MK8_SUBMIT_DRAWS=100`) gave Stadium 32.4 and 32.8 fps against 30.2 and 31.1 in short runs, but the whole cup came out 33.3 against 33.9 fps weighted (Stadium 32.9, Water Park 33.9, Sweet Sweet Canyon 33.2). It is opt-in, for machines whose GPU does not share its power with the CPU.

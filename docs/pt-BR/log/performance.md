@@ -573,3 +573,19 @@ Escalas fixas de novo, com o cache de vértices (Estádio, quadros 3000–9000):
 **O que o jogo espera, e o orçamento de energia (mesmo dia).** Medir o `nvnSyncWait` (build descartável) mostrou o jogo esperando, uma vez por quadro, a cerca enfileirada junto com o present anterior. Nos trechos lentos essa espera começa ~10 ms depois do present e dura ~10 ms: ~3 ms até a tradução chegar à cerca e ~6,5 ms de GPU. Cada quadro sai em dois envios grandes de ~440 draws, mais alguns pequenos. Enviar no início de um passo quando havia 100 draws pendentes (`MK8_SUBMIT_DRAWS`, sem commit) reduziu a espera de ~600 para ~450 ms a cada 2 s, mas não o FPS: 54,4 em três corridas contra 54,3 sem a mudança. A CPU explica por quê. O i3 roda a ~3,1 GHz com o jogo fechado, mas a ~1,75 GHz durante a corrida (83% do clock base de 2,1 GHz), porque os 15 W são divididos com a GPU. Tirar trabalho do caminho crítico só muda a energia de lugar, e por isso uma resolução menor ajuda mesmo onde a GPU não é o limite. Nesta máquina, os ganhos que restam vêm de fazer menos trabalho no total (CPU e GPU), não de sobrepô-lo melhor. Num desktop com orçamentos de energia separados, a mesma sobreposição pode compensar.
 
 **Plano de energia do Windows (mesmo dia).** Com o plano Desempenho Máximo no lugar do plano personalizado da máquina, a CPU rodou a ~2,2 GHz no meio da corrida em vez de ~1,75 GHz, mas o FPS quase não mudou: 55,2 / p10 49,3 e 55,2 / 49,5, contra 54,9 / 47,8 na média de quatro corridas com o plano personalizado (53,5–56,7). A GPU toma a energia de volta. O plano personalizado foi restaurado em seguida.
+
+## 1080p nativo no notebook com Intel UHD 620 — 2026-12-14
+
+Copa Grand Prix completa com a janela e a renderização nos tamanhos do próprio jogo (`LARECOMP_WINDOW=1920x1080`, `LARECOMP_SCALE=1`; o 3D é desenhado em 1440x810 e composto em 1920x1080, como no console), com cache de pipelines aquecido em corridas na escala 0,4. Imagens corretas nas quatro pistas, 0 erros.
+
+| Pista | FPS médio (velocidade do jogo) | 1% low | quadros acima de 50 ms |
+|---|---|---|---|
+| Menus | 28,6 (48%) | 14 | 129 |
+| Mario Kart Stadium | 30,5 (51%) | 15 | 755 |
+| Water Park | 36,3 (60%) | 27 | 14 |
+| Sweet Sweet Canyon | 34,6 (58%) | 27 | 12 |
+
+A lógica do jogo avança uma vez por quadro, então a corrida roda a cerca de metade da velocidade. Nesse tamanho, a GPU é o limite: 21,7 ms de trabalho de GPU por quadro (quadro 7000, Stadium). O passo de geometria principal leva 4,6 ms, o G-buffer 2,4 ms e dois passos de pós-processamento em tela cheia a 1440x810 2,1 e 1,4 ms. A composição final em 1080p leva 2,6 ms e as cópias de feedback (um alvo lido enquanto é desenhado) 2,0 ms. A GPU fica ociosa 4,1 ms entre envios. As quedas do Stadium vieram de pipelines ausentes do cache da escala 0,4: 5–19 compilações a cada 2 s, com draws pulados e quadros de 80–160 ms.
+
+- Tirar a barreira completa do início de cada passo (build descartável) corrompeu a imagem em blocos pretos neste driver: essas barreiras são obrigatórias.
+- Enviar no início de um passo quando há 100 draws pendentes (`toolchain/early_submit.py`, `MK8_SUBMIT_DRAWS=100`) deu 32,4 e 32,8 FPS no Stadium contra 30,2 e 31,1 em corridas curtas, mas a copa inteira ficou em 33,3 contra 33,9 FPS ponderados (Stadium 32,9, Water Park 33,9, Sweet Sweet Canyon 33,2). Fica como opção, para máquinas cuja GPU não divide energia com a CPU.
