@@ -523,6 +523,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_vcache_above(runtime)
     from vcache_staged import prepare as prepare_vcache_staged  # (after vcache_above: its guest_direct and vc_flush)
     prepare_vcache_staged(runtime)
+    from gpuprof_idle import prepare as prepare_gpuprof_idle
+    prepare_gpuprof_idle(runtime)
     from submit_profile import prepare as prepare_submit_profile
     prepare_submit_profile(runtime)
     from acquire_bound import prepare as prepare_acquire_bound
