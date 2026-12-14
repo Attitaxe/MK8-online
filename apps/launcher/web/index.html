@@ -606,10 +606,11 @@
         <section id="session" class="panel" hidden>
           <h1>Online</h1>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
-            <button id="online-nextendo" type="button" aria-pressed="true" aria-controls="online-nextendo-panel"><img src="/service-icons/nextendo.png" alt="" width="24" height="24"><span>Nextendo</span></button>
-            <button id="online-steam" type="button" aria-pressed="false" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
+            <button id="online-nextendo" type="button" disabled aria-pressed="false" aria-describedby="nextendo-unavailable" aria-controls="online-nextendo-panel"><img src="/service-icons/nextendo.png" alt="" width="24" height="24"><span>Nextendo</span></button>
+            <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
-          <section id="online-nextendo-panel" class="online-panel" aria-labelledby="online-nextendo">
+          <p id="nextendo-unavailable" class="hint">Nextendo indisponível. Use as salas da Steam.</p>
+          <section hidden id="online-nextendo-panel" class="online-panel" aria-labelledby="online-nextendo">
             <div class="online-block">
               <h2>Conta Nextendo</h2>
               <p id="nextendo-profile" role="status"></p>
@@ -628,7 +629,7 @@
               <ul id="nextendo-rooms" class="mp-list"></ul>
             </div>
           </section>
-          <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam" hidden>
+          <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">
             <div class="online-block">
               <p id="steam-state" role="status">Verificando a Steam…</p>
               <p id="steam-detail" class="hint" hidden></p>

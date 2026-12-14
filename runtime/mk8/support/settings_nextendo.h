@@ -152,7 +152,7 @@ static bool friends_summary(Mk8MenuLanguage lang,char summary[80]) {
 static const char *nextendo_tip(Mk8MenuLanguage lang) {
     if(menu_level==MENU_ROOM_DETAILS) return mk8_menu_label(lang,mk8_nx_online_play);
     if(!service_connected) return account_available ? mk8_menu_label(lang,mk8_nx_check_account) :
-        mk8_menu_text(lang,"Then sign in through your browser.","Depois, entre pelo navegador.","Después, entra desde tu navegador.");
+        mk8_menu_label(lang,mk8_nx_launcher_signin);
     if(menu_level==MENU_FRIENDS) {
         if(service_state.busy) return mk8_menu_label(lang,mk8_nx_loading);
         if(!service_state.friends_ok) return service_state.friends_error;

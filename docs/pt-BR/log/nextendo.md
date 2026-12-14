@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/nextendo.md)
 
+## Serviço indisponível
+
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
+
+O launcher bloqueia as consultas de estado e latência, o login e o início de partidas pelo Nextendo. O modo de teste com os dois pins TLS configurados continua disponível. Os registros abaixo descrevem versões anteriores.
+
 ## Ping do Nextendo na página Online (#283)
 
 A página Online mostra o ping do Nextendo no painel da conta. O launcher mede o tempo de conexão TCP, o melhor de três tentativas com limite de 1,5 s, até o servidor de jogo que o runtime usa (`51.178.29.194:443`, de `net/netcfg.c`) e até `nextendo.network:443`. A medição roda numa thread própria, no máximo a cada 10 s, e só enquanto a página pede (`GET /api/nextendo/ping`). Nenhum dado é enviado além do handshake. Até 80 ms o indicador fica verde, até 150 ms amarelo, e acima disso ou sem resposta, vermelho. Numa medição real a partir do Brasil, o servidor de jogo respondeu em 193 ms e o serviço de contas em 54 ms. Testes: dois testes Rust com listener local e `test_online_page_shows_nextendo_ping`.

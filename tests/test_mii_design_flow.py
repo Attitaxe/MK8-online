@@ -56,14 +56,14 @@ class MiiDesignFlowTests(unittest.TestCase):
 
     def test_play_modes_wait_for_customization_and_resume_default_start(self):
         page = self.page
-        for route, body in [('play', {}), ('play', {'online':True}), ('play', {'nextendo':True}),
+        for route, body in [('play', {}), ('play', {'online':True}),
                             ('steam/host', {}), ('steam/join', {'lobby':'123'})]:
             response = page.request.post(self.url+'/api/'+route, headers={'X-MK8-Token':self.token},
                                          data=json.dumps(body)).json()
             self.assertFalse(response['ok'])
             self.assertIn('Mii', response['error'])
         status = page.evaluate("api('status')")
-        status.update(candidate=True, nextendo_supported=True, nextendo_trusted=False)
+        status.update(candidate=True, nextendo_available=True, nextendo_supported=True, nextendo_trusted=False)
         page.route('**/api/status', lambda route: route.fulfill(json={'ok':True, 'data':status}))
         calls = []
         def play(route):

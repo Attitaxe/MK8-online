@@ -39,7 +39,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. The launcher attempts Nextendo and connects to Steam when its client is already running. First-time Nextendo use asks you to confirm the server key. Choose **Start offline** from the arrow to start a local game with online integration off. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**. Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -87,11 +87,10 @@ Imports accept the 4.0.1 save format. An emulator can write a different format w
 2. Type a name (1–10 characters) and choose **Create Mii**. Go through the tabs and pick options; each button previews your Mii with that option. **Body** has type, height, build and favourite colour.
 3. Choose **Save Mii**. The launcher prepares the in-game Mii models the first time; **Play** shows progress and unlocks when it finishes.
 
-If the Nextendo globe and player list are missing Miis, close the game and open **Mii profile**. Let the parts library finish loading, choose **Save Mii**, then wait for model preparation to finish before rejoining. This also works when the editor shows numbered options instead of a 3D preview.
 
 To move a Mii between builds or PCs, select it under **Mii profile**, save any edits and choose **Export .charinfo**. In the other launcher, choose **Import Switch Mii (.charinfo)** and open the saved file. The imported Mii becomes active. If it already exists, select it in your list.
 
-Solo, Steam rooms and Nextendo all use the active Mii. You can keep several Miis and switch between them at the top of the screen. **Mii profile** in the in-game **F1** menu brings this screen forward. Without the library, options stay numbered and faces are not drawn.
+Solo and Steam rooms use the active Mii. You can keep several Miis and switch between them at the top of the screen. **Mii profile** in the in-game **F1** menu brings this screen forward. Without the library, options stay numbered and faces are not drawn.
 
 To read your own amiibo `.bin` files, open the game's **amiibo** screen and choose **Scan amiibo (F2)**. Pick one file or a folder. Racing Suits unlocked in this menu are stored in the game's save.
 
@@ -158,7 +157,7 @@ Native is the default in-game menu theme. Neon pairs violet with teal, Glacier u
 
 Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. After signing in to Nextendo, it also lists live MK8 rooms and friends. The optional **native settings menu** adds a wrench entry to the game's main menu.
+Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. The optional **native settings menu** adds a wrench entry to the game's main menu.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 
@@ -168,13 +167,7 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 
 ## Online play with Nextendo
 
-1. Verify your Nextendo account email and link Discord to it. [Manage your Nextendo account](https://nextendo.network/account)
-2. Update the game build if asked, then choose **Online → Nextendo → Sign in to Nextendo**. On first use, review the racing server's self-signed public-key fingerprint and choose **Trust and sign in**. Complete sign-in in your browser to see your account, the player count and rooms. Other service connections verify the Nextendo CA and hostname.
-3. Choose **Play → Start game**. If you go straight to **Start game** on first use, the launcher shows the same key prompt there.
-4. Keep the launcher open to reuse its in-memory authorization. You can sign out in **Online → Nextendo** after closing the game.
-5. In Mario Kart, open **Online Play → Worldwide → Race**.
-
-Turn CTGP Deluxe off before playing on Nextendo. If Nextendo times out during **Start game**, the launcher opens offline and preserves the failed attempt in the game logs. Reconnection is experimental. If Nextendo returns `discord_unlinked`, use **Online → Nextendo → Manage account** to link Discord to the same account and try **Start game** again.
+Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends.
 
 ## Steam rooms with friends
 
@@ -248,6 +241,5 @@ If the game freezes, leave its window open and switch back to the launcher with 
 | A fix from a new version does not appear | Choose **Update the build** under **Install → Prepare game**. Most runtime fixes need a rebuild. |
 | Stutter the first time an effect appears | Expected with a cold shader cache; the disk cache helps on later races. |
 | Steam friends list is empty or `SteamAPI_SteamFriends_v017` is missing | See [Steam DLL](#steam-rooms-with-friends). |
-| `discord_unlinked` on Nextendo | Link Discord to the same Nextendo account and try again. |
 | Controller does not respond | Include its model and connection type with the report from **Support**. |
 | Linux: **Tools** says Python 3.12 was not found | Since 0.7.1 the launcher downloads a private Python 3.12 when the system has none. If the error still appears, check the connection, or set `MK8_PYTHON312` to a Python 3.12 path and reopen the launcher. The launcher also checks uv installs in `UV_PYTHON_INSTALL_DIR` or `XDG_DATA_HOME/uv/python`. |

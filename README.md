@@ -31,7 +31,7 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 - **Native build:** the game runs as a native Windows or Linux executable, with no emulator.
 - **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish.
 - **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap. In the preview, the body plays the game's own animations and shows the chosen height and build.
-- **Online play:** native matchmaking through [Nextendo](https://nextendo.network/) shows your account's country flag in the race roster. With the updated runtime, Nextendo sign-in survives a launcher restart on Windows and [Linux with a desktop keyring](docs/en/LINUX.md#nextendo-sign-in). Steam rooms support friend invites.
+- **Multiplayer:** Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends.
 - **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and Nextendo Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
 - **Camera selector:** Each local player starts in Third Person. Open kart stats or pause and tilt the right stick left or right to select Third Person, First Person (Vehicle), or First Person (Character). On a sideways Joy-Con, press the stick to advance to the next view. Clicking a player's Camera panel also advances that player's view.
 - **Frame skipping:** Turn this on in Video settings to reuse rendered views when race rendering falls behind. It works in solo and split-screen and defaults to Off.
@@ -40,7 +40,6 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 - **Controllers:** SDL gamepads, keyboard, Switch Pro Controller and Joy-Cons, with HD Rumble, motion steering and local split-screen. See the [controller guide](docs/en/GUIDE.md#controllers) for motion steering with Steam Input on Windows. The in-game settings menu offers four native themes and L/R section switching. **Quit** is on the main F1 menu.
 - **Extra content:** optional Booster Course Pass DLC and an experimental CTGP Deluxe course pack, both from your own files, plus RomFS mods you install yourself (textures, models, music). The launcher defaults to 16 additional CTGP cups with localized course names and console labels.
 
-The native **Online → Friends** menu can read the signed-in Nextendo friend list. Join a private room by its Room ID when the friend's Join button is disabled. [Test status](docs/en/log/nextendo.md)
 
 ## Download
 
@@ -67,7 +66,7 @@ The launcher saves your package and key paths automatically in **Game files**.
 1. Run the installer and choose the application and data folders. No administrator rights are needed.
 2. In **Install → Game files**, choose **Game packages** to extract your base game and 4.0.1 update with your console keys, or **Already extracted folder** to use a folder the launcher checks for the executable, assets and 4.0.1 metadata.
 3. Choose **Prepare game**. It downloads any missing tools and builds the game in one operation. The first build takes around 30 minutes. A new package import also serves as the game's playable asset folder.
-4. Create a Mii or import a saved `.charinfo` in **Mii profile**, then choose **Start game** for Nextendo and Steam integration when its client is running. Use the arrow to **Start offline**, or open **Online** to sign in to Nextendo, review its racing server key on first use, and view live rooms or manage Steam rooms and invites. Opening a saved profile with the parts library installed prepares missing game models automatically. If the game was running during Mii model preparation, close it and reopen **Mii profile** to retry. If the 3D preview is unavailable, you can still edit and save using the numbered options.
+4. Create a Mii or import a saved `.charinfo` in **Mii profile**. Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends. Opening a saved profile with the parts library installed prepares missing game models automatically. If the game was running during Mii model preparation, close it and reopen **Mii profile** to retry. If the 3D preview is unavailable, you can still edit and save using the numbered options.
 
 If you select an already extracted game folder, use one with the 4.0.1 update applied. The launcher checks its `control.nacp` before preparing the build.
 
@@ -81,9 +80,7 @@ Use **Play → Additional Content** to import and enable Booster Course Pass or 
 
 Reimport an existing CTGP Deluxe pack to pick up the 0.7.1 course audio fixes, including the assigned soundtracks for courses that reuse the original game's music. Your CTGP save stays in place.
 After a mod-related startup crash, the launcher checks which mods reproduce the crash and shows what it disabled. [RomFS mod recovery](docs/en/GUIDE.md#romfs-mods)
-**Start game** opens CTGP Deluxe offline and continues offline if a Nextendo startup times out in the regular game.
-The in-game **Online Play** notice tells you to turn off CTGP Deluxe to restore online play.
-When mods are enabled, **Start game** asks whether to load them with Nextendo. Reset a remembered choice in **Launcher settings**.
+CTGP Deluxe works offline only.
 
 If an installed Booster Course Pass fails verification, turn it off under **Play → Additional Content** to play the base game while you repair the import.
 

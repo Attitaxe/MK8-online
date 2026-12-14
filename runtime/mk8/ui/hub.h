@@ -342,7 +342,7 @@ static void mk8_hub_draw(float scale) {
         else if (settings_page == MENU_CONTROLS) tab_about();
         else if (settings_page == MENU_MODS) tab_mods();
         else if (online_rows_available()) tab_online();
-        else ImGui::TextWrapped("%s",tr("Choose Play on Nextendo in the launcher, then sign in through your browser.", "No launcher, selecione Jogar no Nextendo e faça login pelo navegador.", "Selecciona Jugar en Nextendo en el lanzador e inicia sesión en el navegador."));
+        else ImGui::TextWrapped("%s",mk8_menu_label(language,mk8_nx_launcher_signin));
     }
     ImGui::PopStyleVar();
     ImGui::EndChild();
