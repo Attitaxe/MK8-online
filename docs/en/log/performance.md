@@ -447,3 +447,34 @@ Five full 200cc cups (`scripts/test-race.py grand-prix --full-cup`, plugged in, 
 - **The replay brings no measurable gain on top of a warm cache**, even with its thread at the lowest priority, so it stays opt-in. On Windows that thread ran at normal priority beside the game's threads (only Linux lowered it). `toolchain/pipeline_warm.py` now sets `THREAD_PRIORITY_LOWEST` there.
 - **The cold run has the best p10 because it draws less.** While pipelines are missing, the shader budget skips their draws: 129,123 skipped against about 6,000 warm. Every run sits at the dynamic resolution floor (0.50) during races, so this GPU stays the limit with the full scene.
 - **What is left at entry with a warm cache** (200–520 ms, 2–3 frames per course during the intro flyover): pipeline creation for non-scalable targets (shadow maps, cube maps), which waits in full by design (`toolchain/prefetch_nowait.py`), plus 175–290 MB of uploads in the same 2 s.
+
+## Where the frame goes on the Intel UHD 620 laptop, and the vertex cache without the import — 2026-12-14
+
+**Resolution is not the main lever here.** The test window is 1280x720, and `output_scale.c` rounds the scale down to a multiple of 0.2 (the finest step that keeps every render target at whole pixels). In that window Match display renders at 0.6 (1152x648), and Dynamic at its 0.50 floor renders at 0.2 (384x216, very blurry). Fullscreen 1920x1080 floors at 0.4. Mario Kart Stadium, warm cache, fixed `LARECOMP_SCALE`, frames 3000–9000:
+
+| Scale | Size | Average | p10 |
+|---|---|---|---|
+| 0.2 | 384x216 | 57.3 | 51.3 |
+| 0.4 | 768x432 | 51.6 | 44.8 |
+| 0.6 | 1152x648 | 40.0 | 34.8 |
+
+**The GPU is busy less than half the time.** `LARECOMP_VK_PROF=1` at 0.4, per 2 s: GPU work ~900 ms, render thread ~1100–1200 ms (vertex/index copies ~240 ms of it), `SyncWait` 430–540 ms, 1.1–1.2 GB uploaded. One profiled frame (`LARECOMP_GPUPROF_AT`) took 13.7 ms of GPU, 40% of it in one full-screen draw into a 5-target pass. The CPU and the GPU share a 15 W power limit and the same memory, so CPU copies cost GPU clock and bandwidth too. `MK8_ASYNC_AHEAD=2` and `MK8_OCCL_STALE=1` moved nothing beyond noise (49.7 / 50.5 / 50.4 FPS).
+
+**Vertex cache without the heap import** (`toolchain/vcache_staged.py`, on by default, `MK8_VCACHE_STAGED=0` restores the per-draw copies). Without the import, every draw copied its vertex streams and indices into the upload ring. The device-local vertex cache, which refreshes only the pages the CPU wrote (OS write tracking), needed the import only as its copy source. It now copies the written pages from guest memory through the upload ring. The protections stay the same: GPU-read page marks, pages written by storing shaders never cached, compute results on the GPU checked first.
+
+| Stadium, 0.4, per 2 s | Per-draw copies | Vertex cache |
+|---|---|---|
+| Average / p10 | 51.0 / 44.1 | 54.7 / 46.8 |
+| Uploaded | 1,167 MB | 63 MB |
+| Vertex/index CPU time | 240 ms | 68 ms |
+
+The cache keeps 23 MB and refreshes 3–10 MB per 2 s. Full 200cc cup, warm cache, dynamic resolution (`x9wwmvfg` against the warm cups `5von3kmv` and `zdic6reg` of the same day):
+
+| | Before | Vertex cache |
+|---|---|---|
+| p50 / p10 | 57.7 / 46.0 and 57.1 / 43.5 | 60.0 / 50.4 |
+| Uploaded per 2 s | 979–1,059 MB | 84 MB |
+| Frames over 50 ms (4 courses) | 134 and 180 | 31 |
+| Game speed per course | 88–93% | 92–98% |
+
+0 FATAL, and the captures of all four courses are correct. A native test (`tests/test_vcache_staged.py`) checks that the first use copies the whole range, a rewritten page copies only that page with its new bytes, nothing written copies nothing, and GPU-written pages stay out of the cache.

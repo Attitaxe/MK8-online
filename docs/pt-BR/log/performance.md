@@ -521,3 +521,34 @@ Cinco copas 200cc completas (`scripts/test-race.py grand-prix --full-cup`, na to
 - **O replay não traz ganho mensurável sobre um cache quente**, mesmo com a thread em prioridade mínima, então continua opcional. No Windows essa thread rodava em prioridade normal ao lado das threads do jogo (só o Linux a reduzia). `toolchain/pipeline_warm.py` agora usa `THREAD_PRIORITY_LOWEST` ali.
 - **A execução fria tem o melhor p10 porque desenha menos.** Enquanto faltam pipelines, o orçamento de shaders pula esses draws: 129.123 pulados contra cerca de 6.000 com cache quente. Todas as execuções ficam no piso da resolução dinâmica (0,50) durante as corridas, então esta GPU continua sendo o limite com a cena completa.
 - **O que sobra na entrada com cache quente** (200–520 ms, 2–3 quadros por pista durante o sobrevoo de abertura): criação de pipelines para alvos não escaláveis (mapas de sombra, cube maps), que espera inteira de propósito (`toolchain/prefetch_nowait.py`), mais 175–290 MB de uploads nos mesmos 2 s.
+
+## Onde o quadro gasta tempo no notebook com Intel UHD 620, e o cache de vértices sem importação — 2026-12-14
+
+**A resolução não é a alavanca principal aqui.** A janela de teste é 1280x720, e `output_scale.c` arredonda a escala para baixo em múltiplos de 0,2 (o menor passo que mantém todos os alvos de renderização em pixels inteiros). Nessa janela, Match display renderiza a 0,6 (1152x648), e a Dinâmica no piso de 0,50 renderiza a 0,2 (384x216, muito borrado). Em tela cheia 1920x1080, o piso é 0,4. Mario Kart Stadium, cache quente, `LARECOMP_SCALE` fixo, quadros 3000–9000:
+
+| Escala | Tamanho | Média | p10 |
+|---|---|---|---|
+| 0,2 | 384x216 | 57,3 | 51,3 |
+| 0,4 | 768x432 | 51,6 | 44,8 |
+| 0,6 | 1152x648 | 40,0 | 34,8 |
+
+**A GPU fica ocupada menos da metade do tempo.** `LARECOMP_VK_PROF=1` em 0,4, a cada 2 s: trabalho de GPU ~900 ms, thread de renderização ~1100–1200 ms (cópias de vértices/índices ~240 ms disso), `SyncWait` 430–540 ms, 1,1–1,2 GB enviados. Um quadro perfilado (`LARECOMP_GPUPROF_AT`) levou 13,7 ms de GPU, 40% num único draw de tela cheia num passo com 5 alvos. CPU e GPU dividem o limite de 15 W e a mesma memória, então cópias na CPU também custam clock e banda da GPU. `MK8_ASYNC_AHEAD=2` e `MK8_OCCL_STALE=1` não mudaram nada além do ruído (49,7 / 50,5 / 50,4 FPS).
+
+**Cache de vértices sem importar o heap** (`toolchain/vcache_staged.py`, ligado por padrão, `MK8_VCACHE_STAGED=0` volta às cópias por draw). Sem a importação, cada draw copiava seus vértices e índices para o anel de upload. O cache de vértices na GPU, que atualiza só as páginas que a CPU escreveu (rastreamento de escrita do sistema), precisava da importação apenas como origem da cópia. Agora ele copia as páginas escritas da memória do jogo pelo anel de upload. As proteções continuam as mesmas: marcação de páginas lidas pela GPU, páginas escritas por shaders de armazenamento nunca entram no cache, resultados de compute na GPU são verificados antes.
+
+| Stadium, 0,4, a cada 2 s | Cópias por draw | Cache de vértices |
+|---|---|---|
+| Média / p10 | 51,0 / 44,1 | 54,7 / 46,8 |
+| Enviado | 1.167 MB | 63 MB |
+| Tempo de CPU em vértices/índices | 240 ms | 68 ms |
+
+O cache guarda 23 MB e atualiza 3–10 MB a cada 2 s. Copa 200cc completa, cache quente, resolução dinâmica (`x9wwmvfg` contra as copas quentes `5von3kmv` e `zdic6reg` do mesmo dia):
+
+| | Antes | Cache de vértices |
+|---|---|---|
+| p50 / p10 | 57,7 / 46,0 e 57,1 / 43,5 | 60,0 / 50,4 |
+| Enviado a cada 2 s | 979–1.059 MB | 84 MB |
+| Quadros acima de 50 ms (4 pistas) | 134 e 180 | 31 |
+| Velocidade do jogo por pista | 88–93% | 92–98% |
+
+0 FATAL, e as capturas das quatro pistas estão corretas. Um teste nativo (`tests/test_vcache_staged.py`) verifica que o primeiro uso copia a faixa inteira, uma página reescrita copia só ela com os bytes novos, nada escrito não copia nada, e páginas escritas pela GPU ficam fora do cache.
