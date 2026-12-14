@@ -478,3 +478,16 @@ The cache keeps 23 MB and refreshes 3–10 MB per 2 s. Full 200cc cup, warm cach
 | Game speed per course | 88–93% | 92–98% |
 
 0 FATAL, and the captures of all four courses are correct. A native test (`tests/test_vcache_staged.py`) checks that the first use copies the whole range, a rewritten page copies only that page with its new bytes, nothing written copies nothing, and GPU-written pages stay out of the cache.
+
+**Follow-up: the "40% draw" was GPU idle** (`toolchain/gpuprof_idle.py`). The profile rows ran to the next mark, and no mark ended a submission, so the last pass of a submission absorbed the wait for the next one. With a mark at each submission end, frames 6000 and 7500 at 0.4 show 8.3 ms of GPU work each (3.4 ms idle in one of them); the costliest pass is the main geometry pass at 1.4–1.7 ms, and no single draw stands out.
+
+Fixed scales again with the vertex cache (Stadium, frames 3000–9000):
+
+| Scale | Size | Before the cache | With the cache |
+|---|---|---|---|
+| 0.2 | 384x216 | 57.3 / p10 51.3 | 59.5 / p10 57.9 |
+| 0.3 | 576x324 | — | 57.4 / p10 52.2 |
+| 0.4 | 768x432 | 51.6 / 44.8 | 56.1 / 51.7 |
+| 0.6 | 1152x648 | 40.0 / 34.8 | 45.2 / 41.0 |
+
+0.3 is not a multiple of 0.2 (forced with `LARECOMP_SCALE`); its Stadium captures show no see-through seams around the karts, but only one course was checked.

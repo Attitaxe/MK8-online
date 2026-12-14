@@ -552,3 +552,16 @@ O cache guarda 23 MB e atualiza 3–10 MB a cada 2 s. Copa 200cc completa, cache
 | Velocidade do jogo por pista | 88–93% | 92–98% |
 
 0 FATAL, e as capturas das quatro pistas estão corretas. Um teste nativo (`tests/test_vcache_staged.py`) verifica que o primeiro uso copia a faixa inteira, uma página reescrita copia só ela com os bytes novos, nada escrito não copia nada, e páginas escritas pela GPU ficam fora do cache.
+
+**Continuação: o "draw de 40%" era GPU ociosa** (`toolchain/gpuprof_idle.py`). As linhas do perfil iam até a próxima marca, e nenhuma marca fechava um envio, então o último passo de cada envio absorvia a espera pelo seguinte. Com uma marca no fim de cada envio, os quadros 6000 e 7500 em 0,4 mostram 8,3 ms de trabalho de GPU cada (3,4 ms ociosos num deles); o passo mais caro é o de geometria principal, com 1,4–1,7 ms, e nenhum draw isolado se destaca.
+
+Escalas fixas de novo, com o cache de vértices (Estádio, quadros 3000–9000):
+
+| Escala | Tamanho | Antes do cache | Com o cache |
+|---|---|---|---|
+| 0,2 | 384x216 | 57,3 / p10 51,3 | 59,5 / p10 57,9 |
+| 0,3 | 576x324 | — | 57,4 / p10 52,2 |
+| 0,4 | 768x432 | 51,6 / 44,8 | 56,1 / 51,7 |
+| 0,6 | 1152x648 | 40,0 / 34,8 | 45,2 / 41,0 |
+
+0,3 não é múltiplo de 0,2 (forçado com `LARECOMP_SCALE`); as capturas do Estádio não mostram emendas transparentes em volta dos karts, mas só uma pista foi verificada.
