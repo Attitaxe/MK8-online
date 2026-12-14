@@ -491,3 +491,5 @@ Fixed scales again with the vertex cache (Stadium, frames 3000–9000):
 | 0.6 | 1152x648 | 40.0 / 34.8 | 45.2 / 41.0 |
 
 0.3 is not a multiple of 0.2 (forced with `LARECOMP_SCALE`); its Stadium captures show no see-through seams around the karts, but only one course was checked.
+
+**Barriers and threads (same day).** Skipping the full barrier at every pass start (a throwaway build, not committed) left the frame rate unchanged at 0.4 (56.1 against 56.0) while the GPU wait fell from 594 to 404 ms per 2 s: the barriers are not the limit. Per-thread CPU during the race (10 s sample): the four busiest threads use 56%, 49%, 30% and 19% of a core (165% in total on 2 cores / 4 threads). No thread is saturated: the frame is bound by latency. The game waits on the previous frame's fence (`SyncWait`), and that frame still has to pass through the translation thread (~8–9 ms of CPU) and then the GPU (~8 ms). The lever left is the render thread's CPU time per draw (`draw` ~900 ms per 2 s, ~300 ms of it outside the profiled categories, likely in the driver's command recording) and earlier submission of each frame's work.
