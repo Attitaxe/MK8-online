@@ -8,7 +8,8 @@ Every successful vkCreateGraphicsPipelines records its full key and the shader b
 (cache/pipeline_recipes2.bin). The guest moves its shader blobs between runs, so the bytes travel with the recipe and
 the replay translates from them. At the first presented frame a low-priority thread replays those keys, creating and
 destroying the pipelines: the driver cache is filled before the race needs them, so the first draw finds a cache hit
-instead of compiling on the frame path. The replay is bounded (8192 recipes, 120 s, 8 KiB per stage), deduplicated
+instead of compiling on the frame path. The replay thread runs at the lowest priority (nice 10 on Linux, THREAD_PRIORITY_LOWEST on
+Windows, where it first ran at normal priority beside the game's threads). The replay is bounded (8192 recipes, 120 s, 8 KiB per stage), deduplicated
 across runs, and skips recipes that no longer translate.
 
 The replay never calls get_program(): the program table belongs to the game thread, and a second writer poisoned it
@@ -45,6 +46,9 @@ TAIL = """    int v = r == VK_SUCCESS ? BUILD_READY : BUILD_FAILED;
 WARM = r"""
 #ifdef __linux__
 #include <unistd.h>
+#elif defined(_WIN32)
+__declspec(dllimport) void *__stdcall GetCurrentThread(void);
+__declspec(dllimport) int __stdcall SetThreadPriority(void *thread, int priority);
 #endif
 // MK8 (toolchain/pipeline_warm.py): replay the pipelines a previous run recorded, so the driver compiles them before
 // the race's first draw needs them. The keys and shader bytes are host-side only; guest code, render state and the ABI
@@ -209,6 +213,8 @@ static void *pw_thread(void *arg) {
     pw_quiet = 1;
 #ifdef __linux__
     nice(10);  // (the game's own builds and the frame thread come first)
+#elif defined(_WIN32)
+    SetThreadPriority(GetCurrentThread(), -2);  // THREAD_PRIORITY_LOWEST: below the build pool (toolchain/build_priority.py)
 #endif
     FILE *f = fopen("cache/pipeline_recipes2.bin", "rb");
     if (!f) return NULL;

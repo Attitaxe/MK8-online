@@ -428,3 +428,22 @@ Waits on compute results drop by 99%. In the profiler, compute checks before dra
 Counters (`[mk8] compute results on the GPU:` every 3000 dispatches), full cup: 216,000 dispatches, 1.5 GB copied in, 771,754 GPU copies from earlier results, 657,163 vertex/index binds, 1.4 GB written back, 0 dispatches kept on the old path.
 
 Draw-stage storage buffers are still copied per draw from guest memory (`gfx_gmap`): a live result there is seen only once written back. The counter for those reads stayed at 0 in these runs.
+
+## Course entry on the Intel UHD 620 laptop: cold vs warm pipeline cache — 2026-12-14
+
+Five full 200cc cups (`scripts/test-race.py grand-prix --full-cup`, plugged in, dynamic resolution, with the compute results on the GPU). The race harness starts each run with an empty `data/cache`, so the 4–6 s course entries measured on 2026-12-13 were all first visits. `--cache-from` reused the cache of the cold run for the warm ones. `MK8_PIPELINE_WARM=1` adds the replay of recorded pipelines.
+
+| Run | Cache | Replay | Worst frame per course (Stadium / Water Park / Sweet Sweet Canyon / Thwomp Ruins) | p10 | Skipped draws |
+|---|---|---|---|---|---|
+| `2zxgcv61` | cold | recording | 1077 / 902 / 597 / 591 ms | 53.5 | 129,123 |
+| `zdic6reg` | warm | — | 440 / 208 / 393 / — ms | 43.5 | 5,891 |
+| `5bcffl50` | warm | on | 434 / 202 / 240 / 323 ms | 48.3 | 7,180 |
+| `dj6flszd` | warm | on, lowest priority | 348 / 447 / 432 / 277 ms | 45.8 | 4,802 |
+| `5von3kmv` | warm | — | 520 / 226 / 219 / 330 ms | 46.0 | 6,127 |
+
+`zdic6reg` reached only three courses in its log. All runs had 0 FATAL.
+
+- **The cache on disk already removes most of the entry stall.** The worst frame of each course falls from 600–1080 ms to 200–520 ms, and the first window of Stadium goes from 26 to 42–47 FPS. A player meets the cold case once per course, and again after a driver update.
+- **The replay brings no measurable gain on top of a warm cache**, even with its thread at the lowest priority, so it stays opt-in. On Windows that thread ran at normal priority beside the game's threads (only Linux lowered it). `toolchain/pipeline_warm.py` now sets `THREAD_PRIORITY_LOWEST` there.
+- **The cold run has the best p10 because it draws less.** While pipelines are missing, the shader budget skips their draws: 129,123 skipped against about 6,000 warm. Every run sits at the dynamic resolution floor (0.50) during races, so this GPU stays the limit with the full scene.
+- **What is left at entry with a warm cache** (200–520 ms, 2–3 frames per course during the intro flyover): pipeline creation for non-scalable targets (shadow maps, cube maps), which waits in full by design (`toolchain/prefetch_nowait.py`), plus 175–290 MB of uploads in the same 2 s.

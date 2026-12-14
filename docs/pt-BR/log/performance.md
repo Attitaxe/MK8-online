@@ -502,3 +502,22 @@ As esperas por resultados de compute caem 99%. No profiler, as checagens de comp
 Contadores (`[mk8] compute results on the GPU:` a cada 3000 dispatches), copa completa: 216.000 dispatches, 1,5 GB copiados na entrada, 771.754 cópias na GPU a partir de resultados anteriores, 657.163 ligações de vértice/índice, 1,4 GB devolvidos, 0 dispatches no caminho antigo.
 
 Os storage buffers dos estágios de draw continuam copiados por draw da memória do jogo (`gfx_gmap`): um resultado vivo ali só é visto depois de devolvido. O contador dessas leituras ficou em 0 nestas execuções.
+
+## Entrada de pista no notebook com Intel UHD 620: cache de pipelines frio vs quente — 2026-12-14
+
+Cinco copas 200cc completas (`scripts/test-race.py grand-prix --full-cup`, na tomada, resolução dinâmica, com os resultados de compute na GPU). O harness de corrida começa cada execução com `data/cache` vazio, então as entradas de pista de 4–6 s medidas em 2026-12-13 eram todas primeiras visitas. `--cache-from` reaproveitou o cache da execução fria nas quentes. `MK8_PIPELINE_WARM=1` acrescenta o replay dos pipelines gravados.
+
+| Execução | Cache | Replay | Pior quadro por pista (Estádio / Water Park / Sweet Sweet Canyon / Thwomp Ruins) | p10 | Draws pulados |
+|---|---|---|---|---|---|
+| `2zxgcv61` | frio | gravando | 1077 / 902 / 597 / 591 ms | 53,5 | 129.123 |
+| `zdic6reg` | quente | — | 440 / 208 / 393 / — ms | 43,5 | 5.891 |
+| `5bcffl50` | quente | ligado | 434 / 202 / 240 / 323 ms | 48,3 | 7.180 |
+| `dj6flszd` | quente | ligado, prioridade mínima | 348 / 447 / 432 / 277 ms | 45,8 | 4.802 |
+| `5von3kmv` | quente | — | 520 / 226 / 219 / 330 ms | 46,0 | 6.127 |
+
+`zdic6reg` registrou só três pistas no log. Todas as execuções tiveram 0 FATAL.
+
+- **O cache em disco já tira a maior parte da travada de entrada.** O pior quadro de cada pista cai de 600–1080 ms para 200–520 ms, e a primeira janela do Estádio sobe de 26 para 42–47 FPS. O jogador encontra o caso frio uma vez por pista, e de novo depois de atualizar o driver.
+- **O replay não traz ganho mensurável sobre um cache quente**, mesmo com a thread em prioridade mínima, então continua opcional. No Windows essa thread rodava em prioridade normal ao lado das threads do jogo (só o Linux a reduzia). `toolchain/pipeline_warm.py` agora usa `THREAD_PRIORITY_LOWEST` ali.
+- **A execução fria tem o melhor p10 porque desenha menos.** Enquanto faltam pipelines, o orçamento de shaders pula esses draws: 129.123 pulados contra cerca de 6.000 com cache quente. Todas as execuções ficam no piso da resolução dinâmica (0,50) durante as corridas, então esta GPU continua sendo o limite com a cena completa.
+- **O que sobra na entrada com cache quente** (200–520 ms, 2–3 quadros por pista durante o sobrevoo de abertura): criação de pipelines para alvos não escaláveis (mapas de sombra, cube maps), que espera inteira de propósito (`toolchain/prefetch_nowait.py`), mais 175–290 MB de uploads nos mesmos 2 s.

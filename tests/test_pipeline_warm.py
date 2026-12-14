@@ -90,6 +90,16 @@ class PipelineWarmTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pipeline_warm.prepare(Path(folder))
 
+    def test_replay_thread_yields_to_the_game_on_windows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', Path(folder)/'host')
+            exec_c = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
+            thread = exec_c[exec_c.index('static void *pw_thread'):exec_c.index('void mk8_pipeline_warm_start')]
+            # Linux lowers it with nice(); Windows ran it at normal priority beside the game's threads.
+            self.assertIn('nice(10);', thread)
+            self.assertIn('#elif defined(_WIN32)\n    SetThreadPriority(GetCurrentThread(), -2);', thread)
+            self.assertIn('__declspec(dllimport) int __stdcall SetThreadPriority(void *thread, int priority);', exec_c)
+
     @unittest.skipUnless(shutil.which('cc'), 'Native C compiler required')
     def test_prepared_runtime_records_once_and_replays(self):
         with tempfile.TemporaryDirectory() as folder:
