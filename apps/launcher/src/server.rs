@@ -103,6 +103,9 @@ pub struct App {
     resources_detail: String,
     mii_download: crate::mii_download::Download,
     nextendo_ping: crate::nextendo_ping::Ping,
+    infinity: crate::infinity::Infinity,
+    /// The Infinity server the last game started on.
+    infinity_server: Option<String>,
     mod_import: setup::Setup,
     mod_diagnosis: Option<mod_diagnosis::Job>,
     mod_crash_notice: Option<mod_diagnosis::Notice>,
@@ -222,6 +225,7 @@ impl App {
             .filter(|name: &String| valid_username(name))
             .unwrap_or_else(|| "Jogador".into());
         Self {
+            infinity: crate::infinity::Infinity::new(&local),
             root,
             local,
             portable_home: None,
@@ -265,6 +269,7 @@ impl App {
             resources_detail: String::new(),
             mii_download: Default::default(),
             nextendo_ping: Default::default(),
+            infinity_server: None,
             mod_import: Default::default(),
             mod_diagnosis: None,
             mod_crash_notice: None,
@@ -481,7 +486,7 @@ impl App {
                 self.pending_play = None;
             } else if self.gateway.as_ref().is_some_and(|g| g.connected()) {
                 self.pending_play = None;
-                if let Err(error) = self.start_game(true, Some(play), false, false, false) {
+                if let Err(error) = self.start_game(true, Some(play), false, false, false, None) {
                     self.steam_error = Some(error);
                 }
             }
@@ -490,7 +495,7 @@ impl App {
 
     /// Starts the game (in the connected room when `online`); `auto_lan` makes it enter the LAN room by itself.
     pub fn play_direct(&mut self) -> Result<()> {
-        self.start_game(false, None, false, false, false)?;
+        self.start_game(false, None, false, false, false, None)?;
         let mut child = self.game.take().ok_or("O jogo não iniciou")?;
         let status = child.wait().map_err(|e| e.to_string())?;
         let shown = self.finish_game(status);
@@ -616,11 +621,13 @@ impl App {
         nextendo: bool,
         nextendo_romfs_mods: bool,
         skip_romfs_mods: bool,
+        infinity: Option<crate::infinity::Seat>,
     ) -> Result<u32> {
         if self.mod_diagnosis.is_some() {
             return Err("Aguarde o diagnóstico de mods RomFS.".into());
         }
-        if (online || nextendo) && mk8_installer::ctgp::enabled(&self.local)? {
+        if (online || nextendo || infinity.is_some()) && mk8_installer::ctgp::enabled(&self.local)?
+        {
             return Err(
                 "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
             );
@@ -673,6 +680,7 @@ impl App {
             Some(install) => install,
             None => load(&self.local.join("candidate.json"))?,
         };
+        let infinity_server = infinity.as_ref().map(|seat| seat.server.clone());
         let started = SystemTime::now();
         let (child, runtime_pid) = crate::game_session::spawn(&crate::game_session::Request {
             root: self.root.clone(),
@@ -689,6 +697,7 @@ impl App {
             nextendo,
             nextendo_romfs_mods,
             skip_romfs_mods,
+            infinity,
             nextendo_session: if nextendo {
                 self.nextendo_session.name(&self.local)?
             } else {
@@ -706,10 +715,44 @@ impl App {
             None
         };
         self.game = Some(child);
+        self.infinity_server = infinity_server;
         self.game_runtime_pid = Some(runtime_pid);
         self.game_started = Some(started);
         self.mod_crash_notice = None;
         Ok(pid)
+    }
+
+    /// Why the game can't go online with Infinity now.
+    fn check_infinity(&mut self) -> Result<()> {
+        self.poll_game();
+        if self.session_busy() {
+            return Err("Encerre o jogo e a sessão atual antes de entrar em um servidor.".into());
+        }
+        let install = self.installation().or_else(|| self.candidate());
+        if !install.is_some_and(|game| game.infinity_supported) {
+            return Err("Atualize a build do jogo para usar o Infinity.".into());
+        }
+        if mk8_installer::ctgp::enabled(&self.local)? {
+            return Err(
+                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em um servidor.".into(),
+            );
+        }
+        mk8_installer::mii_native::launch_directory(&self.local, true)?;
+        self.mii_name().map(|_| ())
+    }
+
+    /// Starts the game once the server gave a seat.
+    fn poll_infinity(&mut self) {
+        let Some(seat) = self.infinity.seated() else {
+            return;
+        };
+        let started = self.check_infinity().and_then(|()| {
+            self.start_game(false, None, false, false, false, Some(seat.clone()))
+                .map(|_| ())
+        });
+        if let Err(error) = started {
+            self.infinity.give_back(seat, error);
+        }
     }
 
     pub fn auto_join_steam_lobby(&mut self, lobby_id: &str) {
@@ -1123,7 +1166,7 @@ impl App {
         if let Some(allow_mods) = retry_offline {
             // This launch has no online mode, so there is no second refresh request.
             let skip_mods = !allow_mods && crate::romfs_mods::any_enabled(&self.local);
-            match self.start_game(false, None, false, false, skip_mods) {
+            match self.start_game(false, None, false, false, skip_mods, None) {
                 Ok(_) => {
                     self.offline_play = true;
                     self.nextendo_fell_back = true;
@@ -1229,9 +1272,9 @@ impl App {
         let candidate_stale = candidate_exists
             && (candidate_version.as_deref() != Some(update::CURRENT)
                 || !nextendo_supported
-                || candidate
-                    .as_ref()
-                    .is_some_and(|game| !game.direct_lan_guest_supported)
+                || candidate.as_ref().is_some_and(|game| {
+                    !game.direct_lan_guest_supported || !game.infinity_supported
+                })
                 || runtime_upgrade);
         let dlc =
             mk8_installer::dlc::status(&self.local, install.as_ref().or(self.candidate().as_ref()));
@@ -1640,6 +1683,60 @@ impl App {
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
             ("GET", "/api/status") => Ok(self.status()),
+            // `brief` is the Play page: it does not ask for servers without an account.
+            ("GET", "/api/infinity/state" | "/api/infinity/brief") => {
+                self.poll_game();
+                self.poll_infinity();
+                let mut status = self.infinity.status(path.ends_with("state"));
+                status["game"] = json!(self.game.is_some());
+                let connected = self
+                    .infinity_server
+                    .as_ref()
+                    .filter(|_| self.game.is_some());
+                status["connected"] = json!(connected);
+                Ok(status)
+            }
+            ("POST", "/api/infinity/server") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.infinity
+                    .choose_server(value["endpoint"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/play") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.check_infinity()?;
+                self.infinity
+                    .play(value["endpoint"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/leave") => {
+                self.infinity.leave();
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/login") => {
+                self.infinity.login(self.window.is_some())?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/reopen") => {
+                if self.window.is_none() {
+                    return Err("Na prévia web, use o link diretamente.".into());
+                }
+                self.infinity.reopen()?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/cancel") => {
+                self.infinity.cancel();
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/name") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.infinity.choose(value["name"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/logout") => {
+                self.infinity.logout()?;
+                Ok(json!({}))
+            }
             ("GET", "/api/nextendo/ping") => Ok(self.nextendo_ping.status()),
             ("GET", "/api/nextendo/state") => {
                 self.poll_game();
@@ -2415,7 +2512,7 @@ impl App {
                     }
                 }
                 let dlc = self.dlc_active()?;
-                self.start_game(online, None, nextendo, nextendo_romfs_mods, false)?;
+                self.start_game(online, None, nextendo, nextendo_romfs_mods, false, None)?;
                 self.offline_play = offline || ctgp;
                 self.nextendo_auto_mods =
                     (nextendo && startup == Some("auto")).then_some(nextendo_romfs_mods);
@@ -2492,7 +2589,10 @@ impl App {
                     let link = value["url"].as_str().unwrap_or("");
                     if !matches!(
                         link,
-                        "https://github.com/Vnnc1/MK8-online" | "https://discord.gg/Ge6uuhhd7s"
+                        "https://github.com/Vnnc1/MK8-online"
+                            | "https://discord.gg/Ge6uuhhd7s"
+                            | crate::infinity::DISCORD
+                            | crate::infinity::PRIVACY
                     ) && !CREDIT_PROFILES.contains(&link)
                     {
                         return Err("Link da comunidade inválido.".into());
@@ -2514,28 +2614,7 @@ impl App {
                         value["body"].as_str().unwrap_or(""),
                     )?
                 };
-                #[cfg(target_os = "linux")]
-                let mut command = {
-                    let mut command = std::process::Command::new("xdg-open");
-                    command.arg(url.as_str());
-                    command
-                };
-                #[cfg(windows)]
-                let mut command = {
-                    let executable = std::env::var_os("SystemRoot")
-                        .map(|root| PathBuf::from(root).join("System32/rundll32.exe"))
-                        .filter(|path| path.is_file())
-                        .ok_or("Não foi possível localizar o abridor de links do Windows.")?;
-                    let mut command = std::process::Command::new(executable);
-                    command.args(["url.dll,FileProtocolHandler", url.as_str()]);
-                    #[cfg(windows)]
-                    {
-                        use std::os::windows::process::CommandExt;
-                        command.creation_flags(0x08000000);
-                    }
-                    command
-                };
-                command.spawn().map_err(|e| e.to_string())?;
+                open_url(url.as_str())?;
                 if path != "/api/support/github" {
                     return Ok(json!({}));
                 }
@@ -2583,6 +2662,31 @@ fn api_response(req: Request, result: Result<Value>) {
         data.to_string(),
         "application/json; charset=utf-8",
     );
+}
+
+/// Opens a web page in the player's browser. The callers know the address.
+pub(crate) fn open_url(url: &str) -> Result<()> {
+    let url = tauri::Url::parse(url).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(url.as_str());
+        command
+    };
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let executable = std::env::var_os("SystemRoot")
+            .map(|root| PathBuf::from(root).join("System32/rundll32.exe"))
+            .filter(|path| path.is_file())
+            .ok_or("Não foi possível localizar o abridor de links do Windows.")?;
+        let mut command = std::process::Command::new(executable);
+        command.args(["url.dll,FileProtocolHandler", url.as_str()]);
+        command.creation_flags(0x08000000);
+        command
+    };
+    command.spawn().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 pub(crate) fn response(req: Request, code: u16, text: String, mime: &str) {
@@ -2909,6 +3013,10 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             let asset: Option<(&[u8], &str)> = match path.as_str() {
                 "/service-icons/nextendo.png" => Some((
                     include_bytes!("../web/service-icons/nextendo.png"),
+                    "image/png",
+                )),
+                "/service-icons/infinity.png" => Some((
+                    include_bytes!("../web/service-icons/infinity.png"),
                     "image/png",
                 )),
                 "/service-icons/steam.svg" => Some((
@@ -3727,7 +3835,7 @@ mod tests {
             "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
-            "course_music_supported":true,"direct_lan_guest_supported":true});
+            "course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3815,7 +3923,7 @@ mod tests {
             "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,
-            "split_screen_60fps_supported":true,"direct_lan_guest_supported":true})).unwrap();
+            "split_screen_60fps_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true})).unwrap();
         let mut out = Vec::new();
         app.prepare_headless(
             HeadlessPrepare {
@@ -3865,6 +3973,7 @@ mod tests {
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             nextendo_session_supported: false,
+            infinity_supported: false,
             nextendo_launcher_supported: false,
             nextendo_romfs_mods_supported: false,
             live_settings_supported: false,

@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Infinity points at a closed local port: no test reaches the real services.
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
+
 
 @unittest.skipUnless(os.environ.get('MK8_TEST_DESIGN') == '1', 'Requires the debug launcher')
 class SettingsModulesTests(unittest.TestCase):
@@ -445,7 +448,7 @@ class SettingsModulesTests(unittest.TestCase):
                      'files':{}, 'data_root':'.', 'shader_root':'.', 'gameplay_verified':False,
                      'dlc_supported':True, 'nextendo_supported':True,
                      'menu_themes_supported':True, 'menu_light_themes_supported':True, 'native_menu_palettes':True,
-                     'direct_lan_guest_supported':True}
+                     'direct_lan_guest_supported':True, 'infinity_supported':True}
         path = self.local/'candidate.json'
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])

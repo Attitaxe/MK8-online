@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Infinity points at a closed local port: no test reaches the real services.
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
+
 
 @unittest.skipUnless(os.environ.get('MK8_TEST_DESIGN') == '1', 'Requires the debug launcher')
 class MultiplayerDesignTests(unittest.TestCase):
@@ -47,7 +50,7 @@ class MultiplayerDesignTests(unittest.TestCase):
         for endpoint in ('steam/host', 'steam/join', 'steam/dismiss', 'steam/invite', 'session/stop', 'session/steam-overlay-invite'):
             self.page.route('**/api/'+endpoint, self.action)
         self.page.goto(self.url+'/#session')
-        # Online opens on Nextendo; the Steam service lists the intercepted friends.
+        # Online opens on Infinity; the Steam service lists the intercepted friends.
         self.page.locator('#online-steam').click()
         self.page.locator('#steam-invite-friends summary').click()
         expect(self.page.locator('#steam-friends li')).to_have_count(4, timeout=15000)

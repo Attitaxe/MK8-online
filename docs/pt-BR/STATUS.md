@@ -29,7 +29,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Infinity**, ou **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
@@ -40,7 +40,7 @@ A revisão 4 do pacote CTGP usa o banco de sons de cada pista personalizada quan
 
 A revisão 5 restaura as sete músicas do jogo original selecionadas pelo CTGP 1.1.1. Para atualizar um pacote existente, importe-o novamente.
 
-A aba Online abre na Steam. O botão do Nextendo fica desativado. A integração continua no código.
+A aba Online abre no Infinity. O jogador entra com o Discord, escolhe um servidor, e **Jogar → Iniciar jogo** abre o jogo nele. Duas instâncias do jogo no mesmo PC correram juntas em um servidor local, por conexão direta e pelo relay, apareceram uma para a outra em Amigos e entraram na sala de um amigo pela lista e pelo código. O jogo entre duas casas não foi testado, e ainda não há servidor oficial no ar. O botão do Nextendo fica desativado. A integração continua no código.
 
 **Perfil Mii** usa um menu suspenso para os perfis salvos e pede confirmação para excluir o perfil selecionado. **Configurações** separa os controles do jogo da paleta e do estilo dos cantos do launcher. Os padrões do primeiro uso são Original 16:9, zona morta de 10%, vibração de 25% e o limite original de 30 FPS em tela dividida com três ou quatro jogadores. A opção Bloom mostra a N64 Rainbow Road em 16:9.
 

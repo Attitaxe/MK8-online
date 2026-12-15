@@ -16,6 +16,9 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT=Path(__file__).resolve().parents[1]
 
+# Infinity points at a closed local port: no test reaches the real services.
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
+
 
 class LauncherTests(unittest.TestCase):
     def test_title_art_loading_fades_and_only_reserves_space_for_the_image(self):
@@ -403,19 +406,24 @@ class LauncherTests(unittest.TestCase):
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
         launches = []
-        page.route("**/api/play", lambda route: launches.append(route))
+        server = {"name": "Official", "endpoint": "https://play.example.net", "players": 0, "capacity": 50, "queued": 0, "official": True}
+        infinity = {"stage": "idle", "name": "Pilot", "verified": True, "listed": True, "servers": [server],
+                    "selected": server["endpoint"], "connected": None, "game": False, "play": None}
+        page.route(re.compile(r"/api/infinity/(state|brief)$"), lambda route: route.fulfill(json={"ok": True, "data": infinity}))
+        page.route("**/api/infinity/play", lambda route: launches.append(route))
         stops = []
         page.route("**/api/game/stop", lambda route: stops.append(route))
         page.locator('[data-tab="play"]').click()
         page.evaluate("refresh()")
         button = page.locator("#play-main")
-        with page.expect_request("**/api/play"):
+        with page.expect_request("**/api/infinity/play"):
             button.click()
         expect(button).to_have_text("Starting game…")
         expect(button).to_be_disabled()
         button.evaluate("button => button.click()")
         self.assertEqual(len(launches), 1)
-        status["game_pid"] = 8765
+        self.assertEqual(launches[0].request.post_data_json, {"endpoint": server["endpoint"]})
+        status["game_pid"], infinity["game"] = 8765, True
         launches[0].fulfill(json={"ok": True, "data": {}})
         expect(button).to_have_text("Stop game")
         expect(page.locator("#play-options")).to_be_hidden()
@@ -436,6 +444,7 @@ class LauncherTests(unittest.TestCase):
         page = self.page()
         try:
             page.locator('[data-tab="session"]').click()
+            page.locator('#online-steam').click()
             login_button = page.locator('#nextendo-login')
             expect(page.locator('#online-nextendo')).to_be_disabled()
             expect(page.locator('#nextendo-unavailable')).to_be_visible()

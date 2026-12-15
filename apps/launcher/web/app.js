@@ -1388,23 +1388,180 @@ let roomMenu = 0;
 let previousSession = null;
 let lastSteamError = null;
 let steamData = null;
-let onlineService = "steam";
+let onlineService = "infinity";
 function chooseOnline(service) {
   if (service === "nextendo" && $("online-nextendo").disabled) return;
   onlineService = service;
-  for (const name of ["nextendo", "steam"]) {
+  for (const name of ["infinity", "nextendo", "steam"]) {
     const selected = name === service;
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
   if (service === "steam") loadSteam();
-  else loadNextendo();
+  else if (service === "nextendo") loadNextendo();
+  else loadInfinity();
 }
+$("online-infinity").onclick = () => chooseOnline("infinity");
 $("online-nextendo").onclick = () => chooseOnline("nextendo");
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);
+  else if (detail === "play") loadInfinity();
 });
+
+let infinityLoading = false;
+let infinityStage = "idle";
+let infinityShown = "";
+let infinityInfo = null;
+let infinityReturn = false; // a sign-in ended: on to the Play page once its server is known
+const infinityOpen = () => !$("session").hidden && onlineService === "infinity";
+// The game starts once a seat is there, whichever page is open meanwhile.
+async function loadInfinity() {
+  if (infinityLoading || !infinityOpen() && $("play").hidden && !infinityInfo?.play) return;
+  infinityLoading = true;
+  try {
+    renderInfinity(await api(infinityOpen() ? "infinity/state" : "infinity/brief"));
+  } catch (_) {
+    i18n.text($("infinity-profile"), "Não foi possível consultar o Infinity.");
+  } finally {
+    infinityLoading = false;
+  }
+}
+function renderInfinity(info) {
+  const signingIn = info.stage !== "idle";
+  const naming = info.stage === "choose" || info.stage === "finishing";
+  const inBrowser = info.stage === "waiting" || info.stage === "confirming";
+  const native = $("community-links").dataset.native === "true";
+  if (info.stage === "choose" && infinityStage !== "choose") $("infinity-name").value = info.suggested;
+  if (infinityStage !== "idle" && info.stage === "idle") infinityReturn = !!info.name && !info.error;
+  infinityStage = info.stage;
+  const started = info.game && !infinityInfo?.game;
+  infinityInfo = info;
+  renderPlayServer();
+  renderStartButton();
+  if (started && !gamePid) refresh().catch(() => {});
+  if (infinityReturn && info.refusal) infinityReturn = false;
+  if (infinityReturn && info.verified && info.listed) {
+    infinityReturn = false;
+    if (info.selected && infinityOpen()) {
+      notice("");
+      showTab("play");
+    }
+  }
+  $("infinity-name-form").hidden = !naming;
+  $("infinity-name").disabled = $("infinity-create").disabled = info.stage !== "choose";
+  $("infinity-login").hidden = signingIn || !info.can_sign_in;
+  $("infinity-reopen").hidden = !inBrowser || !native;
+  $("infinity-page").hidden = !inBrowser || native;
+  if (inBrowser) $("infinity-page").href = info.url;
+  else $("infinity-page").removeAttribute("href");
+  $("infinity-cancel").hidden = !signingIn;
+  $("infinity-logout").hidden = signingIn || !info.name;
+  i18n.text($("infinity-profile"),
+    info.stage === "waiting" ? `Conclua o login no navegador. Código: ${info.code}`
+    : info.stage === "confirming" ? `Confirme no navegador que o código é ${info.code}.`
+    : info.stage === "choose" ? "Discord confirmado. Falta o nome que os outros jogadores vão ver."
+    : signingIn ? "Conectando ao Infinity…"
+    : !info.name ? "Você não entrou no Infinity."
+    : info.verified ? `Jogando como: ${info.name}`
+    : info.refusal ? `Conta: ${info.name}` : `Verificando a conta ${info.name}…`);
+  const problem = info.error || (signingIn ? "" : info.refusal) || "";
+  i18n.text($("infinity-error"), problem);
+  $("infinity-error").hidden = !problem;
+  const servers = info.servers ?? [];
+  i18n.text($("infinity-count"), !info.listed ? "Procurando servidores…"
+    : !info.servers ? "Não foi possível consultar os servidores."
+    : servers.length ? "" : "Nenhum servidor no ar ainda.");
+  const play = info.play;
+  i18n.text($("infinity-play"), play ? (play.position ? `Na fila de ${play.name}: posição ${play.position}`
+    : `Entrando em ${play.name}…`) : info.game ? "Jogo em execução" : "");
+  i18n.text($("infinity-play-error"), info.play_error || "");
+  $("infinity-play-error").hidden = !info.play_error;
+  // Drawn again only when something changed: a button keeps its focus.
+  const shown = JSON.stringify([servers, play?.endpoint, info.game, info.verified, info.selected, info.connected, signingIn, document.documentElement.lang]);
+  if (shown === infinityShown) return;
+  infinityShown = shown;
+  const row = server => {
+    const occupancy = document.createElement("span");
+    occupancy.textContent = `${server.players}/${server.capacity}`;
+    if (play?.endpoint === server.endpoint)
+      return listItem(server.name, [occupancy, steamButton("Cancelar", () => infinityCommand("leave"))]);
+    const connected = info.connected === server.endpoint;
+    if (connected || !info.connected && info.selected === server.endpoint) {
+      const mark = document.createElement("strong");
+      i18n.text(mark, connected ? "Conectado" : "Servidor selecionado");
+      const row = listItem(server.name, [occupancy, mark]);
+      row.setAttribute("aria-current", "true");
+      return row;
+    }
+    const button = steamButton("Usar este servidor", async () => {
+      await infinityCommand("server", { endpoint: server.endpoint });
+      showTab("play");
+      return viewOnly;
+    }, true);
+    button.disabled = !!play || info.game || !info.verified || signingIn;
+    return listItem(server.name, [occupancy, button]);
+  };
+  const official = servers.filter(server => server.official), community = servers.filter(server => !server.official);
+  $("infinity-official").hidden = !servers.length;
+  $("infinity-official-none").hidden = official.length > 0;
+  $("infinity-official-servers").replaceChildren(...official.map(row));
+  $("infinity-community").hidden = !community.length;
+  i18n.text($("infinity-community-title"), `Servidores da comunidade (${community.length})`);
+  $("infinity-community-servers").replaceChildren(...community.map(row));
+}
+// Which server "Start game" uses, under that button. Nothing without an account: a new player does not know Infinity yet.
+function renderPlayServer() {
+  const info = infinityInfo;
+  const offline = !canStartGame && !gamePid || ctgpOffline || nextendoSupported || steamSession;
+  $("play-server").hidden = !info?.name || offline || !!info.game;
+  $("play-server-error").hidden = !info?.play_error || offline;
+  if (!info) return;
+  i18n.text($("play-server-error"), info.play_error || "");
+  const server = info.servers?.find(server => server.endpoint === info.selected);
+  i18n.text($("play-server-name"), info.play
+    ? (info.play.position ? `Na fila de ${info.play.name}: posição ${info.play.position}` : `Entrando em ${info.play.name}…`)
+    : server ? `Servidor: ${server.name} (${server.players}/${server.capacity})`
+    : info.refusal && !info.verified ? `Conta: ${info.name}`
+    : info.verified && info.listed ? "Nenhum servidor selecionado." : "Procurando servidores…");
+  $("play-server-change").hidden = !!info.play;
+}
+function openInfinity() {
+  onlineService = "infinity";
+  showTab("session");
+  return viewOnly;
+}
+$("play-server-change").onclick = openInfinity;
+// Starts the game on the selected server, or opens what is missing: the sign-in, or the choice of a server.
+async function playInfinity() {
+  let info;
+  for (let tries = 0; tries < 60; tries++) {
+    info = await api("infinity/state");
+    if (!info.name || info.stage !== "idle" || info.refusal && !info.verified || info.verified && info.listed) break;
+    await new Promise(done => setTimeout(done, 300)); // just opened: the account and the servers are being asked for
+  }
+  renderInfinity(info);
+  if (!info.name || !info.verified) {
+    if (!info.name) notice("Entre com o Discord para jogar online. Para jogar sem conta, use Iniciar offline.");
+    return openInfinity();
+  }
+  if (!info.selected) {
+    notice("Escolha um servidor para jogar online.");
+    return openInfinity();
+  }
+  return withPilot("play", () => infinityCommand("play", { endpoint: info.selected }));
+}
+async function infinityCommand(command, body = {}) {
+  await api(`infinity/${command}`, body);
+  await loadInfinity();
+  return viewOnly;
+}
+for (const command of ["login", "reopen", "cancel", "logout"])
+  $(`infinity-${command}`).onclick = () => action(() => infinityCommand(command));
+$("infinity-name-form").onsubmit = event => {
+  event.preventDefault();
+  action(() => infinityCommand("name", { name: $("infinity-name").value }));
+};
 
 let nextendoLoading = false;
 async function loadNextendo() {
@@ -1552,6 +1709,7 @@ $("friend-filter").oninput = renderSteam;
 $("leave").onclick = () => action(() => api("session/stop", {}));
 setInterval(loadSteam, 5000);
 setInterval(loadNextendo, 2000);
+setInterval(loadInfinity, 2000);
 
 /* ---------- Jogar e suporte ---------- */
 const playSolo = () => api("play", { online: false });
@@ -1593,16 +1751,21 @@ let gamePid = null;
 let launchPending = "";
 let stopRequested = null;
 let canStartGame = false;
+let steamSession = false;
 
 function renderStartButton() {
   const stopping = stopRequested?.pid === gamePid && stopRequested.until > Date.now();
-  const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo" : "Iniciar jogo");
+  const entering = !gamePid && infinityInfo?.play;
+  const inLine = entering && entering.position > 0;
+  const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
+    : inLine ? "Sair da fila" : entering ? "Iniciando jogo…" : "Iniciar jogo");
   const start = $("play-main");
   i18n.text(start, text);
-  start.disabled = savingMod || !!launchPending || stopping || (!gamePid && (!canStartGame || modsImporting));
+  start.disabled = savingMod || !!launchPending || stopping || (entering && !inLine)
+    || (!gamePid && !inLine && (!canStartGame || modsImporting));
   playSplit.dataset.running = String(!!gamePid);
-  playSplit.setAttribute("aria-busy", String(!!launchPending || stopping));
-  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending;
+  playSplit.setAttribute("aria-busy", String(!!launchPending || stopping || !!entering && !inLine));
+  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending || !!entering;
   optionsToggle.hidden = !!gamePid;
   optionsToggle.disabled = $("play-offline").disabled = optionsDisabled;
   if (optionsDisabled) showPlayOptions(false);
@@ -1629,6 +1792,8 @@ $("play-main").onclick = () => {
       stopRequested = { pid, until: Date.now() + 5000 };
     });
   }
+  if (infinityInfo?.play) return action(() => infinityCommand("leave"));
+  if (!ctgpOffline && !nextendoSupported && !steamSession) return playAction("Iniciando jogo…", playInfinity);
   return playAction("Iniciando jogo…", () => withPilot("play", () => {
     if (!ctgpOffline && nextendoSupported && !nextendoTrusted) return confirmNextendo(startAutoWithFeedback);
     return playAuto();
@@ -1670,7 +1835,7 @@ function confirmNextendo(start) {
   return viewOnly;
 }
 $("nextendo-cancel").onclick = () => $("nextendo-consent").close();
-$("community-links").onclick = $("support-credits").onclick = event => {
+$("community-links").onclick = $("support-credits").onclick = $("infinity-links").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
   event.preventDefault();
@@ -1914,6 +2079,7 @@ async function refreshStatus() {
   }
   canStartGame = playReady && !running && status.setup.state !== "running" && !miiBusy && !dlcBusy && !diagnosing;
   if (stopRequested?.pid !== gamePid) stopRequested = null;
+  steamSession = status.session.hosting || status.session.connected || status.session.steam_active;
   renderStartButton();
   $("play-online").hidden = !status.session.connected;
   $("play-online").disabled = !canStartGame || !!gamePid || !status.session.connected;
@@ -1922,9 +2088,10 @@ async function refreshStatus() {
   $("nextendo-unavailable").hidden = available;
   $("nextendo-forget").hidden = available;
   $("nextendo-forget").disabled = !!gamePid || running || status.setup.state === "running" || dlcBusy || miiBusy;
-  if (!available && onlineService === "nextendo") chooseOnline("steam");
+  if (!available && onlineService === "nextendo") chooseOnline("infinity");
   nextendoSupported = available && Boolean(status.nextendo_supported);
   nextendoTrusted = Boolean(status.nextendo_trusted);
+  renderPlayServer();
   $("community-links").dataset.native = String(status.windowed);
   $("nextendo-account-links").dataset.native = String(status.windowed);
   $("nextendo-key").textContent = status.nextendo_game_key;

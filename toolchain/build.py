@@ -463,7 +463,7 @@ def finish(config, local, executable=None):
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
                  'nextendo_supported': True, 'cups_supported': True, 'temporal_upscaling_supported': True,
                  'nextendo_romfs_mods_supported': True,
-                 'romfs_long_paths_supported': True, 'nextendo_session_supported': True, 'nextendo_launcher_supported': True, 'live_settings_supported': True,
+                 'romfs_long_paths_supported': True, 'nextendo_session_supported': True, 'infinity_supported': True, 'nextendo_launcher_supported': True, 'live_settings_supported': True,
                  'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True,
                  'controller_vibration_supported': True, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
                  'menu_themes_supported': True, 'menu_light_themes_supported': False, 'native_menu_palettes': True}
@@ -518,6 +518,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['temporal_upscaling_supported'] = True
     candidate['romfs_long_paths_supported'] = True
     candidate['nextendo_session_supported'] = True
+    candidate['infinity_supported'] = True
     candidate['nextendo_launcher_supported'] = True
     candidate['nextendo_romfs_mods_supported'] = True
     candidate['live_settings_supported'] = True

@@ -30,6 +30,8 @@ pub struct Request {
     pub skip_romfs_mods: bool,
     #[serde(default)]
     pub nextendo_session: Option<String>,
+    #[serde(default)]
+    pub infinity: Option<crate::infinity::Seat>,
 }
 
 #[cfg(windows)]
@@ -118,7 +120,14 @@ pub fn spawn(request: &Request) -> Result<(Child, u32)> {
 }
 
 pub fn run() -> Result<i32> {
-    let request: Request = supervisor::read_request()?;
+    let mut request: Request = supervisor::read_request()?;
+    // Before the checks below, which take a while. Given back however this ends.
+    let seat = match request.infinity.take() {
+        Some(seat) => {
+            Some(crate::infinity::Infinity::new(&request.local).keep(seat, &request.local)?)
+        }
+        None => None,
+    };
     #[cfg(target_os = "linux")]
     if let Some(shortcut) = &request.steam_shortcut {
         shortcut.configure_game(request.network.is_none() && !request.nextendo);
@@ -232,6 +241,18 @@ pub fn run() -> Result<i32> {
             return Err("Pasta vazia de recuperação de mods inválida.".into());
         }
         std::env::set_var("RECOMP_MOD_DIR", empty);
+    }
+    if let Some(seat) = &seat {
+        for key in [
+            "RECOMP_NET_HOSTS",
+            "RECOMP_NET_TLS_TRUST",
+            "RECOMP_NET_NEX_TOKEN_FILE",
+        ] {
+            std::env::remove_var(key);
+        }
+        for (key, value) in seat.environment() {
+            std::env::set_var(key, value);
+        }
     }
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {

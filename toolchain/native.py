@@ -265,6 +265,7 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
     from settings_menu import patch_guest as patch_settings_guest
     from split_race_cadence import patch_unit as patch_split_race_unit
     from auto_lan import patch_guest as patch_lan_guest
+    from infinity import patch_guest as patch_infinity_guest
 
     def patch_guest(pair):
         src, obj = pair
@@ -276,6 +277,7 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
         src = patch_settings_guest(src, original, output)
         src = patch_lan_guest(src, original, output)
         src = patch_friend_card(src, output, original)
+        src = patch_infinity_guest(src, output, original)
         return src, obj
 
     entries = [patch_guest(pair) for pair in entries]
