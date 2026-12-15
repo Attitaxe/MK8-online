@@ -333,9 +333,19 @@ class DlcImportTests(unittest.TestCase):
                 staged.clear()
                 import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
                 self.assertEqual(staged, {name.decode(): data for name, data in resized.items()})
-                (authored / "contents.dat").write_bytes(b"unverified")
-                with self.assertRaisesRegex(ValueError, "arquivo não corresponde ao perfil"):
-                    import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+                before = (local / "candidate.json").read_bytes()
+                for payload, detail in [
+                    (b"unverified", "contents.dat tem 10 bytes. Esperado: 4096 bytes."),
+                    (b"x" * 4096, "o SHA-256 de contents.dat não corresponde ao perfil."),
+                ]:
+                    with self.subTest(detail=detail):
+                        (authored / "contents.dat").write_bytes(payload)
+                        with self.assertRaises(ValueError) as error:
+                            import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+                        self.assertEqual(str(error.exception.__cause__), f"DLC: {detail}")
+                        self.assertIn("v65536", str(error.exception))
+                        self.assertEqual(before, (local / "candidate.json").read_bytes())
+                        import_dlc.validate_installation(local / "dlc")
 
     def test_repack_with_other_sizes_goes_to_the_native_tool_by_header(self):
         # (#257) A BCP package whose cnmt and data NCAs have other sizes than the pinned ones.

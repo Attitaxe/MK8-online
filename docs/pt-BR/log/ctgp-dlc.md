@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## Validação do Booster Course Pass (#225) — 14/12/2026
+
+O registro mais recente de #225 chega à validação de contents.dat após reconhecer o pacote reempacotado. A mensagem anterior podia indicar tamanho ou hash divergente. O novo detalhe distingue os dois sem exibir conteúdo nem chaves. Ambas as falhas preservam a instalação e a candidata anteriores. A importação e a reinstalação do pacote verificado passaram em uma cópia isolada. Os testes no Chromium verificaram as mensagens em inglês, espanhol e português brasileiro, inclusive a orientação sobre a versão v65536. O pacote do relator não estava disponível.
+
 ## DLC reempacotada com NCAs de outros tamanhos (#257, #225, #250, #185)
 
 O `dlc.log` da #257 (0.6.5) mostra um pacote com o ticket do Booster Course Pass e dois NCAs, `712be8….cnmt.nca` e `9bad13….nca`. Nenhum deles tinha os tamanhos fixados (114.688 e 3.584 bytes). O importador só repassava à ferramenta nativa os NCAs desse tamanho, embora a ferramenta já identifique o conteúdo pelo cabeçalho e pelo cnmt.

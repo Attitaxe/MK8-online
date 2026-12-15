@@ -259,6 +259,8 @@
   "ValueError: {0}": "ValueError: {0}",
   "DLC: caminho com link recusado: {0}": "DLC: a linked path was rejected: {0}",
   "DLC: conjunto de arquivos inesperado.": "DLC: unexpected set of files.",
+  "DLC: {0} tem {1} bytes. Esperado: {2} bytes.": "DLC: {0} is {1} bytes. Expected {2} bytes.",
+  "DLC: o SHA-256 de {0} não corresponde ao perfil.": "DLC: the SHA-256 checksum of {0} does not match the profile.",
   "DLC: arquivo não corresponde ao perfil: {0}": "DLC: file does not match the profile: {0}",
   "DLC: estrutura de instalação inesperada.": "DLC: unexpected installation layout.",
   "DLC: manifesto inválido.": "DLC: invalid manifest.",
