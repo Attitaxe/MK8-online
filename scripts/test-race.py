@@ -260,7 +260,7 @@ if __name__ == '__main__':
     if args.last_frame is None:
         args.last_frame = 46000 if args.full_cup else 3400
     if args.timeout is None:
-        args.timeout = 850 if args.full_cup else 180
+        args.timeout = 1500 if args.full_cup else 180  # (an Intel UHD 620 laptop needed 818 s for the cup; 850 ran out once)
     if args.mode != 'time-trial' and (args.course != 'stadium' or args.cup != 'mushroom' or args.track is not None):
         parser.error('--course, --cup and --track require time-trial')
     if (args.shots < 1 or args.shot_step < 1 or args.last_frame <= args.shot_step * (args.shots - 1)

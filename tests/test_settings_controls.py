@@ -393,6 +393,18 @@ int main() {
         CHECK(button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_GUIDE));
         CHECK(g_open==!intercept && native_requests==(int)intercept);
         button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_GUIDE);
+        // Home opens settings off (Steam's own menu takes Home/Guide): Guide is left alone, Back+Start still opens.
+        g_settings.home_opens_menu=false;
+        g_open=false;native_requests=0;
+        CHECK(!button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_GUIDE));
+        CHECK(!g_open && !native_requests);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_GUIDE);
+        button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_BACK);
+        CHECK(button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_START));
+        CHECK(g_open==!intercept && native_requests==(int)intercept);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_BACK);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_START);
+        g_settings.home_opens_menu=true;
     }
 }
 ''',encoding='utf-8')

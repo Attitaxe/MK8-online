@@ -80,8 +80,8 @@
   const subnav = document.createElement('nav');
   subnav.className = 'config-subnav';
   subnav.setAttribute('role', 'tablist');
-  subnav.setAttribute('aria-label', i18n.t('Vídeo, áudio e controles'));
-  i18n.html(subnav, '<button type="button" role="tab" id="config-sub-image" data-config-sub="image" aria-controls="settings-fields">Imagem</button><button type="button" role="tab" id="config-sub-audio" data-config-sub="audio" aria-controls="settings-fields">Áudio</button><button type="button" role="tab" id="config-sub-controls" data-config-sub="controls" aria-controls="settings-fields">Controles</button>');
+  subnav.setAttribute('aria-label', i18n.t('Vídeo, áudio, controles e experimental'));
+  i18n.html(subnav, '<button type="button" role="tab" id="config-sub-image" data-config-sub="image" aria-controls="settings-fields">Imagem</button><button type="button" role="tab" id="config-sub-audio" data-config-sub="audio" aria-controls="settings-fields">Áudio</button><button type="button" role="tab" id="config-sub-controls" data-config-sub="controls" aria-controls="settings-fields">Controles</button><button type="button" role="tab" id="config-sub-experimental" data-config-sub="experimental" aria-controls="settings-fields">Experimental</button>');
   const workspace = document.createElement('div');
   workspace.className = 'config-workspace';
   fields.setAttribute('role', 'tabpanel');
@@ -117,10 +117,16 @@
     aspect: 'Ultrawide amplia a imagem em corridas e batalhas compatíveis com um jogador local.',
     fullscreen: 'Também pode alternar com F11 ou Alt+Enter.',
     camera_distance: 'De 75% a 150% em corridas e batalhas compatíveis com um jogador local. 100% é a distância original.',
-    split_screen_60fps: 'Substitui o limite de 30 FPS ao jogar com 3 ou 4 jogadores. Recomenda-se uma GPU potente.',
+    split_screen_60fps: 'Substitui o limite de 30 FPS ao jogar com 3 a 8 jogadores. Recomenda-se uma GPU potente.',
+    eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',
+    parallel_record: 'Grava os comandos Vulkan em threads auxiliares e cria os descriptor sets nelas. Já ativo com 5 a 8 jogadores. Desligado com DLSS ou FSR.',
+    prefetch_thread: 'Prepara shaders e pipelines em uma thread própria enquanto o quadro é traduzido. Já ativo com 5 a 8 jogadores.',
+    chunk_submit: 'Envia o quadro à GPU a cada 300 desenhos, para ela começar antes. Já ativo com 5 a 8 jogadores.',
+    occlusion_visible: 'Objetos opacos cuja oclusão ainda não foi medida são desenhados em vez de esperar a GPU. Já ativo com 5 a 8 jogadores.',
+    occlusion_known: 'Decide sem esperar a GPU quando o resultado da oclusão já é conhecido. Já ativo com 5 a 8 jogadores.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',
     auto_hide_cursor: 'Oculta o cursor parado em tela cheia.',
-    home_opens_menu: 'Desligado, o botão Home fica com o sistema. Use Select + Start para abrir as configurações.',
+    home_opens_menu: 'Desligado: o Home fica com o sistema (Steam); Select+Start, F1 e a chave inglesa continuam abrindo as configurações.',
     frame_skipping: 'Reduz a frequência de atualização das vistas quando a renderização da corrida atrasa.',
     show_fps: 'Mostra as taxas de quadros do jogo e da imagem exibida.',
     show_memory: 'Mostra quanto de memória o jogo está usando.',
@@ -144,7 +150,7 @@
   function enhanceFields() {
     for (const group of get('settings-groups').querySelectorAll('.settings-group')) {
       const first = group.querySelector('[data-key]')?.dataset.key;
-      group.dataset.configSection = first === 'theme' ? 'image' : first === 'volume' ? 'audio' : 'controls';
+      group.dataset.configSection = first === 'theme' ? 'image' : first === 'volume' ? 'audio' : first === 'eight_players' ? 'experimental' : 'controls';
       group.querySelector('h2')?.setAttribute('hidden', '');
       if (group.tagName === 'DETAILS' && !group.querySelector('.binding-help')) {
         const keyboard = first.startsWith('bind_key_');

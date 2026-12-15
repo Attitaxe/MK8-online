@@ -339,6 +339,10 @@ Next validation: instrument creation/finalization and references per pool (descr
 
 `native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.
 
+## Guest compiled at -O2 — 2026-12
+
+Generated guest modules now compile at `-O2` (was `-O1`; still capped by the portable `x86-64-v2` target, no AVX). Short PROF GP runs (race segment, wrapper envs) vs the `-O1` baseline: exec 6.88 → 6.40–7.42 ms/frame across three runs, race-window medians 55.7–56.5 vs 54.7 fps, 0 FATAL — inside run-to-run noise, no harm observed; guest compile time grows ~18%. Kept for the consistent non-negative direction, which matters more under split-screen load.
+
 ## Race harness: automated full 200cc cup — 2026-12
 
 `scripts/test-race.py grand-prix --full-cup` drives the user-verified 200cc Grand Prix menu flow (title → 1P → Grand Prix → 4xDOWN through 50/100/150/mirror to 200cc → confirm class/character/kart/cup) and holds A to accelerate and advance results, covering all four races (46,000-frame window, replays rp00–rp03 saved per session). The same change drops the pre-menu DOWN that misselected 2P on fast boots, and adds live-input capture (`toolchain/input_capture.py` + `scripts/input-capture.py`, `LARECOMP_INPUT` replay format) for deriving new recipes from played sessions.
@@ -348,3 +352,183 @@ The converter accepts both `0` and `0x0` releases. Use `python scripts/input-cap
 | Build | p50 | p10 | min | >33ms | >50ms | FATAL | 30fps-mode |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | +full 200cc cup, user-verified menu recipe (388 windows) | 60.0 | 56.6 | 37.4 | — | — (peak within run noise) | 0 | 0 (4 races, replays rp00-rp03 saved in the session; parity by capture) |
+
+## First low-end test PC: Intel UHD 620 laptop — 2026-12-13
+
+The first runs on a 2-core laptop: Core i3-10110U (2 cores, 4 threads), Intel UHD Graphics 620 (Intel driver 31.0.101.2145, Vulkan 1.3.215; the laptop maker's older driver was replaced), 12 GB of RAM, 6051 MB of it shared with the GPU, 1280x720 window. Cold shader cache in every run, `scripts/test-race.py`.
+
+The review of the merged performance changes found and fixed these, each with a test that fails without the fix:
+- `shader_budget.py`: a draw skipped for its program is skipped before `begin_pass`, so a new target whose first draws all waited on programs was never cleared, and the driver's leftover memory reached the screen. On this PC the first frame of the course fly-over showed blue and magenta stripes in 2 of 5 Mario Kart Stadium entries. A target now has to have had a pass (`TexBackend.mk8_begun`) before its draws can be skipped. After the fix: 0 of 11 entries corrupted, and the worst entry frame stayed at 0.8–1.3 s.
+- `tex_dynamic.py`: the 600-frame backstop never came due. Each sample match reset its reference, so a texture whose sampled bytes stayed put was never hashed in full again. The skip now defers only the next periodic pass.
+- `present_barrier.py`: the acquired image's layout transition had a `NONE` source stage, so it was not ordered after the acquire semaphore wait (`COLOR_ATTACHMENT_OUTPUT`). It now uses that stage. The lock-free `dp.pending` check is an acquire load.
+- `prog_memo.py`: the memo returned the previous program after `nvnProgramSetShaders` reused a program object. It now compares the stage code addresses.
+- `rgba_upload.py`: the movie frame copy ran under `pending_lock`, which the render thread takes. It now runs outside it.
+
+Full 200cc Mushroom Cup (`--full-cup`; its 850 s timeout ran out once on this PC at Sweet Sweet Canyon, and the default is now 1500 s): 4 races in 818 s, all tracks drawn correctly, 0 FATAL.
+
+| Run | p50 | p10 | min | >33 ms | >50 ms | worst | FATAL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Full cup, dynamic resolution (378 windows) | 59.9 | 50.6 | 10.3 | 46 | 24 | 4,661 ms (course entry, cold cache) | 0 |
+
+Per course (`[mk8:perf]`): Mario Kart Stadium 56.0 fps average (game speed 93%), Water Park 57.3 (96%), Sweet Sweet Canyon 58.1 (97%). First visits with a cold cache stall 4–6 s at the course entry.
+
+Resolution, Mario Kart Stadium, frames 3000–9000:
+
+| Resolution | Average | p10 | Render-thread GPU wait per 2 s |
+| --- | --- | --- | --- |
+| 100% (720p) | 31.8 | 27.8 | 1,400 ms |
+| Dynamic (ends at 50%) | 56.0 | 47.9 | 665 ms |
+| 50% | 56.1 | 49.0 | 628 ms |
+
+The GPU limits this PC. Dynamic resolution, the default on integrated GPUs, does the right thing here. It sees frame times only: the Vulkan path passes no GPU time to `output_scale`.
+
+Tried and rejected: importing the guest heap here. The shared heap is 200 MB under the 6.25 GB limit, even though the import is capped to 1 GB. With a 1 GB import, the title screen ran at 22 fps (60 without). The Intel Windows driver handles imported host memory poorly, so integrated Intel GPUs with 16 GB of RAM or more, which do pass the limit, may be slower with the import.
+
+Left for this class of PC:
+1. Without the import, a draw that reads vertex data written by a compute dispatch waits for the GPU on the CPU: about 60,000 waits per race, and 550–660 ms of waiting every 2 s. This caps the 50% runs at about 56 fps. A GPU-side buffer for compute output read as vertex data would remove those waits.
+2. Check the heap import on another Intel iGPU with 16 GB or more, and leave it off on Intel under Windows if it is as slow there.
+3. Cold course entries (4–6 s): warm pipelines ahead (`MK8_PIPELINE_WARM`) or a shipped cache for 2-core CPUs.
+4. GPU timestamps for dynamic resolution on Vulkan, so it does not lower the resolution when the CPU is the limit.
+5. 0.8–1.3 GB uploaded every 2 s by the per-draw storage-buffer copies.
+
+## Compute results on the GPU without the heap import — 2026-12-13
+
+Integrated GPUs with little shared memory do not import the guest heap (`toolchain/shared_vram.py`). On those PCs a compute dispatch had no path to guest memory: `gfast_prepare` returned before filling the address table, loads and stores went to the 4 KB zero buffer bound in place of the heap, and the results were lost. Every draw whose vertex or index range shared a 64 KB page with the dispatch's storage buffers still waited on the CPU for that dispatch. On the Intel UHD 620 laptop (i3-10110U) that came to one wait per dispatch, about 225,000 waits per 200cc cup.
+
+`toolchain/compute_gpu.py` (on by default without the import, `MK8_CW_GPU=0` restores the old path):
+- A dispatch gets the same address table as with the import, over a copy of its storage buffers in transient memory. Ranges that earlier dispatches still hold are copied on the GPU, so a chain of dispatches sees each other's results. After a storing dispatch, each range becomes a live result (guest range, buffer and offset, submission).
+- A vertex stream or 16/32-bit index range inside the newest live result that overlaps it binds that buffer directly. A read that overlaps no live result needs no wait (byte ranges instead of 64 KB pages). A partial overlap waits as before.
+- A result goes back to guest memory once its submission is done: after each GPU wait (SyncWait, flushes and report values use `vk_wait_seq`), after each submit, and before the transient ring reuses its chunk. A bound result keeps its chunk until the draws that read it are done.
+- Storage buffers outside the heap or over 8 MB, or more than 16 ranges, keep the old path and make every read wait until the next flush. With the heap imported nothing changes.
+
+Image: fly-over and countdown captures (frames 1500–3000) match the old path pixel for pixel up to frame 2100; later frames differ only where the race itself diverges between runs (positions, items), as it does between two runs of the old path. The white flash at the start line appears in both modes, at frame 2400 or 2430 depending on the run. All four tracks of the cup render correctly.
+
+Measured on the same laptop **on battery** (CPU at 2.1 of 2.6 GHz), so slower than the plugged-in runs in the low-end section. Only rows from the same session are comparable. The old-path cup ran second, at a lower battery level.
+
+| Run | Average | p10 | Render-thread GPU wait per 2 s | Compute waits |
+| --- | --- | --- | --- | --- |
+| Mario Kart Stadium, 50%, frames 3000–9000, `MK8_CW_GPU=1` | 36.9 | 28.7 | 420 ms | 182 |
+| Same, `MK8_CW_GPU=0` | 31.3 | 24.3 | 623 ms | 29,999 |
+| Full cup, dynamic resolution, `MK8_CW_GPU=1` (653 windows) | 32.7 | 25.2 | 572 ms | 1,876 |
+| Full cup, dynamic resolution, `MK8_CW_GPU=0` (685 windows) | 31.1 | 22.9 | 654 ms | 224,999 |
+
+Waits on compute results drop by 99%. In the profiler, compute checks before draws take 25–56 ms per 2 s instead of 300–450 ms. Both cups had 0 FATAL. The 0.1% low was 8 fps with the new path and 11 with the old, and the over-50-ms count was 1,076 against 1,026. The GPU still limits this PC. Repeat the cup plugged in to get the steady-state gain.
+
+Counters (`[mk8] compute results on the GPU:` every 3000 dispatches), full cup: 216,000 dispatches, 1.5 GB copied in, 771,754 GPU copies from earlier results, 657,163 vertex/index binds, 1.4 GB written back, 0 dispatches kept on the old path.
+
+Draw-stage storage buffers are still copied per draw from guest memory (`gfx_gmap`): a live result there is seen only once written back. The counter for those reads stayed at 0 in these runs.
+
+## Course entry on the Intel UHD 620 laptop: cold vs warm pipeline cache — 2026-12-14
+
+Five full 200cc cups (`scripts/test-race.py grand-prix --full-cup`, plugged in, dynamic resolution, with the compute results on the GPU). The race harness starts each run with an empty `data/cache`, so the 4–6 s course entries measured on 2026-12-13 were all first visits. `--cache-from` reused the cache of the cold run for the warm ones. `MK8_PIPELINE_WARM=1` adds the replay of recorded pipelines.
+
+| Run | Cache | Replay | Worst frame per course (Stadium / Water Park / Sweet Sweet Canyon / Thwomp Ruins) | p10 | Skipped draws |
+|---|---|---|---|---|---|
+| `2zxgcv61` | cold | recording | 1077 / 902 / 597 / 591 ms | 53.5 | 129,123 |
+| `zdic6reg` | warm | — | 440 / 208 / 393 / — ms | 43.5 | 5,891 |
+| `5bcffl50` | warm | on | 434 / 202 / 240 / 323 ms | 48.3 | 7,180 |
+| `dj6flszd` | warm | on, lowest priority | 348 / 447 / 432 / 277 ms | 45.8 | 4,802 |
+| `5von3kmv` | warm | — | 520 / 226 / 219 / 330 ms | 46.0 | 6,127 |
+
+`zdic6reg` reached only three courses in its log. All runs had 0 FATAL.
+
+- **The cache on disk already removes most of the entry stall.** The worst frame of each course falls from 600–1080 ms to 200–520 ms, and the first window of Stadium goes from 26 to 42–47 FPS. A player meets the cold case once per course, and again after a driver update.
+- **The replay brings no measurable gain on top of a warm cache**, even with its thread at the lowest priority, so it stays opt-in. On Windows that thread ran at normal priority beside the game's threads (only Linux lowered it). `toolchain/pipeline_warm.py` now sets `THREAD_PRIORITY_LOWEST` there.
+- **The cold run has the best p10 because it draws less.** While pipelines are missing, the shader budget skips their draws: 129,123 skipped against about 6,000 warm. Every run sits at the dynamic resolution floor (0.50) during races, so this GPU stays the limit with the full scene.
+- **What is left at entry with a warm cache** (200–520 ms, 2–3 frames per course during the intro flyover): pipeline creation for non-scalable targets (shadow maps, cube maps), which waits in full by design (`toolchain/prefetch_nowait.py`), plus 175–290 MB of uploads in the same 2 s.
+
+## Where the frame goes on the Intel UHD 620 laptop, and the vertex cache without the import — 2026-12-14
+
+**Resolution is not the main lever here.** The test window is 1280x720, and `output_scale.c` rounds the scale down to a multiple of 0.2 (the finest step that keeps every render target at whole pixels). In that window Match display renders at 0.6 (1152x648), and Dynamic at its 0.50 floor renders at 0.2 (384x216, very blurry). Fullscreen 1920x1080 floors at 0.4. Mario Kart Stadium, warm cache, fixed `LARECOMP_SCALE`, frames 3000–9000:
+
+| Scale | Size | Average | p10 |
+|---|---|---|---|
+| 0.2 | 384x216 | 57.3 | 51.3 |
+| 0.4 | 768x432 | 51.6 | 44.8 |
+| 0.6 | 1152x648 | 40.0 | 34.8 |
+
+**The GPU is busy less than half the time.** `LARECOMP_VK_PROF=1` at 0.4, per 2 s: GPU work ~900 ms, render thread ~1100–1200 ms (vertex/index copies ~240 ms of it), `SyncWait` 430–540 ms, 1.1–1.2 GB uploaded. One profiled frame (`LARECOMP_GPUPROF_AT`) took 13.7 ms of GPU, 40% of it in one full-screen draw into a 5-target pass. The CPU and the GPU share a 15 W power limit and the same memory, so CPU copies cost GPU clock and bandwidth too. `MK8_ASYNC_AHEAD=2` and `MK8_OCCL_STALE=1` moved nothing beyond noise (49.7 / 50.5 / 50.4 FPS).
+
+**Vertex cache without the heap import** (`toolchain/vcache_staged.py`, on by default, `MK8_VCACHE_STAGED=0` restores the per-draw copies). Without the import, every draw copied its vertex streams and indices into the upload ring. The device-local vertex cache, which refreshes only the pages the CPU wrote (OS write tracking), needed the import only as its copy source. It now copies the written pages from guest memory through the upload ring. The protections stay the same: GPU-read page marks, pages written by storing shaders never cached, compute results on the GPU checked first.
+
+| Stadium, 0.4, per 2 s | Per-draw copies | Vertex cache |
+|---|---|---|
+| Average / p10 | 51.0 / 44.1 | 54.7 / 46.8 |
+| Uploaded | 1,167 MB | 63 MB |
+| Vertex/index CPU time | 240 ms | 68 ms |
+
+The cache keeps 23 MB and refreshes 3–10 MB per 2 s. Full 200cc cup, warm cache, dynamic resolution (`x9wwmvfg` against the warm cups `5von3kmv` and `zdic6reg` of the same day):
+
+| | Before | Vertex cache |
+|---|---|---|
+| p50 / p10 | 57.7 / 46.0 and 57.1 / 43.5 | 60.0 / 50.4 |
+| Uploaded per 2 s | 979–1,059 MB | 84 MB |
+| Frames over 50 ms (4 courses) | 134 and 180 | 31 |
+| Game speed per course | 88–93% | 92–98% |
+
+0 FATAL, and the captures of all four courses are correct. A native test (`tests/test_vcache_staged.py`) checks that the first use copies the whole range, a rewritten page copies only that page with its new bytes, nothing written copies nothing, and GPU-written pages stay out of the cache.
+
+**Follow-up: the "40% draw" was GPU idle** (`toolchain/gpuprof_idle.py`). The profile rows ran to the next mark, and no mark ended a submission, so the last pass of a submission absorbed the wait for the next one. With a mark at each submission end, frames 6000 and 7500 at 0.4 show 8.3 ms of GPU work each (3.4 ms idle in one of them); the costliest pass is the main geometry pass at 1.4–1.7 ms, and no single draw stands out.
+
+Fixed scales again with the vertex cache (Stadium, frames 3000–9000):
+
+| Scale | Size | Before the cache | With the cache |
+|---|---|---|---|
+| 0.2 | 384x216 | 57.3 / p10 51.3 | 59.5 / p10 57.9 |
+| 0.3 | 576x324 | — | 57.4 / p10 52.2 |
+| 0.4 | 768x432 | 51.6 / 44.8 | 56.1 / 51.7 |
+| 0.6 | 1152x648 | 40.0 / 34.8 | 45.2 / 41.0 |
+
+0.3 is not a multiple of 0.2 (forced with `LARECOMP_SCALE`); its Stadium captures show no see-through seams around the karts, but only one course was checked.
+
+**Barriers and threads (same day).** Skipping the full barrier at every pass start (a throwaway build, not committed) left the frame rate unchanged at 0.4 (56.1 against 56.0) while the GPU wait fell from 594 to 404 ms per 2 s: the barriers are not the limit. Per-thread CPU during the race (10 s sample): the four busiest threads use 56%, 49%, 30% and 19% of a core (165% in total on 2 cores / 4 threads). No thread is saturated: the frame is bound by latency. The game waits on the previous frame's fence (`SyncWait`), and that frame still has to pass through the translation thread (~8–9 ms of CPU) and then the GPU (~8 ms). The lever left is the render thread's CPU time per draw (`draw` ~900 ms per 2 s, ~300 ms of it outside the profiled categories, likely in the driver's command recording) and earlier submission of each frame's work.
+
+**Render thread CPU per draw (same day).** A throwaway build timed the parts of `draw_()` the profile did not name: viewport and composite checks ~20 ms, descriptor binding ~33 ms and the draw calls themselves ~58 ms per 2 s (out of ~730 ms of `draw`). A sampling profiler on the two busiest threads (20 s mid-race, PDB symbols) found no hotspot. The render thread spends ~52% of its time waiting for work, ~28% in our code spread over many functions (none above 5%: `draw_` 4.7%, `pipe_key_cached` 2.6%, `stage_set` 2.2%) and ~13% in the Intel driver. The game thread runs game code for 28% of its time and waits for 55%: half of that on the GPU fence (`SyncWait`), half on its own worker threads. Speeding up the translation would shorten the chain by a few milliseconds at most, and no single change gets there. The lever left is which fence the game waits on and how early that submission reaches the GPU.
+
+**What the game waits for, and the power budget (same day).** Timing `nvnSyncWait` (a throwaway build) showed the game waiting, once a frame, on the fence queued with the previous present. In the slow stretches that wait comes ~10 ms after the present and lasts ~10 ms: ~3 ms for the translation to reach the fence, then ~6.5 ms for the GPU. Each frame goes out in two large submissions of ~440 draws, plus small ones. Submitting at a pass start once 100 draws were pending (`MK8_SUBMIT_DRAWS`, not committed) cut the wait from ~600 to ~450 ms per 2 s but not the frame rate: 54.4 fps over three runs against 54.3 without it. The CPU explains why. The i3 runs at ~3.1 GHz with the game closed but ~1.75 GHz during the race (83% of its 2.1 GHz base), because its 15 W are shared with the GPU. Work moved off the critical path only moves the power elsewhere, which is also why a smaller resolution helps even where the GPU is not the limit. On this machine the gains left come from doing less total work (CPU and GPU), not from overlapping it better. On a desktop with separate power budgets, the same overlap may pay off.
+
+**Windows power plan (same day).** With the Maximum Performance plan in place of the machine's custom plan, the CPU ran at ~2.2 GHz mid-race instead of ~1.75 GHz, but the frame rate barely moved: 55.2 / p10 49.3 and 55.2 / 49.5, against 54.9 / 47.8 averaged over four runs with the custom plan (53.5–56.7). The GPU takes the power back. The custom plan was restored afterwards.
+
+## Native 1080p on the Intel UHD 620 laptop — 2026-12-14
+
+Full Grand Prix cup with the window and the render at the game's own sizes (`LARECOMP_WINDOW=1920x1080`, `LARECOMP_SCALE=1`; the 3D is drawn at 1440x810, then composed at 1920x1080 as on the console), warm pipeline cache from 0.4-scale runs. Images correct on all four courses, 0 errors.
+
+| Course | fps average (game speed) | 1% low | frames over 50 ms |
+|---|---|---|---|
+| Menus | 28.6 (48%) | 14 | 129 |
+| Mario Kart Stadium | 30.5 (51%) | 15 | 755 |
+| Water Park | 36.3 (60%) | 27 | 14 |
+| Sweet Sweet Canyon | 34.6 (58%) | 27 | 12 |
+
+The game's logic advances once per frame, so the race itself runs at about half speed. At this size the GPU is the limit: 21.7 ms of GPU work per frame (frame 7000, Stadium). The main geometry pass takes 4.6 ms, the G-buffer pass 2.4 ms and two full-screen post passes at 1440x810 2.1 and 1.4 ms. The final 1080p composition takes 2.6 ms and feedback copies (a target read while it is drawn) 2.0 ms. GPU idle between submissions is 4.1 ms. Stadium's lows came from pipelines missing from the 0.4-scale cache: 5–19 compiles every 2 s, with skipped draws and 80–160 ms frames.
+
+- Removing the full barrier at each pass start (throwaway build) corrupted the image in black tiles on this driver: those barriers are required.
+- Submitting at a pass start once 100 draws are pending (`toolchain/early_submit.py`, `MK8_SUBMIT_DRAWS=100`; removed when #314 was merged, whose `chunk_submit` now owns `MK8_SUBMIT_DRAWS`) gave Stadium 32.4 and 32.8 fps against 30.2 and 31.1 in short runs, but the whole cup came out 33.3 against 33.9 fps weighted (Stadium 32.9, Water Park 33.9, Sweet Sweet Canyon 33.2). It is opt-in, for machines whose GPU does not share its power with the CPU.
+
+**Translated shader costs at 1080p (same day).** Throwaway builds, Stadium frames 3000–9000, base runs 30.2–34.1 fps. Turning `robustBufferAccess` off gave 34.7 against 34.1: no measurable cost, so it stays on (`robustImageAccess` was already off by default). Sampling the bound depth in place, instead of copying it, when the draw does not write depth: 38.2 and 39.4 fps against 33.0, with ~35% fewer feedback copies. But one capture showed full-screen bands of wrong colour. Vulkan defines that read only with `VK_EXT_attachment_feedback_loop_layout`, and this laptop's Intel driver (Vulkan 1.3.215) does not offer it. Not kept. The depth copies are worth ~4–5 ms a frame here, so a driver that offers the extension, or a valid way to avoid the copy, is the largest lever found at 1080p.
+
+**Feedback snapshots kept through unrelated clears and dispatches (same day).** A frame trace at 1080p showed the main 1440x810 depth copied again after a compute dispatch, a depth clear of another target and a colour clear: each of those dropped every snapshot. `toolchain/snapshot_precise.py` drops only the cleared texture's snapshot, and keeps depth snapshots through dispatches (depth formats cannot be storage images). Copies and uploads into textures still drop all of them; `MK8_SNAP_PRECISE=0` restores the old behaviour. Stadium frames 3000–9000: 38.7 and 38.0 fps against 35.1 and 34.6 without it, p10 34.5 / 32.8 against 31.4 / 30.9, ~40% fewer feedback copies, identical images. Whole 1080p cup against the earlier run: Stadium 38.3 fps (1% low 31, 12 frames over 50 ms) against 30.5 (15, 755); Water Park 37.7 against 36.3; Sweet Sweet Canyon 37.9 against 34.6. Game speed 63–64% against 51–60%, 0 errors, all captures correct.
+
+**Next 1080p levers measured, no gain (same day).** With the snapshot change one profiled Stadium frame (`local/race-grand-prix-_1v4c20m`, frame 7000) took 17.2 ms of GPU work and 17.3 ms of GPU idle: the GPU is no longer the limit. Per 2 s the render thread spends ~1000 ms and `SyncWait` ~850 ms (about 12 ms a frame), and conditional rendering waits ~270 ms. Reading occlusion counters one submission late (`MK8_OCCL_STALE=1`): 38.8 fps against 37.7, one pair, within noise. `spirv-opt` on fragment shaders only (temporary experiment, cache warmed first): 37.4 / 37.6 against 38.8 / 37.9, no gain. Neither is kept. The remaining cost is the CPU and the GPU taking turns within a frame.
+
+**CPU/GPU overlap at 1080p (same day).** A temporary timeline (`[tl]` marks on the game thread, the translation thread and GPU completion; not committed) showed each frame reaching the translation thread as one item at present. About 12.5 ms of recording passed before the first submission, with the GPU idle, and the game then waited on the fence of the frame it had just presented. Submitting at pass starts (`MK8_SUBMIT_DRAWS`) started the GPU ~5 ms earlier. On battery it gave 20.8 / 20.9 fps against 19.2 / 19.6. Plugged in, interleaved Stadium runs, frames 3000–9000: base 40.5 / 40.0, 100 draws 41.1 / 40.2, 150 draws 41.9 / 39.6, 300 draws 39.8 / 40.0. The GPU wait fell ~10% but the frame rate stayed within noise, so the option stays off. Starting the GPU earlier only moves power within the shared 15 W, so translating the commands while the game records them is not expected to pay off on this laptop either.
+
+**Last depth copy: upper bound (same day).** After `snapshot_precise` one 1440x810 depth copy per frame remains (~0.7 ms of GPU, because the depth is cleared once a frame). Skipping it outright (the earlier in-place experiment, which corrupts and is only an upper bound) gave 41.0 / 41.2 fps against 40.8 / 40.0. At most ~1 fps, within noise, so a correct read-only depth path (depth attachment and sampler both in a read-only layout) is not worth its complexity on this laptop. Render targets keep their guest formats (R11G11B10F, RGBA8, RGB10A2) and ASTC stays native, so no format change saves bandwidth either.
+
+## Pipeline lookup memoization (#354)
+
+The renderer caches program and pipeline lookups, shares descriptor layouts and partitions bindings by set. The program lookup checks the active shader addresses as well as the program pointer and keys. Reusing a program object with changed shaders must miss the cache.
+
+The compiled regression failed before the address check. All 15 targeted tests passed on Windows and Ubuntu, including reopening the pipeline catalog with recording disabled in a fresh process. Both short Windows Grand Prix runs held 60 FPS between captures. The author's reported frame rate gain remains unconfirmed.
+
+## Texture checks (#355)
+
+Retain the eight-frame stagger and 120-frame periodic full check subject to the existing budget. Resetting the deadline on matching samples could hide writes outside the sample indefinitely without OS tracking. After an unchanged full hash, reuse the previous sample. The profiler counts these skips and reports uploaded bytes by path.
+
+## Translation and submission (#356)
+
+Translation cache hits skip the translator lock. Heap bounds are set at renderer startup, and the pack stays locked during reads. The acquire barrier matches the semaphore wait stage. Present flushes still check pending work under the mutex. Compute submission defaults to every dispatch. `MK8_CW_SUBMIT_EVERY=2` submits on the second deferred dispatch.
+
+## Draw and upload costs (#357)
+
+The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.

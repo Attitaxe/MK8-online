@@ -13,6 +13,11 @@ sys.path.insert(0, str(ROOT / "toolchain"))
 import messages
 
 
+# The launcher starts every tool with these (crates/build-manager, apps/launcher/src/setup.rs): the output is
+# UTF-8 whatever the console code page or the caller's environment.
+UTF8 = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+
+
 class ToolLanguageTests(unittest.TestCase):
     def test_supported_languages_and_fallback(self):
         raw = "Conteúdo do jogo base não corresponde às variantes verificadas do perfil. Selecione um pacote compatível ou uma pasta já extraída."
@@ -55,9 +60,9 @@ class ToolLanguageTests(unittest.TestCase):
         script = "from messages import configure; import sys; configure(); print('Pacote truncado.'); print('Importação 4.0.1 verificada.', file=sys.stderr)"
         for code, expected in (("en", "Truncated package."), ("es", "Paquete truncado."), ("pt-BR", "Pacote truncado."), ("fr", "Truncated package.")):
             for argument in ([], ["--language", code], [f"--language={code}"]):
-                env = {**os.environ, "MK8_TOOL_LANGUAGE": "es" if argument else code}
+                env = {**os.environ, **UTF8, "MK8_TOOL_LANGUAGE": "es" if argument else code}
                 result = subprocess.run([sys.executable, "-u", "-c", script, *argument], cwd=ROOT / "toolchain",
-                                        env=env, capture_output=True, text=True, check=True)
+                                        env=env, capture_output=True, encoding="utf-8", check=True)
                 self.assertEqual(result.stdout.strip(), expected)
                 self.assertEqual(result.stderr.strip(), messages.translate("Importação 4.0.1 verificada.", code))
 
@@ -84,7 +89,7 @@ class ToolLanguageTests(unittest.TestCase):
                 result = subprocess.run([sys.executable, str(ROOT / "toolchain/build.py"),
                                          "--config", str(config), "--local", str(folder / "state"),
                                          "--check", "--language", code],
-                                        capture_output=True, text=True, timeout=20)
+                                        env={**os.environ, **UTF8}, capture_output=True, encoding="utf-8", timeout=20)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 payload = json.loads(result.stdout)
                 self.assertEqual(set(payload), {"ok", "errors"})
@@ -100,7 +105,8 @@ class ToolLanguageTests(unittest.TestCase):
             for code in ("en", "es", "pt-BR", "fr"):
                 result = subprocess.run([sys.executable, str(ROOT / "toolchain/mii_resource_nx.py"),
                                          "--language", code, str(afl), str(folder / "output")],
-                                        env={**os.environ, "MK8_TOOL_LANGUAGE": "es"}, capture_output=True, text=True)
+                                        env={**os.environ, **UTF8, "MK8_TOOL_LANGUAGE": "es"}, capture_output=True,
+                                        encoding="utf-8")
                 self.assertNotEqual(result.returncode, 0)
                 expected = messages.translate("Unsupported AFL resource; expected the verified AFLResHigh_2_3.dat", code)
                 self.assertIn("ValueError: " + expected, result.stderr)
@@ -137,7 +143,8 @@ class ToolLanguageTests(unittest.TestCase):
         parent = "from messages import configure; import subprocess,sys; configure(); subprocess.run([sys.executable,'-c',sys.argv[1]], check=True)"
         for code in ("pt-BR", "es", "unsupported"):
             result = subprocess.run([sys.executable, "-c", parent, child], cwd=ROOT / "toolchain",
-                                    env={**os.environ, "MK8_TOOL_LANGUAGE": code}, capture_output=True, text=True, check=True)
+                                    env={**os.environ, **UTF8, "MK8_TOOL_LANGUAGE": code}, capture_output=True,
+                                    encoding="utf-8", check=True)
             self.assertEqual(result.stdout.strip(), messages.translate("Pacote truncado.", code))
 
 

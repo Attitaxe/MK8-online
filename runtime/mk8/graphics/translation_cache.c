@@ -124,7 +124,7 @@ static uint64_t body_sum(const uint8_t *body, size_t n) {
 typedef struct { uint64_t key; long offset; } Slot;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
-static bool g_on, g_writable;
+static bool g_on, g_writable, g_bypass;
 static FILE *g_pack;
 static long g_end;  // where the next record goes: after the last good one
 static Slot *g_index;
@@ -173,6 +173,8 @@ static FILE *pack_create(uint64_t exe_size, uint64_t exe_time) {
 }
 
 static void init_once(void) {
+    g_bypass = getenv("LARECOMP_SAVE_MSL") || getenv("LARECOMP_NO_FMZ") || getenv("LARECOMP_NO_DISCARD") ||
+               getenv("LARECOMP_NO_BRA_IF");
     const char *e = getenv("MK8_TRANSLATION_CACHE");
     g_on = !(e && !strcmp(e, "0"));
     char exe[1024] = "";
@@ -276,11 +278,7 @@ static bool pack_write(Hash2 h, const ShaderInfo *si) {  // (caller holds g_lock
 
 // ------------------------------------------------------------------ the translator's stand-in
 static bool bypass(void) {  // output that depends on more than the key
-    static int env = -1;
-    if (env < 0)
-        env = getenv("LARECOMP_SAVE_MSL") || getenv("LARECOMP_NO_FMZ") || getenv("LARECOMP_NO_DISCARD") ||
-              getenv("LARECOMP_NO_BRA_IF");
-    return env || maxwell_dbg_code || maxwell_dbg_vs;
+    return g_bypass || maxwell_dbg_code || maxwell_dbg_vs;
 }
 
 static void stats(void) {
@@ -291,20 +289,29 @@ static void stats(void) {
         (unsigned long long)atomic_load(&n_stored));
 }
 
-ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+ShaderInfo *mk8_translate_lookup(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+    // Hits avoid the translator mutex. The pack and its index still use g_lock.
     pthread_once(&g_once, init_once);
-    if (!g_on || bypass() || !blob) return maxwell_translate(blob, max_size, stage, key);
+    if (!g_on || bypass() || !blob) return NULL;
     uint64_t t0 = plat_now_ns();
     Hash2 h = translate_key(blob, max_size, stage, key);
     pthread_mutex_lock(&g_lock);
     ShaderInfo *si = pack_read(h, stage);
     pthread_mutex_unlock(&g_lock);
-    if (si) {
-        atomic_fetch_add(&ns_read, plat_now_ns() - t0);
-        atomic_fetch_add(&n_read, 1);
-        stats();
-        return si;
-    }
+    if (!si) return NULL;
+    atomic_fetch_add(&ns_read, plat_now_ns() - t0);
+    atomic_fetch_add(&n_read, 1);
+    stats();
+    return si;
+}
+
+ShaderInfo *mk8_translate_cached(const uint8_t *blob, size_t max_size, int stage, const ShaderKey *key) {
+    ShaderInfo *si = mk8_translate_lookup(blob, max_size, stage, key);
+    if (si) return si;
+    pthread_once(&g_once, init_once);
+    if (!g_on || bypass() || !blob) return maxwell_translate(blob, max_size, stage, key);
+    uint64_t t0 = plat_now_ns();
+    Hash2 h = translate_key(blob, max_size, stage, key);
     si = maxwell_translate(blob, max_size, stage, key);
     atomic_fetch_add(&ns_made, plat_now_ns() - t0);
     atomic_fetch_add(&n_made, 1);

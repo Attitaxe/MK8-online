@@ -18,7 +18,8 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{is_handoff, mark_ready, recover_interrupted, run_handoff};
 
-pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// The package version, with "-<short commit>" on CI builds that are not a release (build.rs).
+pub const CURRENT: &str = env!("MK8_LAUNCHER_VERSION");
 const AGENT: &str = "MK8-online-launcher";
 
 pub fn repository() -> Option<String> {

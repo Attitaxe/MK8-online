@@ -17,23 +17,35 @@ static uint64_t mk8_cw_bits[(HEAP_MAX >> GPU_READ_PAGE_SHIFT) / 64 + 1];
 static bool mk8_cw_any;
 static uint64_t mk8_cw_deferred, mk8_cw_flushes, mk8_cw_missed;
 static uint64_t mk8_cw_why[3];  // waits by reader: uniform buffer, vertex stream, index buffer
+// (pages outside [mk8_cw_pg_lo, mk8_cw_pg_hi] are never set: draws check ~100 ranges each, nearly all outside)
+static uint64_t mk8_cw_pg_lo = ~0ull, mk8_cw_pg_hi;
 static void mk8_cw_mark(uint64_t addr, uint64_t size) {
     if (!size || addr < HEAP_BASE || addr >= HEAP_BASE + HEAP_MAX) return;
     uint64_t end = addr + size > HEAP_BASE + HEAP_MAX ? HEAP_BASE + HEAP_MAX : addr + size;
-    for (uint64_t pg = (addr - HEAP_BASE) >> GPU_READ_PAGE_SHIFT; pg <= (end - 1 - HEAP_BASE) >> GPU_READ_PAGE_SHIFT; pg++)
+    uint64_t first = (addr - HEAP_BASE) >> GPU_READ_PAGE_SHIFT, last = (end - 1 - HEAP_BASE) >> GPU_READ_PAGE_SHIFT;
+    for (uint64_t pg = first; pg <= last; pg++)
         mk8_cw_bits[pg >> 6] |= 1ull << (pg & 63);
+    if (first < mk8_cw_pg_lo) mk8_cw_pg_lo = first;
+    if (last > mk8_cw_pg_hi) mk8_cw_pg_hi = last;
     mk8_cw_any = true;
 }
 static bool mk8_cw_pending(uint64_t addr, uint64_t size) {
     if (!mk8_cw_any || !size || addr < HEAP_BASE || addr >= HEAP_BASE + HEAP_MAX) return false;
     uint64_t end = addr + size > HEAP_BASE + HEAP_MAX ? HEAP_BASE + HEAP_MAX : addr + size;
-    for (uint64_t pg = (addr - HEAP_BASE) >> GPU_READ_PAGE_SHIFT; pg <= (end - 1 - HEAP_BASE) >> GPU_READ_PAGE_SHIFT; pg++)
+    uint64_t first = (addr - HEAP_BASE) >> GPU_READ_PAGE_SHIFT, last = (end - 1 - HEAP_BASE) >> GPU_READ_PAGE_SHIFT;
+    if (last < mk8_cw_pg_lo || first > mk8_cw_pg_hi) return false;
+    if (first < mk8_cw_pg_lo) first = mk8_cw_pg_lo;
+    if (last > mk8_cw_pg_hi) last = mk8_cw_pg_hi;
+    for (uint64_t pg = first; pg <= last; pg++)
         if (mk8_cw_bits[pg >> 6] & (1ull << (pg & 63))) return true;
     return false;
 }
 static void mk8_cw_clear(void) {
-    if (mk8_cw_any) memset(mk8_cw_bits, 0, sizeof mk8_cw_bits);
+    if (mk8_cw_any && mk8_cw_pg_lo <= mk8_cw_pg_hi)  // (only the words that can hold set pages)
+        memset(&mk8_cw_bits[mk8_cw_pg_lo >> 6], 0, ((mk8_cw_pg_hi >> 6) - (mk8_cw_pg_lo >> 6) + 1) * sizeof mk8_cw_bits[0]);
     mk8_cw_any = false;
+    mk8_cw_pg_lo = ~0ull;
+    mk8_cw_pg_hi = 0;
 }
 '''
 
@@ -58,6 +70,15 @@ static bool mk8_ubo_direct_ok(uint64_t addr, uint64_t size) {
 static bool mk8_ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out) {
     if (!mk8_cw_any || !mk8_cw_pending(addr, size) || !mk8_ubo_direct_ok(addr, size)) return false;
     gpu_read_mark(addr, size);  // (read when the submission runs: later CPU writes to it wait, as for storage buffers)
+    *out = (VkDescriptorBufferInfo){gmem_buf, addr - HEAP_BASE, size};
+    mk8_cw_direct++;
+    return true;
+}
+// k == 1 holds compiler-baked constants (never written by the game): bind in place without
+// waiting for a compute write. gpu_read_mark keeps the UpdateUniformBuffer backstop exact.
+static bool mk8_ubo_const(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out) {
+    if (!mk8_ubo_direct_ok(addr, size)) return false;
+    gpu_read_mark(addr, size);
     *out = (VkDescriptorBufferInfo){gmem_buf, addr - HEAP_BASE, size};
     mk8_cw_direct++;
     return true;
@@ -107,8 +128,17 @@ NEW_FLUSH = '''    if (!no_flush && cp->si->uses_gmem_store) {
             // Keep later uploads after this dispatch without waiting for the GPU on the CPU.
             static int submit = -1;
             if (submit < 0) { const char *e = getenv("MK8_COMPUTE_SUBMIT"); submit = !e || atoi(e) != 0; }
-            if (submit) renderer_submit();  // pending CPU-read ranges survive submission until a real wait
-            if (++mk8_cw_deferred % 3000 == 0)
+            ++mk8_cw_deferred;
+            if (submit) {
+                // MK8 (toolchain/compute_flush.py): a submit per dispatch costs a kernel round-trip each
+                // (~50 dispatches/frame stalled this CPU); batch them, flushing every MK8_CW_SUBMIT_EVERY
+                // deferred dispatches (default 1: today's behaviour). Reads still flush on demand in
+                // mk8_cw_before_draw, so correctness is unchanged: barriers + marks order the GPU work.
+                static int every = -1;
+                if (every < 0) { const char *e = getenv("MK8_CW_SUBMIT_EVERY"); every = e ? atoi(e) : 1; if (every < 1) every = 1; }
+                if (mk8_cw_deferred % every == 0) renderer_submit();
+            }
+            if (mk8_cw_deferred % 3000 == 0)
                 LOG("[mk8] compute results: %llu dispatches deferred, %llu waits for CPU copies, %llu unguarded copies\\n",
                     (unsigned long long)mk8_cw_deferred, (unsigned long long)mk8_cw_flushes, (unsigned long long)mk8_cw_missed);
         }
@@ -138,6 +168,17 @@ def prepare(runtime):
                    READERS + 'static void dispatch_compute(uint32_t gx, uint32_t gy, uint32_t gz) {\n')
     text = replace(text, DISPATCH_START, '    if (mk8_cw_stage_pending(5)) mk8_cw_flush("compute results (read by a dispatch)");\n' + DISPATCH_START)
     text = replace(text, OLD_FLUSH, NEW_FLUSH)
+    # k==1 const bind (immutable compiler constants: direct, no compute wait needed).
+    text = replace(
+        text,
+        """        if (size < si->cbuf_size[1]) size = si->cbuf_size[1];
+        return ubo_span(guest_copy(ss->code_addr + ss->const_offset, size), size);  // (constant: shared per submission)
+""",
+        """        if (size < si->cbuf_size[1]) size = si->cbuf_size[1];
+        { VkDescriptorBufferInfo c0; if (mk8_ubo_const(ss->code_addr + ss->const_offset, size, &c0)) return c0; }
+        return ubo_span(guest_copy(ss->code_addr + ss->const_offset, size), size);  // (constant: shared per submission)
+""",
+    )
     text = replace(text, 'static void draw(CmdRec *r, bool indexed) {\n', DRAW + 'static void draw(CmdRec *r, bool indexed) {\n')
     text = replace(text, '    if (!st.program) SKIP_DRAW();\n    // Culling both faces',
                    '    if (!st.program) SKIP_DRAW();\n    mk8_cw_before_draw(r, indexed);\n    // Culling both faces')
@@ -160,6 +201,7 @@ def prepare(runtime):
                    '                                      VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |\n')
     text = replace(text, '// Constant buffer k of a stage (renderer.m bind_cbufs), copied into transient memory.\n',
                    'static bool mk8_ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out);  // (compute_flush.py)\n'
+                   'static bool mk8_ubo_const(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out);  // (compute_flush.py)\n'
                    '// Constant buffer k of a stage (renderer.m bind_cbufs), copied into transient memory.\n')
     text = replace(text, '    return ubo_span(guest_copy(r.addr, size), size);\n}\n',
                    '    { VkDescriptorBufferInfo direct; if (mk8_ubo_direct(r.addr, size, &direct)) return direct; }\n'
@@ -176,9 +218,11 @@ def prepare(runtime):
                    'static void mk8_cw_clear(void) {\n')
     execute.write_text(text, encoding='utf-8')
     # Texture uploads copy guest memory on the CPU too (textures.c), from inside draw setup: counted, not waited on.
+    # (After the "already checked" returns: most draws return there, and the storage size is not free to compute.)
     textures = runtime/'nvn/vulkan/textures.c'
     text = textures.read_text(encoding='utf-8')
-    entry = 'static void upload_texture(NvnTexture *t, TexBackend *b) {\n    if (!t->addr || t->target == 10) return;\n'
+    entry = ('    if (b->uploaded && b->checked_frame == frame) return;\n'
+             '    if (b->uploaded && !b->dynamic && ((frame + ((uintptr_t)b >> 6)) & 7)) return;\n')
     text = replace(text, entry, entry + '''    {
         extern bool mk8_cw_overlaps(uint64_t addr, uint64_t size);
         static uint64_t mk8_tex_unguarded;

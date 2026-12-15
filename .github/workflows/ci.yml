@@ -89,6 +89,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/setup-runtime-deps.py
       - name: Build Windows packages and verify the portable launcher
+        env:
+          # The launcher reports "<version>-<short commit>" on these test builds.
+          MK8_BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python scripts/release.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

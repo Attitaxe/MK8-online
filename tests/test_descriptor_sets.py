@@ -18,15 +18,18 @@ class DescriptorSetTests(unittest.TestCase):
             output = Path(folder)
             runtime = prepare_host_sources(ROOT / 'upstream/smm2recomp/recomp', output / 'host')
             text = (runtime / 'nvn/vulkan/exec.c').read_text(encoding='utf-8')
-            start = text.index('static uint64_t mk8_zero_uniform_seq')
+            start = text.index('uint64_t mk8_zero_uniform_seq')  # (thread_local_statics.py may make it _Thread_local)
+            start = text.rindex('\n', 0, start) + 1
             cache = text[start:text.index('// Constant buffer k of a stage', start)]
             self.assertIn('if (size <= base) return ubo_span(mk8_zero_uniform(size), size);', text)
             self.assertIn('if (!r.addr) return ubo_span(mk8_zero_uniform(size), size);', text)
             self.assertIn('    mk8_zero_uniform_seq = 0;', text)
             stage_start = text.index('static VkDescriptorSet stage_set(')
             stage = text[stage_start:text.index('\n}\n', stage_start)]
-            self.assertEqual(stage.count('i < p->nbinds'), 1)
-            self.assertLess(stage.index('texture_info('), stage.index('i < late_count'))
+            # MK8 merge adaptation: descriptor_scan.py partitions the late bindings
+            # (scan_n2) instead of descriptor_sets.py's late[] collection.
+            self.assertEqual(stage.count('j < p->scan_n2[sset]'), 1)
+            self.assertLess(stage.index('texture_info('), stage.index('j < p->scan_n2[sset]'))
             source = output / 'zero_uniform.c'
             source.write_text(r'''
 #include <assert.h>

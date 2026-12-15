@@ -6,6 +6,8 @@
 
 O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
 
+O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1582500193318863001`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; a atividade continua mostrando "Mario Kart 8 Deluxe" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
+
 O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título fixo e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
 
 ## Relatórios, idioma e verificações em segundo plano — 14/12/2026
@@ -37,6 +39,20 @@ No Ubuntu 24.04 x86-64, o launcher 0.7.1 recusou libpython3.12.so no arquivo sta
 ## Conflito no destino do AppImage (#344) — 14/12/2026
 
 No Ubuntu 24.04, um arquivo diferente no destino provocou o erro 17 do Linux. O instalador agora informa o caminho antes da cópia e também trata um conflito ao publicar o arquivo. O relato do Bazzite não identifica o caminho da falha. Esta mudança cobre apenas a instalação do AppImage.
+
+## Experimental: opções de desempenho de oito jogadores para qualquer número de jogadores — 08/12/2026
+
+A aba Experimental ganha cinco chaves que ativam, também para 1 a 4 jogadores, trabalho que de outro modo só fica ativo com tela dividida para 5 a 8 jogadores (detalhes no registro de gráficos). Desligada, vale o padrão do runtime. Valem na próxima abertura do jogo, como variáveis de ambiente definidas pelo launcher:
+
+| Ajuste | Variável |
+|---|---|
+| Gravação de comandos em várias threads (também cria os descriptor sets nas threads auxiliares; desligada com DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Pré-carregamento de shaders em thread própria | `MK8_PREFETCH_THREAD=1` |
+| Envio do quadro à GPU em partes | `MK8_SUBMIT_DRAWS=300` |
+| Oclusão pendente desenha sem esperar | `MK8_OCCL_VISIBLE=1` |
+| Oclusão já conhecida decidida sem esperar | `MK8_OCCL_KNOWN=1` |
+
+Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a imagem e o ritmo dos quadros antes de contar com elas.
 
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
@@ -405,6 +421,12 @@ Limites: Windows qualificado com fixtures; não é uma nova qualificação de ga
 Validação em pastas temporárias: 6 testes de reparo passaram, incluindo junction ancestral apontando para arquivo externo e arquivo somente leitura; 1 teste com dois processos reais confirmou exclusão mútua, liberação após saída abrupta do interpretador (`os._exit`) e após exceção, preservando configuração; 7 testes do pipeline passaram. Rust: 36 testes do workspace passaram, incluindo falha real de comando de cancelamento com processo ainda vivo, nova tentativa bem-sucedida, interrupção da sequência do setup e liberação dos locks. Formatação, Clippy, build release de desenvolvimento e 16 testes de navegador (incluindo relay real) passaram. O teste inicialmente encerrava apenas o redirecionador do venv Windows, deixando o interpretador ativo; foi corrigido para provocar a saída do interpretador que realmente mantém o lock.
 
 Limites desta etapa inicial: os locks do launcher e do CLI eram camadas distintas; a supervisão e a coordenação com jogos foram ampliadas na seção acima. Scripts de ferramentas chamados diretamente e funções Python usadas fora de `build.py` não adquirem os locks do launcher. As verificações de caminhos não são uma defesa contra outro processo malicioso trocando junctions durante a remoção. Nenhuma limpeza de builds ou dados pessoais foi executada nesta rodada; testes usam fixtures próprias. Sem nova versão, instalador ou publicação.
+
+## Compilação comum do launcher no Linux (06/12/2026)
+
+O instalador Python do Linux chama `publish_payload`, mas o helper estava limitado por cfg ao Windows, às builds portáteis ou aos testes. Builds comuns do Linux falhavam com E0425, enquanto os testes Rust podiam ocultar a ausência do alvo. O cfg agora inclui Linux, sem mudar a publicação nem as tentativas no Windows. Uma regressão compila o helper real e seu cfg com `rustc` comum, sem `cfg(test)` ou `mk8_portable`, e verifica destinos novos e já existentes em pastas temporárias. Ela falhava antes da correção do cfg e passa depois.
+
+Passam quatro testes de preparação Linux e a formatação Cargo; o teste com venv real é pulado porque este ambiente usa Python 3.11. O `cargo check` completo do launcher e o Clippy do workspace param pela ausência dos metadados de desenvolvimento de `dbus-1`; nenhuma dessas verificações completas está qualificada aqui. Não há mudança de interface, download, instalação ou dados pessoais.
 
 ## Python privado e reparo automático (09/11/2026)
 

@@ -8,15 +8,33 @@ fn application_id(value: Option<&str>) -> Option<u64> {
     (id != 0).then_some(id)
 }
 
-pub fn configured_id() -> Option<u64> {
-    resolve_id(
-        std::env::var("MK8_DISCORD_APP_ID").ok().as_deref(),
-        option_env!("MK8_DISCORD_APP_ID"),
-    )
+/// The project's public Discord application ("MK8 Online"): its name, icon and art assets are what Discord shows.
+/// An application ID is public (it is sent to Discord in the clear); it is not a token or secret.
+const DEFAULT_APPLICATION_ID: u64 = 1582500193318863001;
+/// The Rich Presence art asset uploaded to that application (Developer Portal → Rich Presence → Art Assets).
+const LARGE_IMAGE: &str = "mk8_online_logo";
+
+fn chosen_id(value: Option<&str>) -> Option<u64> {
+    // MK8_DISCORD_APP_ID replaces the default (a fork's own application); an invalid value or 0 turns it off
+    match value {
+        Some(value) => application_id(Some(value)),
+        None => Some(DEFAULT_APPLICATION_ID),
+    }
 }
 
-fn resolve_id(runtime: Option<&str>, packaged: Option<&str>) -> Option<u64> {
-    application_id(runtime.or(packaged))
+pub fn configured_id() -> Option<u64> {
+    chosen_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
+}
+
+fn activity(pid: u32, start: u64) -> Value {
+    json!({
+        "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
+        "args":{"pid":pid,"activity":{
+            "details":"Mario Kart 8 Deluxe",
+            "timestamps":{"start":start},
+            "assets":{"large_image":LARGE_IMAGE,"large_text":"MK8 Online"}
+        }}
+    })
 }
 
 pub fn enabled(local: &std::path::Path) -> bool {
@@ -116,14 +134,7 @@ fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> i
                     return Ok(());
                 }
                 if !published && reply["evt"] == "READY" {
-                    let activity = json!({
-                        "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
-                        "args":{"pid":pid,"activity":{
-                            "details":"Mario Kart 8 Deluxe",
-                            "timestamps":{"start":start}
-                        }}
-                    });
-                    send(stream, 1, &serde_json::to_vec(&activity)?)?;
+                    send(stream, 1, &serde_json::to_vec(&activity(pid, start))?)?;
                     published = true;
                 }
             }
@@ -138,14 +149,7 @@ fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> i
 mod tests {
     use super::*;
 
-    #[test]
-    fn packaged_id_and_developer_override() {
-        assert_eq!(resolve_id(None, Some("123")), Some(123));
-        assert_eq!(resolve_id(Some("456"), Some("123")), Some(456));
-        assert_eq!(resolve_id(Some("0"), Some("123")), None);
-        assert_eq!(resolve_id(None, Some("")), None);
-        assert_eq!(resolve_id(None, None), None);
-    }
+    
 
     #[test]
     fn socket_candidates_preserve_index_and_prefer_native() {
@@ -188,6 +192,15 @@ mod tests {
     }
 
     #[test]
+    fn project_application_is_the_default_and_the_variable_replaces_it() {
+        assert_eq!(chosen_id(None), Some(DEFAULT_APPLICATION_ID));
+        assert_eq!(chosen_id(Some("123")), Some(123));
+        for off in ["", "0", "token"] {
+            assert_eq!(chosen_id(Some(off)), None);
+        }
+    }
+
+    #[test]
     fn ready_publishes_once_and_handles_ping() {
         let mut client = Client::default();
         for _ in 0..2 {
@@ -208,7 +221,8 @@ mod tests {
             1,
             &serde_json::to_vec(&json!({
                 "cmd":"SET_ACTIVITY","nonce":"42","args":{"pid":42,"activity":{
-                    "details":"Mario Kart 8 Deluxe","timestamps":{"start":100}
+                    "details":"Mario Kart 8 Deluxe","timestamps":{"start":100},
+                    "assets":{"large_image":"mk8_online_logo","large_text":"MK8 Online"}
                 }}
             }))
             .unwrap(),

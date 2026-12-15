@@ -53,7 +53,7 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 ## Discord Rich Presence
 
-O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para compartilhar o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, a versão não tem um ID de aplicativo configurado.
+O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para mostrar **Jogando MK8 Online** com o ícone do projeto, o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, `MK8_DISCORD_APP_ID` foi definido como `0` ou com um valor inválido.
 
 ## Atualização, modo portátil e desinstalação
 

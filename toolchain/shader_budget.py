@@ -14,9 +14,20 @@ may be skipped. The game draws some targets once: at race start, while the track
 reflection probes (cubes, the BC3 cube array) a single time. Skipping those left them empty for the whole race,
 and the track and the karts were drawn black (Sweet Sweet Canyon and Thwomp Ruins on a cold shader cache,
 08/11/2026: mean luma 5 against 106 with the full wait). Draws into any other target wait in full, as upstream.
+
+Nor is a draw skipped into a target no render pass has begun on since it was created (TexBackend.mk8_begun). A
+target's first pass clears it (begin_pass: renderer_texture_first_write), but a draw skipped for its program is
+skipped before begin_pass, so a new target whose first draws all waited on programs was never cleared, and the
+driver's leftover memory reached the screen: on an Intel UHD 620 under Windows (2 cores, cold shader cache,
+13/12/2026) the first frame of the course fly-over showed blue and magenta stripes in 2 of 5 Mario Kart Stadium
+entries. Such a draw now waits in full; once a pass (a draw's or a clear's) has begun on every target, the budget
+applies again, and a skipped draw only leaves the previous contents.
 """
 
-WAIT_FOR = '''
+VK_FIELD = """    bool mk8_begun;  // MK8 (toolchain/shader_budget.py): a render pass has begun on it (its first-write clear ran)
+} TexBackend;"""
+
+WAIT_FOR = """
 // MK8 (toolchain/shader_budget.py): wait for a queued or running job at most max_ms; 1 when it is done.
 // (never runs it inline: a build left queued is taken by a worker thread)
 #include "platform.h"
@@ -38,9 +49,9 @@ int mk8_job_wait_for(BuildJob *j, double max_ms) {
     pthread_mutex_unlock(&lock);
     return ok;
 }
-'''
+"""
 
-BUDGET = '''
+BUDGET = """
 // MK8 (toolchain/shader_budget.py): MK8_SHADER_WAIT_MS (default 4, negative: no limit), the waiting the draws of one presented frame may do for
 // their shaders and pipelines; past it a build goes on in the background and its draws are skipped meanwhile.
 int mk8_job_wait_for(BuildJob *j, double max_ms);
@@ -89,9 +100,16 @@ static bool mk8_split_scene(void) {
     int delta = (int)c->width * 9 - (int)c->height * 8;
     return delta >= -8 && delta <= 8;
 }
-// Every target of the draw is screen-sized (redrawn each frame): skipping it costs a frame of one object. Targets
-// drawn once (probes, cube maps, baked maps) or not created yet are never skipped.
+// Every target of the draw is screen-sized (redrawn each frame) and has had a pass: skipping it costs a frame of one
+// object. Targets drawn once (probes, cube maps, baked maps), not created yet or never cleared are never skipped.
+static bool mk8_targets_begun(void) {
+    for (int i = 0; i < st.rt.ncolor; i++)
+        if (st.rt.color[i] && (!st.rt.color[i]->backend || !((const TexBackend *)st.rt.color[i]->backend)->mk8_begun))
+            return false;
+    return !st.rt.depth || (st.rt.depth->backend && ((const TexBackend *)st.rt.depth->backend)->mk8_begun);
+}
 static bool mk8_targets_redrawn(void) {
+    if (!mk8_targets_begun()) return false;  // (not cleared yet: the draw waits, see the module notes)
     if (mk8_split_scene()) return true;
     int n = 0;
     for (int i = 0; i < st.rt.ncolor; i++) {
@@ -140,39 +158,71 @@ static bool mk8_job_ready(JobQueue *q, BuildJob *j) {
             (unsigned long long)mk8_sb_skips);
     return ok;
 }
-'''
+"""
 
 SITES = [
-    ('''        job_run_or_wait(g_tq, &p->tjob);
+    (
+        """        job_run_or_wait(g_tq, &p->tjob);
         if (atomic_load(&p->state) == BUILD_PENDING) job_run_or_wait(g_wq, &p->cjob);  // (queued by the translation)
-''', '''        if (mk8_job_ready(g_tq, &p->tjob) && atomic_load(&p->state) == BUILD_PENDING)
+""",
+        """        if (mk8_job_ready(g_tq, &p->tjob) && atomic_load(&p->state) == BUILD_PENDING)
             mk8_job_ready(g_wq, &p->cjob);  // (queued by the translation; toolchain/shader_budget.py)
-'''),
-    ('''        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
+""",
+    ),
+    (
+        """        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
         job_run_or_wait(g_wq, &pp->job);
-''', '''        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
+""",
+        """        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
         mk8_job_ready(g_wq, &pp->job);  // (toolchain/shader_budget.py: the draw is skipped below if it isn't ready)
-'''),
+""",
+    ),
+    (
+        """        ca[i].imageView = v;
+""",
+        """        ca[i].imageView = v;
+        b->mk8_begun = true;  // (toolchain/shader_budget.py: cleared below on its first write)
+""",
+    ),
+    (
+        """            if (b->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) { da = a; has_d = true; pass_depth = b->format; }
+""",
+        """            if (b->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) { da = a; has_d = true; pass_depth = b->format; }
+            b->mk8_begun = true;  // (toolchain/shader_budget.py)
+""",
+    ),
+    (
+        """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) job_run_or_wait(g_tq, &pr->tjob);
+""",
+        """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) return;  // (toolchain/shader_budget.py: prefetch never blocks; the draw waits within budget)
+""",
+    ),
 ]
-ANCHOR = 'static bool prog_ready(Prog *p) {\n'
+ANCHOR = "static bool prog_ready(Prog *p) {\n"
 
 
 def replace(text, old, new):
     if text.count(old) != 1:
-        raise ValueError(f'Shader budget boundary changed: {old.strip()[:80]}')
+        raise ValueError(f"Shader budget boundary changed: {old.strip()[:80]}")
     return text.replace(old, new)
 
 
 def prepare(runtime):
-    buildsync = runtime/'nvn/buildsync.c'
-    text = buildsync.read_text(encoding='utf-8')
-    execute = runtime/'nvn/vulkan/exec.c'
-    current = execute.read_text(encoding='utf-8')
-    if 'mk8_job_wait_for' in text and 'mk8_job_ready' in current:
+    buildsync = runtime / "nvn/buildsync.c"
+    text = buildsync.read_text(encoding="utf-8")
+    execute = runtime / "nvn/vulkan/exec.c"
+    current = execute.read_text(encoding="utf-8")
+    if "mk8_job_wait_for" in text and "mk8_job_ready" in current:
         return  # already prepared
-    buildsync.write_text(replace(text, 'void build_test_delay(void) {\n', WAIT_FOR + '\nvoid build_test_delay(void) {\n'),
-                         encoding='utf-8')
-    text = replace(current, ANCHOR, BUDGET + ANCHOR)
+    # (every boundary is checked before anything is written)
+    waits = replace(text, "void build_test_delay(void) {\n", WAIT_FOR + "\nvoid build_test_delay(void) {\n")
+    budget = replace(current, ANCHOR, BUDGET + ANCHOR)
     for old, new in SITES:
-        text = replace(text, old, new)
-    execute.write_text(text, encoding='utf-8')
+        budget = replace(budget, old, new)
+    header = runtime / "nvn/vulkan/vk.h"
+    fields = header.read_text(encoding="utf-8")
+    if "toolchain/shader_budget.py" not in fields:
+        fields = replace(fields, "} TexBackend;", VK_FIELD)
+    header.write_text(fields, encoding="utf-8")
+    buildsync.write_text(waits, encoding="utf-8")
+    execute.write_text(budget, encoding="utf-8")

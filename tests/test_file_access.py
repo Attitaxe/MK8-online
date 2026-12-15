@@ -118,6 +118,7 @@ class FileAccessTests(unittest.TestCase):
                     build.mirror(dst, src, copy_ok=True)
                 self.assertEqual((dst/'file.bin').read_bytes(), b'previous bytes')
                 self.assertTrue((dst/'stale.bin').exists())
+                self.assertEqual(list(dst.glob('*.pending')), [])  # (no stray sibling for the retry to collide with)
             build.mirror(dst, src, copy_ok=True)
             self.assertEqual((dst/'file.bin').read_bytes(), b'new bytes')
             self.assertFalse((dst/'stale.bin').exists())

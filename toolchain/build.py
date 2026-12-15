@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import itertools
 import json
 import os
 import shutil
@@ -207,6 +208,8 @@ def build(config, local, prefer_runtime_update=False):
         dll_link = pool.submit(prepare_dll_link, job / "linker-check")
         print("Etapa: traduzir AArch64 para C e preparar runtime em paralelo.", flush=True)
         subprocess.run([python_tool(), ROOT / "toolchain/recompiler/generate.py", "--source", prepared, "--exefs", imported, "--output", job / "generated", "--profile", profile_path], check=True)
+        from eight_players import generate_variant  # (5-8 player sites; toolchain/eight_players.py)
+        generate_variant(prepared, imported, job / "generated", profile, python_tool())
         receipt = {"identity": identity, "guest_key": identity, "inputs": inputs, "source": str(prepared), "generated": str(job / "generated"), "state": "generated", "gameplay_verified": False,
                    "remaining": ["link native graphics and game code", "boot and complete a race"]}
         atomic_json(job / "generation-receipt.json", receipt)
@@ -216,7 +219,7 @@ def build(config, local, prefer_runtime_update=False):
         if host.done():
             host.result()
         result = compile_modules(prepared, job / "generated", job / "native-optimized", profile["modules"],
-                                 optimization='-O1', cache=local / "native-tools/objects")
+                                 optimization='-O2', cache=local / "native-tools/objects")
         result["identity"] = identity
         atomic_json(local / "native.json", result)
         native_at = time.perf_counter()
@@ -249,10 +252,18 @@ def validate_romfs_paths(source, destination):
         # also creates a temporary sibling before publishing each hard link.
         longest = max((len(name.encode('utf-16-le')) // 2 for name in dirs + files), default=0)
         if files:
-            longest = max(longest, len(f'.mk8-{os.getpid()}-{time.time_ns()}.pending'))
+            longest = max(longest, len(pending_name()))
         if len(str(parent).encode('utf-16-le')) // 2 + 1 + longest >= 32767:
             raise ValueError(f'Caminho do RomFS excede o limite de caminho estendido do Windows em {parent}. '
                              'Escolha uma pasta de dados mais curta.')
+
+
+_pending_ids = itertools.count()
+
+
+def pending_name():
+    """A temporary sibling name, unique within this process even when the clock has not moved since the last one."""
+    return f'.mk8-{os.getpid()}-{time.time_ns()}-{next(_pending_ids)}.pending'
 
 
 def mirror(path, target, copy_ok=False):
@@ -293,7 +304,7 @@ def mirror(path, target, copy_ok=False):
                 continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         # Appending to a valid game filename can exceed Windows' component limit.
-        pending = dst.with_name(f'.mk8-{os.getpid()}-{time.time_ns()}.pending')
+        pending = dst.with_name(pending_name())
         try:
             os.link(src, pending)
         except OSError as error:
@@ -308,7 +319,11 @@ def mirror(path, target, copy_ok=False):
                                      f'precisa estar num disco NTFS: {error}') from error
                 raise ValueError(f'{target} precisa estar no mesmo disco da pasta de dados ({path.anchor}): {error}') from error
             shutil.copy2(src, pending)
-        os.replace(pending, dst)
+        try:
+            os.replace(pending, dst)
+        except OSError:
+            pending.unlink(missing_ok=True)  # (a locked destination keeps its file; no stray sibling either)
+            raise
     target.stat()  # A disconnected source is not evidence that old destination files are stale.
     # Files from an older import are links/copies owned by this folder only.
     for dst in path.rglob('*') if path.is_dir() else ():
