@@ -62,7 +62,8 @@ class PreparedSourceTests(unittest.TestCase):
     def test_known_difference_skips_the_wait(self):
         cond = self.exec[self.exec.index('        case CMD_SET_RENDER_ENABLE:'):self.exec.index('        case CMD_REPORT_VALUE:')]
         self.assertLess(cond.index('if (mk8_cr_known(q))'), cond.index('mk8_cr_try(q, r->x[0])'))
-        self.assertIn('{ mk8_cr_live = false; st.render_off = r->x[0] == 0; }', cond)
+        # (oq_chunk_stats.py may count the decision after it, inside the same block)
+        self.assertRegex(cond, r'if \(mk8_cr_known\(q\)\) \{ mk8_cr_live = false; st\.render_off = r->x\[0\] == 0;( if \(mk8oq_on > 0\) mk8oq_cond\(q, 0\);)? \}')
         self.assertIn('*mk8_cr_seen_at(o->rep_out[k]) = (Mk8CrSeen){o->rep_out[k], base + sum, mk8_cr_resets};', self.exec)
         self.assertIn('} else { base = 0; sum = 0; mk8_cr_resets++; }', self.exec)
         body = self.exec[self.exec.index('static bool mk8_cr_known('):]

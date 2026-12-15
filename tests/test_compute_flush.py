@@ -109,6 +109,8 @@ static int flushes;
 static void mk8_cw_clear(void);
 static void renderer_flush(void) { flushes++; mk8_cw_clear(); }
 static bool mk8_cwg_unsafe;  /* (compute_gpu.py: off here, as with the heap imported) */
+static uint64_t submit_seq;  /* (par_exec_run.py tags compute writes with the next submission) */
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py diagnostics: off here) */
 static bool mk8_cwg_settled(uint64_t a, uint64_t n, bool gpu) { (void)a; (void)n; (void)gpu; return false; }
 '''
             checks = r'''
@@ -199,6 +201,8 @@ static void mk8_cw_flush(const char *why) { (void)why; flushes++; mk8_cw_clear()
 static uint64_t plat_now_ns(void) { return 1000; }
 static uint64_t ns_to_gpu_ticks(uint64_t ns) { return ns; }
 static bool mk8_cwg_unsafe;  /* (compute_gpu.py) */
+static uint64_t submit_seq;  /* (par_exec_run.py tags compute writes with the next submission) */
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py diagnostics: off here) */
 ''' + track + r'''
 static void run(CmdRec *r) {
     switch (r->op) {
