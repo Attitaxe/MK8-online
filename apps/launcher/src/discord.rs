@@ -10,7 +10,7 @@ fn application_id(value: Option<&str>) -> Option<u64> {
 
 /// The project's public Discord application ("MK8 Online"): its name, icon and art assets are what Discord shows.
 /// An application ID is public (it is sent to Discord in the clear); it is not a token or secret.
-const DEFAULT_APPLICATION_ID: u64 = 1582500193318863001;
+const DEFAULT_APPLICATION_ID: u64 = 1572322889800351754;
 /// The Rich Presence art asset uploaded to that application (Developer Portal → Rich Presence → Art Assets).
 const LARGE_IMAGE: &str = "mk8_online_logo";
 
