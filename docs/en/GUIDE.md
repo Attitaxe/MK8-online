@@ -51,6 +51,10 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 
 **Install → Prepare game → Tools** shows tool progress and logs and lets you install tools separately. CPython comes from the pinned official NuGet package. The launcher verifies the archive and dependency hashes and tries a second source if the pinned Zig download fails on Windows. Keep your antivirus enabled.
 
+## Discord Rich Presence
+
+Discord Rich Presence is off by default. To share the game title and elapsed time, set `MK8_DISCORD_APP_ID` to the public numeric Discord application ID before starting the launcher. Open Discord desktop and allow activity sharing. Remove the variable and restart the launcher to turn it off. No token or secret is needed.
+
 ## Updating, portable mode and uninstalling
 
 **Updating:** use **Support → Update now** for an installed copy. Your data folder and saves are kept. If **Prepare game** offers **Update the build**, choose it to install any missing tools and update the runtime. A compatible game library is reused. The launcher does a full preparation when the library or its build receipt is missing or incompatible. A full preparation records compatibility for later updates.
