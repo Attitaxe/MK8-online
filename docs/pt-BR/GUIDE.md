@@ -170,13 +170,13 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 ## Conta Infinity
 
-**Online → Infinity** faz o login com o Discord. Os servidores de jogo ainda não estão no ar: por enquanto a aba guarda sua conta e lista os servidores quando eles abrirem.
+**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. Os servidores de jogo ainda não estão no ar: por enquanto a aba guarda sua conta e lista os servidores quando eles abrirem.
 
 1. Escolha **Entrar com o Discord** e conclua no navegador. Confira se a página mostra o mesmo código do launcher.
 2. Aceite as regras. O login coloca você no servidor do Infinity no Discord, e sua conta do Discord precisa ter pelo menos 7 dias.
 3. Escolha um gamertag se este for seu primeiro jogo do Infinity.
 
-Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo do botão. **Iniciar jogo** reserva seu lugar nele, ou coloca você na fila quando ele está cheio, e abre o jogo; depois escolha **Jogar on-line** no jogo. Sem uma conta, **Iniciar jogo** abre a aba **Online**. Para jogar sem conta, abra a seta ao lado do botão e escolha **Iniciar offline**.
+Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Jogar no Infinity** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (**Sair da fila** sai dela), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar jogo** funciona como antes e não precisa de conta.
 
 Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
 

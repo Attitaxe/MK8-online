@@ -109,6 +109,9 @@ pub struct Watch {
     pub account: Box<dyn Fn() -> Option<Account> + Send>,
     /// The seat the game plays on: another one when the server was entered again.
     pub seat: Arc<Mutex<Seat>>,
+    /// This player's sign-in while the game runs. The Identity Provider takes one at a time, so a new seat is asked
+    /// for with it ([`super::seat::Keeper`]).
+    pub presence: Arc<Mutex<Option<String>>>,
     /// What the game reads, and what it writes.
     pub friends: PathBuf,
     pub shown: PathBuf,
@@ -120,6 +123,10 @@ impl Watch {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    fn hold(&self, token: Option<&String>) {
+        *self.presence.lock().unwrap_or_else(PoisonError::into_inner) = token.cloned();
     }
 
     fn url(&self, path: &str) -> String {
@@ -197,6 +204,7 @@ impl Watch {
             if token.is_none() && due(tried, SIGN_IN_AGAIN) {
                 tried = Some(Instant::now());
                 token = self.sign_in();
+                self.hold(token.as_ref());
                 listed = None;
             }
             if let Some(bearer) = token.clone().filter(|_| due(listed, LIST)) {
@@ -204,6 +212,7 @@ impl Watch {
                 let answer = request("GET", &self.url("friends"), Some(&bearer), None);
                 if answer.status == 401 {
                     token = None;
+                    self.hold(None);
                 } else if let Some(new) = friends(&answer.body).filter(|_| answer.ok()) {
                     let names: HashSet<_> =
                         new.iter().map(|f| f.name.to_ascii_lowercase()).collect();
@@ -225,6 +234,7 @@ impl Watch {
                 break;
             }
         }
+        self.hold(None);
         if let Some(token) = token {
             request("DELETE", &self.url("presence"), Some(&token), None);
         }

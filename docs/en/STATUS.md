@@ -39,7 +39,7 @@ CTGP pack revision 4 uses each custom course's sound bank when available and sha
 
 CTGP pack revision 5 restores the seven soundtrack assignments that CTGP 1.1.1 reuses from Mario Kart 8 Deluxe. Existing packs pick up the assignments on reimport.
 
-Online opens on Infinity. The player signs in with Discord, chooses a server, and **Play → Start game** starts on it. Two game instances on one PC raced each other on a local server, directly and through its relay, saw each other under Friends and joined a friend's room from the list and by its code. Play between two homes is untested, and no official server is online yet. The Nextendo button is disabled. The integration remains in the source tree.
+Online opens on Steam; **Online → Infinity** signs in with Discord and lists the servers, and **Play → Play on Infinity** starts on the chosen one. **Start game** stays offline and needs no account. A server listing can't send the game to a private or local address unless the server itself is on this computer. Two game instances on one PC raced each other on a local server, directly and through its relay, saw each other under Friends and joined a friend's room from the list and by its code. Play between two homes is untested, and no official server is online yet. The Nextendo button is disabled. The integration remains in the source tree.
 
 **Mii Profile** uses a dropdown for saved profiles and a confirmation dialog to delete the selected profile. **Settings** separates in-game controls from the launcher color scheme and corner style. First-run defaults are Original 16:9, 10% stick dead zone, 25% rumble intensity, and the original 30 FPS cap in three- and four-player split-screen. The Bloom setting previews N64 Rainbow Road in 16:9.
 

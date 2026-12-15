@@ -168,13 +168,13 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 
 ## Infinity account
 
-**Online → Infinity** signs you in with Discord. The game servers are not online yet: for now the tab keeps your account and lists servers when they open.
+**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. The game servers are not online yet: for now the tab keeps your account and lists servers when they open.
 
 1. Choose **Sign in with Discord** and finish in your browser. Check that the page shows the same code as the launcher.
 2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.
 3. Choose a gamertag if this is your first Infinity game.
 
-After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under the button. **Start game** takes your place there, or puts you in line when it is full, and starts the game; then choose **Online Play** in the game. Without an account, **Start game** opens **Online**. To play without one, open the arrow next to the button and choose **Start offline**.
+After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Play on Infinity** takes your place there, or puts you in line when it is full (**Leave the line** leaves it), and starts the game; then choose **Online Play** in the game. **Start game** works as before and needs no account.
 
 To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
 

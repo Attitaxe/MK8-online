@@ -2128,6 +2128,8 @@
   "Servidor: {0} ({1}/{2})": "Servidor: {0} ({1}/{2})",
   "Nenhum servidor selecionado.": "Ningún servidor seleccionado.",
   "Escolha um servidor para jogar online.": "Elige un servidor para jugar en línea.",
-  "Entre com o Discord para jogar online. Para jogar sem conta, use Iniciar offline.": "Inicia sesión con Discord para jugar en línea. Para jugar sin cuenta, usa Iniciar sin conexión.",
-  "Sair da fila": "Salir de la cola"
+  "Entre com o Discord para jogar no Infinity.": "Inicia sesión con Discord para jugar en Infinity.",
+  "Sair da fila": "Salir de la cola",
+  "Jogar no Infinity": "Jugar en Infinity",
+  "BETA": "BETA"
 }
