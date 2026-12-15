@@ -2,6 +2,8 @@
 
 **English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
 
+In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. Desktop authorization still needs a live test.
+
 0.7.1 is the current public release. It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
 The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)

@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Preparação no desktop Ubuntu — 14/12/2026
+
+No Ubuntu 24.04 o jogador instalou libarchive-tools, depois instalou manualmente as dependências de compilação e chegou a uma corrida. Quando o sudo exige autenticação, a candidata usa pkexec para executar apt-get install sem permitir remoções. Verifica ensurepip antes de criar o ambiente virtual. Os testes simulam autorização, cancelamento, falha do APT e nova tentativa. Falta validar o diálogo no desktop.
+
 ## Nova tentativa no instalador do launcher Linux — 10/12/2026
 
 No launcher 0.7.1 publicado, em Ubuntu 24.04, uma falha de extração seguida de outro clique em Instalar na mesma janela chegou a Preparar as pastas e mostrou `File exists (os error 17)`. A tentativa anterior havia deixado uma pasta temporária nomeada com o PID do instalador. Cada tentativa agora usa uma pasta única e remove essa pasta quando a extração falha. Erros de pasta indicam o caminho envolvido.

@@ -51,6 +51,8 @@ O menu nativo **Online → Amigos** pode consultar a lista de amigos da conta Ne
 
 [Versão pública 0.7.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.7.1) · [Notas da versão 0.7.1](docs/releases/0.7.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
+Nas builds de desenvolvimento no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação.
+
 **Steam Deck (novo, em testes):** no modo desktop, abra o AppImage e aceite criar o ambiente Ubuntu; ele prepara tudo sozinho e cria a entrada **MK8-online — Jogar** para adicionar à Steam no modo de jogo. [Passo a passo](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox)
 
 ## Requisitos

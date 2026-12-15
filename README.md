@@ -51,6 +51,8 @@ The native **Online → Friends** menu can read the signed-in Nextendo friend li
 
 [Public release 0.7.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.7.1) · [0.7.1 release notes](docs/releases/0.7.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
+In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass.
+
 **Steam Deck (new, in testing):** in Desktop Mode, open the AppImage and accept creating the Ubuntu environment; it prepares everything itself and adds a **MK8-online — Play** entry to add to Steam for Game Mode. [Step by step](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox)
 
 ## Requirements

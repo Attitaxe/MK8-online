@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Ubuntu desktop preparation — 2026-12-14
+
+On Ubuntu 24.04 the player installed libarchive-tools, then installed the missing build dependencies manually and reached a race. The candidate uses pkexec for apt-get install with package removal disabled when sudo needs authentication. It checks ensurepip before creating a virtual environment. Tests simulate authorization, cancellation, APT failure and retry. The desktop dialog remains unverified.
+
 ## Linux launcher installer retry — 2026-12-10
 
 In the released 0.7.1 launcher on Ubuntu 24.04, an extractor failure followed by another click on Install in the same window reached Prepare folders and reported `File exists (os error 17)`. The failed attempt had left a staging directory named with the installer process ID. Each attempt now gets a unique staging directory and removes that directory on extraction failure. Folder errors include the path involved.
