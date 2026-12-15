@@ -44,6 +44,7 @@ class SettingsModulesTests(unittest.TestCase):
         self.process = subprocess.Popen([os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(self.local)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        self.addCleanup(self.stop_launcher)  # (also when setUp fails: tearDown would not run, and the launcher stayed)
         deadline = time.monotonic()+20
         while not (self.local/'launcher.json').is_file():
             self.assertIsNone(self.process.poll())
@@ -64,9 +65,16 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertEqual((self.local/'user-no-mii/save/marker').read_bytes(), b'keep-save')
         finally:
             self.page.close()
+
+    def stop_launcher(self):
+        if self.process.poll() is None:
             self.process.terminate()
-            self.process.wait(timeout=10)
-            self.temp.cleanup()
+            try:
+                self.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait(timeout=10)
+        self.temp.cleanup()
 
     def shot(self, name):
         folder = ROOT/'local/screenshots'
