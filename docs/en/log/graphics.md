@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Windows crash during startup (#340) — 2026-12-14
+
+Four 0.7.1 reports showed an access violation in igvk64.dll on Intel UHD 8086:8a56. The launcher now recognizes the last exception's host PC for exit codes 0xc0000409 and 0xc0000005. A driver elsewhere in a backtrace is insufficient. Explicit fatal messages take precedence. The compiled launcher identified all four reports in English, Spanish and Brazilian Portuguese using the final 32,000 bytes of each game log. Tests also cover uppercase module names and a truncated final exception. The crash trigger remains unknown.
+
 ## Anisotropic filtering (#311) — 2026-12-06
 
 New Video option in the launcher and the F1 menu: Game default, 2x, 4x, 8x or 16x (`anisotropy` in `mk8d.ini`).
