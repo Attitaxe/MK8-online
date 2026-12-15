@@ -16,7 +16,7 @@ and the track and the karts were drawn black (Sweet Sweet Canyon and Thwomp Ruin
 08/11/2026: mean luma 5 against 106 with the full wait). Draws into any other target wait in full, as upstream.
 """
 
-WAIT_FOR = '''
+WAIT_FOR = """
 // MK8 (toolchain/shader_budget.py): wait for a queued or running job at most max_ms; 1 when it is done.
 // (never runs it inline: a build left queued is taken by a worker thread)
 #include "platform.h"
@@ -38,9 +38,9 @@ int mk8_job_wait_for(BuildJob *j, double max_ms) {
     pthread_mutex_unlock(&lock);
     return ok;
 }
-'''
+"""
 
-BUDGET = '''
+BUDGET = """
 // MK8 (toolchain/shader_budget.py): MK8_SHADER_WAIT_MS (default 4, negative: no limit), the waiting the draws of one presented frame may do for
 // their shaders and pipelines; past it a build goes on in the background and its draws are skipped meanwhile.
 int mk8_job_wait_for(BuildJob *j, double max_ms);
@@ -140,39 +140,57 @@ static bool mk8_job_ready(JobQueue *q, BuildJob *j) {
             (unsigned long long)mk8_sb_skips);
     return ok;
 }
-'''
+"""
 
 SITES = [
-    ('''        job_run_or_wait(g_tq, &p->tjob);
+    (
+        """        job_run_or_wait(g_tq, &p->tjob);
         if (atomic_load(&p->state) == BUILD_PENDING) job_run_or_wait(g_wq, &p->cjob);  // (queued by the translation)
-''', '''        if (mk8_job_ready(g_tq, &p->tjob) && atomic_load(&p->state) == BUILD_PENDING)
+""",
+        """        if (mk8_job_ready(g_tq, &p->tjob) && atomic_load(&p->state) == BUILD_PENDING)
             mk8_job_ready(g_wq, &p->cjob);  // (queued by the translation; toolchain/shader_budget.py)
-'''),
-    ('''        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
+""",
+    ),
+    (
+        """        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
         job_run_or_wait(g_wq, &pp->job);
-''', '''        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
+""",
+        """        while (atomic_load(&pp->job.state) == JOB_IDLE) sched_yield();  // (put in the table just before it's queued)
         mk8_job_ready(g_wq, &pp->job);  // (toolchain/shader_budget.py: the draw is skipped below if it isn't ready)
-'''),
+""",
+    ),
+    (
+        """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) job_run_or_wait(g_tq, &pr->tjob);
+""",
+        """    if (atomic_load(&pr->state) == BUILD_PENDING && atomic_load(&pr->tjob.state) != JOB_DONE) return;  // (toolchain/shader_budget.py: prefetch never blocks; the draw waits within budget)
+""",
+    ),
 ]
-ANCHOR = 'static bool prog_ready(Prog *p) {\n'
+ANCHOR = "static bool prog_ready(Prog *p) {\n"
 
 
 def replace(text, old, new):
     if text.count(old) != 1:
-        raise ValueError(f'Shader budget boundary changed: {old.strip()[:80]}')
+        raise ValueError(f"Shader budget boundary changed: {old.strip()[:80]}")
     return text.replace(old, new)
 
 
 def prepare(runtime):
-    buildsync = runtime/'nvn/buildsync.c'
-    text = buildsync.read_text(encoding='utf-8')
-    execute = runtime/'nvn/vulkan/exec.c'
-    current = execute.read_text(encoding='utf-8')
-    if 'mk8_job_wait_for' in text and 'mk8_job_ready' in current:
+    buildsync = runtime / "nvn/buildsync.c"
+    text = buildsync.read_text(encoding="utf-8")
+    execute = runtime / "nvn/vulkan/exec.c"
+    current = execute.read_text(encoding="utf-8")
+    if "mk8_job_wait_for" in text and "mk8_job_ready" in current:
         return  # already prepared
-    buildsync.write_text(replace(text, 'void build_test_delay(void) {\n', WAIT_FOR + '\nvoid build_test_delay(void) {\n'),
-                         encoding='utf-8')
+    buildsync.write_text(
+        replace(
+            text,
+            "void build_test_delay(void) {\n",
+            WAIT_FOR + "\nvoid build_test_delay(void) {\n",
+        ),
+        encoding="utf-8",
+    )
     text = replace(current, ANCHOR, BUDGET + ANCHOR)
     for old, new in SITES:
         text = replace(text, old, new)
-    execute.write_text(text, encoding='utf-8')
+    execute.write_text(text, encoding="utf-8")

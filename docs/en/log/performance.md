@@ -358,3 +358,7 @@ The compiled regression failed before the address check. All 15 targeted tests p
 ## Texture checks (#355)
 
 Retain the eight-frame stagger and 120-frame periodic full check subject to the existing budget. Resetting the deadline on matching samples could hide writes outside the sample indefinitely without OS tracking. After an unchanged full hash, reuse the previous sample. The profiler counts these skips and reports uploaded bytes by path.
+
+## Translation and submission (#356)
+
+Translation cache hits skip the translator lock. Heap bounds are set at renderer startup, and the pack stays locked during reads. The acquire barrier matches the semaphore wait stage. Present flushes still check pending work under the mutex. Compute submission defaults to every dispatch. `MK8_CW_SUBMIT_EVERY=2` submits on the second deferred dispatch.

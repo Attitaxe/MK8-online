@@ -534,6 +534,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     # Runs last: it wraps the acquire/present calls that the WSI profiling patches above instrument.
     from fsr_fg import prepare as prepare_fsr_fg
     prepare_fsr_fg(runtime)
+    from present_barrier import prepare as prepare_present_barrier
+
+    prepare_present_barrier(runtime)
     # DLSS SR/FG: enable the NGX instance/device extensions before vkCreateDevice. Inert
     # when MK8_DLSS and MK8_DLSS_FG are unset/0; runs before the DLSS-G low-latency step so
     # the FSR FG/MLFI extension list is already in place and is not reordered.

@@ -46,6 +46,11 @@ int main(int argc, char **argv) {
     int mode = atoi(argv[1]);
     st.sbuf[5][0].addr = 4096; st.sbuf[5][0].size = 256;
     finish_dispatch();
+    if (mode == 3) {
+        if (submits || waits || !pending) return 5;
+        finish_dispatch();
+        return submits != 1 || waits || !pending || barriers != 2;
+    }
     if (!mode) return waits != 1 || pending || submits;
     if (waits || !pending || barriers != 1 || submits != (mode == 2)) return 2;
     renderer_flush(); /* a later CPU reader still has to wait */
@@ -63,8 +68,8 @@ int main(int argc, char **argv) {
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
             subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
-            clean = {k: v for k, v in os.environ.items() if k not in ('MK8_DEFER_COMPUTE_FLUSH', 'MK8_COMPUTE_SUBMIT')}
-            for mode, options in [(2, {}), (0, {'MK8_DEFER_COMPUTE_FLUSH': '0'}),
+            clean = {k: v for k, v in os.environ.items() if k not in ('MK8_DEFER_COMPUTE_FLUSH', 'MK8_COMPUTE_SUBMIT', 'MK8_CW_SUBMIT_EVERY')}
+            for mode, options in [(2, {}), (3, {'MK8_CW_SUBMIT_EVERY': '2'}), (0, {'MK8_DEFER_COMPUTE_FLUSH': '0'}),
                                   (2, {'MK8_DEFER_COMPUTE_FLUSH': '1'}),
                                   (1, {'MK8_DEFER_COMPUTE_FLUSH': '1', 'MK8_COMPUTE_SUBMIT': '0'}),
                                   (2, {'MK8_DEFER_COMPUTE_FLUSH': '1', 'MK8_COMPUTE_SUBMIT': '1'})]:
