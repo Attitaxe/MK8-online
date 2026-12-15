@@ -25,8 +25,10 @@ class DescriptorSetTests(unittest.TestCase):
             self.assertIn('    mk8_zero_uniform_seq = 0;', text)
             stage_start = text.index('static VkDescriptorSet stage_set(')
             stage = text[stage_start:text.index('\n}\n', stage_start)]
-            self.assertEqual(stage.count('i < p->nbinds'), 1)
-            self.assertLess(stage.index('texture_info('), stage.index('i < late_count'))
+            # MK8 merge adaptation: descriptor_scan.py partitions the late bindings
+            # (scan_n2) instead of descriptor_sets.py's late[] collection.
+            self.assertEqual(stage.count('j < p->scan_n2[sset]'), 1)
+            self.assertLess(stage.index('texture_info('), stage.index('j < p->scan_n2[sset]'))
             source = output / 'zero_uniform.c'
             source.write_text(r'''
 #include <assert.h>

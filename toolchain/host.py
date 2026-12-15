@@ -448,6 +448,15 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_point_size(runtime)
     from pipeline_warm import prepare as prepare_pipeline_warm
     prepare_pipeline_warm(runtime)
+    from descriptor_cache import prepare as prepare_descriptor_cache
+
+    prepare_descriptor_cache(runtime)
+    from descriptor_scan import prepare as prepare_descriptor_scan
+
+    prepare_descriptor_scan(runtime)
+    from prog_memo import prepare as prepare_prog_memo
+
+    prepare_prog_memo(runtime)
     from ipc_core_release import prepare as prepare_ipc_core_release
     prepare_ipc_core_release(runtime)
     from save_file_close import prepare as prepare_save_file_close
@@ -484,6 +493,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_depth_clamp(runtime)
     from pipeline_key_cache import prepare as prepare_pipeline_key_cache
     prepare_pipeline_key_cache(runtime)
+    from pipe_memo import prepare as prepare_pipe_memo  # (after pipeline_key_cache: its LOOKUP anchor is the post-cache text)
+
+    prepare_pipe_memo(runtime)
     # Local Vulkan-path experiments run after the upstream runtime patches above.
     # toolchain/view_batch.py (parallel attachment views, Linux branch) is not applied: it predates the
     # view-table and attachment changes of toolchain/shadow_fallback.py (#105) and bc_render.py (#104),

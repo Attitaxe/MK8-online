@@ -3,7 +3,7 @@
 The prepared exec.c/device.c are checked for the injected record/prewarm hooks; the record function is taken from the
 prepared runtime and run in a native harness over synthetic keys (dedup, the off switch, the append-only file)."""
 from pathlib import Path
-import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
+from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
 import pipeline_warm
 
 HARNESS = r'''
@@ -22,6 +23,10 @@ HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#define mkdir(path, mode) _mkdir(path)
+#endif
 typedef struct {
     uint8_t attr_kind[32];
     uint8_t rt_kind[8];
@@ -62,19 +67,18 @@ int main(void) {
     memset(&k, 0, sizeof k);
     k.prog = &p;
     k.marker = 7;
-    setenv("MK8_PIPELINE_WARM", "1", 1);
+    if (!strcmp(getenv("MK8_PIPELINE_WARM"), "0")) {
+        code0[0] = 42;
+        mk8_pipe_record(&k);
+        if (pw_fp) fflush(pw_fp);
+        return records() == 2 ? 0 : 2;
+    }
     mk8_pipe_record(&k);
     mk8_pipe_record(&k);              // (the same key twice: one record)
     code0[0] = 99;                    // (another program: a second record)
     mk8_pipe_record(&k);
     if (pw_fp) fflush(pw_fp);
     if (records() != 2) return 1;
-    setenv("MK8_PIPELINE_WARM", "0", 1);
-    pw_off = -1;
-    code0[0] = 42;
-    mk8_pipe_record(&k);              // (off: nothing appended)
-    if (pw_fp) fflush(pw_fp);
-    if (records() != 2) return 2;
     return 0;
 }
 '''
@@ -90,7 +94,7 @@ class PipelineWarmTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pipeline_warm.prepare(Path(folder))
 
-    @unittest.skipUnless(shutil.which('cc'), 'Native C compiler required')
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native C compiler required')
     def test_prepared_runtime_records_once_and_replays(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
@@ -115,11 +119,14 @@ class PipelineWarmTests(unittest.TestCase):
             self.assertIn('static void mk8_pipe_record(const PipeKey *k)', block)
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*RECORD*/', block), encoding='utf-8')
-            exe = out/'harness'
-            subprocess.run(['cc', '-std=gnu11', '-O1', str(harness), '-o', str(exe), '-pthread'], check=True,
-                           capture_output=True)
-            result = subprocess.run([str(exe)], cwd=out, capture_output=True, text=True, timeout=60)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            exe = out/('harness.exe' if WINDOWS else 'harness')
+            subprocess.run([*cc(), *TARGET_FLAGS, '-std=gnu11', '-O1', str(harness), '-o', str(exe), '-pthread'],
+                           env=compiler_env(), check=True, timeout=120)
+            # Renderer options are cached per process. Reopen the same catalog on each launch.
+            for mode in ('1', '1', '0'):
+                result = subprocess.run([str(exe)], cwd=out, capture_output=True, text=True, timeout=60,
+                                        env=dict(os.environ, MK8_PIPELINE_WARM=mode))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

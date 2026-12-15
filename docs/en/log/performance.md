@@ -348,3 +348,9 @@ The converter accepts both `0` and `0x0` releases. Use `python scripts/input-cap
 | Build | p50 | p10 | min | >33ms | >50ms | FATAL | 30fps-mode |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | +full 200cc cup, user-verified menu recipe (388 windows) | 60.0 | 56.6 | 37.4 | — | — (peak within run noise) | 0 | 0 (4 races, replays rp00-rp03 saved in the session; parity by capture) |
+
+## Pipeline lookup memoization (#354)
+
+The renderer caches program and pipeline lookups, shares descriptor layouts and partitions bindings by set. The program lookup checks the active shader addresses as well as the program pointer and keys. Reusing a program object with changed shaders must miss the cache.
+
+The compiled regression failed before the address check. All 15 targeted tests passed on Windows and Ubuntu, including reopening the pipeline catalog with recording disabled in a fresh process. Both short Windows Grand Prix runs held 60 FPS between captures. The author's reported frame rate gain remains unconfirmed.
