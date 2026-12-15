@@ -146,7 +146,13 @@ fn backup(path: &Path, local: &Path) -> Result<()> {
     ));
     crate::publish_payload(path, &saved, std::time::Duration::from_secs(15))
         .map_err(|e| e.to_string())?;
-    println!("Ambiente anterior preservado: {}", saved.display());
+    println!(
+        "{}",
+        mk8_build_manager::messages::tool(&format!(
+            "Ambiente anterior preservado: {}",
+            saved.display()
+        ))
+    );
     Ok(())
 }
 
@@ -181,7 +187,12 @@ pub fn install(root: &Path) -> Result<()> {
             let archive = local.join(format!("python-{VERSION}.zip"));
             no_link(&archive)?;
             if verify(&archive).is_err() {
-                println!("Baixando CPython {VERSION} x64 do NuGet oficial (14 MB)…");
+                println!(
+                    "{}",
+                    mk8_build_manager::messages::tool(&format!(
+                        "Baixando CPython {VERSION} x64 do NuGet oficial (14 MB)…"
+                    ))
+                );
                 let partial = local.join(format!("python-download-{}.zip", id()));
                 run(crate::update::curl()
                     .args([
@@ -199,7 +210,10 @@ pub fn install(root: &Path) -> Result<()> {
                 fs::rename(&partial, &archive).map_err(|e| e.to_string())?;
             }
             verify(&archive)?;
-            println!("Extraindo CPython com SHA-256 verificado…");
+            println!(
+                "{}",
+                mk8_build_manager::messages::tool("Extraindo CPython com SHA-256 verificado…")
+            );
             let stage = local.join(format!("cpython-staging-{}", id()));
             fs::create_dir(&stage).map_err(|e| e.to_string())?;
             let tar = PathBuf::from(std::env::var_os("SystemRoot").ok_or("SystemRoot ausente")?)
@@ -214,7 +228,10 @@ pub fn install(root: &Path) -> Result<()> {
                 .map_err(|e| e.to_string())?;
         }
         backup(&environment, &local)?;
-        println!("Configurando ambiente Python 3.12 x64…");
+        println!(
+            "{}",
+            mk8_build_manager::messages::tool("Configurando ambiente Python 3.12 x64…")
+        );
         run(command(&exe).args(["-I", "-m", "venv"]).arg(&environment))?;
         if !ready(&python) {
             return Err("Ambiente Python criado não passou na verificação.".into());
@@ -224,7 +241,12 @@ pub fn install(root: &Path) -> Result<()> {
         "upstream/smm2recomp/recomp/tools/requirements-gen.txt",
         "toolchain/requirements-host.txt",
     ] {
-        println!("Instalando pacotes binários com hashes fixados: {requirements}");
+        println!(
+            "{}",
+            mk8_build_manager::messages::tool(&format!(
+                "Instalando pacotes binários com hashes fixados: {requirements}"
+            ))
+        );
         run(command(&python)
             .args([
                 "-I",

@@ -45,7 +45,7 @@ The Windows release candidate opened, closed and reopened the Nextendo friend ca
 
 | Area | Current progress | Next checkpoint |
 | --- | --- | --- |
-| Launcher | Native window, guided preparation with a fallback Zig download on Windows, installer, updates, uninstall, reports, GitHub and community Discord links, direct use of newly imported game assets, deferred saves for rapid edits to game file paths; English, Brazilian Portuguese, Spanish | Upgrades from earlier versions on more PCs |
+| Launcher | Native window, guided preparation with a fallback Zig download on Windows, installer, updates, uninstall, reports, GitHub and community Discord links, direct use of newly imported game assets, deferred saves for rapid edits to game file paths; English, Brazilian Portuguese, Spanish, including tool-job diagnostics with English fallback for unsupported languages | Upgrades from earlier versions on more PCs |
 | In-game menu | Native, Neon, Glacier and Ember with matching notifications and gamepad navigation | Physical-controller retest |
 | Diagnostics | Support ZIPs capture launch failure context, recent Vulkan submissions on device loss, and guest thread snapshots from a running game | Reports from affected hardware |
 | Solo racing | Full Mushroom Cup with replays and cup progress persisting across a restart; battles, MKTV and Time Trial reached; all 160 courses (48 base, 48 DLC, 64 CTGP) loaded in Time Trial | Full image, audio, controller and restart/save qualification |

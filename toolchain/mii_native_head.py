@@ -279,6 +279,8 @@ def convert(source, output, original, builder):
 
 
 if __name__ == '__main__':
+    from messages import configure
+    configure()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('glb', type=Path)
     parser.add_argument('output', type=Path, help='New private overlay directory')

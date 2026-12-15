@@ -28,6 +28,9 @@ def tracked(*folders):
 def payload_files(windows, importer, host, host_manifest, ffmpeg):
     yield ROOT / "LICENSE", "LICENSE"
     yield MANIFEST, MANIFEST.relative_to(ROOT).as_posix()
+    for name in ("en.json", "es.json"):
+        path = ROOT / "apps/launcher/web" / name
+        yield path, path.relative_to(ROOT).as_posix()
     # The Windows executable manifest and resource (toolchain/host.py links them into mk8drecomp.exe).
     for path in (ROOT / "toolchain/mii_assembly.html", ROOT / "runtime/mk8/graphics/ffx/LICENSE",
                  ROOT / "runtime/mk8/windows.manifest", ROOT / "runtime/mk8/windows.rc",
