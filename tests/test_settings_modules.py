@@ -32,8 +32,8 @@ class SettingsModulesTests(unittest.TestCase):
         (user/'mk8d.ini').write_text('future_setting = preserve\ntheme = Default\n', encoding='utf-8')
         (user/'save/marker').write_bytes(b'keep-save')
         env = os.environ.copy()
-        if self._testMethodName == 'test_discord_presence_opt_in':
-            env['MK8_DISCORD_APP_ID'] = '123'
+        if self._testMethodName == 'test_discord_presence_unavailable_without_id':
+            env['MK8_DISCORD_APP_ID'] = '0'  # (turns off the project's default application)
         else:
             env.pop('MK8_DISCORD_APP_ID', None)
         if env.get('MK8_TEST_EMBEDDED') == '1':
