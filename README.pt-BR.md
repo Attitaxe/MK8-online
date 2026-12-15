@@ -113,6 +113,8 @@ O MK8-online está em **teste público**. Ele chega ao menu e completa copas int
 
 Os créditos do projeto estão no fim da página **Suporte**.
 
+Revise o ZIP antes de compartilhá-lo. As builds de desenvolvimento incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
+
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
 
 ## Créditos e licença
