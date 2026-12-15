@@ -103,4 +103,14 @@ def prepare(runtime):
     text = text.replace(LOCKED_PROGRAM, HOISTED_PROGRAM).replace(
         LOCKED_COMPUTE, HOISTED_COMPUTE
     )
+    # Cache keys read the heap bounds on multiple threads. Set them before workers start.
+    bounds = "    maxwell_gmem_base = HEAP_BASE;\n    maxwell_gmem_size = HEAP_MAX;\n"
+    init = "void vk_exec_init(void) {\n"
+    ahead = runtime / "nvn/vulkan/ahead.c"
+    worker = ahead.read_text(encoding="utf-8")
+    old = bounds.replace("HEAP_BASE;", "HEAP_BASE;  // (as the game's translations: the bounds appear in the sources)")
+    if text.count(bounds) != 2 or text.count(init) != 1 or worker.count(old) != 1:
+        raise ValueError("Translation heap initialization boundary changed")
+    text = text.replace(bounds, "").replace(init, init + bounds)
+    ahead.write_text(worker.replace(old, ""), encoding="utf-8")
     path.write_text(text, encoding="utf-8")

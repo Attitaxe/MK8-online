@@ -416,20 +416,7 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ## Guest compilado em -O2 — 2026-12
 
 Módulos guest gerados agora compilam em `-O2` (antes `-O1`; ainda limitados ao alvo portátil `x86-64-v2`, sem AVX). Corridas curtas de GP com PROF (segmento de corrida, envs do wrapper) vs baseline `-O1`: exec 6,88 → 6,40–7,42 ms/quadro em três corridas, medianas de janela de corrida 55,7–56,5 vs 54,7 fps, 0 FATAL — dentro do ruído entre corridas, sem dano observado; tempo de compilação do guest cresce ~18%. Mantido pela direção consistentemente não-negativa, que tende a valer mais sob carga de split-screen.
-## Backoff de checagem de texturas — 2026-12
 
-`toolchain/tex_dynamic.py`: o hash completo periódico de segurança amostra primeiro (completo só em divergência da amostra ou backstop absoluto de 600 frames), texturas estáveis são rechecadas em cadência espaçada e a flag dynamic esfria após hashes completos estáveis repetidos. Medido sob PROF: checks completos −80% (span `tex` 145→74 ms por janela de ~110 frames), sem mudança de FPS além do ruído, 0 FATAL. As causas de upload são separadas no print do PROF (novo/periódico/restyle/skip + bytes por caminho: plain/ASTC/BC-soft).
-## Memoização de lookup de pipeline — 2026-12
-
-`toolchain/pipe_memo.py` memoiza o último lookup (programa, PipeKey) → pipeline (64 entradas direct-mapped, limpo com a tabela de pipelines no reset) e `toolchain/prog_memo.py` memoiza o lookup de programa; ambos rodam depois de `pipeline_key_cache` (cache de computação da chave) e de `descriptor_scan.py` (partição de bindings pré-computada por programa, pula a passada rscale vazia). Misses caem no caminho antigo exato.
-
-Medido (GP curto sob PROF, mesma família de build): span `key` de pipeline −29%; p10 do GP curto 48,2 → 55,7 com 0 FATAL e paridade de imagem por captura. A coleta de late bindings do `descriptor_sets.py` é pulada quando a partição do scan está presente (equivalente); o compartilhamento zero-uniform dele é mantido.
-## Reduções de CPU em submit/present — 2026-12
-
-Hits do cache de tradução não serializam mais no `translate_lock` (lookup duplo-checado fora do lock; misses traduzem uma vez), o scan de prefetch de shaders nunca bloqueia a thread do frame, dispatches de compute agrupam submits (`MK8_CW_SUBMIT_EVERY`, default 1 = comportamento anterior; `MK8_COMPUTE_SUBMIT=0` desliga de vez), barreiras de present estreitadas com caminho rápido sem lock, constantes zero e constantes imutáveis do compilador ligam no lugar. Medido na máquina de testes i7-2600/RX 580 nas ondas deste log (GP de 163 janelas com p10 54,7 após a primeira onda); nenhum FATAL em nenhuma corrida.
-## Reduções diversas de CPU — 2026-12
-
-Vertex staging acima do teto importa uma segunda faixa em vez de copiar na CPU (`vcache_above`); o catálogo de warm de pipelines cresce para 8192 receitas com contadores de motivo de skip; programas sem shadow samplers pulam o scan de 64 slots (`misc` −10% sob PROF, paridade ok); o compile-ahead roteia pelo pack de tradução compartilhado; o slot RGBA pendente (vídeo) é reutilizado quando cabe; scans de escrita pendente ganham reject rápido por bounding-box (`pending_box`); `predraw_profile` separa o prólogo do draw em contadores diagnósticos cw/prog/fsh. Nenhum FATAL nas corridas medidas.
 ## Harness de corrida: copa 200cc completa automatizada — 2026-12
 
 `scripts/test-race.py grand-prix --full-cup` reproduz o fluxo de menus do Grand Prix 200cc verificado pelo usuário (título → 1P → Grand Prix → 4xDOWN por 50/100/150/espelho até 200cc → confirmar classe/personagem/kart/copa) e segura A para acelerar e avançar os resultados, cobrindo as quatro corridas (janela de 46.000 frames, replays rp00–rp03 salvos por sessão). A mesma mudança remove o DOWN pré-menu que selecionava 2P por engano em boots rápidos e adiciona a captura de input ao vivo (`toolchain/input_capture.py` + `scripts/input-capture.py`, formato de replay `LARECOMP_INPUT`) para derivar novas receitas de sessões jogadas.
@@ -601,3 +588,21 @@ A lógica do jogo avança uma vez por quadro, então a corrida roda a cerca de m
 **Sobreposição CPU/GPU em 1080p (mesmo dia).** Uma linha do tempo temporária (marcas `[tl]` na thread do jogo, na de tradução e na conclusão da GPU; não commitada) mostrou cada quadro chegando à thread de tradução como um único item no present. Passavam ~12,5 ms de gravação antes da primeira submissão, com a GPU parada, e depois o jogo esperava o fence do quadro que tinha acabado de apresentar. Submeter no início dos passes (`MK8_SUBMIT_DRAWS`) fez a GPU começar ~5 ms antes. Na bateria deu 20,8 / 20,9 FPS contra 19,2 / 19,6. Na tomada, corridas intercaladas no Stadium, quadros 3000–9000: base 40,5 / 40,0, 100 desenhos 41,1 / 40,2, 150 desenhos 41,9 / 39,6, 300 desenhos 39,8 / 40,0. A espera pela GPU caiu ~10%, mas o FPS ficou dentro do ruído, então a opção continua desligada. Começar a GPU mais cedo só redistribui a energia dentro dos 15 W compartilhados, então traduzir os comandos enquanto o jogo os grava também não deve compensar neste notebook.
 
 **Última cópia de profundidade: teto do ganho (mesmo dia).** Depois do `snapshot_precise` sobra uma cópia da profundidade de 1440x810 por quadro (~0,7 ms de GPU, porque a profundidade é limpa uma vez por quadro). Pular essa cópia de vez (o experimento antigo de leitura direta, que corrompe e serve só de teto) deu 41,0 / 41,2 FPS contra 40,8 / 40,0. No máximo ~1 FPS, dentro do ruído, então um caminho correto de profundidade só leitura (anexo e amostrador ambos em layout só leitura) não compensa a complexidade neste notebook. Os alvos de render mantêm os formatos do jogo (R11G11B10F, RGBA8, RGB10A2) e o ASTC continua nativo, então nenhuma troca de formato economiza banda.
+
+## Memoização das consultas de pipeline (#354)
+
+O renderizador guarda consultas de programas e pipelines, compartilha layouts de descritores e separa os bindings por conjunto. A consulta de programa confere os endereços dos shaders ativos além do ponteiro e das chaves. Reutilizar o objeto com shaders diferentes exige nova consulta.
+
+A regressão compilada falhou antes da verificação dos endereços. Os 15 testes passaram no Windows e no Ubuntu, inclusive a reabertura do catálogo com a gravação desativada em outro processo. As duas corridas curtas de GP no Windows mantiveram 60 FPS entre capturas. O ganho de FPS relatado pelo autor ainda não foi confirmado.
+
+## Verificação de texturas (#355)
+
+Mantidos o escalonamento de oito quadros e a verificação completa periódica de 120 quadros, sujeita ao orçamento existente. Reiniciar o prazo quando a amostra coincidia podia esconder escritas fora da amostra indefinidamente sem rastreamento pelo sistema. Após um hash completo sem mudança, reutiliza-se a amostra anterior. O perfil conta essas reutilizações e informa os bytes enviados por caminho.
+
+## Tradução e submissão (#356)
+
+Acertos no cache dispensam a trava do tradutor. Os limites do heap são definidos na inicialização e as leituras do arquivo continuam sob trava. A barreira de aquisição usa o mesmo estágio da espera pelo semáforo. A apresentação ainda verifica trabalho pendente sob mutex. Por padrão há uma submissão por despacho. `MK8_CW_SUBMIT_EVERY=2` envia no segundo despacho adiado.
+
+## Custos de desenho e envio (#357)
+
+O renderizador pula buscas de sombras irrelevantes e descarta intervalos sem interseção antes de consultar as páginas marcadas. O envio de vídeo reutiliza o buffer pendente e preserva o quadro anterior se o aumento falhar. Vértices acima do limite continuam usando cópias temporárias. A segunda importação proposta misturava deslocamentos e endereços absolutos e não conferia o retorno da vinculação. O catálogo opcional de pipelines agora aceita 8192 receitas.

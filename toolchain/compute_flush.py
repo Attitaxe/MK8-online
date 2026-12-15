@@ -116,6 +116,7 @@ NEW_FLUSH = '''    if (!no_flush && cp->si->uses_gmem_store) {
             // Keep later uploads after this dispatch without waiting for the GPU on the CPU.
             static int submit = -1;
             if (submit < 0) { const char *e = getenv("MK8_COMPUTE_SUBMIT"); submit = !e || atoi(e) != 0; }
+            ++mk8_cw_deferred;
             if (submit) {
                 // MK8 (toolchain/compute_flush.py): a submit per dispatch costs a kernel round-trip each
                 // (~50 dispatches/frame stalled this CPU); batch them, flushing every MK8_CW_SUBMIT_EVERY
@@ -125,7 +126,6 @@ NEW_FLUSH = '''    if (!no_flush && cp->si->uses_gmem_store) {
                 if (every < 0) { const char *e = getenv("MK8_CW_SUBMIT_EVERY"); every = e ? atoi(e) : 1; if (every < 1) every = 1; }
                 if (mk8_cw_deferred % every == 0) renderer_submit();
             }
-            ++mk8_cw_deferred;
             if (mk8_cw_deferred % 3000 == 0)
                 LOG("[mk8] compute results: %llu dispatches deferred, %llu waits for CPU copies, %llu unguarded copies\\n",
                     (unsigned long long)mk8_cw_deferred, (unsigned long long)mk8_cw_flushes, (unsigned long long)mk8_cw_missed);

@@ -1,6 +1,5 @@
-"""Periodic sample-first plugs in (vk.h field + textures.c logic)."""
+"""Full hashes keep their safety interval even when samples match."""
 
-import os
 import subprocess
 import sys
 import tempfile
@@ -10,42 +9,60 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER
 import tex_dynamic
-
-# The periodic check of one texture whose sampled bytes never change, as upload_texture runs it: the prepared
-# sample-first block, then the full-hash bookkeeping (CAUSE_COUNT_NEW and the full path's b->full_frame).
-BACKSTOP = r"""#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
-typedef struct { uint64_t sample_hash, full_frame, full_sample_frame; uint32_t stable_checks; int tp, tp_gen; bool uploaded; } TexBackend;
-static uint64_t full_hash_budget, prof_up_skip;
-static uint64_t fnv_sample(const void *mem, uint64_t total) { (void)mem; (void)total; return 7; }
-static int texpatch_identify(void *t) { (void)t; return -1; }
-static int texpatch_generation(void) { return 0; }
-int main(void) {
-    TexBackend tb = {.sample_hash = 7, .uploaded = true}, *b = &tb;
-    void *t = 0, *mem = 0;
-    uint64_t total = 4096, fulls = 0, last = 0, gap = 0;
-    for (uint64_t frame = 8; frame <= 6000; frame += 8) {  /* (a non-dynamic texture is checked every 8th frame) */
-        full_hash_budget = 4 << 20;
-        bool full = false;
-/*PERIODIC*/
-        if (full) {
-            fulls++;
-            if (frame - last > gap) gap = frame - last;
-            last = frame;
-            b->full_frame = frame;
-            b->full_sample_frame = frame;
-        }
-    }
-    printf("%llu %llu\n", (unsigned long long)fulls, (unsigned long long)gap);
-    return 0;
-}
-"""
+from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 
 
 class TexDynamicTests(unittest.TestCase):
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), "Native compiler required")
+    def test_unsampled_write_is_seen_by_periodic_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            runtime = prepare_host_sources(ROOT / "upstream/smm2recomp/recomp", out / "host")
+            text = (runtime / "nvn/vulkan/textures.c").read_text(encoding="utf-8")
+            hashes = text[text.index("static uint64_t hash_full("):text.index("static pthread_mutex_t pending_lock")]
+            start = text.index("    bool periodic = frame - b->full_frame")
+            periodic = text[start:text.index("    if (!b->tp)", start)]
+            source = out / "periodic.c"
+            source.write_text("""
+#include <assert.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+""" + hashes + """
+static uint8_t mem[16384];
+static uint64_t prof_up_skip, total = sizeof mem;
+static struct { bool uploaded; uint64_t full_frame, data_hash, sample_hash; } state;
+static void check(uint64_t frame, bool restyle) {
+    typeof(state) *b = &state;
+    bool full = !b->uploaded;
+    uint64_t full_hash_budget = 4 << 20;
+""" + periodic + """
+    if (!full && !restyle && fnv_sample(mem, total) == b->sample_hash) return;
+    uint64_t h = hash_full(mem, total);
+    b->full_frame = frame;
+""" + tex_dynamic.SAMPLE_NEW + """
+    b->data_hash = h;
+    b->uploaded = true;
+}
+int main(void) {
+    check(0, false);
+    check(120, false);
+    assert(prof_up_skip == 1);
+    mem[1] = 42;
+    assert(fnv_sample(mem, total) == state.sample_hash);
+    assert(hash_full(mem, total) != state.data_hash);
+    check(240, false);
+    assert(state.data_hash == hash_full(mem, total));
+    check(360, true);
+    assert(prof_up_skip == 1);
+}
+""", encoding="utf-8")
+            exe = out / "periodic.exe"
+            subprocess.run([*cc(), *TARGET_FLAGS, "-std=gnu11", "-UNDEBUG", str(source), "-o", str(exe)],
+                           env=compiler_env(), check=True, timeout=120)
+            subprocess.run([str(exe)], check=True, timeout=30)
+
     def test_boundaries_are_checked(self):
         with tempfile.TemporaryDirectory() as folder:
             runtime = Path(folder) / "runtime"
@@ -55,46 +72,22 @@ class TexDynamicTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tex_dynamic.prepare(runtime)
 
-    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), "Native compiler required")
-    def test_unchanged_samples_still_get_a_full_hash_every_600_frames(self):
-        # The backstop catches changes the sample misses (a glyph atlas gaining glyphs) where page write tracking
-        # is unavailable; a sample match must not postpone it.
-        with tempfile.TemporaryDirectory() as folder:
-            out = Path(folder)
-            block = tex_dynamic.PERIODIC_NEW.replace(
-                "    if (!b->tp) b->tp = texpatch_identify(t) + 1;", "    if (!b->tp) b->tp = texpatch_identify(t) + 1; (void)t;")
-            source = out / "backstop.c"
-            source.write_text(BACKSTOP.replace("/*PERIODIC*/", block), encoding="utf-8")
-            exe = out / "backstop.exe"
-            env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT / "local/native-tools/cache"))
-            subprocess.run([str(DEFAULT_COMPILER), "cc", "-O1", str(source), "-o", str(exe)],
-                           check=True, capture_output=True, env=env)
-            fulls, gap = map(int, subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.split())
-        self.assertLessEqual(gap, 600 + 120)  # (the backstop is checked at the next periodic pass)
-        self.assertGreaterEqual(fulls, 6000 // 720)
-
     def test_full_chain_applies_once(self):
         with tempfile.TemporaryDirectory() as folder:
             runtime = prepare_host_sources(
                 ROOT / "upstream/smm2recomp/recomp", Path(folder) / "host"
             )
-            header = (runtime / "nvn/vulkan/vk.h").read_text(encoding="utf-8")
-            self.assertIn("full_sample_frame", header)
             text = (runtime / "nvn/vulkan/textures.c").read_text(encoding="utf-8")
             self.assertIn("toolchain/tex_dynamic.py", text)
-            self.assertIn("sample first", text)
-            self.assertIn("absolute backstop", text)
-            # restyle/new/dynamic still force the old full path
-            self.assertIn("else if (!full && periodic)", text)
-            self.assertIn("stable_checks > 8 ? 63 : 7", text)
-            self.assertIn("re-prove stability after any full", text)
+            self.assertIn("frame - b->full_frame >= 120", text)
+            self.assertIn("if (!full && periodic) { full = true;", text)
+            self.assertIn("if (b->uploaded && !b->dynamic && ((frame + ((uintptr_t)b >> 6)) & 7)) return;", text)
+            self.assertIn("b->full_frame = frame;\n" + tex_dynamic.SAMPLE_NEW, text)
             exec_text = (runtime / "nvn/vulkan/exec.c").read_text(encoding="utf-8")
             self.assertIn("prof_up_new", exec_text)
             self.assertIn("new %llu per %llu re %llu skip %llu", exec_text)
             self.assertIn("upB", exec_text)
             tex_dynamic.prepare(runtime)
-            after_h = (runtime / "nvn/vulkan/vk.h").read_text(encoding="utf-8")
-            self.assertEqual(header, after_h)
             self.assertEqual(
                 text,
                 (runtime / "nvn/vulkan/textures.c").read_text(encoding="utf-8"),

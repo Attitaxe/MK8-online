@@ -342,20 +342,7 @@ Next validation: instrument creation/finalization and references per pool (descr
 ## Guest compiled at -O2 — 2026-12
 
 Generated guest modules now compile at `-O2` (was `-O1`; still capped by the portable `x86-64-v2` target, no AVX). Short PROF GP runs (race segment, wrapper envs) vs the `-O1` baseline: exec 6.88 → 6.40–7.42 ms/frame across three runs, race-window medians 55.7–56.5 vs 54.7 fps, 0 FATAL — inside run-to-run noise, no harm observed; guest compile time grows ~18%. Kept for the consistent non-negative direction, which matters more under split-screen load.
-## Texture check backoff — 2026-12
 
-`toolchain/tex_dynamic.py`: the periodic safety-net full hash samples first (full only on sample mismatch or a 600-frame absolute backstop), stable textures are rechecked at a backed-off cadence, and the dynamic flag cools down after repeated stable full hashes. Measured under PROF: full texture checks −80% (`tex` span 145→74 ms per ~110-frame window), no FPS change beyond noise, 0 FATAL. Upload causes are split in the PROF print (new/periodic/restyle/skip + bytes by path: plain/ASTC/BC-soft).
-## Pipeline lookup memoization — 2026-12
-
-`toolchain/pipe_memo.py` memoizes the last (program, PipeKey) → pipeline lookup (64-entry direct-mapped, cleared with the pipeline table on reset) and `toolchain/prog_memo.py` memoizes program lookup; both run after `pipeline_key_cache` (key computation cache) and `descriptor_scan.py` (precomputed per-program binding partition, skips the empty rscale pass). Misses fall through to the exact old paths.
-
-Measured (short GP under PROF, same build family): pipeline `key` span −29%; short-GP p10 48.2 → 55.7 with 0 FATAL and image parity by capture. `descriptor_sets.py`'s late-binding collection is skipped when the scan partition is present (equivalent); its zero-uniform sharing is kept.
-## Submit/present CPU reductions — 2026-12
-
-Translation-cache hits no longer serialize on `translate_lock` (double-checked pack lookup outside the lock; misses translate once), the shader prefetch scan never blocks the frame thread, compute dispatches batch submits (`MK8_CW_SUBMIT_EVERY`, default 1 = previous behavior; `MK8_COMPUTE_SUBMIT=0` disables entirely), present barriers narrowed with a lock-free fast path, constant-zero and immutable compiler constants bind in place. Measured on the i7-2600/RX 580 test PC in this log's waves below (163-window GP at p10 54.7 after the first wave); no FATAL in any run.
-## Miscellaneous CPU reductions — 2026-12
-
-Above-cap vertex staging imports a second range instead of copying on the CPU (`vcache_above`); the pipeline warm catalog grows to 8192 recipes with skip-reason counters; programs without shadow samplers skip the 64-slot shadow scan (`misc` −10% under PROF, parity ok); compile-ahead routes through the shared translation pack; the pending RGBA (video) slot is reused when it fits; pending-write scans get a bounding-box fast reject (`pending_box`); `predraw_profile` splits the draw prologue into cw/prog/fsh diagnostic counters. No FATAL in the measured runs.
 ## Race harness: automated full 200cc cup — 2026-12
 
 `scripts/test-race.py grand-prix --full-cup` drives the user-verified 200cc Grand Prix menu flow (title → 1P → Grand Prix → 4xDOWN through 50/100/150/mirror to 200cc → confirm class/character/kart/cup) and holds A to accelerate and advance results, covering all four races (46,000-frame window, replays rp00–rp03 saved per session). The same change drops the pre-menu DOWN that misselected 2P on fast boots, and adds live-input capture (`toolchain/input_capture.py` + `scripts/input-capture.py`, `LARECOMP_INPUT` replay format) for deriving new recipes from played sessions.
@@ -527,3 +514,21 @@ The game's logic advances once per frame, so the race itself runs at about half 
 **CPU/GPU overlap at 1080p (same day).** A temporary timeline (`[tl]` marks on the game thread, the translation thread and GPU completion; not committed) showed each frame reaching the translation thread as one item at present. About 12.5 ms of recording passed before the first submission, with the GPU idle, and the game then waited on the fence of the frame it had just presented. Submitting at pass starts (`MK8_SUBMIT_DRAWS`) started the GPU ~5 ms earlier. On battery it gave 20.8 / 20.9 fps against 19.2 / 19.6. Plugged in, interleaved Stadium runs, frames 3000–9000: base 40.5 / 40.0, 100 draws 41.1 / 40.2, 150 draws 41.9 / 39.6, 300 draws 39.8 / 40.0. The GPU wait fell ~10% but the frame rate stayed within noise, so the option stays off. Starting the GPU earlier only moves power within the shared 15 W, so translating the commands while the game records them is not expected to pay off on this laptop either.
 
 **Last depth copy: upper bound (same day).** After `snapshot_precise` one 1440x810 depth copy per frame remains (~0.7 ms of GPU, because the depth is cleared once a frame). Skipping it outright (the earlier in-place experiment, which corrupts and is only an upper bound) gave 41.0 / 41.2 fps against 40.8 / 40.0. At most ~1 fps, within noise, so a correct read-only depth path (depth attachment and sampler both in a read-only layout) is not worth its complexity on this laptop. Render targets keep their guest formats (R11G11B10F, RGBA8, RGB10A2) and ASTC stays native, so no format change saves bandwidth either.
+
+## Pipeline lookup memoization (#354)
+
+The renderer caches program and pipeline lookups, shares descriptor layouts and partitions bindings by set. The program lookup checks the active shader addresses as well as the program pointer and keys. Reusing a program object with changed shaders must miss the cache.
+
+The compiled regression failed before the address check. All 15 targeted tests passed on Windows and Ubuntu, including reopening the pipeline catalog with recording disabled in a fresh process. Both short Windows Grand Prix runs held 60 FPS between captures. The author's reported frame rate gain remains unconfirmed.
+
+## Texture checks (#355)
+
+Retain the eight-frame stagger and 120-frame periodic full check subject to the existing budget. Resetting the deadline on matching samples could hide writes outside the sample indefinitely without OS tracking. After an unchanged full hash, reuse the previous sample. The profiler counts these skips and reports uploaded bytes by path.
+
+## Translation and submission (#356)
+
+Translation cache hits skip the translator lock. Heap bounds are set at renderer startup, and the pack stays locked during reads. The acquire barrier matches the semaphore wait stage. Present flushes still check pending work under the mutex. Compute submission defaults to every dispatch. `MK8_CW_SUBMIT_EVERY=2` submits on the second deferred dispatch.
+
+## Draw and upload costs (#357)
+
+The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.

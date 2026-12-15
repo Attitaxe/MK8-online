@@ -63,8 +63,10 @@ class PresentBarrierTests(unittest.TestCase):
             )
             self.assertIn("VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL", text)
             self.assertIn("VK_IMAGE_LAYOUT_PRESENT_SRC_KHR", text)
-            self.assertIn(present_barrier.FLUSH_BEGIN_NEW, text)
-            self.assertIn(present_barrier.FLUSH_END_NEW, text)
+            self.assertNotIn("dp.pending) vk_present_flush()", text)
+            self.assertIn("if (!present_at) vk_present_flush();", text)
+            acquire = text.split("static void image_barrier_acquired(", 1)[1].split("vkCmdPipelineBarrier2", 1)[0]
+            self.assertIn(".srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT", acquire)
             # screenshot readback keeps the generic full barrier (both directions)
             self.assertIn(
                 "image_barrier(cb, g_vk.sc_images[cur_frame.image], "

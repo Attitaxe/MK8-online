@@ -413,7 +413,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     from texture_pool import prepare as prepare_texture_pool
     prepare_texture_pool(runtime)
     from tex_dynamic import prepare as prepare_tex_dynamic
-
     prepare_tex_dynamic(runtime)
     from shadow_fallback import prepare as prepare_shadow_fallback
     prepare_shadow_fallback(runtime)

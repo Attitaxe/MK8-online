@@ -1,4 +1,4 @@
-"""Above-cap staging import: shape + full-chain composition (no compiler needed)."""
+"""Above-cap vertex uploads: shape + full-chain composition (no compiler needed)."""
 
 import sys
 import tempfile
@@ -28,11 +28,8 @@ class VcacheAboveTests(unittest.TestCase):
                 ROOT / "upstream/smm2recomp/recomp", Path(folder) / "host"
             )
             text = (runtime / "nvn/vulkan/exec.c").read_text(encoding="utf-8")
-            self.assertIn("mk8_stage_ensure", text)
-            self.assertIn("mk8_stage_span(e->lo, e->hi)", text)
-            self.assertIn("mk8_stage_reset();", text)
-            # transient copy survives as the import-failure fallback
-            self.assertIn("vk_transient_copy", text)
+            self.assertNotIn("mk8_stage_ensure", text)
+            self.assertIn("vk_transient_copy((const void *)(uintptr_t)(HEAP_BASE + e->lo), e->hi - e->lo, 256)", text)
             import vcache_above
 
             vcache_above.prepare(runtime)
