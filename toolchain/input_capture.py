@@ -32,7 +32,7 @@ NEW = """    static uint64_t last_b;
         if (!cap_init || b != cap_b || lx != cap_lx || ly != cap_ly || rx != cap_rx || ry != cap_ry) {
             cap_init = true; cap_b = b; cap_lx = lx; cap_ly = ly; cap_rx = rx; cap_ry = ry;
             extern uint64_t vk_frame_counter(void);
-            LOG("[inputcap] frame %lld sampling %lld buttons %#llx lx %d ly %d rx %d ry %d\\n",
+            LOG("[inputcap] frame %lld sampling %lld buttons 0x%llx lx %d ly %d rx %d ry %d\\n",
                 (long long)vk_frame_counter(), (long long)sampling, (unsigned long long)b, lx, ly, rx, ry);
         }
     }"""

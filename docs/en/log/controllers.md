@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Home/Guide (#351)
+
+Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Native tests cover both states and both menus. Chromium checked the three translations and verified that the disabled setting survives a reload.
+
 ## Dead zone without effect on an older build (#238)
 
 On 0.6.5 the reporter set the dead zone to 20% in the launcher, and the kart still pulled right. The option was missing from the in-game F1 menu, where it has existed since 0.6.4 (`aaf4bed`), so the game build was older. The candidate had no dead zone capability flag. The launcher therefore accepted the value without warning that it never reached the runtime, and did not ask for a new preparation.

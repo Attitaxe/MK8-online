@@ -498,6 +498,28 @@ fn vulkan_requirement(log: &str, fatal: &str, language: &str) -> Option<String> 
     ))
 }
 
+// #340: the process can exit with 0xc0000409 after logging the original access violation.
+// Only the faulting instruction identifies the module, not a driver name in the backtrace.
+fn intel_vulkan_fault(log: &str) -> bool {
+    let Some((_, exception)) = log.rsplit_once("*** exception ") else {
+        return false;
+    };
+    let mut lines = exception.lines();
+    if !lines
+        .next()
+        .is_some_and(|s| s.starts_with("c0000005 accessing "))
+    {
+        return false;
+    }
+    lines.next().is_some_and(|line| {
+        line.trim_start()
+            .strip_prefix("host pc ")
+            .and_then(|pc| pc.split_once(" ("))
+            .and_then(|(_, location)| location.split_once('+'))
+            .is_some_and(|(module, _)| module.eq_ignore_ascii_case("igvk64.dll"))
+    })
+}
+
 pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<String> {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     if let Some(fatal) = log.lines().rev().find_map(|line| {
@@ -559,6 +581,11 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             "O Windows recusou o formato de um executável ou de uma DLL do jogo.",
             "Windows rejected the format of a game executable or DLL.",
             "Windows rechazó el formato de un ejecutable o una DLL del juego.",
+        ),
+        Some(0xc0000409 | 0xc0000005) if intel_vulkan_fault(log) => pick(
+            "O registro mostra uma violação de acesso no driver Vulkan da Intel (igvk64.dll). Confira se há uma atualização do driver. Se a falha persistir, crie um relatório em Suporte.",
+            "The log shows an access violation in the Intel Vulkan driver (igvk64.dll). Check for a graphics driver update. If the crash persists, create a report in Support.",
+            "El registro muestra una infracción de acceso en el controlador Vulkan de Intel (igvk64.dll). Comprueba si hay una actualización del controlador. Si el fallo persiste, crea un informe en Soporte.",
         ),
         Some(0xc0000005)
             if log.lines().any(|line| {
@@ -699,6 +726,45 @@ mod tests {
         assert_eq!(
             exit_reason("FATAL: no graphics+present queue\n", crash, "en").unwrap(),
             "no graphics+present queue"
+        );
+    }
+
+    #[test]
+    fn identifies_intel_vulkan_only_at_the_faulting_instruction() {
+        let fault =
+            "*** exception c0000005 accessing 0x68\r\n    host pc 1234 (igvk64.dll+123)\r\n";
+        let code = Some(0xc0000409u32 as i32);
+        for language in ["en", "pt-BR", "es"] {
+            for exit in [code, Some(0xc0000005u32 as i32)] {
+                assert!(exit_reason(fault, exit, language)
+                    .unwrap()
+                    .contains("igvk64.dll"));
+            }
+        }
+        let uppercase = fault.replace("igvk64.dll", "IGVK64.DLL");
+        assert_eq!(
+            exit_reason(&uppercase, code, "en"),
+            exit_reason(fault, code, "en")
+        );
+        assert_eq!(exit_reason(fault, Some(1), "en"), None);
+        assert_eq!(
+            exit_reason(&fault.replace("c0000005", "c000001d"), code, "en"),
+            None
+        );
+        assert_eq!(
+            exit_reason(
+                &format!("{fault}*** exception c0000005 accessing 0x00"),
+                code,
+                "en"
+            ),
+            None
+        );
+        let other = fault.replace("igvk64.dll", "other.dll");
+        let trace = format!("{fault}{other}  #3  1234 igvk64.dll+123");
+        assert_eq!(exit_reason(&trace, code, "en"), None);
+        assert_eq!(
+            exit_reason(&format!("{fault}FATAL: device lost"), code, "en").as_deref(),
+            Some("device lost")
         );
     }
 

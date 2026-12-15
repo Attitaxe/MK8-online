@@ -102,7 +102,7 @@ class LauncherTests(unittest.TestCase):
         token = page.locator('meta[name="mk8-token"]').get_attribute("content")
         headers = {"X-MK8-Token": token}
         status = page.request.get(self.urls[0] + "/api/status", headers=headers).json()["data"]
-        status.update(candidate=True, nextendo_supported=True, nextendo_trusted=False)
+        status.update(candidate=True, nextendo_available=True, nextendo_supported=True, nextendo_trusted=False)
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Piloto"}))
         launches = []
@@ -305,7 +305,7 @@ class LauncherTests(unittest.TestCase):
         self.addCleanup(page.close)
         page.locator("#language").select_option("en")
         status = page.evaluate("api('status')")
-        status.update(candidate=True, nextendo_supported=True, nextendo_trusted=False,
+        status.update(candidate=True, nextendo_available=True, nextendo_supported=True, nextendo_trusted=False,
                       ctgp={"enabled": True, "installed": True, "state": "ready"})
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
@@ -326,7 +326,7 @@ class LauncherTests(unittest.TestCase):
         page = self.page()
         try:
             status = page.evaluate("api('status')")
-            status.update(candidate=True, nextendo_supported=True, nextendo_trusted=True,
+            status.update(candidate=True, nextendo_available=True, nextendo_supported=True, nextendo_trusted=True,
                           nextendo_mod_choice_saved=False)
             page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
             page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
@@ -437,7 +437,10 @@ class LauncherTests(unittest.TestCase):
         try:
             page.locator('[data-tab="session"]').click()
             login_button = page.locator('#nextendo-login')
-            expect(login_button).to_be_visible()
+            expect(page.locator('#online-nextendo')).to_be_disabled()
+            expect(page.locator('#nextendo-unavailable')).to_be_visible()
+            expect(page.locator('#online-steam-panel')).to_be_visible()
+            expect(login_button).to_be_hidden()
             expect(login_button).to_be_disabled()
             expect(page.locator('#play-nextendo')).to_have_count(0)
             token = page.locator('meta[name="mk8-token"]').get_attribute('content')
@@ -447,6 +450,32 @@ class LauncherTests(unittest.TestCase):
             self.assertFalse(refused['ok'])
             self.assertRegex(refused['error'], 'Mii|Nextendo')
             status = page.request.get(self.urls[0]+'/api/status', headers=headers).json()['data']
+            self.assertFalse(status['nextendo_available'])
+            forget = page.locator('#nextendo-forget')
+            expect(forget).to_be_visible()
+            logouts = []
+            page.on('request', lambda req: logouts.append(req.url) if req.url.endswith('/api/nextendo/logout') else None)
+            page.once('dialog', lambda dialog: dialog.dismiss())
+            forget.click()
+            page.wait_for_function('() => !busy')
+            self.assertFalse(logouts)
+            page.once('dialog', lambda dialog: dialog.accept())
+            with page.expect_response('**/api/nextendo/logout') as logout:
+                forget.click()
+            result = logout.value.json()
+            self.assertEqual(len(logouts), 1)
+            if os.name == 'nt':
+                self.assertTrue(result['ok'], result)
+            else:
+                # This empty fixture has no Linux runtime for keyring access.
+                self.assertFalse(result['ok'])
+                self.assertIn('Linux', result['error'])
+            login = page.request.post(self.urls[0]+'/api/nextendo/login', headers=headers, data='{}')
+            self.assertFalse(login.json()['ok'])
+            for endpoint in ('ping', 'state'):
+                result = page.request.get(self.urls[0]+'/api/nextendo/'+endpoint, headers=headers).json()
+                self.assertFalse(result['ok'])
+            status['nextendo_available'] = True
             key = status['nextendo_game_key']
             invalid = page.request.post(self.urls[0]+'/api/nextendo/trust', headers=headers,
                                         data=json.dumps({'key':'0'*64})).json()
@@ -463,6 +492,9 @@ class LauncherTests(unittest.TestCase):
                 route.fulfill(json={'ok': True, 'data': {}})
 
             page.route('**/api/nextendo/login', login)
+            page.route('**/api/nextendo/trust', lambda route: route.fulfill(json={'ok': True, 'data': {}}))
+            page.evaluate("refresh()")
+            page.locator('#online-nextendo').click()
             expect(page.locator('#nextendo-rebuild')).to_be_visible()
             status['nextendo_supported'] = state['supported'] = True
             expect(login_button).to_be_enabled()
@@ -476,7 +508,7 @@ class LauncherTests(unittest.TestCase):
                 page.locator('#nextendo-accept').click()
             self.assertEqual(calls, [{}])
             actual = page.request.get(self.urls[0]+'/api/status', headers=headers).json()['data']
-            self.assertTrue(actual['nextendo_trusted'])
+            self.assertFalse(actual['nextendo_available'])
             status['nextendo_trusted'] = True
             expect(page.locator('#nextendo-logout')).to_have_text('Cancelar login')
             page.locator('#language').select_option('en')
@@ -1147,7 +1179,7 @@ class LauncherTests(unittest.TestCase):
     def test_online_services_show_account_and_multiple_friend_rooms(self):
         page = self.page()
         status = page.evaluate("api('status')")
-        status['nextendo_trusted'] = True
+        status.update(nextendo_trusted=True, nextendo_available=True)
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         state = dict(supported=True, signed_in=False, signing_in=False, can_change=True, rooms=None)
         page.route("**/api/nextendo/state", lambda route: route.fulfill(json={"ok": True, "data": state}))
@@ -1168,6 +1200,8 @@ class LauncherTests(unittest.TestCase):
         ]}
         page.route("**/api/steam/friends", lambda route: route.fulfill(json={"ok": True, "data": steam}))
         page.locator('[data-tab="session"]').click()
+        page.evaluate("refresh()")
+        page.locator("#online-nextendo").click()
         expect(page.locator("#online-steam-panel")).to_be_hidden()
         page.wait_for_function("() => ['online-nextendo', 'online-steam'].every(id => $(id).querySelector('img').naturalWidth > 0)")
         expect(page.locator("#nextendo-manage")).to_have_attribute("href", "https://nextendo.network/account")

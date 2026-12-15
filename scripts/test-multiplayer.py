@@ -14,43 +14,25 @@ import tempfile
 import time
 import urllib.request
 
+from cargo_target import target_dir
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def binaries_dir():
-    """cargo target/release where cargo exists; None elsewhere (binaries then come
-    from MK8_TEST_BINARIES / MK8_TEST_LAUNCHER / MK8_TEST_RELAY)."""
-    try:
-        metadata = json.loads(
-            subprocess.check_output(
-                ["cargo", "metadata", "--no-deps", "--format-version", "1"],
-                cwd=ROOT,
-                text=True,
-            )
-        )
-    except FileNotFoundError:
-        return None
-    return Path(metadata["target_directory"]) / "release"
-
-
-def tool_path(binaries, stem):
-    """Launcher/relay binary: MK8_TEST_LAUNCHER / MK8_TEST_RELAY win; otherwise the
-    cargo-built name for this OS (an extracted AppImage directory works as the launcher)."""
-    override = os.environ.get(
-        "MK8_TEST_LAUNCHER" if stem == "Launcher" else "MK8_TEST_RELAY"
-    )
-    if override:
+def tool_path(stem):
+    key = "MK8_TEST_LAUNCHER" if stem == "Launcher" else "MK8_TEST_RELAY"
+    if override := os.environ.get(key):
         path = Path(override)
     else:
-        if binaries is None:
-            raise RuntimeError(
-                f"Set MK8_TEST_{'LAUNCHER' if stem == 'Launcher' else 'RELAY'} "
-                f"(or MK8_TEST_BINARIES), or install cargo"
-            )
+        directory = os.environ.get("MK8_TEST_BINARIES")
+        try:
+            binaries = Path(directory) if directory else target_dir() / "release"
+        except FileNotFoundError as error:
+            raise RuntimeError(f"Set {key} or MK8_TEST_BINARIES, or install cargo") from error
         path = binaries / (stem + ".exe" if os.name == "nt" else stem)
     if not path.is_file():
         raise RuntimeError(f"Binary not found: {path}")
-    return path
+    return path.resolve()
 
 
 def popen_detached(*args, **kwargs):
@@ -64,34 +46,36 @@ def popen_detached(*args, **kwargs):
 
 def kill_child(child):
     """Stop one of this test's descendants; preserve all artifacts for diagnosis."""
-    if child.poll() is not None:
+    if os.name == "nt":
+        if child.poll() is None:
+            subprocess.run(
+                ["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+            )
+    else:
+        # start_new_session makes the child PID its PGID even after the leader exits.
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    try:
+        child.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait(timeout=15)
+    finally:
         if child.stdout:
             child.stdout.close()
-        return
-    if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(child.pid), "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        try:
-            child.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait(timeout=15)
-    else:
-        try:
-            os.killpg(os.getpgid(child.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-        try:
-            child.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait(timeout=15)
-    if child.stdout:
-        child.stdout.close()
+
+
+def copy_candidate(local, folder):
+    # The isolated sessions have no DLC files. Never change the source candidate.
+    candidate = json.loads((local / "candidate.json").read_text(encoding="utf-8"))
+    candidate["files"] = {
+        key: value for key, value in candidate["files"].items() if not key.startswith("dlc-")
+    }
+    candidate["dlc_supported"] = False
+    (folder / "candidate.json").write_text(json.dumps(candidate), encoding="utf-8")
 
 
 def protected_data(local):
@@ -133,8 +117,7 @@ def api(url, token, route, body=None):
 
 
 def run(args):
-    binaries = binaries_dir()
-    launcher = tool_path(binaries, "Launcher")
+    launcher = tool_path("Launcher")
     local = ROOT / "local"
     if shutil.disk_usage(local).free < 4 * 1024**3:
         raise RuntimeError("At least 4 GiB free required")
@@ -144,7 +127,7 @@ def run(args):
     (session / "run.json").write_text(
         json.dumps(
             {
-                "candidate": json.loads((local / "candidate.json").read_text())[
+                "candidate": json.loads((local / "candidate.json").read_text(encoding="utf-8"))[
                     "identity"
                 ],
                 "relay": args.relay,
@@ -179,7 +162,7 @@ def run(args):
                 port = min(probe.getsockname()[1], 65000)
             relay = popen_detached(
                 [
-                    str(tool_path(binaries, "mk8-relay")),
+                    str(tool_path("mk8-relay")),
                     "127.0.0.1:0",
                     "127.0.0.1",
                     "127.0.0.1",
@@ -196,19 +179,8 @@ def run(args):
         for index in range(2):
             folder = session / str(index)
             folder.mkdir()
-            for name in ("candidate.json", "config.json"):
-                shutil.copyfile(local / name, folder / name)
-            # Isolated sessions run DLC-free like dev data (online uses base courses):
-            # the source candidate's absolute DLC paths never exist inside a session.
-            gcandidate = folder / "candidate.json"
-            gdata = json.loads(gcandidate.read_text(encoding="utf-8"))
-            gdata["files"] = {
-                key: value
-                for key, value in gdata["files"].items()
-                if not key.startswith("dlc-")
-            }
-            gdata["dlc_supported"] = False
-            gcandidate.write_text(json.dumps(gdata), encoding="utf-8")
+            copy_candidate(local, folder)
+            shutil.copyfile(local / "config.json", folder / "config.json")
             if args.mii_profile:
                 shutil.copyfile(args.mii_profile, folder / "mii-profile.json")
             saves = folder / "user-no-mii"
@@ -246,7 +218,7 @@ def run(args):
                 if process.poll() is not None or time.monotonic() > deadline:
                     raise RuntimeError("Launcher did not start")
                 time.sleep(0.05)
-            url = json.loads((folder / "launcher.json").read_text())["url"]
+            url = json.loads((folder / "launcher.json").read_text(encoding="utf-8"))["url"]
             with urllib.request.urlopen(url) as response:
                 html = response.read().decode()
             token = re.search(r'name="mk8-token" content="([^"]+)"', html)[1]

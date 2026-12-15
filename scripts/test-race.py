@@ -234,10 +234,10 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
-    parser.add_argument('--last-frame', type=int, default=3400)
+    parser.add_argument('--last-frame', type=int)
     parser.add_argument('--shots', type=int, default=2)
     parser.add_argument('--shot-step', type=int, default=400)
-    parser.add_argument('--timeout', type=int, default=180)
+    parser.add_argument('--timeout', type=int)
     parser.add_argument('--full-cup', action='store_true', help='200cc full-cup recipe (user-verified menu flow); implies a long window unless --last-frame/--timeout are given')
     parser.add_argument('--input', help='Override frame:button:duration input sequence')
     parser.add_argument('--character', choices=['mario', 'mii'], default='mario',
@@ -255,14 +255,12 @@ if __name__ == '__main__':
     parser.add_argument('--nextendo', action='store_true', help='Authenticate in this process before boot; requires MK8_NEXTENDO_TEST=1')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()
-    if args.full_cup:
-        # (before the capture check below, so --shots/--shot-step can span the whole cup)
-        if args.mode != 'grand-prix':
-            parser.error('--full-cup needs grand-prix mode')
-        if args.last_frame == 3400:
-            args.last_frame = 46000
-        if args.timeout == 180:
-            args.timeout = 1500  # (an Intel UHD 620 laptop needed 818 s for the cup; 850 ran out once)
+    if args.full_cup and (args.mode != 'grand-prix' or args.character != 'mario'):
+        parser.error('--full-cup requires grand-prix with Mario')
+    if args.last_frame is None:
+        args.last_frame = 46000 if args.full_cup else 3400
+    if args.timeout is None:
+        args.timeout = 1500 if args.full_cup else 180  # (an Intel UHD 620 laptop needed 818 s for the cup; 850 ran out once)
     if args.mode != 'time-trial' and (args.course != 'stadium' or args.cup != 'mushroom' or args.track is not None):
         parser.error('--course, --cup and --track require time-trial')
     if (args.shots < 1 or args.shot_step < 1 or args.last_frame <= args.shot_step * (args.shots - 1)

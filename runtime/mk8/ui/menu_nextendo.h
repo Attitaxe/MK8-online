@@ -12,9 +12,9 @@ static const Mk8MenuLabel mk8_nx_no_current_room={"You haven't joined a room yet
 static const Mk8MenuLabel mk8_nx_loading={"Updating Nextendo data...","Atualizando dados do Nextendo...","Actualizando datos de Nextendo..."};
 static const Mk8MenuLabel mk8_nx_online_play={"To join a race, select Online Play.","Para correr, selecione Online Play.","Para correr, elige Juego en línea."};
 static const Mk8MenuLabel mk8_nx_check_account={"Check your account connection.","Confira a conexão da sua conta.","Comprueba la conexión de tu cuenta."};
-static const Mk8MenuLabel mk8_nx_launcher_signin={"Choose Play on Nextendo in the launcher, then sign in through your browser.",
-    "No launcher, selecione Jogar no Nextendo e faça login pelo navegador.",
-    "Selecciona Jugar en Nextendo en el lanzador e inicia sesión en el navegador."};
+static const Mk8MenuLabel mk8_nx_launcher_signin={"Nextendo is unavailable. Use Steam rooms.",
+    "Nextendo indisponível. Use as salas da Steam.",
+    "Nextendo no está disponible. Usa las salas de Steam."};
 static const Mk8MenuLabel mk8_nx_refresh_interval={"Data refreshes every 30 seconds.","Dados atualizados a cada 30 segundos.","Los datos se actualizan cada 30 s."};
 
 static const Mk8MenuLabel mk8_nx_friends_empty={"Your friends list is empty.","Sua lista de amigos está vazia.","Tu lista de amigos está vacía."};

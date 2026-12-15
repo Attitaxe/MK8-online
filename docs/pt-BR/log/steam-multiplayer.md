@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## scripts/test-multiplayer.py (#353)
+
+O teste multijogador inicia dois launchers com cópias separadas da candidata e dos saves. Somente as cópias omitem os registros de DLC. Para executar sem Cargo, defina `MK8_TEST_BINARIES` como a pasta de Launcher e mk8-relay. `MK8_TEST_LAUNCHER` e `MK8_TEST_RELAY` têm prioridade para cada executável. No Linux, a limpeza alcança o grupo de processos de cada sessão de teste mesmo se o launcher já tiver encerrado.
+
 ## Modo Solo no Linux iniciado por um atalho da Steam (#232)
 
 O AppImage da v0.6.3 substituía os valores de `SteamAppId` e `SteamGameId` herdados do atalho pelo ID das salas Steam (480 por padrão). Um jogo SDL de teste registrou a troca tanto com `--play` quanto pelo botão Solo do launcher, no Ubuntu 24.04 e via Distrobox. A candidata passa os IDs originais do launcher ao supervisor do jogo no modo Solo. As salas Steam continuam usando o ID de multijogador configurado. Se `SteamAppId` estava ausente, continua ausente.

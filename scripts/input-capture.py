@@ -1,6 +1,6 @@
 """Turn [inputcap] log lines (toolchain/input_capture.py) into LARECOMP_INPUT.
 
-Usage: input-capture.py game.log [--id 0] [--chunk 119]
+Usage: input-capture.py game.log [--chunk 119]
 Prints one LARECOMP_INPUT string: frame:NAME:len tokens for every maximal run
 of each button/stick state. Buttons follow the script's names[] table order
 (BTN_A=0 .. BTN_DOWN=15); direction bits 16-23 are derived at runtime and
@@ -9,10 +9,11 @@ replay always pushes full tilt; with smart steering this is faithful, without
 it partial-tilt lines are approximate) or RSTICK_<DIR> for the right stick.
 
 Long button holds are split into <=119-frame chunks with a 1-frame release:
-aHeld-A never leaves the first race's standings without the release (see
+Held A never leaves the first race's standings without the release (see
 test-race.py), and the gap is invisible in-race.
 """
 
+import argparse
 import math
 import re
 import sys
@@ -38,7 +39,7 @@ NAMES = [
 ]
 
 LINE = re.compile(
-    r"\[inputcap\] frame (\d+) sampling \d+ buttons (0x[0-9a-fA-F]+)"
+    r"\[inputcap\] frame (\d+) sampling \d+ buttons (0|0[xX][0-9a-fA-F]+)"
     r" lx (-?\d+) ly (-?\d+) rx (-?\d+) ry (-?\d+)"
 )
 
@@ -72,6 +73,8 @@ def tokens_for(mask, lx, ly, rx, ry):
 
 
 def capture_to_input(text, chunk=119):
+    if chunk < 1:
+        raise ValueError("chunk must be positive")
     states = {}
     for m in LINE.finditer(text):
         frame = int(m.group(1))
@@ -80,56 +83,52 @@ def capture_to_input(text, chunk=119):
         states[frame] = tokens_for(mask, lx, ly, rx, ry)
     if not states:
         raise ValueError("no [inputcap] lines found")
-    frames = sorted(states)
-    if frames[0] > 0:
-        frames = [0] + frames
-        states[0] = []
-    # carry state forward; find maximal runs per token
-    runs = {}  # token -> [start, last]
+    # A state persists until the next change, including a zero-mask release.
+    runs = {}
     open_runs = {}
-    prev = []
-    for f in range(frames[0], frames[-1] + 1):
-        cur = states.get(f, prev)
+    for f, cur in sorted(states.items()):
         for tok in cur:
             if tok not in open_runs:
                 open_runs[tok] = f
         for tok in list(open_runs):
             if tok not in cur:
                 runs.setdefault(tok, []).append((open_runs.pop(tok), f - 1))
-        prev = cur
     for tok, start in open_runs.items():
-        runs.setdefault(tok, []).append((start, frames[-1]))
+        runs.setdefault(tok, []).append((start, f))
     parts = []
-    for tok in sorted(runs, key=lambda t: (min(s for s, _ in runs[t]), t)):
-        for start, end in runs[tok]:
+    remaining = 16384  # hle/input.c reserves one byte for the terminating NUL.
+
+    def emit(start, token, duration):
+        nonlocal remaining
+        entry = f"{start}:{token}:{duration}"
+        remaining -= len(entry) + 1
+        if remaining < 0:
+            raise ValueError("Replay exceeds the runtime input buffer. Select a shorter capture.")
+        parts.append((start, entry))
+
+    for tok, intervals in runs.items():
+        for start, end in intervals:
             if tok in NAMES:
                 s = start
                 while s <= end:
                     e = min(s + chunk - 1, end)
-                    parts.append((s, f"{s}:{tok}:{e - s + 1}"))
+                    emit(s, tok, e - s + 1)
                     s = e + 2  # 1-frame release between chunks
             else:
-                parts.append((start, f"{start}:{tok}:{end - start + 1}"))
+                emit(start, tok, end - start + 1)
     return ",".join(p for _, p in sorted(parts))
 
 
 def main(argv):
-    chunk = 119
-    args = [a for a in argv if not a.startswith("--chunk")]
-    for a in argv:
-        if a.startswith("--chunk="):
-            chunk = int(a.split("=", 1)[1])
-    if len(args) != 2:
-        print(__doc__.strip().splitlines()[0], file=sys.stderr)
-        print("usage: input-capture.py game.log [--chunk=119]", file=sys.stderr)
-        return 2
-    print(
-        capture_to_input(
-            Path(args[1]).read_text(encoding="utf-8", errors="replace"), chunk
-        )
-    )
-    return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    parser.add_argument("--chunk", type=int, default=119)
+    args = parser.parse_args(argv[1:])
+    try:
+        print(capture_to_input(args.log.read_text(encoding="utf-8", errors="replace"), args.chunk))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    main(sys.argv)

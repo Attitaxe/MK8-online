@@ -31,16 +31,16 @@ O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Delu
 - **Build nativa:** o jogo roda como executável nativo de Windows ou Linux, sem emulador.
 - **Launcher guiado:** instalação, build do jogo, atualizações, desinstalação e relatórios de diagnóstico, em inglês, português do Brasil e espanhol. As ferramentas herdam o idioma selecionado no launcher; idiomas sem suporte usam inglês.
 - **Criador de Mii:** seu Mii aparece nos retratos, nas roupas, no piloto e no minimapa do jogo. Na prévia, o corpo toca as animações do próprio jogo e mostra a altura e o porte escolhidos.
-- **Jogo online:** no matchmaking nativo pelo [Nextendo](https://nextendo.network/), a lista de pilotos mostra a bandeira do país da sua conta. Com o runtime atualizado, o login no Nextendo permanece após reiniciar o launcher no Windows e no [Linux com chaveiro do ambiente gráfico](docs/pt-BR/LINUX.md#login-no-nextendo). As salas Steam permitem convidar amigos.
+- **Multijogador:** O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 - **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, filtragem anisotrópica até 16x, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial do Nextendo com um jogador local. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS.
 - **Seletor de câmera:** Cada jogador local começa em terceira pessoa. Abra as estatísticas do kart ou pause o jogo e incline o analógico direito para um dos lados para escolher terceira pessoa, primeira pessoa (veículo) ou primeira pessoa (personagem). Com um Joy-Con na horizontal, pressione o analógico para avançar para a próxima vista. Clicar no painel de câmera também avança a vista daquele jogador.
-- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. **Sair** fica no menu principal do F1.
+- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. **Sair** fica no menu principal do F1. Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando.
 - **Pular quadros:** ative nos ajustes de vídeo para reutilizar vistas quando a renderização da corrida atrasa. Funciona no modo solo e em tela dividida e começa desativado.
 - **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica nos ajustes de vídeo.
 - **Música das pistas:** desligue a opção nos ajustes de áudio para silenciar as faixas e a música da Superestrela, mantendo os efeitos sonoros.
 - **Conteúdo extra:** DLC Booster Course Pass opcional e pacote de pistas CTGP Deluxe experimental, ambos a partir dos seus arquivos, além de mods de RomFS que você mesmo instala (texturas, modelos, músicas). Por padrão, o launcher adiciona 16 copas do CTGP com nomes localizados para as pistas e rótulos dos consoles.
 
-O menu nativo **Online → Amigos** pode consultar a lista de amigos da conta Nextendo conectada. Use o ID da sala para entrar em uma sala privada quando o botão de entrar pelo amigo estiver desativado. [Estado do teste](docs/pt-BR/log/nextendo.md)
+As builds de desenvolvimento indicam os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
 
 ## Download
 
@@ -75,7 +75,7 @@ O launcher salva automaticamente os caminhos dos pacotes e das chaves em **Arqui
 1. Execute o instalador e escolha as pastas do aplicativo e dos dados. Não é preciso ser administrador.
 2. Em **Instalar → Arquivos do jogo**, escolha **Pacotes do jogo** para extrair o jogo base e a atualização 4.0.1 com as chaves do console, ou **Pasta já extraída** para o launcher conferir o executável, os recursos e os metadados da 4.0.1.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam e compila o jogo na mesma operação. A primeira build leva cerca de 30 minutos. O jogo lê os recursos diretamente da pasta de uma nova importação de pacotes.
-4. Crie um Mii ou importe um arquivo `.charinfo` em **Perfil Mii** e escolha **Iniciar jogo** para usar o Nextendo e a integração Steam quando o cliente estiver aberto. Use a seta para **Iniciar offline** ou abra **Online** para entrar no Nextendo, conferir a chave do servidor de corrida no primeiro acesso e consultar salas ao vivo ou gerenciar salas e convites da Steam. Ao abrir um perfil salvo com a biblioteca de peças instalada, o launcher prepara os modelos que faltam para o jogo. Se o jogo estiver aberto durante a preparação dos modelos Mii, feche-o e reabra **Perfil Mii** para tentar novamente. Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas.
+4. Crie um Mii ou importe um arquivo `.charinfo` em **Perfil Mii**. O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos. Ao abrir um perfil salvo com a biblioteca de peças instalada, o launcher prepara os modelos que faltam para o jogo. Se o jogo estiver aberto durante a preparação dos modelos Mii, feche-o e reabra **Perfil Mii** para tentar novamente. Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas.
 
 Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicada. O launcher confere o `control.nacp` antes de preparar a build.
 
@@ -91,9 +91,7 @@ Os pacotes Linux incluem o importador do Booster Course Pass e o runtime .NET. S
 
 Importe novamente o CTGP Deluxe para aplicar as correções de áudio das pistas da 0.7.1, incluindo a seleção das músicas do jogo original reaproveitadas pelas pistas do CTGP. Seu save do CTGP é preservado.
 Após uma falha de inicialização com mods, o launcher verifica quais mods reproduzem a falha e mostra o que desativou. [Recuperação de mods RomFS](docs/pt-BR/GUIDE.md#mods-de-romfs)
-Com mods ativos, **Iniciar jogo** pergunta se deve carregá-los com o Nextendo. Restaure a pergunta em **Configurações do launcher**.
-**Iniciar jogo** abre o CTGP Deluxe offline e continua offline se o Nextendo não responder a tempo no jogo normal.
-O aviso de **Online Play** no jogo orienta a desativar o CTGP Deluxe para voltar a jogar online.
+O CTGP Deluxe funciona apenas offline.
 
 Se uma instalação do Booster Course Pass falhar na verificação, desative-a em **Jogar → Conteúdo adicional** para jogar o jogo base enquanto você repara a importação.
 
@@ -116,6 +114,8 @@ Os créditos do projeto estão no fim da página **Suporte**.
 Revise o ZIP antes de compartilhá-lo. As builds de desenvolvimento incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
 
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
+
+O launcher de desenvolvimento identifica violações de acesso no Vulkan da Intel quando o registro situa a instrução da falha em `igvk64.dll`.
 
 ## Créditos e licença
 

@@ -59,8 +59,13 @@ def validate_files(folder):
     for name, (size, expected) in FILES.items():
         path = folder / name
         regular_path(path)
-        if not path.is_file() or path.stat().st_size != size or sha(path) != expected:
+        if not path.is_file():
             raise ValueError(f"DLC: arquivo não corresponde ao perfil: {name}")
+        actual = path.stat().st_size
+        if actual != size:
+            raise ValueError(f"DLC: {name} tem {actual} bytes. Esperado: {size} bytes.")
+        if sha(path) != expected:
+            raise ValueError(f"DLC: o SHA-256 de {name} não corresponde ao perfil.")
 
 
 def manifest_bytes():

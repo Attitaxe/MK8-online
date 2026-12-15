@@ -39,7 +39,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. O launcher tenta usar o Nextendo e conecta à Steam quando o cliente já está aberto. No primeiro uso do Nextendo, confirme a chave do servidor. Escolha **Iniciar offline** pela seta para iniciar sem integração online. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora** e depois **Iniciar jogo**. O launcher não tenta conectar ao Nextendo e conecta à Steam quando o cliente já está aberto. Escolha **Iniciar offline** pela seta para iniciar sem integração online. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -87,11 +87,10 @@ A importação aceita o formato de save da versão 4.0.1. Um emulador pode grava
 2. Digite um nome (1 a 10 caracteres) e escolha **Criar Mii**. Percorra as abas e escolha as opções; cada botão mostra seu Mii com aquela opção. **Corpo** tem tipo, altura, porte e cor favorita.
 3. Escolha **Salvar Mii**. Na primeira vez, o launcher prepara os modelos Mii do jogo; **Jogar** mostra o andamento e libera o botão ao terminar.
 
-Se os Miis não aparecerem no globo ou na lista de pilotos do Nextendo, feche o jogo e abra **Perfil Mii**. Aguarde o carregamento da biblioteca de peças, escolha **Salvar Mii** e espere o preparo dos modelos terminar antes de voltar à sala. Isso também funciona quando o editor mostra opções numeradas no lugar da prévia 3D.
 
 Para transferir um Mii entre builds ou PCs, selecione-o em **Perfil Mii**, salve as alterações e escolha **Exportar .charinfo**. No outro launcher, escolha **Importar Mii do Switch (.charinfo)** e abra o arquivo salvo. O Mii importado se torna o perfil ativo. Se ele já existir, selecione-o na lista.
 
-O solo, as salas Steam e o Nextendo usam o Mii ativo. Você pode ter vários Miis e trocar entre eles no topo da tela. **Perfil Mii** no menu **F1** do jogo traz esta tela à frente. Sem a biblioteca, as opções ficam numeradas e os rostos não são desenhados.
+O solo e as salas Steam usam o Mii ativo. Você pode ter vários Miis e trocar entre eles no topo da tela. **Perfil Mii** no menu **F1** do jogo traz esta tela à frente. Sem a biblioteca, as opções ficam numeradas e os rostos não são desenhados.
 
 Para ler seus arquivos amiibo `.bin`, abra a tela **amiibo** do jogo e escolha **Ler amiibo (F2)**. Você pode selecionar um arquivo ou uma pasta. Os trajes desbloqueados nessa tela ficam no save do jogo.
 
@@ -158,7 +157,7 @@ O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Gla
 
 Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Vídeo → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. Após o login no Nextendo, ele também mostra as salas reais do MK8 e os amigos. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
+Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 
@@ -170,13 +169,9 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 ## Online com o Nextendo
 
-1. Confirme o e-mail da sua conta Nextendo e vincule o Discord a ela. [Gerenciar conta Nextendo](https://nextendo.network/account)
-2. Atualize a build se for solicitado e escolha **Online → Nextendo → Entrar no Nextendo**. No primeiro acesso, confira a impressão digital da chave pública do servidor de corrida, que usa um certificado autoassinado, e escolha **Confiar e entrar**. Conclua o login no navegador para ver a conta, a contagem de jogadores e as salas. Os demais serviços verificam a CA do Nextendo e o nome do servidor.
-3. Escolha **Jogar → Iniciar jogo**. Se você usar **Iniciar jogo** direto no primeiro acesso, o launcher mostra a mesma confirmação de chave.
-4. Mantenha o launcher aberto para reutilizar a autorização em memória. Para sair da conta em **Online → Nextendo**, feche o jogo primeiro.
-5. No Mario Kart, abra **Online Play → Mundial → Corrida**.
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 
-Desative o CTGP Deluxe para jogar no Nextendo. Se o Nextendo não responder a tempo ao usar **Iniciar jogo**, o launcher abre offline e preserva a tentativa nos logs. A reconexão é experimental. Se o Nextendo retornar `discord_unlinked`, use **Online → Nextendo → Gerenciar conta** para vincular o Discord à mesma conta e tente **Iniciar jogo** novamente.
+Em **Online**, selecione **Remover login salvo do Nextendo** para apagar a credencial local deste perfil sem acessar o serviço. No Linux, é preciso ter o jogo preparado com suporte ao chaveiro.
 
 ## Salas Steam com amigos
 
@@ -250,6 +245,5 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | Uma correção da versão nova não aparece | Escolha **Atualizar a build** em **Instalar → Preparar jogo**. A maioria das correções do runtime exige recompilação. |
 | Engasgo na primeira vez que um efeito aparece | Esperado com cache de shaders frio; o cache em disco ajuda nas corridas seguintes. |
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
-| `discord_unlinked` no Nextendo | Vincule o Discord à mesma conta Nextendo e tente de novo. |
 | O controle não responde | Informe o modelo e o tipo de conexão junto com o relatório de **Suporte**. |
 | Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Desde a 0.7.1, o launcher baixa um Python 3.12 privado quando o sistema não tem um. Se o erro aparecer, confira a conexão, ou defina `MK8_PYTHON312` com o caminho de um Python 3.12 e reabra o launcher. O launcher também procura instalações do uv em `UV_PYTHON_INSTALL_DIR` ou `XDG_DATA_HOME/uv/python`. |

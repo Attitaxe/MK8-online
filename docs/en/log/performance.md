@@ -360,6 +360,8 @@ Above-cap vertex staging imports a second range instead of copying on the CPU (`
 
 `scripts/test-race.py grand-prix --full-cup` drives the user-verified 200cc Grand Prix menu flow (title → 1P → Grand Prix → 4xDOWN through 50/100/150/mirror to 200cc → confirm class/character/kart/cup) and holds A to accelerate and advance results, covering all four races (46,000-frame window, replays rp00–rp03 saved per session). The same change drops the pre-menu DOWN that misselected 2P on fast boots, and adds live-input capture (`toolchain/input_capture.py` + `scripts/input-capture.py`, `LARECOMP_INPUT` replay format) for deriving new recipes from played sessions.
 
+The converter accepts both `0` and `0x0` releases. Use `python scripts/input-capture.py game.log --chunk 119` to split held buttons with a one-frame release. It rejects nonpositive chunks and scripts too long for the runtime. Explicit frame and timeout limits override the full-cup defaults.
+
 | Build | p50 | p10 | min | >33ms | >50ms | FATAL | 30fps-mode |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | +full 200cc cup, user-verified menu recipe (388 windows) | 60.0 | 56.6 | 37.4 | — | — (peak within run noise) | 0 | 0 (4 races, replays rp00-rp03 saved in the session; parity by capture) |

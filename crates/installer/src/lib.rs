@@ -259,6 +259,11 @@ pub fn launch_mod_probe(
 pub const NEXTENDO_GAME_KEY: &str =
     "770551f13152f3d55370de6c039d3859cff0d39882f27c6c9fc6cfdb327d74b8";
 
+/// The public service is suspended. Keep the existing pinned test path available.
+pub fn nextendo_available() -> bool {
+    nextendo_test_configured()
+}
+
 pub fn nextendo_test_configured() -> bool {
     std::env::var("MK8_NEXTENDO_TEST").as_deref() == Ok("1")
         && ["RECOMP_NEXTENDO_TLS_PIN", "RECOMP_NEXTENDO_ZNC_TLS_PIN"]
@@ -288,6 +293,9 @@ pub fn launch_nextendo(
     username: &str,
     candidate: bool,
 ) -> Result<Child> {
+    if !nextendo_available() {
+        return Err("Nextendo indisponível.".into());
+    }
     if !nextendo_trusted(local) {
         return Err("Confirme a chave do servidor Nextendo no launcher.".into());
     }

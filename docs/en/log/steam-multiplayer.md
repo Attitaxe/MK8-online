@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
+## scripts/test-multiplayer.py (#353)
+
+The multiplayer test starts two launchers with separate copies of the candidate and saves. Only the copies omit DLC records. Set `MK8_TEST_BINARIES` to the directory containing Launcher and mk8-relay to run without Cargo. `MK8_TEST_LAUNCHER` and `MK8_TEST_RELAY` override individual paths. Linux cleanup targets each test session’s own process group even after its launcher exits.
+
 ## Linux Solo launched from a Steam shortcut (#232)
 
 The v0.6.3 AppImage replaced the shortcut’s inherited `SteamAppId` and `SteamGameId` with the Steam room ID (480 by default). A synthetic SDL game observed this through both `--play` and the launcher’s Solo button, on Ubuntu 24.04 and through Distrobox. The candidate passes the original IDs from the launcher to the game supervisor for Solo. Steam rooms continue to use the configured multiplayer ID. An absent `SteamAppId` stays absent.

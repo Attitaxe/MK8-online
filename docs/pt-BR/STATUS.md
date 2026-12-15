@@ -1,5 +1,7 @@
 # Estado do projeto
 
+Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando.
+
 As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
 
 Os pacotes Linux de desenvolvimento reutilizam o importador de DLC incluído mesmo quando montados a partir de uma cópia do repositório no Windows. A importação e a reinstalação passaram no Ubuntu 24.04 via WSL sem o SDK .NET do sistema no PATH.
@@ -27,11 +29,10 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-**Iniciar jogo** tenta usar o Nextendo e conecta à Steam se o cliente estiver aberto. A seta abre **Iniciar offline** sobre a página Jogar. Saves, Idioma e Conteúdo adicional se expandem sob demanda. A navegação lateral fica no lugar quando o painel principal rola. A barra de rolagem fica sobre o painel. Conteúdo adicional reúne DLC, CTGP, mods RomFS e fontes do jogo. Os interruptores de DLC e CTGP liberam as opções após a verificação e começam em Desativado após uma nova importação. O banner da tela de título da N64 Rainbow Road vem dos arquivos 4.0.1 da build e fica no cache local. Multijogador reúne salas Steam e Nextendo.
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 
-Na 0.7.1, o launcher abre offline após um timeout do Nextendo na inicialização. O CTGP Deluxe sempre abre offline. O aviso de Online Play orienta a desativar o CTGP Deluxe para voltar a jogar online. O aviso de inicialização mostra a configuração de DLC.
 
-A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado. **Iniciar jogo** pergunta se deve carregar os mods RomFS ativos com o Nextendo. A escolha guardada pode ser restaurada nas **Configurações do launcher**.
+A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
 
 Novas importações do CTGP preservam as cores das copas, reproduzem as músicas diretamente do stream correspondente e recuperam os nomes localizados e os rótulos dos consoles das pistas retrô. Pacotes existentes podem ser importados novamente sem substituir seus saves. **Vídeo → Pular quadros** funciona em corridas solo e em tela dividida e começa desativado.
 
@@ -39,7 +40,7 @@ A revisão 4 do pacote CTGP usa o banco de sons de cada pista personalizada quan
 
 A revisão 5 restaura as sete músicas do jogo original selecionadas pelo CTGP 1.1.1. Para atualizar um pacote existente, importe-o novamente.
 
-A página **Online** separa a conta e as salas do MK8 Deluxe no Nextendo do estado, dos convites e das salas de amigos na Steam. O runtime atualizado mantém o login do Nextendo após reiniciar o launcher pelo Gerenciador de Credenciais do Windows ou pelo chaveiro do ambiente gráfico no Linux. **Sair do Nextendo** remove o acesso salvo. Se o chaveiro estiver indisponível, a sessão no Linux pode continuar em memória. Enquanto o jogo usa a sessão, o launcher mostra a última consulta de salas. No primeiro login, o jogador confirma a chave do servidor de corrida. As salas mostram a modalidade e a ocupação.
+A aba Online abre na Steam. O botão do Nextendo fica desativado. A integração continua no código.
 
 **Perfil Mii** usa um menu suspenso para os perfis salvos e pede confirmação para excluir o perfil selecionado. **Configurações** separa os controles do jogo da paleta e do estilo dos cantos do launcher. Os padrões do primeiro uso são Original 16:9, zona morta de 10%, vibração de 25% e o limite original de 30 FPS em tela dividida com três ou quatro jogadores. A opção Bloom mostra a N64 Rainbow Road em 16:9.
 
@@ -61,10 +62,10 @@ No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolviment
 | --- | --- | --- |
 | Launcher | Janela nativa, preparação guiada com fonte alternativa para baixar o Zig no Windows, instalador, atualizações, desinstalação, relatórios, links do GitHub e Discord da comunidade, leitura direta de recursos de novas importações, gravação adiada para edições rápidas nos caminhos do jogo; inglês, português do Brasil e espanhol, incluindo diagnósticos das ferramentas, com inglês para idiomas sem suporte | Atualização a partir de versões anteriores em mais PCs |
 | Menu do jogo | Nativo, Neon, Glacial e Brasa com avisos na mesma paleta e navegação por controle | Reteste com controle físico |
-| Diagnósticos | ZIPs de suporte incluem o contexto de falhas na inicialização, submissões Vulkan recentes após perda do dispositivo e capturas das threads do jogo em execução | Relatórios do hardware afetado |
+| Diagnósticos | O launcher de desenvolvimento identifica violações de acesso no Vulkan da Intel quando o registro situa a instrução da falha em `igvk64.dll`. ZIPs de suporte incluem o contexto de falhas na inicialização, submissões Vulkan recentes após perda do dispositivo e capturas das threads do jogo em execução | Relatórios do hardware afetado |
 | Corrida solo | Taça Cogumelo inteira, com replays e progresso preservados após reinício; batalhas, MKTV e Contra o Relógio alcançados; as 160 pistas (48 base, 48 DLC, 64 CTGP) carregadas no Contra o Relógio | Qualificação completa de imagem, áudio, controle e reinício/save |
 | Mii | Criador com opções numeradas quando a prévia 3D está indisponível, preparação automática dos modelos do jogo com nova tentativa ao reabrir um perfil salvo, perfis transferíveis em `.charinfo` e o renderer Mii do próprio jogo (retratos, roupas, piloto, minimapa) | Mii nos lobbies LAN, comparação com recursos do console |
-| Multijogador | Corrida VS mundial concluída no Nextendo. A distância da câmera e o enquadramento ultrawide acompanham o piloto local no VS mundial. A bandeira do país da conta foi verificada na lista antes da corrida. As salas Steam permitem convites e a LAN foi testada localmente. | Uma corrida Steam completa entre dois PCs |
+| Multijogador | Apenas em versões anteriores. Corrida VS mundial concluída no Nextendo. A distância da câmera e o enquadramento ultrawide acompanham o piloto local no VS mundial. A bandeira do país da conta foi verificada na lista antes da corrida. As salas Steam permitem convites e a LAN foi testada localmente. | Uma corrida Steam completa entre dois PCs |
 | Gráficos | Runtime Vulkan com correção de bloom em resoluções ampliadas em Vancouver Velocity e iluminação do MKTV verificada após corridas VS; FSR 1, FSR 3.1.6 (executado na RX 580), FSR 4 / DLSS (só testes de capacidade); ultrawide experimental com geração de quadros. A prévia 0.7.0 amplia o suporte à câmera de um piloto para o VS local em equipes e os cinco modos de batalha local e preserva o enquadramento original em tela dividida com dois jogadores. | DLSS em RTX, FSR 4 em RDNA 4; mais pistas e GPUs |
 | Seletor de câmera | A inicialização normal começa em terceira pessoa para cada jogador local. Abra as estatísticas do kart ou pause para trocar a vista com o analógico ou com o painel de câmera do jogador. Os testes com controles físicos cobriram modo solo, tela dividida com dois jogadores e o atalho no Joy-Con horizontal. O guest 4.0.1 recompilado fornece os hooks de câmera e entrada. | Testes físicos com três ou quatro jogadores e outras combinações de pista |
 | Desempenho | Cerca de 60 FPS nas janelas de corrida medidas no PC de teste | Estabilidade de VRAM em copas repetidas, engasgos com cache frio, mais hardware |
@@ -79,7 +80,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 
 - Após a 0.6.4: o importador da DLC aceita dumps reempacotados do Booster Course Pass (#250 #251 #225 #185), a janela do instalador rola e muda de tamanho com escala alta (#253) e a consulta de versões do FSR 4 informa a GPU para a RDNA 4 listar a 4.1.2 (#248). A opção Música das pistas silencia as faixas e a música da Superestrela (#236). Dumps reconvertidos do jogo base e da atualização são aceitos com conferência de cada arquivo extraído (#144). Cada release passa a levar o `recomplauncher.json` do RecompLauncher (#207). [Issues novas após a 0.6.4](log/integration.md#issues-novas-após-a-064-248-250253)
 - O reprodutor dos créditos do jogo base recebe a trilha sonora embutida e entrega áudio e vídeo aos decodificadores na ordem dos tempos de decodificação.
-- Na 0.7.0, é possível desativar uma instalação danificada do Booster Course Pass em **Jogar → Conteúdo adicional** e iniciar o jogo base enquanto o DLC é reparado. [Teste de recuperação do DLC](log/ctgp-dlc.md#desativar-arquivos-danificados-do-booster-course-pass)
+- Na 0.7.0, é possível desativar uma instalação danificada do Booster Course Pass em **Jogar → Conteúdo adicional** e iniciar o jogo base enquanto o DLC é reparado. [Teste de recuperação do DLC](log/ctgp-dlc.md#desativar-arquivos-danificados-do-booster-course-pass) As builds de desenvolvimento indicam os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
 - A tela cheia oculta por padrão o ponteiro do mouse quando fica parado. A preferência é compartilhada entre o launcher e os ajustes de vídeo do jogo. [Ocultação do cursor em tela cheia](log/graphics.md#ocultação-do-cursor-em-tela-cheia)
 
 ## Versão 0.6.3
@@ -111,7 +112,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 - A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS.
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
-- Corrida Steam entre dois PCs e reconexão no Nextendo.
+- Corrida Steam entre dois PCs.
 
 ## Medições
 

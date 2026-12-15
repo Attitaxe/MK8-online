@@ -52,6 +52,14 @@ class InputCaptureTests(unittest.TestCase):
         )
         self.assertEqual(CLI.capture_to_input(log), "20:A:10")
 
+    def test_zero_mask_ends_a_press_before_another_button(self):
+        log = "".join(f"[inputcap] frame {f} sampling {f} buttons {mask} lx 0 ly 0 rx 0 ry 0\n"
+                      for f, mask in [(1, "0x1"), (2, "0"), (10, "0x2")])
+        self.assertEqual(CLI.capture_to_input(log), "1:A:1,10:B:1")
+        for chunk in (0, -1):
+            with self.assertRaisesRegex(ValueError, "positive"):
+                CLI.capture_to_input(log, chunk)
+
     def test_stick_directions_ignored_as_bits(self):
         # bit 17 (ly > 16000) rides along but must not leak into the script
         log = (
@@ -71,6 +79,12 @@ class InputCaptureTests(unittest.TestCase):
         self.assertIn("1:A:119", out)
         self.assertIn("121:A:119", out)
         self.assertNotIn("1:A:300", out)
+
+    def test_rejects_replays_the_runtime_would_truncate(self):
+        log = ("[inputcap] frame 0 sampling 1 buttons 0x1 lx 0 ly 0 rx 0 ry 0\n"
+               "[inputcap] frame 1000000 sampling 2 buttons 0 lx 0 ly 0 rx 0 ry 0\n")
+        with self.assertRaisesRegex(ValueError, "input buffer"):
+            CLI.capture_to_input(log)
 
     def test_no_lines_raises(self):
         with self.assertRaises(ValueError):

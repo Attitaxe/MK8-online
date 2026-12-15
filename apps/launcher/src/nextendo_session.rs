@@ -70,12 +70,12 @@ fn forget_saved_account(_install: Option<&Installation>, local: &Path) -> Result
 
 #[cfg(target_os = "linux")]
 fn forget_saved_account(install: Option<&Installation>, local: &Path) -> Result<()> {
-    let Some(install) = install.filter(|game| game.nextendo_launcher_supported) else {
-        return Ok(());
-    };
     if mk8_installer::nextendo_test_configured() {
         return Ok(());
     }
+    let install = install
+        .filter(|game| game.nextendo_launcher_supported)
+        .ok_or("Prepare o jogo para remover o login salvo do Nextendo no Linux.")?;
     verify(&install.executable)?;
     // The existing status command lets older runtimes keep their in-memory-only logout.
     let status = Command::new(&install.executable.path)
