@@ -436,3 +436,7 @@ Mantidos o escalonamento de oito quadros e a verificação completa periódica d
 ## Tradução e submissão (#356)
 
 Acertos no cache dispensam a trava do tradutor. Os limites do heap são definidos na inicialização e as leituras do arquivo continuam sob trava. A barreira de aquisição usa o mesmo estágio da espera pelo semáforo. A apresentação ainda verifica trabalho pendente sob mutex. Por padrão há uma submissão por despacho. `MK8_CW_SUBMIT_EVERY=2` envia no segundo despacho adiado.
+
+## Custos de desenho e envio (#357)
+
+O renderizador pula buscas de sombras irrelevantes e descarta intervalos sem interseção antes de consultar as páginas marcadas. O envio de vídeo reutiliza o buffer pendente e preserva o quadro anterior se o aumento falhar. Vértices acima do limite continuam usando cópias temporárias. A segunda importação proposta misturava deslocamentos e endereços absolutos e não conferia o retorno da vinculação. O catálogo opcional de pipelines agora aceita 8192 receitas.

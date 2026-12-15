@@ -362,3 +362,7 @@ Retain the eight-frame stagger and 120-frame periodic full check subject to the 
 ## Translation and submission (#356)
 
 Translation cache hits skip the translator lock. Heap bounds are set at renderer startup, and the pack stays locked during reads. The acquire barrier matches the semaphore wait stage. Present flushes still check pending work under the mutex. Compute submission defaults to every dispatch. `MK8_CW_SUBMIT_EVERY=2` submits on the second deferred dispatch.
+
+## Draw and upload costs (#357)
+
+The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.

@@ -393,12 +393,21 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_udp_icmp_reset(runtime)
     from compute_flush import prepare as prepare_compute_flush
     prepare_compute_flush(runtime)
+    from pending_box import prepare as prepare_pending_box
+
+    prepare_pending_box(runtime)
+    from predraw_profile import prepare as prepare_predraw_profile
+
+    prepare_predraw_profile(runtime)
     from hot_paths import prepare as prepare_hot_paths
     prepare_hot_paths(runtime)
     from occlusion import prepare as prepare_occlusion
     prepare_occlusion(runtime)
     from shader_ahead import prepare as prepare_shader_ahead
     prepare_shader_ahead(runtime)
+    from ahead_cached import prepare as prepare_ahead_cached
+
+    prepare_ahead_cached(runtime)
     from texture_init import prepare as prepare_texture_init
     prepare_texture_init(runtime)
     from texture_pool import prepare as prepare_texture_pool
@@ -459,6 +468,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     from prog_memo import prepare as prepare_prog_memo
 
     prepare_prog_memo(runtime)
+    from shadow_skip import prepare as prepare_shadow_skip
+
+    prepare_shadow_skip(runtime)
     from ipc_core_release import prepare as prepare_ipc_core_release
     prepare_ipc_core_release(runtime)
     from save_file_close import prepare as prepare_save_file_close
@@ -537,6 +549,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     from present_barrier import prepare as prepare_present_barrier
 
     prepare_present_barrier(runtime)
+    from rgba_upload import prepare as prepare_rgba_upload
+
+    prepare_rgba_upload(runtime)
     # DLSS SR/FG: enable the NGX instance/device extensions before vkCreateDevice. Inert
     # when MK8_DLSS and MK8_DLSS_FG are unset/0; runs before the DLSS-G low-latency step so
     # the FSR FG/MLFI extension list is already in place and is not reordered.
