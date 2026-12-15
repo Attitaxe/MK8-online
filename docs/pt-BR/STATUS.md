@@ -47,7 +47,7 @@ A candidata Windows abriu, fechou e reabriu o cartão de amigo do Nextendo com e
 
 | Área | Progresso atual | Próximo marco |
 | --- | --- | --- |
-| Launcher | Janela nativa, preparação guiada com fonte alternativa para baixar o Zig no Windows, instalador, atualizações, desinstalação, relatórios, links do GitHub e Discord da comunidade, leitura direta de recursos de novas importações, gravação adiada para edições rápidas nos caminhos do jogo; inglês, português do Brasil e espanhol | Atualização a partir de versões anteriores em mais PCs |
+| Launcher | Janela nativa, preparação guiada com fonte alternativa para baixar o Zig no Windows, instalador, atualizações, desinstalação, relatórios, links do GitHub e Discord da comunidade, leitura direta de recursos de novas importações, gravação adiada para edições rápidas nos caminhos do jogo; inglês, português do Brasil e espanhol, incluindo diagnósticos das ferramentas, com inglês para idiomas sem suporte | Atualização a partir de versões anteriores em mais PCs |
 | Menu do jogo | Nativo, Neon, Glacial e Brasa com avisos na mesma paleta e navegação por controle | Reteste com controle físico |
 | Diagnósticos | ZIPs de suporte incluem o contexto de falhas na inicialização, submissões Vulkan recentes após perda do dispositivo e capturas das threads do jogo em execução | Relatórios do hardware afetado |
 | Corrida solo | Taça Cogumelo inteira, com replays e progresso preservados após reinício; batalhas, MKTV e Contra o Relógio alcançados; as 160 pistas (48 base, 48 DLC, 64 CTGP) carregadas no Contra o Relógio | Qualificação completa de imagem, áudio, controle e reinício/save |

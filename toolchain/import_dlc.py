@@ -311,6 +311,8 @@ def install(package, keys, local, *, reinstall=False):
 
 
 if __name__ == "__main__":
+    from messages import configure
+    configure()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--keys", required=True, type=Path)

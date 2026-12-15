@@ -29,7 +29,7 @@ O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Delu
 ## Recursos
 
 - **Build nativa:** o jogo roda como executável nativo de Windows ou Linux, sem emulador.
-- **Launcher guiado:** instalação, build do jogo, atualizações, desinstalação e relatórios de diagnóstico, em inglês, português do Brasil e espanhol.
+- **Launcher guiado:** instalação, build do jogo, atualizações, desinstalação e relatórios de diagnóstico, em inglês, português do Brasil e espanhol. As ferramentas herdam o idioma selecionado no launcher; idiomas sem suporte usam inglês.
 - **Criador de Mii:** seu Mii aparece nos retratos, nas roupas, no piloto e no minimapa do jogo. Na prévia, o corpo toca as animações do próprio jogo e mostra a altura e o porte escolhidos.
 - **Jogo online:** no matchmaking nativo pelo [Nextendo](https://nextendo.network/), a lista de pilotos mostra a bandeira do país da sua conta. Com o runtime atualizado, o login no Nextendo permanece após reiniciar o launcher no Windows e no [Linux com chaveiro do ambiente gráfico](docs/pt-BR/LINUX.md#login-no-nextendo). As salas Steam permitem convidar amigos.
 - **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, filtragem anisotrópica até 16x, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial do Nextendo com um jogador local. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS.

@@ -97,7 +97,13 @@ The GitHub and Discord icons sit below the launcher navigation. Each opens in th
 
 ## Language of launcher log panels and warnings
 
-The build, tool setup, DLC and CTGP log panels and warnings use the selected launcher language for messages recognized by the translation catalog. Warnings also translate the step name and known failure reason. Changing languages updates the open panels and warnings. Traceback paths, exit codes and raw output from tools stay available for diagnosis in the original log files.
+The build, tool setup, DLC, CTGP, mod, Mii and FSR jobs receive the selected launcher language through `MK8_TOOL_LANGUAGE`: `en`, `es` or `pt-BR`. Unsupported choices fall back to English. Each operation captures its language at startup, including later setup/build/DLC stages; switching the interface or rejecting a duplicate request does not change the running operation. Python entry points also accept `--language CODE` or `--language=CODE` and pass the normalized choice to child tools.
+
+Project diagnostics use the launcher's shared English/Spanish catalogs, with Portuguese source keys. Open log panels and warnings can render previously localized output in the current interface language. Build and FSR progress parsing recognizes each supported language. Paths, filenames, hashes, command arguments, protocol fields, source excerpts and unknown third-party output are not translated; the game's own language remains separate. Portable tool payloads include both catalogs.
+
+Linux checks exercise the compiled launcher through its local server in Chromium, language persistence, successful and rejected synthetic mod imports, the task supervisor, CLI overrides, unsupported-language fallback and live log switching. Desktop and mobile screenshots were inspected. Rust workspace tests, formatting, Clippy and focused Python catalog/import/Mii/setup/provider/payload regressions pass. Windows execution, real game preparation and GPU-dependent FSR installation were not exercised; no gameplay qualification is claimed.
+
+Windows CI on `3880d61` exposed an encoding mismatch in `failed_step_shows_the_python_error_message`: its `cmd.exe echo` fixture wrote an OEM-encoded accented diagnostic into a UTF-8 log, preventing an exact catalog match. The fixture now raises a real Python exception through the production UTF-8 environment, checks the original log bytes and retains the English assertion. This regression also runs on Linux; the corrected Windows run remains pending.
 
 ## Native menu themes in the Windows 0.6.4 candidate
 

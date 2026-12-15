@@ -6,32 +6,48 @@ window.i18n = (() => {
   const saved = document.querySelector('meta[name="mk8-language"]').content;
   // Without a saved choice: the browser language for Portuguese and Spanish, English otherwise.
   const browser = navigator.language.toLowerCase();
-  let language = languages.includes(saved) ? saved : browser.startsWith("pt") ? "pt-BR" : browser.startsWith("es") ? "es" : "en";
+  let language = saved ? (languages.includes(saved) ? saved : "en") : browser.startsWith("pt") ? "pt-BR" : browser.startsWith("es") ? "es" : "en";
   let catalog = {};
   let patterns = [];
+  let exact = new Map();
   const catalogs = new Map();
-  function load(next) {
-    if (next === "pt-BR") return Promise.resolve({ catalog: {}, patterns: [] });
-    if (!catalogs.has(next)) {
-      const pending = fetch(`/${next}.json`).then((response) => {
-        if (!response.ok) throw Error("Cannot load language catalog / No se pudo cargar el idioma / Falha ao carregar idiomas");
+  function catalogError() {
+    return language === "pt-BR" ? "Não foi possível carregar o idioma." : language === "es" ? "No se pudo cargar el idioma seleccionado." : "Could not load the selected language.";
+  }
+  function fetchCatalog(code) {
+    if (!catalogs.has(code)) {
+      const pending = fetch(`/${code}.json`).then((response) => {
+        if (!response.ok) throw Error(catalogError());
         return response.json();
-      }).then((value) => ({
-        catalog: value,
-        patterns: Object.entries(value).filter(([key]) => /\{\d+\}/.test(key)).sort(([a], [b]) => b.length - a.length).map(([key, target]) => {
-          const parts = key.split(/\{\d+\}/);
-          return [new RegExp("^" + parts.map(escape).join("(.*?)") + "$", "s"), target];
-        }),
-      }));
-      pending.catch(() => catalogs.delete(next));
-      catalogs.set(next, pending);
+      }).catch(() => { catalogs.delete(code); throw Error(catalogError()); });
+      catalogs.set(code, pending);
     }
-    return catalogs.get(next);
+    return catalogs.get(code);
+  }
+  async function load(next) {
+    const [en, es] = await Promise.all([fetchCatalog("en"), fetchCatalog("es").catch((error) => {
+      if (next === "es") throw error;
+      return {};
+    })]);
+    const exact = new Map(), patterns = [];
+    for (const [source, english] of Object.entries(en)) {
+      for (const template of new Set([source, english, es[source] || english])) {
+        const fields = [...template.matchAll(/\{(\d+)\}/g)].map((match) => Number(match[1]));
+        if (fields.length) {
+          const parts = template.split(/\{\d+\}/);
+          patterns.push({ source, fields, pattern: new RegExp("^" + parts.map(escape).join("(.*?)") + "$", "s") });
+        } else if (!exact.has(template)) exact.set(template, source);
+      }
+    }
+    for (const source of Object.keys(en)) if (!/\{\d+\}/.test(source)) exact.set(source, source);
+    patterns.sort((a, b) => b.source.length - a.source.length);
+    return { catalog: next === "pt-BR" ? {} : next === "es" ? { ...en, ...es } : en, patterns, exact };
   }
   function use(next, loaded) {
     language = next;
     catalog = loaded.catalog;
     patterns = loaded.patterns;
+    exact = loaded.exact;
   }
   const dynamic = new Map();
   const logs = new WeakMap();
@@ -39,25 +55,34 @@ window.i18n = (() => {
   const registeredAttributes = new WeakMap();
   const picker = document.getElementById("language");
   const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  function t(value, translateFields = false) {
+  function nested(source, index) {
+    if (source.startsWith("== Etapa ") || source.startsWith("Etapa ")) return index === 2 || index === 4;
+    return index === 0 && (["Preparação interrompida:", "Preparação completa:", "Importação anterior incompleta (",
+      "A importação anterior está incompleta (", "Falha de integridade no pacote ", "{0} O Booster Course Pass",
+      "{0} Execute uma preparação completa", "Falha na importação ("].some((prefix) => source.startsWith(prefix))
+      || ["ValueError: {0}", "RuntimeError: {0}", "Erro: {0}", "erro: {0}"].includes(source));
+  }
+  function t(value, translateFields = false, depth = 0) {
     if (value == null) return "";
-    const source = String(value);
-    if (language === "pt-BR") return source;
-    const key = source.trim();
-    let translated = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
-    if (translated === undefined) {
-      for (const [pattern, target] of patterns) {
-        const match = pattern.exec(key);
+    const original = String(value), key = original.trim();
+    if (!key || depth > 6) return original;
+    let source = exact.get(key), fields;
+    if (source === undefined) {
+      for (const rule of patterns) {
+        const match = rule.pattern.exec(key);
         if (match) {
-          translated = target.replace(/\{(\d+)\}/g, (_, n) => {
-            const field = match[Number(n) + 1];
-            return translateFields === true ? t(field) : field;
-          });
+          source = rule.source;
+          fields = Object.fromEntries(rule.fields.map((index, order) => [index, match[order + 1]]));
           break;
         }
       }
     }
-    return translated === undefined ? source : source.slice(0, source.indexOf(key)) + translated + source.slice(source.indexOf(key) + key.length);
+    if (source === undefined) return original;
+    const target = language === "pt-BR" ? source : catalog[source] ?? source;
+    const translated = fields ? target.replace(/\{(\d+)\}/g, (_, n) =>
+      nested(source, Number(n)) ? t(fields[n], translateFields, depth + 1) : fields[n]) : target;
+    const start = original.indexOf(key);
+    return original.slice(0, start) + translated + original.slice(start + key.length);
   }
   function text(element, value, { translateFields = false } = {}) {
     logs.delete(element);
@@ -131,6 +156,10 @@ window.i18n = (() => {
     register(document.documentElement);
     render();
     if (picker) picker.disabled = false;
+  }).catch((error) => {
+    document.documentElement.lang = language;
+    document.body.textContent = catalogError();
+    throw error;
   });
   picker?.addEventListener("change", async () => {
     const next = picker.value;

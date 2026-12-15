@@ -199,7 +199,7 @@ fn main() {
             .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
             .and_then(|root| python_setup::install(Path::new(root)));
         if let Err(error) = result {
-            eprintln!("{error}");
+            eprintln!("{}", mk8_build_manager::messages::tool(&error));
             std::process::exit(1);
         }
         return;
@@ -212,9 +212,15 @@ fn main() {
             .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
             .and_then(|root| python_standalone::install(Path::new(root)));
         match result {
-            Ok(python) => println!("Python 3.12 local: {}", python.display()),
+            Ok(python) => println!(
+                "{}",
+                mk8_build_manager::messages::tool(&format!(
+                    "Python 3.12 local: {}",
+                    python.display()
+                ))
+            ),
             Err(error) => {
-                eprintln!("{error}");
+                eprintln!("{}", mk8_build_manager::messages::tool(&error));
                 std::process::exit(1);
             }
         }
@@ -248,7 +254,7 @@ fn main() {
         let code = match fsr::install::run_from_stdin() {
             Ok(code) => code,
             Err(error) => {
-                eprintln!("{error}");
+                eprintln!("{}", mk8_build_manager::messages::tool(&error));
                 1
             }
         };

@@ -1,4 +1,5 @@
 use mk8_manifest::Result;
+pub mod messages;
 pub mod supervisor;
 use serde::Serialize;
 use std::{
@@ -27,6 +28,7 @@ pub struct Manager {
     status: Status,
     log: Option<PathBuf>,
     started: Option<Instant>,
+    language: String,
 }
 impl Default for Manager {
     fn default() -> Self {
@@ -43,6 +45,7 @@ impl Default for Manager {
             },
             log: None,
             started: None,
+            language: "en".into(),
         }
     }
 }
@@ -65,7 +68,42 @@ pub fn progress(log: &str) -> (f64, String) {
         Some((a.parse().ok()?, b.parse::<f64>().ok()?.max(1.0)))
     };
     for line in log.lines() {
+        let canonical;
         let line = line.trim();
+        let line = if [
+            "Step:",
+            "Paso:",
+            "Full preparation:",
+            "Full build:",
+            "Preparación completa:",
+            "Compilación completa:",
+            "Import:",
+            "Importación:",
+            "4.0.1 import",
+            "Importación de 4.0.1",
+            "C generation",
+            "Generación de C",
+            "Native compilation",
+            "Compilación nativa",
+            "Linking module",
+            "Enlazando módulo",
+            "Dependency:",
+            "Dependencia:",
+            "Experimental build",
+            "Compilación experimental",
+            "Runtime and linking:",
+            "Runtime y enlazado:",
+            "Runtime updated",
+            "Runtime actualizado",
+        ]
+        .iter()
+        .any(|prefix| line.starts_with(prefix))
+        {
+            canonical = messages::source(line);
+            canonical.as_str()
+        } else {
+            line
+        };
         let mut set = |p: f64, name: &str| {
             percent = percent.max(p);
             phase = name.into();
@@ -289,6 +327,7 @@ const INTERRUPTED: &str =
 /// says why (#312), not only that it stopped. A failed tool step ("... returned non-zero exit status 1") is
 /// explained by the last exception that tool printed before it.
 fn failure_detail(log: &str) -> String {
+    let log = messages::source(log);
     if let Some(line) = log
         .lines()
         .rev()
@@ -371,7 +410,10 @@ impl Manager {
                 _ => {}
             }
         }
-        self.status.clone()
+        let mut status = self.status.clone();
+        status.detail = messages::translate(&self.language, &status.detail);
+        status.phase = messages::translate(&self.language, &status.phase);
+        status
     }
     pub fn start(
         &mut self,
@@ -379,11 +421,13 @@ impl Manager {
         config: &Path,
         local: &Path,
         prefer_runtime_update: bool,
+        language: &str,
     ) -> Result<()> {
         self.poll();
         if self.child.is_some() {
             return Err("Já existe uma preparação em andamento.".into());
         }
+        self.language = messages::language(language).into();
         fs::create_dir_all(local).map_err(|e| e.to_string())?;
         let guards = acquire_operation(root, local)?;
         let log_path = local.join("build.log");
@@ -398,7 +442,9 @@ impl Manager {
         } else {
             Command::new("python")
         };
-        cmd.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
+        cmd.env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("MK8_TOOL_LANGUAGE", &self.language);
         cmd.arg("-u")
             .arg(root.join("toolchain/build.py"))
             .arg("--config")
@@ -497,6 +543,49 @@ mod tests {
         }
         let long = "x".repeat(1000);
         assert!(super::failure_detail(&long).chars().count() < 450);
+    }
+
+    #[test]
+    fn localized_logs_keep_progress_and_integrity_failures() {
+        let stages = [
+            "Importação: reconstruindo os arquivos NCA dos pacotes.",
+            "Importação: aplicando atualização e extraindo arquivos com verificação de integridade.",
+            "Importação 4.0.1 verificada.",
+            "Etapa: validar e adaptar runtime",
+            "Etapa: traduzir AArch64 para C e preparar runtime em paralelo.",
+            "Geração C concluída em 2 s. Compilando código nativo.",
+            "Compilação nativa: 20/40 unidades",
+            "Compilação nativa concluída em 2 s.",
+            "Ligando módulo sdk...",
+            "Dependência: libgcc",
+            "Etapa: preparar os dados do jogo.",
+            "Runtime e ligação: 2 s. Preparação total: 6 s.",
+            "Etapa: atualizar apenas o runtime.",
+            "Runtime x86_64-windows-gnu: 2/4 unidades",
+            "Preparação completa: Recibo da biblioteca ausente ou incompatível.",
+        ];
+        for code in ["en", "es", "pt-BR", "unsupported"] {
+            for line in stages {
+                let translated = super::messages::translate(code, line);
+                assert_eq!(
+                    progress(&translated),
+                    progress(line),
+                    "{code}: {translated}"
+                );
+            }
+            let raw = "Falha de integridade no pacote do jogo base. O conteúdo reconvertido não corresponde ao MK8 4.0.1 (Instalar.nca difere do 4.0.1). Extraia uma nova cópia do seu console e selecione o pacote em Arquivos do jogo.";
+            assert_eq!(
+                super::failure_detail(&super::messages::translate(code, raw)),
+                raw
+            );
+            assert_eq!(
+                super::failure_detail(&super::messages::translate(
+                    code,
+                    "Etapa: preparar os dados do jogo."
+                )),
+                super::INTERRUPTED
+            );
+        }
     }
 
     #[test]
