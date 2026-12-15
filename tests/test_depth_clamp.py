@@ -94,6 +94,10 @@ NvnDescPool *mk8_descriptor_retain(NvnDescPool *pool) { CHECK(!pool); return NUL
 void mk8_descriptor_release(NvnDescPool *pool) { CHECK(!pool); }
 static void mk8_executor_owners_reset(void) {} /* No descriptor pools are owned by the fixture. */
 static void vk_end_pass(void) {}
+static bool mk8_cr_live; /* toolchain/conditional_gpu.py: GPU render enables are outside this test. */
+static uint64_t mk8_oq_pending_pair(const uint64_t *a,const uint64_t *b) { (void)a; (void)b; return 0; } /* occlusion_visible.py */
+static uint64_t mk8_cw_bind_rev[7]; /* translator_memo.py: buffer binds, counted for the compute-write check */
+/*MEMO*/
 /*DEFAULTS*/
 /*LAYOUT*/
 /*PIPE_TYPES*/
@@ -282,6 +286,7 @@ class DepthClampTests(unittest.TestCase):
                     +between(commands,'typedef struct { uint64_t x[8]; float f[4]; } Snap;','#define PLAIN')
                     +between(commands,'NVN(nvnCommandBufferSetDepthClamp)','NVN(nvnCommandBufferSetRasterizerDiscard)'),
                 'STATE': between(text,'typedef struct {\n    NvnTexture *color[8];','uint32_t nvn_window_origin(void);'),
+                'MEMO': between(text,'static inline bool mk8_memeq(','\n}\n')+'\n}\n',
                 'DEFAULTS': between(text,'static void st_defaults(void)','void vk_exec_init(void)'),
                 'LAYOUT': between(text,'typedef struct { VkFormat color[8], depth, stencil;', '\n'),
                 'PIPE_TYPES': between(text,'#define ZERO_BINDING 16','// 8 bytes a step'),

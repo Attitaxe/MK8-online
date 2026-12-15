@@ -34,6 +34,10 @@ Referências para o serviço nativo de amigos e o formato da presença: [emulado
 
 O [formato usado pelo cliente de referência](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo/src/commit/95b8be0b486f0321e3667d39a0317f456c37e5af/src/Ryujinx.HLE/HOS/Services/Account/Acc/AccountService/CachedAccountInfo.cs) documenta o registro da conta Nintendo de 0x68 bytes e o país no deslocamento 0x20. O MK8-online implementa a resposta em seu próprio serviço de contas e lê o país do jogador pela sessão OAuth existente.
 
+## Tela dividida com 5–8 jogadores (branch experimental)
+
+`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Ele é distribuído sob a [GPL-2.0](../licenses/mk8dx-8p-GPL-2.0.txt); não foi encontrado aviso de "versão posterior", então o port fica fora das versões públicas até o autor concordar com uma licença compatível com GPL-3.0-or-later. [Notas do port](../../runtime/mk8/eight_players/README.md)
+
 ## Códigos de idioma do jogo
 
 Os nomes dos idiomas de sistema e os índices do NACP para espanhol latino-americano e português europeu foram conferidos na libnx. [Declarações de idiomas do sistema](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/services/set.h) · [Tabela de idiomas do NACP](https://github.com/switchbrew/libnx/blob/master/nx/source/runtime/nacp.c)

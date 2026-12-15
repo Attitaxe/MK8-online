@@ -208,6 +208,8 @@ def build(config, local, prefer_runtime_update=False):
         dll_link = pool.submit(prepare_dll_link, job / "linker-check")
         print("Etapa: traduzir AArch64 para C e preparar runtime em paralelo.", flush=True)
         subprocess.run([python_tool(), ROOT / "toolchain/recompiler/generate.py", "--source", prepared, "--exefs", imported, "--output", job / "generated", "--profile", profile_path], check=True)
+        from eight_players import generate_variant  # (5-8 player sites; toolchain/eight_players.py)
+        generate_variant(prepared, imported, job / "generated", profile, python_tool())
         receipt = {"identity": identity, "guest_key": identity, "inputs": inputs, "source": str(prepared), "generated": str(job / "generated"), "state": "generated", "gameplay_verified": False,
                    "remaining": ["link native graphics and game code", "boot and complete a race"]}
         atomic_json(job / "generation-receipt.json", receipt)

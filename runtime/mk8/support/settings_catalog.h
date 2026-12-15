@@ -27,7 +27,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     T(BLOOM, VIDEO, "Bloom", bloom, true, ALWAYS, "Add a glow around bright objects.") \
     T(FULLSCREEN, VIDEO, "Fullscreen", fullscreen, false, ALWAYS, "F11 also toggles fullscreen.") \
     T(AUTO_HIDE_CURSOR, VIDEO, "Auto-hide cursor", auto_hide_cursor, true, ALWAYS, "Hide pointer when idle in fullscreen.") \
-    T(FRAME_SKIPPING, VIDEO, "Frame skipping", frame_skipping, false, ALWAYS, "Reuse views when rendering falls behind.") \
+    T(FRAME_SKIPPING, VIDEO, "Frame skipping", frame_skipping, false, ALWAYS, "Reuse views when race rendering falls behind.") \
     T(SHOW_FPS, VIDEO, "Show FPS", show_fps, false, ALWAYS, "Show FPS in the screen corner.") \
     T(SHOW_MEMORY, VIDEO, "Show memory use", show_memory, false, ALWAYS, "Show runtime memory usage.") \
     C(RESOLUTION, VIDEO, "Internal resolution", res_mode, resolutions, resolution_values, 3, ALWAYS, "Higher values use more GPU memory.") \

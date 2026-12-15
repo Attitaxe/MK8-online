@@ -47,6 +47,8 @@ def prepare_host_sources(source, output):
     from scene_scale import prepare as prepare_scene_scale
     prepare_packed_color(runtime)
     prepare_scene_scale(runtime)
+    from eight_players import prepare as prepare_eight_players
+    prepare_eight_players(runtime)
     for dependency in ('zstd', 'bcdec'):
         shutil.copytree(source/'third_party'/dependency, output/'third_party'/dependency, dirs_exist_ok=True)
     settings = runtime/'settings.c'
@@ -209,7 +211,7 @@ def prepare_host_sources(source, output):
     other = '    SDL_Gamepad *g = extra_pad[i];'
     if text.count(refresh) != 1 or text.count(other) != 1:
         raise ValueError('Camera controller assignment boundary changed upstream')
-    text = text.replace(refresh, '''static _Atomic bool camera_sideways[4];
+    text = text.replace(refresh, '''static _Atomic bool camera_sideways[1 + EXTRA_PADS];
 static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
     if (!device || partner) return false;
     SDL_GamepadType type = SDL_GetGamepadType(device);
@@ -219,7 +221,7 @@ static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
            (SDL_GetGamepadVendor(device) == 0x057e && (product == 0x2006 || product == 0x2007));
 }
 bool mk8_camera_sideways(unsigned seat) {
-    return seat < 4 && atomic_load(&camera_sideways[seat]);
+    return seat < SDL_arraysize(camera_sideways) && atomic_load(&camera_sideways[seat]);
 }
 ''' + refresh + '\n    camera_sideways[0] = camera_is_half(pad, mk8_partner[0]);')
     text = text.replace(other, other + '\n    camera_sideways[i+1] = camera_is_half(g, mk8_partner[i+1]);')
@@ -727,6 +729,24 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_descriptor_sets(runtime)
     from anisotropy import prepare as prepare_anisotropy  # (#311; after castle_blur.py's vk_sampler)
     prepare_anisotropy(runtime)
+    from draw_packets import prepare as prepare_draw_packets
+    prepare_draw_packets(runtime)
+    from conditional_gpu import prepare as prepare_conditional_gpu
+    prepare_conditional_gpu(runtime)
+    from chunk_submit import prepare as prepare_chunk_submit  # (eight-player GPU overlap)
+    prepare_chunk_submit(runtime)
+    from prefetch_thread import prepare as prepare_prefetch_thread  # (eight-player scan alongside execution)
+    prepare_prefetch_thread(runtime)
+    from parallel_record import prepare as prepare_parallel_record  # (eight-player command recording threads)
+    prepare_parallel_record(runtime)
+    from occlusion_visible import prepare as prepare_occlusion_visible  # (eight-player pending conditions draw)
+    prepare_occlusion_visible(runtime)
+    from snapshot_slots import prepare as prepare_snapshot_slots  # (64 feedback snapshot images)
+    prepare_snapshot_slots(runtime)
+    from translator_memo import prepare as prepare_translator_memo  # (exact caches: pipeline key, shader hash)
+    prepare_translator_memo(runtime)
+    from leaf_lists import prepare as prepare_leaf_lists  # (submission fence scan skips called leaf lists)
+    prepare_leaf_lists(runtime)
     from perf_summary import prepare as prepare_perf_summary
     prepare_perf_summary(runtime)
     from auto_resolution import prepare as prepare_auto_resolution
@@ -779,6 +799,8 @@ def build_host(source, output, workers=None, game_library=None):
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
         exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
+        from eight_players import EXPORTS as eight_player_exports
+        exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',
                          'mk8_settings_navigation', 'mk8_settings_shared_build', 'mk8_settings_fader_build', 'mk8_settings_page_frame',
                          'mk8_guest_lan_start', 'mk8_guest_lan_hide_boot_logo', 'mk8_guest_lan_hold_boot'])

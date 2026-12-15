@@ -144,6 +144,8 @@ pub fn run() -> Result<i32> {
     let wrench_layout =
         crate::game_settings::configure_menu(&request.local, (&request.install).into())
             .map_err(|e| format!("configure settings menu: {e}"))?;
+    crate::game_settings::configure_eight_players(&request.local, (&request.install).into())
+        .map_err(|e| format!("configure eight-player mode: {e}"))?;
     #[cfg(target_os = "linux")]
     crate::fsr::configure(&request.local).map_err(|e| format!("configure FSR: {e}"))?;
     #[cfg(target_os = "linux")]

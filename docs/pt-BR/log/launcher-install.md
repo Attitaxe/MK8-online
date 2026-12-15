@@ -38,6 +38,20 @@ No Ubuntu 24.04 x86-64, o launcher 0.7.1 recusou libpython3.12.so no arquivo sta
 
 No Ubuntu 24.04, um arquivo diferente no destino provocou o erro 17 do Linux. O instalador agora informa o caminho antes da cópia e também trata um conflito ao publicar o arquivo. O relato do Bazzite não identifica o caminho da falha. Esta mudança cobre apenas a instalação do AppImage.
 
+## Experimental: opções de desempenho de oito jogadores para qualquer número de jogadores — 08/12/2026
+
+A aba Experimental ganha cinco chaves que ativam, também para 1 a 4 jogadores, trabalho que de outro modo só fica ativo com tela dividida para 5 a 8 jogadores (detalhes no registro de gráficos). Desligada, vale o padrão do runtime. Valem na próxima abertura do jogo, como variáveis de ambiente definidas pelo launcher:
+
+| Ajuste | Variável |
+|---|---|
+| Gravação de comandos em várias threads (também cria os descriptor sets nas threads auxiliares; desligada com DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Pré-carregamento de shaders em thread própria | `MK8_PREFETCH_THREAD=1` |
+| Envio do quadro à GPU em partes | `MK8_SUBMIT_DRAWS=300` |
+| Oclusão pendente desenha sem esperar | `MK8_OCCL_VISIBLE=1` |
+| Oclusão já conhecida decidida sem esperar | `MK8_OCCL_KNOWN=1` |
+
+Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a imagem e o ritmo dos quadros antes de contar com elas.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
@@ -405,6 +419,12 @@ Limites: Windows qualificado com fixtures; não é uma nova qualificação de ga
 Validação em pastas temporárias: 6 testes de reparo passaram, incluindo junction ancestral apontando para arquivo externo e arquivo somente leitura; 1 teste com dois processos reais confirmou exclusão mútua, liberação após saída abrupta do interpretador (`os._exit`) e após exceção, preservando configuração; 7 testes do pipeline passaram. Rust: 36 testes do workspace passaram, incluindo falha real de comando de cancelamento com processo ainda vivo, nova tentativa bem-sucedida, interrupção da sequência do setup e liberação dos locks. Formatação, Clippy, build release de desenvolvimento e 16 testes de navegador (incluindo relay real) passaram. O teste inicialmente encerrava apenas o redirecionador do venv Windows, deixando o interpretador ativo; foi corrigido para provocar a saída do interpretador que realmente mantém o lock.
 
 Limites desta etapa inicial: os locks do launcher e do CLI eram camadas distintas; a supervisão e a coordenação com jogos foram ampliadas na seção acima. Scripts de ferramentas chamados diretamente e funções Python usadas fora de `build.py` não adquirem os locks do launcher. As verificações de caminhos não são uma defesa contra outro processo malicioso trocando junctions durante a remoção. Nenhuma limpeza de builds ou dados pessoais foi executada nesta rodada; testes usam fixtures próprias. Sem nova versão, instalador ou publicação.
+
+## Compilação comum do launcher no Linux (06/12/2026)
+
+O instalador Python do Linux chama `publish_payload`, mas o helper estava limitado por cfg ao Windows, às builds portáteis ou aos testes. Builds comuns do Linux falhavam com E0425, enquanto os testes Rust podiam ocultar a ausência do alvo. O cfg agora inclui Linux, sem mudar a publicação nem as tentativas no Windows. Uma regressão compila o helper real e seu cfg com `rustc` comum, sem `cfg(test)` ou `mk8_portable`, e verifica destinos novos e já existentes em pastas temporárias. Ela falhava antes da correção do cfg e passa depois.
+
+Passam quatro testes de preparação Linux e a formatação Cargo; o teste com venv real é pulado porque este ambiente usa Python 3.11. O `cargo check` completo do launcher e o Clippy do workspace param pela ausência dos metadados de desenvolvimento de `dbus-1`; nenhuma dessas verificações completas está qualificada aqui. Não há mudança de interface, download, instalação ou dados pessoais.
 
 ## Python privado e reparo automático (09/11/2026)
 

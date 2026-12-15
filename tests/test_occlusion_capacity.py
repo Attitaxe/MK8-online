@@ -30,7 +30,7 @@ typedef struct {
 } Mk8Oq;
 static Mk8Oq mk8_oq[1] = {{.pool=1}};
 static int cur_sub, cq_lock, locked, mk8_occlusion_flags;
-static unsigned flushes;
+static unsigned flushes, submits;
 static uint64_t samples[MK8_OQ_MAX], total;
 static bool carry;
 static void pthread_mutex_lock(int *p) { (void)p; assert(!locked); locked=1; }
@@ -50,8 +50,8 @@ static int vk_cmd(void) {
     }
     return 1;
 }
-static void renderer_flush(void) {
-    assert(!locked); flushes++;
+static void submit(void) {
+    assert(!locked); submits++;
     Mk8Oq *o=&mk8_oq[0]; unsigned q=0;
     for (unsigned k=0;k<o->nrep;k++) {
         while (q<o->rep_after[k]) total+=samples[q++];
@@ -62,6 +62,8 @@ static void renderer_flush(void) {
     carry=o->active;
     o->active=false; o->n=o->nrep=0;
 }
+static void renderer_submit(void) { submit(); }
+static void renderer_flush(void) { flushes++; submit(); }
 typedef struct { uint64_t x[2]; } CmdRec;
 static void report(uint64_t *out,bool reset) {
     CmdRec cmd={{reset ? 0x100000001ull : 1,0}}, *r=&cmd;
@@ -75,6 +77,7 @@ int main(void) {
     for (unsigned i=0;i<800;i++) {
         if (i==400) report(NULL,true);
         report(out[i],false);
+        if (carry) (void)vk_cmd();
         assert(mk8_oq[0].active);
         samples[mk8_oq[0].n-1]+=3; // a real draw's samples, between reports
     }
@@ -83,7 +86,10 @@ int main(void) {
         assert(out[i][0]==(uint64_t)(i<400 ? i : i-400)*3);
         assert(out[i][1]==123);
     }
-    assert(flushes==4);
+    const char *eager_mode = getenv("MK8_OCCL_EAGER");
+    bool eager = eager_mode && strcmp(eager_mode, "0") != 0;
+    assert(submits==(eager ? 802 : 4));
+    assert(flushes==(eager ? 1 : 4));
     carry=false; mk8_oq[0].pool=0;
     if (!setjmp(fatal)) { report(out[0],false); return 9; }
     return 0;
@@ -103,13 +109,19 @@ class OcclusionCapacityTests(unittest.TestCase):
             (out / 'report.inc').write_text(text[start:end], encoding='utf-8')
             (out / 'test.c').write_text(HARNESS, encoding='utf-8')
             exe = out / 'test.exe'
-            result = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu',
-                                     '-O1', '-UNDEBUG', out / 'test.c', '-o', exe],
-                                    capture_output=True, text=True, env=compiler_env())
+            command = [DEFAULT_COMPILER, '-O1', '-UNDEBUG', out / 'test.c', '-o', exe]
+            if os.name == 'nt':
+                command = [DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu',
+                           '-O1', '-UNDEBUG', out / 'test.c', '-o', exe]
+            result = subprocess.run(command, capture_output=True, text=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr)
-            env = {k: v for k, v in os.environ.items() if not k.startswith('MK8_OCCLUSION_')}
-            run = subprocess.run([exe], env=env, capture_output=True, text=True, timeout=30)
-            self.assertEqual(run.returncode, 0, run.stderr)
+            env = {k: v for k, v in os.environ.items()
+                   if not k.startswith('MK8_OCCLUSION_') and k not in ('MK8_EIGHT_PLAYERS', 'MK8_OCCL_EAGER')}
+            for extra in ({}, {'MK8_EIGHT_PLAYERS': '1'},
+                          {'MK8_EIGHT_PLAYERS': '1', 'MK8_OCCL_EAGER': '0'},
+                          {'MK8_OCCL_EAGER': '1'}):
+                run = subprocess.run([exe], env=env | extra, capture_output=True, text=True, timeout=30)
+                self.assertEqual(run.returncode, 0, run.stderr)
 
 
 if __name__ == '__main__':
