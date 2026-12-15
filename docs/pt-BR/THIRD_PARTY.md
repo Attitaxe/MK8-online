@@ -2,6 +2,12 @@
 
 [English](../en/THIRD_PARTY.md) · **Português**
 
+## Vibração do DualSense via USB (Windows, opcional)
+
+O [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0), de Three-Dola, converte a vibração em sinais para os atuadores esquerdo e direito pela [API em C](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). O launcher do Windows baixa a `renhdrum.dll` oficial somente após a ativação. O launcher inclui a [licença MIT, os avisos do projeto e a licença BSD do Opus](../licenses/RenHDrum-0.8.0.txt) e grava o conteúdo em `NOTICES.txt` ao lado da biblioteca em cache.
+
+A versão fixada para Windows x64 tem 1.053.696 bytes e SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. Consulte o [guia de configuração USB](GUIDE.md#controles).
+
 ## Ícones da comunidade
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)

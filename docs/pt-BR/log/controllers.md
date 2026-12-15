@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Vibração do DualSense via USB no Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
+
+O [menu de bibliotecas opcionais do mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) serviu de referência para a ativação. No MK8, o supervisor aguarda a próxima abertura do jogo. Em uma build compatível do Windows com `dualsense_hd = 1`, ele verifica `renhdrum/0.8.0/renhdrum.dll` na pasta de dados do launcher e baixa a [versão fixada](../THIRD_PARTY.md) apenas se necessário. Ele mantém o arquivo aberto para leitura enquanto o jogo roda. O runtime recebe o caminho absoluto e confere a ABI em C. Uma DLL ao lado do executável do jogo é ignorada.
+
+Reiniciar pelo menu do jogo mantém o processo host. As duas telas de controles distinguem a preferência salva da verificação do supervisor para o processo atual. A preferência sobrevive à reinicialização. Para concluir uma instalação pendente, é preciso abrir o jogo novamente pelo launcher. A tentativa de abrir a saída ocorre ao conectar o controle ou mudar a opção, evitando repetições a cada efeito quando falta a biblioteca.
+
+O runtime associa o controle do jogador ao dispositivo WASAPI pelo identificador do contêiner. Cada thread envia sinais apenas aos dois canais dos atuadores. Se o dispositivo estiver ausente ou for incompatível, a SDL assume a vibração daquele jogador. O caminho dos controles Nintendo continua independente.
+
+Para testar o download no Windows, rode `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact`. Defina `MK8_TEST_RENHDRUM_DLL` com o caminho da DLL verificada para incluir a separação dos lados e o silêncio do alto-falante em `python -m unittest discover -s tests -p test_dualsense_usb.py`. Confira separadamente no controle físico a primeira ativação, o uso sem internet, a intensidade em 0%, a reconexão do cabo e a atribuição por jogador.
+
 ## Home/Guide (#351)
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Os testes nativos cobrem os dois estados e os dois menus. O teste no Chromium verificou os três idiomas e confirmou que a opção continua desligada após recarregar.

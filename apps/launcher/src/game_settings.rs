@@ -139,16 +139,19 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
     }
     let mut legacy_vibration = None;
     let mut rumble = None;
+    let mut has_rumble = false;
     for line in contents(&path(local)?)?.lines() {
         if let Some((key, value)) = entry(line) {
             if key == "controller_vibration" {
                 legacy_vibration = Some(if value == "0" { 0 } else { 100 });
             } else if key == "rumble_intensity" {
+                has_rumble = true;
                 rumble = rumble_percent(value);
             } else if let Some(slot) = values.get_mut(key) {
                 let value = if matches!(
                     key,
                     "split_screen_60fps"
+                        | "dualsense_hd"
                         | "eight_players"
                         | "frame_skipping"
                         | "parallel_record"
@@ -168,10 +171,18 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
             }
         }
     }
-    values.insert(
-        "rumble_intensity".into(),
-        json!(rumble.or(legacy_vibration).unwrap_or(25).to_string()),
-    );
+    // A user-selected intensity (including mute) takes priority over both device defaults.
+    let automatic = !has_rumble && legacy_vibration.is_none();
+    schema["rumble_automatic"] = json!(automatic);
+    schema["dualsense_default"] = json!("50");
+    if let Some(percent) = rumble.or(legacy_vibration) {
+        values.insert("rumble_intensity".into(), json!(percent.to_string()));
+    } else if automatic && cfg!(windows) && values["dualsense_hd"] == "1" {
+        values.insert(
+            "rumble_intensity".into(),
+            schema["dualsense_default"].clone(),
+        );
+    }
     if !values["theme"].as_str().is_some_and(native_variant) {
         values.insert("theme".into(), json!("Native"));
     }
@@ -609,6 +620,34 @@ mod tests {
             assert!(fs::read_to_string(&ini)
                 .unwrap()
                 .contains("other_setting = keep"));
+        }
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn usb_default_follows_mode_until_the_slider_is_set() {
+        let local = std::env::temp_dir().join(format!("mk8-usb-default-{}", std::process::id()));
+        let ini = path(&local).unwrap();
+        fs::create_dir_all(ini.parent().unwrap()).unwrap();
+        fs::write(&ini, "dualsense_hd = 1x\n").unwrap();
+        assert_eq!(read(&local).unwrap()["values"]["dualsense_hd"], "0");
+        for (mode, expected) in [("1", "50"), ("0", "25"), ("1", "50")] {
+            write(&local, &json!({"dualsense_hd":mode})).unwrap();
+            let schema = read(&local).unwrap();
+            assert_eq!(schema["rumble_automatic"], true);
+            assert_eq!(schema["values"]["rumble_intensity"], expected);
+        }
+        for saved in ["25", "0", "37", "100"] {
+            write(
+                &local,
+                &json!({"dualsense_hd":"0","rumble_intensity":saved}),
+            )
+            .unwrap();
+            write(&local, &json!({"dualsense_hd":"1"})).unwrap();
+            let schema = read(&local).unwrap();
+            assert_eq!(schema["rumble_automatic"], false);
+            assert_eq!(schema["values"]["rumble_intensity"], saved);
         }
         fs::remove_dir_all(local).unwrap();
     }

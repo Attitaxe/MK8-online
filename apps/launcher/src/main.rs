@@ -31,6 +31,8 @@ mod python_setup;
 #[cfg(target_os = "linux")]
 mod python_standalone;
 mod relay;
+#[cfg(windows)]
+mod renhdrum;
 mod report;
 mod romfs_mods;
 mod server;
