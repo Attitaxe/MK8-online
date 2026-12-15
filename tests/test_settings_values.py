@@ -115,12 +115,12 @@ int main(int argc,char **argv) {
         assert(mk8_stick_deadzone_percent()==17);
         assert(mk8_split_screen_60fps_enabled());
         assert(!mk8_bloom_enabled());
-        assert(!g_settings.auto_hide_cursor);
+        assert(!g_settings.auto_hide_cursor && !g_settings.home_opens_menu);
         assert(g_settings.res_mode==RES_Q75 && g_settings.antialias==AA_SMAA);
         assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_SPACE && g_bind_key[BIND_ZR]==SDL_SCANCODE_LALT);
         return 0;
     }
-    assert(mk8_settings_values_count(0)==18 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22);
+    assert(mk8_settings_values_count(0)==18 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==23);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,1,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -213,6 +213,10 @@ int main(int argc,char **argv) {
     assert(cursor.id==MK8_MENU_AUTO_HIDE_CURSOR && cursor.current==1);
     request(SETTINGS_STEP,cursor.id,1);
     assert(!g_settings.auto_hide_cursor && find(0,"Auto-hide cursor").current==0);
+    Mk8Setting home=find(2,"Home opens settings");
+    assert(home.id==MK8_MENU_HOME_OPENS_MENU && home.current==1);
+    request(SETTINGS_STEP,home.id,1);
+    assert(!g_settings.home_opens_menu);
     Mk8Setting rumble=find(2,"Rumble intensity");
     assert(rumble.id==MK8_MENU_RUMBLE_INTENSITY && rumble.kind==SETTING_NUMBER && !strcmp(rumble.value,"25%"));
     request(SETTINGS_STEP,rumble.id,-1);
@@ -301,7 +305,7 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,find(1,"Movie audio").id,1); assert(!g_settings.movie_audio);
     request(SETTINGS_STEP,find(2,"Game language").id,1); assert(g_settings.language==1);
     request(SETTINGS_STEP,find(2,"Button icons").id,1); assert(g_settings.prompts==1);
-    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==30);
+    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==31);
     check_tips();
     assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_LALT && g_bind_key[BIND_ZR]==SDL_SCANCODE_SPACE);
     request(SETTINGS_ACTIVATE,find(2,"ZL").id,0); assert(mk8_settings_values_capturing());

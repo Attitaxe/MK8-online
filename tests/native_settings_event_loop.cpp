@@ -101,7 +101,7 @@ static void menu_apply_window_requests(void *) {
 }
 
 // The actual prepared Vulkan UI loop, supplied by the Python test.
-static struct { bool auto_hide_cursor=true; } g_settings;
+static struct { bool auto_hide_cursor=true, home_opens_menu=true; } g_settings;
 static Uint64 clock_ms;
 static bool cursor_visible=true;
 static bool test_hide_cursor() { cursor_visible=false; return true; }

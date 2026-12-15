@@ -312,6 +312,7 @@ void settings_load(void) {''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "split_screen_60fps = %d\\n", mk8_split_screen_60fps_enabled());\n    fprintf(f, "frame_skipping = %d\\n", __atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED));\n    fprintf(f, "anisotropy = %d\\n", g_settings.anisotropy);\n    fprintf(f, "volume =')
         fields = replace(header.read_text(encoding='utf-8'), '} Settings;', '''    bool bloom;
     bool auto_hide_cursor;
+    bool home_opens_menu;  // off: Home/Guide is left to the system (Steam), Select+Start still opens the menu
     int rumble_intensity;
 } Settings;
 bool mk8_bloom_enabled(void);
@@ -326,13 +327,15 @@ void mk8_set_bloom(bool enabled) {
     __atomic_store_n(&g_settings.bloom, enabled, __ATOMIC_RELAXED);
 }
 void settings_load(void) {''')
-        original = replace(original, '    .volume = MK8_VOLUME_DEFAULT / 100.0f,', '    .bloom = true,\n    .auto_hide_cursor = true,\n    .rumble_intensity = MK8_RUMBLE_DEFAULT,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
+        original = replace(original, '    .volume = MK8_VOLUME_DEFAULT / 100.0f,', '    .bloom = true,\n    .auto_hide_cursor = true,\n    .home_opens_menu = true,\n    .rumble_intensity = MK8_RUMBLE_DEFAULT,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
         original = replace(original, '        else if (!strcmp(key, "volume"))', '''        else if (!strcmp(key, "bloom"))
             mk8_set_bloom(*val != '0' || val[1 + strspn(val + 1, " \t")]);
         else if (!strcmp(key, "auto_hide_cursor"))
             __atomic_store_n(&g_settings.auto_hide_cursor, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
+        else if (!strcmp(key, "home_opens_menu"))
+            __atomic_store_n(&g_settings.home_opens_menu, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "volume"))''')
-        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "bloom = %d\\n", mk8_bloom_enabled());\n    fprintf(f, "auto_hide_cursor = %d\\n", __atomic_load_n(&g_settings.auto_hide_cursor, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
+        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "bloom = %d\\n", mk8_bloom_enabled());\n    fprintf(f, "auto_hide_cursor = %d\\n", __atomic_load_n(&g_settings.auto_hide_cursor, __ATOMIC_RELAXED));\n    fprintf(f, "home_opens_menu = %d\\n", __atomic_load_n(&g_settings.home_opens_menu, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
         original = replace(original, '    bool tip_key = false, aspect_key = false;',
                            '    bool tip_key = false, aspect_key = false;\n    int legacy_rumble = MK8_RUMBLE_DEFAULT;\n    int rumble = -1;')
         original = replace(original, '        else if (!strcmp(key, "volume"))', '''        else if (!strcmp(key, "controller_vibration"))
@@ -483,6 +486,10 @@ bool settings_ahead_fast''')
     text = replace(text, '        if (e->gbutton.button == SDL_GAMEPAD_BUTTON_BACK) back_down = down;\n'
                          '        if (e->gbutton.button == SDL_GAMEPAD_BUTTON_START) start_down = down;\n', '')
     text = replace(text, '(back_down && start_down)', 'settings_chord')
+    # Controls > "Home opens settings" off: Home/Guide is left to the system (on Steam it opens Steam's own menu)
+    text = replace(text, '(settings_chord || e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE)',
+                   '(settings_chord || (e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE && '
+                   '__atomic_load_n(&g_settings.home_opens_menu, __ATOMIC_RELAXED)))')
     text = replace(text, '            set_open(!g_open.load());\n            return true;',
                    '            if (!g_open.load() && mk8_block_shared_settings()) {\n'
                    '                uint32_t mask = settings_chord ? (1u << SDL_GAMEPAD_BUTTON_BACK) | (1u << SDL_GAMEPAD_BUTTON_START) : 1u << SDL_GAMEPAD_BUTTON_GUIDE;\n'

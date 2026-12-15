@@ -641,6 +641,22 @@ class SettingsModulesTests(unittest.TestCase):
         ini.write_text(saved.replace('bloom = 0','bloom = 1'))
         expect(bloom).to_be_checked()
 
+    def test_home_opens_settings_defaults_on_and_persists(self):
+        page = self.page
+        page.locator('#config-sub-controls').click()
+        home = page.locator('#config-field-home_opens_menu')
+        for language, label in [('pt-BR', 'Botão Home abre as configurações'),
+                                ('es', 'El botón Home abre los ajustes'), ('en', 'Home opens settings')]:
+            page.locator('#language').select_option(language)
+            expect(page.get_by_role('checkbox', name=label)).to_be_checked()
+        home.uncheck()
+        with page.expect_response(lambda r: r.url.endswith('/api/settings') and r.request.method=='POST') as response:
+            page.locator('#settings-save').click()
+        self.assertTrue(response.value.json()['ok'])
+        page.reload()
+        expect(home).not_to_be_checked()
+        self.assertIn('home_opens_menu = 0', (self.local/'user-no-mii/mk8d.ini').read_text())
+
     def test_fullscreen_auto_hide_cursor_persists(self):
         page = self.page
         cursor = page.locator('#config-field-auto_hide_cursor')

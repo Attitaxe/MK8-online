@@ -196,6 +196,12 @@
           "kind": "percentage"
         },
         {
+          "key": "home_opens_menu",
+          "label": "Botão Home abre as configurações",
+          "default": "1",
+          "kind": "bool"
+        },
+        {
           "key": "language",
           "label": "Idioma do jogo",
           "default": "auto",

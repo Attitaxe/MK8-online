@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Home/Guide (#351)
+
+Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Os testes nativos cobrem os dois estados e os dois menus. O teste no Chromium verificou os três idiomas e confirmou que a opção continua desligada após recarregar.
+
 ## Zona morta sem efeito numa build antiga (#238)
 
 Na 0.6.5, o relator ajustou a zona morta para 20% no launcher, e o kart continuou puxando para a direita. A opção não aparecia no menu F1 do jogo, onde existe desde a 0.6.4 (`aaf4bed`), então a build do jogo era anterior. O candidate não tinha um indicador de suporte à zona morta. Por isso o launcher aceitava o valor sem avisar que ele não chegava ao runtime nem pedia uma nova preparação.
