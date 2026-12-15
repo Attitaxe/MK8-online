@@ -53,7 +53,7 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 ## Discord Rich Presence
 
-O Discord Rich Presence vem desativado. Para compartilhar o título do jogo e o tempo de partida, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de iniciar o launcher. Abra o Discord para desktop e permita o compartilhamento de atividades. Para desativar, remova a variável e reinicie o launcher. Não é necessário fornecer token ou segredo.
+O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para compartilhar o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, a versão não tem um ID de aplicativo configurado.
 
 ## Atualização, modo portátil e desinstalação
 

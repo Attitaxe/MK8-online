@@ -20,6 +20,24 @@
   launcher.className = 'config-module-panel';
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
+  const presenceRow = document.createElement('div');
+  i18n.html(presenceRow, '<label class="launcher-color-row" for="launcher-discord">Discord Rich Presence<input id="launcher-discord" type="checkbox" role="switch" aria-describedby="discord-hint" disabled></label><p class="hint" id="discord-hint"></p>');
+  launcher.append(presenceRow);
+  const presence = get('launcher-discord');
+  api('discord-presence').then(({ enabled, available }) => {
+    presence.checked = enabled;
+    presence.disabled = !available && !enabled;
+    i18n.text(get('discord-hint'), available
+      ? 'Mostra o jogo e o tempo de partida no Discord a partir da próxima partida.'
+      : 'Indisponível nesta versão.');
+    presence.onchange = async () => {
+      presence.disabled = true;
+      try { await api('discord-presence', { enabled: presence.checked }); }
+      catch (error) { presence.checked = !presence.checked; notice(error.message, true); }
+      finally { presence.disabled = !available && !presence.checked; }
+    };
+  }).catch(error => notice(error.message, true));
+
   const resetMods = document.createElement('button');
   resetMods.type = 'button';
   resetMods.id = 'nextendo-mods-reset';

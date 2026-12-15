@@ -2336,6 +2336,18 @@ impl App {
                 mk8_manifest::save(&self.local.join("launcher-color.json"), &color)?;
                 Ok(json!({}))
             }
+            ("GET", "/api/discord-presence") => Ok(json!({
+                "enabled": crate::discord::enabled(&self.local),
+                "available": crate::discord::configured_id().is_some(),
+            })),
+            ("POST", "/api/discord-presence") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let enabled = value["enabled"]
+                    .as_bool()
+                    .ok_or("Discord Rich Presence: valor inválido.")?;
+                crate::discord::save(&self.local, enabled)?;
+                Ok(json!({}))
+            }
             ("POST", "/api/launcher-corners") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let rounded = value["rounded"]
@@ -3429,6 +3441,28 @@ mod tests {
             assert_eq!(app.nextendo_refusal.as_deref(), expected);
             assert!(app.nextendo_log.is_none());
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn discord_presence_requires_opt_in_and_survives_restart() {
+        let root = std::env::temp_dir().join(format!("mk8-discord-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let app = || App::new(root.clone(), root.clone(), Config::default(), None);
+        let endpoint = "/api/discord-presence";
+        let read = || app().handle(&Method::Get, endpoint, "").unwrap()["enabled"].clone();
+        assert_eq!(read(), false);
+        assert!(app()
+            .handle(&Method::Post, endpoint, r#"{"enabled":"yes"}"#)
+            .is_err());
+        for flag in [true, false] {
+            let body = format!(r#"{{"enabled":{flag}}}"#);
+            app().handle(&Method::Post, endpoint, &body).unwrap();
+            assert_eq!(read(), flag);
+            assert_eq!(crate::discord::enabled(&root), flag);
+        }
+        fs::write(root.join("discord-presence.json"), "broken").unwrap();
+        assert!(!crate::discord::enabled(&root));
         fs::remove_dir_all(root).unwrap();
     }
 

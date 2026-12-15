@@ -53,7 +53,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 
 ## Discord Rich Presence
 
-Discord Rich Presence is off by default. To share the game title and elapsed time, set `MK8_DISCORD_APP_ID` to the public numeric Discord application ID before starting the launcher. Open Discord desktop and allow activity sharing. Remove the variable and restart the launcher to turn it off. No token or secret is needed.
+Discord Rich Presence is off by default. Under **Settings → Launcher settings**, turn on **Discord Rich Presence** to share the game title and elapsed time. Changes apply the next time you start the game. Open Discord desktop and allow activity sharing. If the switch is unavailable, this build has no configured application ID.
 
 ## Updating, portable mode and uninstalling
 

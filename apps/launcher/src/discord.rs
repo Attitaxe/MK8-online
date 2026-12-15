@@ -8,8 +8,28 @@ fn application_id(value: Option<&str>) -> Option<u64> {
     (id != 0).then_some(id)
 }
 
-pub fn start(pid: u32) {
-    let Some(id) = application_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref()) else {
+pub fn configured_id() -> Option<u64> {
+    application_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
+}
+
+pub fn enabled(local: &std::path::Path) -> bool {
+    let path = local.join("discord-presence.json");
+    crate::debug_options::plain(&path).is_ok()
+        && path
+            .metadata()
+            .is_ok_and(|meta| meta.is_file() && meta.len() <= 32)
+        && mk8_manifest::load::<bool>(&path).unwrap_or(false)
+}
+
+pub fn save(local: &std::path::Path, enabled: bool) -> mk8_manifest::Result<()> {
+    let path = local.join("discord-presence.json");
+    crate::debug_options::plain(&path)?;
+    crate::debug_options::plain(&path.with_extension("json.new"))?;
+    mk8_manifest::save(&path, &enabled)
+}
+
+pub fn start(pid: u32, local: &std::path::Path) {
+    let Some(id) = configured_id().filter(|_| enabled(local)) else {
         return;
     };
     let Ok(start) = SystemTime::now().duration_since(UNIX_EPOCH) else {
