@@ -1516,8 +1516,10 @@ function renderSteam() {
     $("steam-friends").replaceChildren(empty);
   }
 }
+let steamLoading = false;
 async function loadSteam() {
-  if ($("session").hidden || onlineService !== "steam") return;
+  if ($("session").hidden || onlineService !== "steam" || steamLoading) return;
+  steamLoading = true;
   try {
     steamData = await api("steam/friends");
     i18n.text($("steam-state"), "Steam em execução.");
@@ -1527,6 +1529,8 @@ async function loadSteam() {
     i18n.text($("steam-state"), "Steam desconectada.");
     i18n.text($("steam-detail"), error.message);
     $("steam-detail").hidden = false;
+  } finally {
+    steamLoading = false;
   }
   renderSteam();
 }
@@ -1713,13 +1717,6 @@ $("update-portable").onclick = () =>
     $("portable-update-saved").hidden = false;
     return result;
   });
-$("report").onclick = () =>
-  action(async () => {
-    const result = await api("report", {});
-    lastReport = result.path;
-    $("report-path").textContent = result.path;
-    return result;
-  });
 $("open-reports").onclick = () => action(() => api("open", { what: "reports" }));
 for (const folder of ["data", "saves", "save-backups", "mods"]) {
   $("open-" + folder).onclick = () => action(() => api("open", { what: folder }));
@@ -1799,7 +1796,18 @@ async function updatePlayBanner(ready = bannerReady, toolsReady = bannerToolsRea
   }
 }
 
-async function refresh() {
+let previousGameLog, previousBuildState;
+const logStates = new Map();
+let refreshPending;
+function refresh() {
+  // Queue changes made during a poll. Periodic polls can simply skip a busy cycle.
+  const run = (refreshPending || Promise.resolve()).then(refreshStatus, refreshStatus);
+  refreshPending = run;
+  const clear = () => { if (refreshPending === run) refreshPending = null; };
+  run.then(clear, clear);
+  return run;
+}
+async function refreshStatus() {
   const status = await api("status");
   ctgpOffline = !!status.ctgp?.enabled;
   const resetModChoice = $("nextendo-mods-reset");
@@ -1816,7 +1824,7 @@ async function refresh() {
   if (fsrTab) fsrTab.hidden = status.platform !== "linux";
   if (status.steam_join_after_mii && !busy) {
     const lobby = await api("steam/claim-join", {});
-    if (lobby) await action(() => joinSteam(lobby));
+    if (lobby) void action(() => joinSteam(lobby));
   }
   const dlcBusy = status.dlc_import?.state === "running" || status.ctgp_import?.state === "running";
   if (status.room_menu !== roomMenu) {
@@ -1949,37 +1957,41 @@ async function refresh() {
   const joinsChanged = previousSession?.directJoin !== directJoin || previousSession?.hosting !== session.hosting;
   previousSession = { connected: session.connected, guests, hosting: session.hosting, directJoin };
   if (joinsChanged) renderSteam();
-  const gameLog = await api("game/log");
-  $("game-log").textContent = gameLog.text || i18n.t("Nenhum teste iniciado.");
-  const applied = [...(gameLog.text || "").matchAll(/^\[graphics\] (fsr1|3\.1\.6|4\.1\.2|dlss|native) (\d+x\d+) -> (\d+x\d+)\s*$/gm)].at(-1);
-  const methods = {fsr1: "FSR 1", "3.1.6": "FSR 3.1.6", "4.1.2": "FSR 4.1.2", dlss: "DLSS SR", native: i18n.t("Imagem do jogo")};
-  graphicsResult = applied ? i18n.t(status.game_pid ? "Em uso" : "Última sessão") + " · " + methods[applied[1]] + " · " + applied[2] + " → " + applied[3] : "";
-  if ($("graphics-active")) $("graphics-active").textContent = graphicsResult;
-  const log = await api("log");
-  const buildLog = $("build-log");
-  const atEnd = buildLog.scrollTop + buildLog.clientHeight >= buildLog.scrollHeight - 30;
-  i18n.log(buildLog, log.text || status.build.detail);
-  if (atEnd) buildLog.scrollTop = buildLog.scrollHeight;
-  if (status.build.state === "failed" && buildLog.hidden) {
-    buildLog.hidden = false;
+  const gameKey = JSON.stringify([status.game_pid, status.game_exit, status.last_report, i18n.language]);
+  if (gameKey !== previousGameLog || status.game_pid || $("game-log").getClientRects().length) {
+    const gameLog = await api("game/log");
+    $("game-log").textContent = gameLog.text || i18n.t("Nenhum teste iniciado.");
+    const applied = [...(gameLog.text || "").matchAll(/^\[graphics\] (fsr1|3\.1\.6|4\.1\.2|dlss|native) (\d+x\d+) -> (\d+x\d+)\s*$/gm)].at(-1);
+    const methods = {fsr1: "FSR 1", "3.1.6": "FSR 3.1.6", "4.1.2": "FSR 4.1.2", dlss: "DLSS SR", native: i18n.t("Imagem do jogo")};
+    graphicsResult = applied ? i18n.t(status.game_pid ? "Em uso" : "Última sessão") + " · " + methods[applied[1]] + " · " + applied[2] + " → " + applied[3] : "";
+    if ($("graphics-active")) $("graphics-active").textContent = graphicsResult;
+    previousGameLog = gameKey;
+  }
+  if (status.build.state === "failed" && previousBuildState !== "failed") {
+    $("build-log").hidden = false;
     i18n.text(document.querySelector('[data-log="build-log"]'), "Ocultar log");
   }
-  if (status.setup.state !== "idle") {
-    const setupLog = await api("setup/log");
-    i18n.log($("setup-log"), setupLog.text || status.setup.detail);
-  }
-  if (status.dlc_import && status.dlc_import.state !== "idle") {
-    const log = await api("dlc/log");
-    i18n.log($("dlc-log"), log.text || status.dlc_import.detail);
-  }
-  if (status.ctgp_import && status.ctgp_import.state !== "idle") {
-    const log = await api("ctgp/log");
-    i18n.log($("ctgp-log"), log.text || status.ctgp_import.detail);
+  previousBuildState = status.build.state;
+  for (const [id, path, job] of [
+    ["build-log", "log", status.build],
+    ["setup-log", "setup/log", status.setup],
+    ["dlc-log", "dlc/log", status.dlc_import],
+    ["ctgp-log", "ctgp/log", status.ctgp_import],
+  ]) {
+    const panel = $(id);
+    if (!job || job.state === "idle") continue;
+    if (!panel.getClientRects().length && job.state !== "running" && logStates.get(id) === job.state) continue;
+    const atEnd = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 30;
+    const log = await api(path);
+    i18n.log(panel, log.text || job.detail);
+    if (atEnd) panel.scrollTop = panel.scrollHeight;
+    logStates.set(id, job.state);
   }
   return status;
 }
 (async () => {
   try {
+    await i18n.ready;
     savedConfig = await api("config");
     fieldNames.forEach((key) => ($(key).value = savedConfig[key] || ""));
     if (!savedConfig.base_package && !savedConfig.update_package && savedConfig.exefs) {
@@ -2003,6 +2015,7 @@ async function refresh() {
   }
   let lastRefreshFailure;
   setInterval(async () => {
+    if (refreshPending) return;
     try {
       await refresh();
       lastRefreshFailure = undefined;

@@ -343,7 +343,9 @@ impl Setup {
         let step = Step::new(
             "Instalação de mod RomFS",
             python,
-            &[&"-I", &"-u", &"-c", &script, &package, &target],
+            &[
+                &"-I", &"-X", &"utf8", &"-u", &"-c", &script, &package, &target,
+            ],
         );
         self.start_steps_guarded(root, local, vec![step], &local.join("mods-import.log"))
     }

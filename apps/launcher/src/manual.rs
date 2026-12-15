@@ -12,6 +12,11 @@ fn respond(request: Request, code: u16, body: String, mime: &str) {
 }
 
 pub fn run() -> Result<(), crate::Error> {
+    let language = std::env::var("MK8_UI_LANGUAGE")
+        .ok()
+        .filter(|s| crate::language::valid(s))
+        .unwrap_or_default();
+    let title = crate::language::pick(&language, "Como jogar", "How to Play", "Cómo jugar");
     let server = Server::http(("127.0.0.1", 0))?;
     let authority = server.server_addr().to_string();
     let url = format!("http://{authority}");
@@ -27,7 +32,7 @@ pub fn run() -> Result<(), crate::Error> {
     tauri::Builder::default()
         .setup(move |app| {
             WebviewWindowBuilder::new(app, "manual", WebviewUrl::External(target))
-                .title("MK8-online — How to Play")
+                .title(format!("MK8-online — {title}"))
                 .inner_size(900.0, 780.0)
                 .min_inner_size(390.0, 400.0)
                 .center()
@@ -62,8 +67,25 @@ pub fn run() -> Result<(), crate::Error> {
                     let (code, body, mime) = match (request.method(), request.url()) {
                         (&Method::Get, "/") => (
                             200,
-                            include_str!("../web/how-to-play.html").replace("__CLOSE__", &close),
+                            include_str!("../web/how-to-play.html")
+                                .replace("__CLOSE__", &close)
+                                .replace("__LANGUAGE__", &language),
                             "text/html; charset=utf-8",
+                        ),
+                        (&Method::Get, "/i18n.js") => (
+                            200,
+                            include_str!("../web/i18n.js").into(),
+                            "text/javascript; charset=utf-8",
+                        ),
+                        (&Method::Get, "/en.json") => (
+                            200,
+                            include_str!("../web/en.json").into(),
+                            "application/json",
+                        ),
+                        (&Method::Get, "/es.json") => (
+                            200,
+                            include_str!("../web/es.json").into(),
+                            "application/json",
                         ),
                         (&Method::Get, "/style.css") => {
                             (200, include_str!("../web/style.css").into(), "text/css")

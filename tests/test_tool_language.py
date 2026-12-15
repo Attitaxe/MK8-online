@@ -61,6 +61,20 @@ class ToolLanguageTests(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(), expected)
                 self.assertEqual(result.stderr.strip(), messages.translate("Importação 4.0.1 verificada.", code))
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows DLL setup")
+    def test_dll_checker_uses_operation_language(self):
+        import zstandard
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "deps").mkdir()
+            # Empty tar archive keeps the checker offline.
+            (folder / "deps/ucrt64.files").write_bytes(zstandard.compress(bytes(1024)))
+            for code in ("en", "es", "pt-BR"):
+                result = subprocess.run([sys.executable, str(ROOT / "scripts/runtime-dlls.py"), temporary],
+                                        env={**os.environ, "MK8_NATIVE_TOOLS": temporary, "MK8_TOOL_LANGUAGE": code},
+                                        capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout.strip(), messages.translate("Dependências verificadas: 0 executáveis/DLLs.", code))
+
     def test_build_check_localizes_errors_but_preserves_json_protocol(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

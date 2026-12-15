@@ -86,6 +86,21 @@ exit 0
             run = lambda *args, **extra: subprocess.run([entry, *args], env=dict(env, **extra), stdin=subprocess.DEVNULL,
                                                          capture_output=True, text=True, timeout=30)
             (root / "answer").write_text("1")
+            # Bazzite can load the launcher on the host but needs the box to build the game (#330).
+            marker = root / "ostree-booted"
+            entry.write_text(entry.read_text().replace("/run/ostree-booted", str(marker)))
+            (root / "ldd").write_text("#!/bin/sh\nexit 0\n")
+            self.assertEqual(run("--play").returncode, 0)
+            marker.touch()
+            self.assertEqual(run("--play", MK8_NO_DISTROBOX="1").returncode, 0)
+            self.assertEqual(run("--play", CONTAINER_ID="mk8-ubuntu").returncode, 0)
+            self.assertNotIn("kdialog", log.read_text())
+            self.assertEqual(run("--play").returncode, 1)
+            self.assertIn("kdialog --title MK8-online --yesno", log.read_text())
+            self.assertNotIn("distrobox create", log.read_text())
+            marker.unlink()
+            (root / "ldd").write_text("#!/bin/sh\n" + fakes["ldd"])
+            log.write_text("")
             declined = run("--play")
             self.assertEqual(declined.returncode, 1)
             self.assertNotIn("distrobox create", log.read_text())
@@ -145,6 +160,15 @@ exit 0
 
 
 class LinuxPackagesTests(unittest.TestCase):
+    def test_missing_ensurepip_only_blocks_a_new_environment(self):
+        with (patch.object(SETUP.shutil, "which", return_value="/usr/bin/tool"),
+              patch.object(SETUP, "pkg_config_env", return_value={}),
+              patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0)),
+              patch.object(importlib.util, "find_spec", return_value=None),
+              patch.object(SETUP, "venv_works", side_effect=[False, True])):
+            self.assertIn("ensurepip", SETUP.dependency_problem())
+            self.assertIsNone(SETUP.dependency_problem())
+
     def test_tools_install_only_the_missing_packages_where_sudo_needs_no_password(self):
         packages = SETUP.linux_packages
         problems = iter(["Bibliotecas de desenvolvimento ausentes (pkg-config).", None])
@@ -155,9 +179,10 @@ class LinuxPackagesTests(unittest.TestCase):
                              passwordless_sudo=Mock(return_value=True), install=install)):
             SETUP.check_dependencies(install=True)
         install.assert_called_once_with(["libdecor-0-dev"])
-        # Without passwordless sudo the error names the exact command with only the missing packages.
+        # Headless sessions retain the manual command.
         install = Mock()
-        with (patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
+        with (patch.dict(os.environ, DISPLAY="", WAYLAND_DISPLAY=""),
+              patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
               patch.multiple(packages, ubuntu_like=Mock(return_value=True),
                              missing=Mock(return_value=["clang", "lld"]),
                              passwordless_sudo=Mock(return_value=False), install=install)):
@@ -165,6 +190,38 @@ class LinuxPackagesTests(unittest.TestCase):
                 SETUP.check_dependencies(install=True)
         self.assertIn("sudo apt install clang lld", str(raised.exception))
         install.assert_not_called()
+
+    def test_desktop_authorization_and_recheck(self):
+        packages = SETUP.linux_packages
+        with (patch.dict(os.environ, WAYLAND_DISPLAY="wayland-0"),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["clang", "lld"]),
+                             passwordless_sudo=Mock(return_value=False)),
+              patch.object(SETUP, "dependency_problem", return_value="missing clang") as probe,
+              patch.object(subprocess, "run") as run):
+            with self.assertRaisesRegex(ValueError, "sudo apt install clang lld"):
+                SETUP.check_dependencies()
+            run.assert_not_called()
+            run.return_value.returncode = 126
+            with self.assertRaisesRegex(ValueError, "cancelada"):
+                SETUP.check_dependencies(install=True)
+            run.assert_called_once_with(
+                ["/usr/bin/pkexec", "--disable-internal-agent", "/usr/bin/apt-get",
+                 "install", "-y", "--no-remove", "clang", "lld"], stdin=subprocess.DEVNULL)
+            for code in (127, 100):
+                run.return_value.returncode = code
+                with self.assertRaisesRegex(ValueError, "sudo apt update && sudo apt install clang lld"):
+                    SETUP.check_dependencies(install=True)
+            run.side_effect = FileNotFoundError
+            with self.assertRaisesRegex(ValueError, "sudo apt install clang lld"):
+                SETUP.check_dependencies(install=True)
+            run.side_effect = None
+            run.return_value.returncode = 0
+            probe.side_effect = ["missing clang", "still missing", "missing clang", None]
+            with self.assertRaisesRegex(ValueError, "still missing"):
+                SETUP.check_dependencies(install=True)
+            SETUP.check_dependencies(install=True)
+            self.assertEqual(run.call_count, 6)
 
     def test_the_guides_list_is_the_package_list(self):
         for guide in ("docs/en/LINUX.md", "docs/pt-BR/LINUX.md"):
