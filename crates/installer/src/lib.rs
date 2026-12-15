@@ -351,7 +351,25 @@ pub fn rotate_game_log(local: &Path) -> Result<()> {
                 .is_some_and(|n| n.starts_with("game-") && n.ends_with(".log"))
         })
         .collect();
-    old.sort_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).ok());
+    // Logs rotated within one clock tick share a modification time; the name's stamp and counter
+    // (game-<stamp>.log, then game-<stamp>-<n>.log) still order them, so the oldest goes first.
+    old.sort_by_key(|p| {
+        let modified = fs::metadata(p).and_then(|m| m.modified()).ok();
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let mut parts = name
+            .trim_start_matches("game-")
+            .trim_end_matches(".log")
+            .splitn(2, '-');
+        let stamp = parts
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+        let counter = parts
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+        (modified, stamp, counter)
+    });
     let excess = old.len().saturating_sub(GAME_LOG_HISTORY);
     for path in old.into_iter().take(excess) {
         fs::remove_file(path).map_err(|e| e.to_string())?;
