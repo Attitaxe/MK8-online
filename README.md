@@ -119,6 +119,8 @@ Review the ZIP before sharing it. Development builds include CTGP and FSR instal
 
 Attach a diagnostic ZIP from **Support → Create report** when reporting a bug. If the game freezes, leave it open while creating the ZIP so the launcher can request a thread snapshot ([how to report](docs/en/GUIDE.md#reporting-a-problem)). To build from source or send changes, read [CONTRIBUTING.md](CONTRIBUTING.md). AI agents should also follow [AGENTS.md](AGENTS.md).
 
+The development launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`.
+
 ## Credits and license
 
 **MK8-online is created and maintained by RatOne.** The translation and runtime foundation comes from **SMM2Recomp** and **LASRecomp**, with additional credited work from other projects and contributors. Upstream authors keep credit and ownership of their contributions. The Mii creator draws faces with [FFL.js](https://github.com/ariankordi/FFL.js) (AGPL-3.0). See [third-party sources and licenses](docs/en/THIRD_PARTY.md) and [docs/licenses](docs/licenses).

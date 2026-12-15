@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Falha na inicialização no Windows (#340) — 14/12/2026
+
+Quatro relatórios da 0.7.1 registraram violação de acesso em igvk64.dll na Intel UHD 8086:8a56. O launcher agora reconhece o PC do host na última exceção para os códigos 0xc0000409 e 0xc0000005. A presença do driver em outro ponto da pilha é insuficiente. Mensagens fatais explícitas têm prioridade. O launcher compilado identificou os quatro casos em inglês, espanhol e português brasileiro com os últimos 32.000 bytes de cada log do jogo. Os testes também cobrem o nome do módulo em maiúsculas e uma última exceção truncada. A causa da falha continua em aberto.
+
 ## Filtragem anisotrópica (#311) — 06/12/2026
 
 Nova opção em Vídeo, no launcher e no menu F1: Padrão do jogo, 2x, 4x, 8x ou 16x (`anisotropy` no `mk8d.ini`).
