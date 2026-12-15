@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Discord Rich Presence - 2026-12-16
+
+O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
+
+O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título fixo e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
+
 ## Relatórios, idioma e verificações em segundo plano — 14/12/2026
 
 O relatório seleciona apenas os logs antigos do jogo com os nomes previstos, ignora caminhos com links e oculta dados pessoais nos valores de texto do JSON antes da serialização. A limpeza mantém os 20 relatórios numerados mais recentes do launcher e preserva outros ZIPs. No Ubuntu 24.04 via WSL, o launcher criou um ZIP legível com Python 3 na ausência do `bsdtar`. Consultas de estado terminaram durante uma verificação simulada de atualização.

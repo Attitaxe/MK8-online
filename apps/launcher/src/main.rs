@@ -5,6 +5,7 @@ mod console;
 mod debug_options;
 #[cfg(debug_assertions)]
 mod debug_web;
+mod discord;
 mod fonts;
 mod fsr;
 mod game_session;

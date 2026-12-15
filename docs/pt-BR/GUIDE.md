@@ -51,6 +51,10 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 
 Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o progresso, consultar os logs e instalar as ferramentas separadamente. O CPython vem do pacote oficial NuGet fixado. O launcher verifica os hashes do pacote e das dependências e tenta outra fonte no Windows se o download da versão fixada do Zig falhar. Mantenha o antivírus ativo.
 
+## Discord Rich Presence
+
+O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para compartilhar o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, a versão não tem um ID de aplicativo configurado.
+
 ## Atualização, modo portátil e desinstalação
 
 **Atualizar:** use **Suporte → Atualizar agora** numa instalação comum. A pasta de dados e os saves são mantidos. Se **Preparar jogo** oferecer **Atualizar a build**, escolha essa opção para instalar as ferramentas que faltam e atualizar o runtime. Uma biblioteca de jogo compatível é reaproveitada. O launcher faz a preparação completa se a biblioteca ou o recibo de compilação estiver ausente ou incompatível. A preparação completa registra a compatibilidade para atualizações futuras.

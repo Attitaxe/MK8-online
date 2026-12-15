@@ -263,6 +263,7 @@ pub fn run() -> Result<i32> {
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
+    crate::discord::start(game.id(), &request.local);
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }

@@ -32,6 +32,10 @@ class SettingsModulesTests(unittest.TestCase):
         (user/'mk8d.ini').write_text('future_setting = preserve\ntheme = Default\n', encoding='utf-8')
         (user/'save/marker').write_bytes(b'keep-save')
         env = os.environ.copy()
+        if self._testMethodName == 'test_discord_presence_opt_in':
+            env['MK8_DISCORD_APP_ID'] = '123'
+        else:
+            env.pop('MK8_DISCORD_APP_ID', None)
         if env.get('MK8_TEST_EMBEDDED') == '1':
             env.pop('MK8_WEB_ROOT', None)
         else:
@@ -921,6 +925,26 @@ class SettingsModulesTests(unittest.TestCase):
         page.route('**/api/status',lambda route:route.fulfill(json={'ok':True,'data':state}))
         page.evaluate('refresh()')
         expect(page.locator('#play-game-language')).to_be_disabled()
+
+    def test_discord_presence_opt_in(self):
+        page = self.page
+        toggle = page.locator('#launcher-discord')
+        page.locator('#config-tab-launcher').click()
+        expect(toggle).to_be_enabled()
+        expect(toggle).not_to_be_checked()
+        for enabled in (True, False):
+            with page.expect_response('**/api/discord-presence') as response:
+                toggle.set_checked(enabled)
+            self.assertTrue(response.value.ok)
+            page.reload()
+            page.locator('#config-tab-launcher').click()
+            expect(toggle).to_be_enabled()
+            expect(toggle).to_be_checked(checked=enabled)
+
+    def test_discord_presence_unavailable_without_id(self):
+        self.page.locator('#config-tab-launcher').click()
+        expect(self.page.locator('#discord-hint')).to_have_text('Indisponível nesta versão.')
+        expect(self.page.locator('#launcher-discord')).to_be_disabled()
 
     def test_rounded_corners_persist_without_rounding_tab_joins(self):
         page = self.page
