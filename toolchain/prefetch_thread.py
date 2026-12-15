@@ -134,6 +134,23 @@ WORKER_NEW = '''            extern bool backend_prefetch_async(const uint64_t *h
             renderer_prefetch_verify();
 '''
 
+# With pipe_memo.py (it runs first) the probe starts at its memo check and the insert ends with its memo fill; the
+# lock covers the same span: the memo lookup, the table probe and the insert.
+MEMO_PIPE_OLD = '''    Pipe *pp;  // MK8 (toolchain/pipe_memo.py): ph comes from pipe_key_cached (pipeline_key_cache.py runs first)
+'''
+MEMO_PIPE_NEW = '''    pthread_mutex_lock(&mk8_tab_lock);  // (toolchain/prefetch_thread.py)
+    Pipe *pp;  // MK8 (toolchain/pipe_memo.py): ph comes from pipe_key_cached (pipeline_key_cache.py runs first)
+'''
+MEMO_PIPE_END_OLD = '''        memcpy(&mk8_pmem[mslot].k, &k, sizeof k);
+    }
+    if (shader_mode() == SHADERS_PREFETCH && atomic_load(&pp->state) == BUILD_PENDING) {
+'''
+MEMO_PIPE_END_NEW = '''        memcpy(&mk8_pmem[mslot].k, &k, sizeof k);
+    }
+    pthread_mutex_unlock(&mk8_tab_lock);
+    if (shader_mode() == SHADERS_PREFETCH && atomic_load(&pp->state) == BUILD_PENDING) {
+'''
+
 
 def replace(text, old, new, name):
     if text.count(old) != 1:
@@ -149,8 +166,12 @@ def patch_exec(text):
     text = replace(text, PROG_WRAP_ANCHOR, PROG_WRAP + PROG_WRAP_ANCHOR, 'program lookup wrapper')
     text = replace(text, CS_OLD, CS_NEW, 'compute program lookup')
     text = replace(text, CS_WRAP_ANCHOR, CS_WRAP + CS_WRAP_ANCHOR, 'compute program wrapper')
-    text = replace(text, DRAW_PIPE_OLD, DRAW_PIPE_NEW, 'draw pipeline probe')
-    text = replace(text, DRAW_PIPE_END_OLD, DRAW_PIPE_END_NEW, 'draw pipeline insert')
+    if 'toolchain/pipe_memo.py' in text:
+        text = replace(text, MEMO_PIPE_OLD, MEMO_PIPE_NEW, 'draw pipeline probe')
+        text = replace(text, MEMO_PIPE_END_OLD, MEMO_PIPE_END_NEW, 'draw pipeline insert')
+    else:
+        text = replace(text, DRAW_PIPE_OLD, DRAW_PIPE_NEW, 'draw pipeline probe')
+        text = replace(text, DRAW_PIPE_END_OLD, DRAW_PIPE_END_NEW, 'draw pipeline insert')
     # The scan's pipeline probe and insert: moved into mk8_scan_pipe, called under the table lock.
     start = text.index(SCAN_DECL_ANCHOR)
     tail = text.index(SCAN_TAIL_START, start)

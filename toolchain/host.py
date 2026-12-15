@@ -526,8 +526,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_vcache_staged(runtime)
     from gpuprof_idle import prepare as prepare_gpuprof_idle
     prepare_gpuprof_idle(runtime)
-    from early_submit import prepare as prepare_early_submit
-    prepare_early_submit(runtime)
     from snapshot_precise import prepare as prepare_snapshot_precise  # (after texture_lifetime: its mk8_snap_sources)
     prepare_snapshot_precise(runtime)
     from submit_profile import prepare as prepare_submit_profile
