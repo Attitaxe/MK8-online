@@ -510,6 +510,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_controller_sensors(runtime)
     from controller_motion import prepare as prepare_controller_motion
     prepare_controller_motion(runtime)
+    from input_capture import prepare as prepare_input_capture
+
+    prepare_input_capture(runtime)
     from texture_readback import prepare as prepare_texture_readback
     prepare_texture_readback(runtime)
     from entry_trace import prepare as prepare_entry_trace  # (read-only tracing for reverse engineering)

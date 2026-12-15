@@ -145,6 +145,21 @@ class RaceScriptTests(unittest.TestCase):
         self.assertTrue(all(b[0] == a[0] + 120 and a[1] == 119 for a, b in zip(held, held[1:])))
         self.assertGreaterEqual(held[-1][0] + held[-1][1], 5200)
 
+    def test_full_cup_selects_200cc_before_character(self):
+        script = race_input('grand-prix', 46000, full_cup=True)
+        # user's verified flow: title, 1P, GP, 4xDOWN (50/100/150/mirror/200),
+        # class, character, kart parts, cup 1, then A-hold to the end
+        self.assertIn('400:A:6,580:A:6,760:A:6', script)
+        downs = [e for e in script.split(',') if e.endswith(':DOWN:6')]
+        self.assertEqual([e.split(':')[0] for e in downs], ['940', '1000', '1060', '1120'])
+        for frame in ('1240:A:6', '1420:A:6', '1600:A:6', '1780:A:6', '1960:A:6', '2140:A:6'):
+            self.assertIn(frame, script)
+        steps = [entry.split(':') for entry in script.split(',')]
+        held = [(int(frame), int(length)) for frame, button, length in steps if int(frame) >= 2400]
+        self.assertTrue(all(button == 'A' for frame, button, _ in steps if int(frame) >= 2400))
+        self.assertEqual(held[0], (2400, 119))
+        self.assertGreaterEqual(held[-1][0] + held[-1][1], 46000)
+
     def test_capture_monitor_preserves_exit_status(self):
         with subprocess.Popen([sys.executable, '-c', 'raise SystemExit(7)']) as child:
             with patch('shutil.disk_usage', return_value=SimpleNamespace(free=8 * 1024**3)):

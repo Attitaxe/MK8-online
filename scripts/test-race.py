@@ -24,7 +24,7 @@ CUPS = ('mushroom', 'flower', 'star', 'special', 'egg', 'crossing',
 COURSES = ('stadium', 'water-park', 'sweet-sweet-canyon')
 
 
-def race_input(mode, last_frame, course='stadium', cup=0, track=None, character='mario'):
+def race_input(mode, last_frame, course='stadium', cup=0, track=None, character='mario', full_cup=False):
     if character == 'mii':
         if mode != 'time-trial' or cup or track not in (None, 0) or course != 'stadium':
             raise ValueError('Mii diagnostic currently supports Time Trial / Mushroom / Stadium only')
@@ -38,6 +38,15 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
     # then ran two players and Time Trials, absent from the Multiplayer list, became VS Race (05/12/2026 timeline:
     # the Single Player mode list takes input from ~700).
     start = '400:A:6,580:A:6'
+    if full_cup:
+        # User-verified 200cc cup recipe: title, 1P, GP mode (A at 760), 4xDOWN through
+        # 50/100/150/mirror to 200cc, confirm class/character/kart parts/cup 1,
+        # then hold A (accelerate in-race, advance results) to the end.
+        start += ',760:A:6'
+        start += ''.join(f',{frame}:DOWN:6' for frame in (940, 1000, 1060, 1120))
+        start += ''.join(f',{frame}:A:6' for frame in (1240, 1420, 1600, 1780, 1960, 2140))
+        return start + ''.join(f',{frame}:A:{min(119, last_frame + 10 - frame)}'
+                               for frame in range(2400, last_frame + 10, 120))
     if mode != 'time-trial':
         start += ',760:A:6'  # (Grand Prix, first in the list)
     if mode == 'time-trial':
@@ -165,8 +174,9 @@ def run(args):
     profile = session / 'mii-profile.json'
     shutil.copyfile(args.mii_profile or LOCAL / 'mii-profile.json', profile)
 
+    full_cup = getattr(args, 'full_cup', False)
     script = race_input(args.mode, args.last_frame, args.course, CUPS.index(args.cup), args.track,
-                        args.character)
+                        args.character, full_cup=full_cup)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(('MK8_', 'LARECOMP_', 'RECOMP_', 'NX_LAN_'))}
     env.update(profile_environment(profile))
@@ -224,10 +234,11 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
-    parser.add_argument('--last-frame', type=int, default=3400)
+    parser.add_argument('--last-frame', type=int)
     parser.add_argument('--shots', type=int, default=2)
     parser.add_argument('--shot-step', type=int, default=400)
-    parser.add_argument('--timeout', type=int, default=180)
+    parser.add_argument('--timeout', type=int)
+    parser.add_argument('--full-cup', action='store_true', help='200cc full-cup recipe (user-verified menu flow); implies a long window unless --last-frame/--timeout are given')
     parser.add_argument('--input', help='Override frame:button:duration input sequence')
     parser.add_argument('--character', choices=['mario', 'mii'], default='mario',
                         help='Mii selects the first profile and Normal Suit; does not enable model rendering')
@@ -244,6 +255,12 @@ if __name__ == '__main__':
     parser.add_argument('--nextendo', action='store_true', help='Authenticate in this process before boot; requires MK8_NEXTENDO_TEST=1')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()
+    if args.full_cup and (args.mode != 'grand-prix' or args.character != 'mario'):
+        parser.error('--full-cup requires grand-prix with Mario')
+    if args.last_frame is None:
+        args.last_frame = 46000 if args.full_cup else 3400
+    if args.timeout is None:
+        args.timeout = 850 if args.full_cup else 180
     if args.mode != 'time-trial' and (args.course != 'stadium' or args.cup != 'mushroom' or args.track is not None):
         parser.error('--course, --cup and --track require time-trial')
     if (args.shots < 1 or args.shot_step < 1 or args.last_frame <= args.shot_step * (args.shots - 1)

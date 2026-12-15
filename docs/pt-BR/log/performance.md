@@ -412,3 +412,13 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ### Compiladores em paralelo no Linux (Steam Deck)
 
 `native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.
+
+## Harness de corrida: copa 200cc completa automatizada — 2026-12
+
+`scripts/test-race.py grand-prix --full-cup` reproduz o fluxo de menus do Grand Prix 200cc verificado pelo usuário (título → 1P → Grand Prix → 4xDOWN por 50/100/150/espelho até 200cc → confirmar classe/personagem/kart/copa) e segura A para acelerar e avançar os resultados, cobrindo as quatro corridas (janela de 46.000 frames, replays rp00–rp03 salvos por sessão). A mesma mudança remove o DOWN pré-menu que selecionava 2P por engano em boots rápidos e adiciona a captura de input ao vivo (`toolchain/input_capture.py` + `scripts/input-capture.py`, formato de replay `LARECOMP_INPUT`) para derivar novas receitas de sessões jogadas.
+
+O conversor aceita tanto `0` quanto `0x0` ao soltar um botão. Use `python scripts/input-capture.py game.log --chunk 119` para separar os blocos de um botão mantido pressionado por um quadro de pausa. O conversor rejeita blocos de tamanho não positivo e sequências maiores que o limite do runtime. Os limites explícitos de quadros e tempo têm prioridade sobre os padrões da copa completa.
+
+| Build | p50 | p10 | min | >33ms | >50ms | FATAL | modo 30fps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| +copa 200cc completa, receita verificada pelo usuário (388 janelas) | 60,0 | 56,6 | 37,4 | — | — (pico dentro do ruído) | 0 | 0 (4 corridas, replays rp00-rp03 salvos na sessão; paridade por captura) |
