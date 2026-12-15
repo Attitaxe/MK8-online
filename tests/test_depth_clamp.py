@@ -78,6 +78,13 @@ void build_finish(_Atomic int *state,int result) { async_finishes++; atomic_stor
 static VkFormat vertex_format(uint32_t value) { (void)value; CHECK(false); return VK_FORMAT_UNDEFINED; }
 static VkFormat vertex_format_supported(VkFormat value) { CHECK(false); return value; }
 static NvnCmdBuf command_buffer;
+/* The prefetch scan skips list addresses below 1 MiB (never guest memory) and malloc may place a small buffer
+   there, so the records live in the image's own data, which the loader maps well above it. */
+static uint8_t command_storage[1u<<16] __attribute__((aligned(16)));
+static void command_buffer_high(void) {
+    command_buffer.buf=command_storage; command_buffer.buf_cap=sizeof command_storage;
+    CHECK((uintptr_t)command_buffer.buf>=0x100000);
+}
 static NvnCmdBuf *cb_of(uint64_t address) { (void)address; return &command_buffer; }
 /*RECORDERS*/
 /*STATE*/
@@ -145,6 +152,7 @@ CHECKS = r'''
 int main(int argc,char **argv) {
     CHECK(argc==2);
     Cpu *cpu=calloc(1,sizeof *cpu); CHECK(cpu);
+    command_buffer_high();
     set_clamp_capability(VK_TRUE);
     st_defaults();
     PipeKey off=key_for(&st);
@@ -250,7 +258,7 @@ int main(int argc,char **argv) {
         expect_fatal=false;
         CHECK(creations==before && strstr(fatal_message,"depth"));
     } else CHECK(false);
-    free(command_buffer.buf); free(cpu);
+    free(cpu); /* (command_buffer.buf is the static command_storage) */
     return 0;
 }
 '''
