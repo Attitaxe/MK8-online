@@ -1388,8 +1388,9 @@ let roomMenu = 0;
 let previousSession = null;
 let lastSteamError = null;
 let steamData = null;
-let onlineService = "nextendo";
+let onlineService = "steam";
 function chooseOnline(service) {
+  if (service === "nextendo" && $("online-nextendo").disabled) return;
   onlineService = service;
   for (const name of ["nextendo", "steam"]) {
     const selected = name === service;
@@ -1444,6 +1445,7 @@ async function loadNextendo() {
 }
 // (#283) TCP connect time to Nextendo's game server and account service, measured by the launcher.
 async function loadNextendoPing() {
+  if ($("online-nextendo").disabled) return;
   const ping = await api("nextendo/ping");
   const line = $("nextendo-ping");
   line.dataset.quality = !ping.measured ? "" : ping.game_ms == null ? "down" : ping.game_ms < 80 ? "good" : ping.game_ms < 150 ? "fair" : "poor";
@@ -1461,6 +1463,11 @@ async function changeNextendoAccount(command) {
 $("nextendo-login").onclick = () => action(() => nextendoTrusted
   ? changeNextendoAccount("login") : confirmNextendo(() => changeNextendoAccount("login")));
 $("nextendo-logout").onclick = () => action(() => changeNextendoAccount("logout"));
+$("nextendo-forget").onclick = () => action(async () => {
+  if (!confirm(i18n.t("Remover o login salvo do Nextendo deste perfil?"))) return viewOnly;
+  await api("nextendo/logout", {});
+  return { message: "Login salvo do Nextendo removido." };
+});
 function listItem(text, buttons) {
   const row = document.createElement("li");
   const label = document.createElement("span");
@@ -1809,6 +1816,7 @@ async function refreshStatus() {
   const status = await api("status");
   ctgpOffline = !!status.ctgp?.enabled;
   const resetModChoice = $("nextendo-mods-reset");
+  if (resetModChoice) resetModChoice.hidden = !status.nextendo_available;
   if (resetModChoice) resetModChoice.disabled = !status.nextendo_mod_choice_saved;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
@@ -1909,7 +1917,13 @@ async function refreshStatus() {
   renderStartButton();
   $("play-online").hidden = !status.session.connected;
   $("play-online").disabled = !canStartGame || !!gamePid || !status.session.connected;
-  nextendoSupported = Boolean(status.nextendo_supported);
+  const available = status.nextendo_available === true;
+  $("online-nextendo").disabled = !available;
+  $("nextendo-unavailable").hidden = available;
+  $("nextendo-forget").hidden = available;
+  $("nextendo-forget").disabled = !!gamePid || running || status.setup.state === "running" || dlcBusy || miiBusy;
+  if (!available && onlineService === "nextendo") chooseOnline("steam");
+  nextendoSupported = available && Boolean(status.nextendo_supported);
   nextendoTrusted = Boolean(status.nextendo_trusted);
   $("community-links").dataset.native = String(status.windowed);
   $("nextendo-account-links").dataset.native = String(status.windowed);

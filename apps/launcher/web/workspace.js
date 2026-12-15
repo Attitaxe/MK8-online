@@ -24,6 +24,7 @@
   resetMods.type = 'button';
   resetMods.id = 'nextendo-mods-reset';
   resetMods.className = 'ghost';
+  resetMods.hidden = true;
   resetMods.disabled = true;
   i18n.text(resetMods, 'Restaurar pergunta sobre mods no Nextendo');
   resetMods.onclick = () => action(() => api('nextendo/mods/reset', {}));

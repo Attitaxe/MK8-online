@@ -1294,6 +1294,7 @@ impl App {
         }));
         status["steam_join_after_mii"] =
             json!(!self.offline_play && self.steam_join_after_mii.is_some());
+        status["nextendo_available"] = json!(mk8_installer::nextendo_available());
         status["nextendo_supported"] =
             json!(nextendo_supported || mk8_installer::nextendo_test_configured());
         status["nextendo_game_key"] = json!(mk8_installer::NEXTENDO_GAME_KEY);
@@ -1316,6 +1317,13 @@ impl App {
             )
         {
             return Err("Aguarde a importação do DLC ou do CTGP.".into());
+        }
+        // Local sign-out must still be able to clear the saved credential.
+        if path.starts_with("/api/nextendo/")
+            && !(method == &Method::Post && path == "/api/nextendo/logout")
+            && !mk8_installer::nextendo_available()
+        {
+            return Err("Nextendo indisponível.".into());
         }
         match (method.as_str(), path) {
             ("POST", "/api/dlc/files") => {
@@ -2354,13 +2362,17 @@ impl App {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 self.poll_game();
                 let startup = value["startup"].as_str();
+                let available = mk8_installer::nextendo_available();
+                if !available && value["nextendo"] == true {
+                    return Err("Nextendo indisponível.".into());
+                }
                 let ctgp = mk8_installer::ctgp::enabled(&self.local)?;
                 let offline = startup == Some("offline") || (ctgp && startup == Some("auto"));
                 if offline && self.session_busy() {
                     return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
                 }
                 let (online, nextendo) = match startup {
-                    Some("auto" | "offline") if offline => (false, false),
+                    Some("auto" | "offline") if offline || !available => (false, false),
                     Some("auto") => {
                         let supports_nextendo = self
                             .installation()

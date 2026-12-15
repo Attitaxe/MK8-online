@@ -34,7 +34,7 @@ static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8Play
     case PLAY_INSTRUCTION:
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
-            : mk8_menu_text(lang,"Use Play on Nextendo in the launcher.","No launcher, escolha Jogar no Nextendo.","Elige Jugar en Nextendo en el lanzador.");
+            : mk8_menu_text(lang,"Nextendo is unavailable.","Nextendo indisponível.","Nextendo no está disponible.");
     case PLAY_VERSION:
         return "MK8 Deluxe 4.0.1";
     }

@@ -2,6 +2,14 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/nextendo.md)
 
+## Service unavailable
+
+Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends.
+
+Under **Online**, select **Remove saved Nextendo sign-in** to clear the local credential for this profile without contacting the service. On Linux this requires a prepared game with keyring support.
+
+The launcher blocks Nextendo status and ping requests, sign-in and game launches. The explicit test mode with both TLS pins configured remains available. The entries below describe earlier builds.
+
 ## Nextendo ping on the Online page (#283)
 
 The Online page shows the Nextendo ping in the account panel. The launcher measures the TCP connect time, best of three attempts with a 1.5 s limit, to the game server the runtime uses (`51.178.29.194:443`, from `net/netcfg.c`) and to `nextendo.network:443`. Measuring runs on its own thread, at most every 10 s, and only while the page asks (`GET /api/nextendo/ping`). Nothing is sent beyond the handshake. Up to 80 ms the indicator is green, up to 150 ms yellow, and above that or with no answer, red. A real measurement from Brazil gave 193 ms to the game server and 54 ms to the account service. Tests: two Rust tests with a local listener and `test_online_page_shows_nextendo_ping`.

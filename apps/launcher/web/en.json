@@ -1,4 +1,11 @@
 {
+  "Nextendo indisponível.": "Nextendo is unavailable.",
+  "Remover login salvo do Nextendo": "Remove saved Nextendo sign-in",
+  "Remover o login salvo do Nextendo deste perfil?": "Remove the saved Nextendo sign-in from this profile?",
+  "Login salvo do Nextendo removido.": "Saved Nextendo sign-in removed.",
+  "Prepare o jogo para remover o login salvo do Nextendo no Linux.": "Prepare the game to remove the saved Nextendo sign-in on Linux.",
+  "Não foi possível apagar a credencial do Nextendo: {0}": "Could not remove the Nextendo credential: {0}",
+  "Nextendo indisponível. Use as salas da Steam.": "Nextendo is unavailable. Use Steam rooms.",
   "Ferramentas Linux ausentes: {0} Instale com: {1}": "Missing Linux tools: {0} Install with: {1}",
   "Bibliotecas de desenvolvimento ausentes (pkg-config). Instale com: {0}": "Missing development libraries (pkg-config). Install with: {0}",
   "Python 3.12 sem suporte a venv (ensurepip). Instale com: {0}": "Python 3.12 lacks venv support (ensurepip). Install with: {0}",
