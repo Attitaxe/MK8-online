@@ -174,6 +174,23 @@ SHARED = [
 ]
 
 
+# gpu_read_mark after pending_box.py (it runs first): its box bounds are marked from several threads too. A plain
+# update could lose a wider bound to a narrower one from another thread, and a read the box no longer covered would
+# be missed; they become atomic min/max, so the box keeps covering every set bit.
+GPU_READ_BOX_OLD = ('        gpu_read_bits[pg >> 6] |= 1ull << (pg & 63);\n'
+                    '    if (first < gpu_read_lo) gpu_read_lo = first;\n'
+                    '    if (last > gpu_read_hi) gpu_read_hi = last;\n'
+                    '    gpu_read_any = true;\n')
+GPU_READ_BOX_NEW = ('        __atomic_fetch_or(&gpu_read_bits[pg >> 6], 1ull << (pg & 63), __ATOMIC_RELAXED);  // MK8 (toolchain/px_thread_state.py)\n'
+                    '    for (uint64_t o = __atomic_load_n(&gpu_read_lo, __ATOMIC_RELAXED);\n'
+                    '         first < o && !__atomic_compare_exchange_n(&gpu_read_lo, &o, first, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED);)\n'
+                    '        ;\n'
+                    '    for (uint64_t o = __atomic_load_n(&gpu_read_hi, __ATOMIC_RELAXED);\n'
+                    '         last > o && !__atomic_compare_exchange_n(&gpu_read_hi, &o, last, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED);)\n'
+                    '        ;\n'
+                    '    __atomic_store_n(&gpu_read_any, true, __ATOMIC_RELAXED);\n')
+
+
 def replace(text, old, new):
     if text.count(old) != 1:
         raise ValueError(f'Per-thread translation state boundary changed: {old[:90]!r} ({text.count(old)})')
@@ -187,7 +204,10 @@ def prepare(runtime):
         return
     text = replace(text, EARLY_ANCHOR, EARLY_ANCHOR + EARLY)
     text = replace(text, LATE_ANCHOR, LATE.lstrip('\n') + LATE_ANCHOR)
-    for old, new in TLS + SHARED:
+    shared = list(SHARED)
+    if 'toolchain/pending_box.py' in text:  # (the box form of gpu_read_mark)
+        shared[0] = (GPU_READ_BOX_OLD, GPU_READ_BOX_NEW)
+    for old, new in TLS + shared:
         text = replace(text, old, new)
     # draw_'s wide_frame: per thread at file scope (seeded at a phase's start)
     decl = '        static uint64_t wide_frame = ~0ull;\n'
