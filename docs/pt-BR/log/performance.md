@@ -428,3 +428,7 @@ O conversor aceita tanto `0` quanto `0x0` ao soltar um botão. Use `python scrip
 O renderizador guarda consultas de programas e pipelines, compartilha layouts de descritores e separa os bindings por conjunto. A consulta de programa confere os endereços dos shaders ativos além do ponteiro e das chaves. Reutilizar o objeto com shaders diferentes exige nova consulta.
 
 A regressão compilada falhou antes da verificação dos endereços. Os 15 testes passaram no Windows e no Ubuntu, inclusive a reabertura do catálogo com a gravação desativada em outro processo. As duas corridas curtas de GP no Windows mantiveram 60 FPS entre capturas. O ganho de FPS relatado pelo autor ainda não foi confirmado.
+
+## Verificação de texturas (#355)
+
+Mantidos o escalonamento de oito quadros e a verificação completa periódica de 120 quadros, sujeita ao orçamento existente. Reiniciar o prazo quando a amostra coincidia podia esconder escritas fora da amostra indefinidamente sem rastreamento pelo sistema. Após um hash completo sem mudança, reutiliza-se a amostra anterior. O perfil conta essas reutilizações e informa os bytes enviados por caminho.

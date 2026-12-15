@@ -354,3 +354,7 @@ The converter accepts both `0` and `0x0` releases. Use `python scripts/input-cap
 The renderer caches program and pipeline lookups, shares descriptor layouts and partitions bindings by set. The program lookup checks the active shader addresses as well as the program pointer and keys. Reusing a program object with changed shaders must miss the cache.
 
 The compiled regression failed before the address check. All 15 targeted tests passed on Windows and Ubuntu, including reopening the pipeline catalog with recording disabled in a fresh process. Both short Windows Grand Prix runs held 60 FPS between captures. The author's reported frame rate gain remains unconfirmed.
+
+## Texture checks (#355)
+
+Retain the eight-frame stagger and 120-frame periodic full check subject to the existing budget. Resetting the deadline on matching samples could hide writes outside the sample indefinitely without OS tracking. After an unchanged full hash, reuse the previous sample. The profiler counts these skips and reports uploaded bytes by path.
