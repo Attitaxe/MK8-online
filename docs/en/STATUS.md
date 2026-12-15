@@ -77,7 +77,7 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 
 - After 0.6.4: the DLC importer accepts repacked Booster Course Pass dumps (#250 #251 #225 #185), the setup window scrolls and resizes at large display scaling (#253), and the FSR 4 version query names the GPU so RDNA 4 can list 4.1.2 (#248). The Course music option silences tracks and Super Star music (#236). Reconverted base and update dumps are accepted after checking every extracted file (#144). Each release now carries RecompLauncher's `recomplauncher.json` (#207). [New issues after 0.6.4](log/integration.md#new-issues-after-064-248-250253)
 - The base-game credits player receives the embedded soundtrack and feeds audio and video to the decoders in timestamp order.
-- In 0.7.0, players can turn off damaged Booster Course Pass installations under **Play → Additional Content** so the base game can start while they repair the DLC. [DLC recovery test](log/ctgp-dlc.md#disabling-damaged-booster-course-pass-files)
+- In 0.7.0, players can turn off damaged Booster Course Pass installations under **Play → Additional Content** so the base game can start while they repair the DLC. [DLC recovery test](log/ctgp-dlc.md#disabling-damaged-booster-course-pass-files) Development builds report the actual and expected DLC file sizes or flag a SHA-256 mismatch when the sizes agree.
 - Fullscreen hides the idle mouse pointer by default. The preference is shared by the launcher and the in-game Video settings. [Fullscreen cursor auto-hide](log/graphics.md#fullscreen-cursor-auto-hide)
 
 ## 0.6.3 release

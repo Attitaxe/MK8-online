@@ -55,6 +55,10 @@ class LanguageTests(unittest.TestCase):
             "== Etapa 1/1: Importação do Booster Course Pass ==\n"
             "  File \"C:\\Example\\import_dlc.py\", line 119\n"
             "ValueError: DLC: dados do jogo fora da pasta selecionada.\n"
+            "ValueError: DLC: contents.dat tem 10 bytes. Esperado: 4096 bytes. "
+            "O Booster Course Pass do pacote não corresponde à edição v65536 verificada; "
+            "extraia uma nova cópia do seu console.\n"
+            "ValueError: DLC: o SHA-256 de contents.dat não corresponde ao perfil.\n"
             "Etapa 1/1 (Importação do Booster Course Pass) falhou (exit code: 1). "
             "DLC: dados do jogo fora da pasta selecionada. Consulte o log, corrija e tente de novo.\n"
         )
@@ -78,6 +82,8 @@ class LanguageTests(unittest.TestCase):
         expect(log).to_contain_text("MK8: checking inputs and runtime.")
         expect(log).to_contain_text("Dependencies verified: 109 executables/DLLs.")
         expect(log).to_contain_text("Step 1/1: Booster Course Pass import")
+        expect(log).to_contain_text("DLC: contents.dat is 10 bytes. Expected 4096 bytes. The package's Booster Course Pass")
+        expect(log).to_contain_text("DLC: the SHA-256 checksum of contents.dat does not match the profile.")
         expect(log).to_contain_text("ValueError: DLC: game data is outside the selected folder.")
         expect(log).to_contain_text("Step 1/1 (Booster Course Pass import) failed (exit code: 1). DLC: game data is outside")
         self.assertIn('  File "C:\\Example\\import_dlc.py", line 119\n', log.text_content())
@@ -94,6 +100,8 @@ class LanguageTests(unittest.TestCase):
         expect(log).to_contain_text("Paso 1/1: Herramientas de Linux")
         expect(log).to_contain_text("Instalando los paquetes de Ubuntu que faltan: clang lld")
         expect(log).to_contain_text("ValueError: DLC: los datos del juego están fuera de la carpeta seleccionada.")
+        expect(log).to_contain_text("DLC: contents.dat tiene 10 bytes. Se esperaban 4096 bytes. El Booster Course Pass")
+        expect(log).to_contain_text("DLC: la suma SHA-256 de contents.dat no coincide con el perfil.")
         expect(notice).to_contain_text(f"en el NSP/NSZ del Booster Course Pass 0100152000023001 v65536 falta {member}")
         page.select_option("#language", "pt-BR")
         expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
