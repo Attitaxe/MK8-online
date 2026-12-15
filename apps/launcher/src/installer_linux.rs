@@ -1,6 +1,8 @@
+#[cfg(any(mk8_portable, test))]
+use std::fs;
 use std::path::Path;
 #[cfg(mk8_portable)]
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 pub fn free_gib(path: &Path) -> Option<f64> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
@@ -45,41 +47,69 @@ pub fn data_root() -> Result<PathBuf, crate::Error> {
     default_data_root()
 }
 
+#[cfg(any(mk8_portable, test))]
+fn create_folder(path: &Path) -> Result<(), crate::Error> {
+    fs::create_dir_all(path).map_err(|error| {
+        format!(
+            "Não foi possível preparar a pasta {}: {error}",
+            path.display()
+        )
+        .into()
+    })
+}
+
 #[cfg(mk8_portable)]
 pub fn project_root() -> Result<std::path::PathBuf, crate::Error> {
     let base = default_data_root()?;
     let root = base
         .join("versions")
         .join(&env!("MK8_LAUNCHER_PAYLOAD_ID")[..16]);
-    if root.is_dir() {
-        return Ok(root);
-    }
-    std::fs::create_dir_all(root.parent().ok_or("Pasta das versões indisponível")?)?;
-    let stage = root.with_extension(std::process::id().to_string());
-    std::fs::create_dir(&stage)?;
-    let archive = stage.join("payload.zip");
-    std::fs::write(&archive, include_bytes!(env!("MK8_LAUNCHER_PAYLOAD")))?;
-    let output = std::process::Command::new("bsdtar")
-        .args(["-xf"])
-        .arg(&archive)
-        .arg("-C")
-        .arg(&stage)
-        .output()?;
-    std::fs::remove_file(&archive)?;
-    if !output.status.success() {
-        return Err(format!(
-            "Falha ao preparar o launcher: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-        .into());
-    }
-    crate::publish_payload(&stage, &root, std::time::Duration::from_secs(15))?;
+    prepare_payload(&root, include_bytes!(env!("MK8_LAUNCHER_PAYLOAD")))?;
     Ok(root)
+}
+
+#[cfg(any(mk8_portable, test))]
+fn prepare_payload(root: &Path, payload: &[u8]) -> Result<(), crate::Error> {
+    if root.is_dir() {
+        return Ok(());
+    }
+    create_folder(root.parent().ok_or("Pasta das versões indisponível")?)?;
+    // An interrupted install can leave a directory behind, and Linux reuses PIDs.
+    let nonce = u64::from_le_bytes(mk8_transport::random());
+    let stage = root.with_extension(format!("{}-{nonce:016x}", std::process::id()));
+    fs::create_dir(&stage)?;
+    let archive = flate2::read::GzDecoder::new(payload);
+    if let Err(error) = tar::Archive::new(archive).unpack(&stage) {
+        let _ = fs::remove_dir_all(&stage);
+        return Err(format!("Falha ao preparar o launcher: {error}").into());
+    }
+    crate::publish_payload(&stage, root, std::time::Duration::from_secs(15))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_payload_leaves_no_prepared_or_staging_directory() {
+        let nonce = u64::from_le_bytes(mk8_transport::random());
+        let folder = std::env::temp_dir().join(format!("mk8-payload-{nonce:016x}"));
+        let target = folder.join("version");
+        let error = prepare_payload(&target, b"invalid gzip").unwrap_err();
+        let empty = fs::read_dir(&folder).unwrap().next().is_none();
+        fs::remove_dir(&folder).unwrap();
+        assert!(empty);
+        assert!(error
+            .to_string()
+            .starts_with("Falha ao preparar o launcher:"));
+    }
 }
 
 #[cfg(mk8_portable)]
 mod package {
-    use super::{data_root, default_data_root, installed, metadata_file, project_root};
+    use super::{
+        create_folder, data_root, default_data_root, installed, metadata_file, project_root,
+    };
     use crate::Error;
     use serde_json::json;
     use std::{
@@ -98,7 +128,7 @@ mod package {
 
     pub fn initialize() -> Result<(), Error> {
         let tools = default_data_root()?.join("native-tools");
-        fs::create_dir_all(&tools)?;
+        create_folder(&tools)?;
         std::env::set_var("MK8_NATIVE_TOOLS", tools);
         Ok(())
     }
@@ -207,6 +237,28 @@ mod package {
         Ok(format!("\"{quoted}\""))
     }
 
+    #[test]
+    fn appimage_conflict_preserves_previous_copy_and_allows_retry() {
+        let dir = std::env::temp_dir().join(format!("mk8-image-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let entry = dir.join("source");
+        let target = dir.join("Launcher.AppImage");
+        fs::write(&entry, "new").unwrap();
+        fs::write(&target, "old").unwrap();
+        let install = || copy_package(&dir, &entry, &dir, &target, true);
+        let error = install().unwrap_err().to_string();
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        fs::remove_file(&target).unwrap();
+        install().unwrap();
+        install().unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"new");
+        fs::remove_file(&target).unwrap();
+        fs::remove_file(&entry).unwrap();
+        fs::remove_dir(&dir).unwrap();
+        assert!(error.contains(&target.display().to_string()));
+        assert!(error.contains("Escolha outra pasta"));
+    }
+
     fn copy_package(
         source: &Path,
         entry: &Path,
@@ -227,10 +279,19 @@ mod package {
             .as_nanos();
         let stage = parent.join(format!(".mk8-install-{}-{stamp}", std::process::id()));
         if image {
-            if target.exists()
-                && mk8_manifest::hash_file(target)?.sha256 == mk8_manifest::hash_file(entry)?.sha256
-            {
-                return Ok(());
+            let conflict = || -> Error {
+                format!(
+                    "Já existe outro arquivo em {}. Escolha outra pasta do programa.",
+                    target.display()
+                )
+                .into()
+            };
+            if target.try_exists()? {
+                if mk8_manifest::hash_file(target)?.sha256 == mk8_manifest::hash_file(entry)?.sha256
+                {
+                    return Ok(());
+                }
+                return Err(conflict());
             }
             let mut file = fs::OpenOptions::new()
                 .write(true)
@@ -240,7 +301,12 @@ mod package {
                 std::io::copy(&mut fs::File::open(entry)?, &mut file)?;
                 file.set_permissions(fs::metadata(entry)?.permissions())?;
                 file.sync_all()?;
-                fs::hard_link(&stage, target)?;
+                if let Err(error) = fs::hard_link(&stage, target) {
+                    if error.kind() == std::io::ErrorKind::AlreadyExists {
+                        return Err(conflict());
+                    }
+                    return Err(error.into());
+                }
                 Ok(())
             })();
             let _ = fs::remove_file(stage);
@@ -275,9 +341,9 @@ mod package {
             .parent()
             .ok_or("Pasta do programa indisponível.")?
             .canonicalize()?;
-        fs::create_dir_all(&options.app)?;
+        create_folder(&options.app)?;
         let app = options.app.canonicalize()?;
-        fs::create_dir_all(&options.data)?;
+        create_folder(&options.data)?;
         let data = options.data.canonicalize()?;
         if !image && data.starts_with(&app) {
             return Err("Escolha uma pasta de dados fora da pasta do programa.".into());
@@ -310,7 +376,7 @@ mod package {
         ];
         let icon = share.join("icons/hicolor/256x256/apps/io.github.mk8online.launcher.png");
         if options.desktop {
-            fs::create_dir_all(&folder)?;
+            create_folder(&folder)?;
             for (path, text) in &entries {
                 fs::write(path, text)?;
             }
@@ -321,7 +387,7 @@ mod package {
                 .unwrap_or_else(|| source.clone())
                 .join("io.github.mk8online.launcher.png");
             if png.is_file() {
-                fs::create_dir_all(icon.parent().ok_or("Pasta de ícones indisponível.")?)?;
+                create_folder(icon.parent().ok_or("Pasta de ícones indisponível.")?)?;
                 fs::copy(&png, &icon)?;
             }
         } else {

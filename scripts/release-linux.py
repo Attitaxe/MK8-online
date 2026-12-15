@@ -12,12 +12,13 @@ import tarfile
 import tempfile
 
 from downloads import fetch
+from launcher_payload import LINUX_PAYLOAD
 import linux_packages
 from package_guard import ForbiddenArtifact, audit_archive, audit_tree
 from recomplauncher import write as write_recomplauncher
 from release import DIST, ROOT, TARGET, TAURI, VERSION, sha256, workspace_version
 
-PAYLOAD = TARGET / "portable/launcher-source.zip"
+PAYLOAD = TARGET / "portable" / LINUX_PAYLOAD
 
 TOOL_URL = "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
 TOOL_SHA256 = "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
@@ -43,8 +44,8 @@ explain() {
     elif command -v notify-send >/dev/null 2>&1; then notify-send MK8-online "$text" || true
     fi
 }
-# Immutable systems (SteamOS, Bazzite, Fedora Atomic) lack the launcher's libraries and the compilers that
-# prepare the game. With Distrobox (built into SteamOS 3.5+), the launcher runs in an Ubuntu 24.04 box in the
+# OSTree hosts such as Bazzite can have all launcher libraries but lack the build tools (#330).
+# With Distrobox (built into SteamOS 3.5+), the launcher runs in an Ubuntu 24.04 box in the
 # user's home, created once on request; the system partition is never changed.
 box=${MK8_DISTROBOX:-mk8-ubuntu}
 packages='@PACKAGES@'
@@ -83,9 +84,9 @@ if command -v ldd >/dev/null 2>&1; then libraries=$(LC_ALL=C ldd "$launcher" 2>&
 missing=false
 case "$libraries" in *GLIBC_*"not found"*|*"=> not found"*) missing=true ;; esac
 if ! in_container && [ "${MK8_NO_DISTROBOX:-}" != 1 ] && command -v distrobox >/dev/null 2>&1 \
-        && { $missing || box_exists; }; then
+        && { $missing || [ -e "/run/ostree-booted" ] || box_exists; }; then
     if ! box_exists; then
-        question="This system does not include the libraries MK8-online needs. It can create an Ubuntu 24.04 environment (Distrobox) in your home folder, without changing the system: about 2 GB and 5 to 15 minutes, once. Create it now?"
+        question="MK8-online can create an Ubuntu 24.04 environment (Distrobox) in your home folder with the libraries and tools to build and run the game. Setup takes about 2 GB and 5 to 15 minutes, once. Create it now?"
         if [ -t 0 ] && [ -t 2 ]; then
             printf '%s [y/N] ' "$question" >&2
             read -r answer || answer=

@@ -288,7 +288,7 @@
     if (log.hidden) return;
     try {
       const result = await api('fsr/log');
-      log.textContent = result.text || 'Nenhuma saída registrada.';
+      i18n.log(log, result.text || 'Nenhuma saída registrada.');
       log.scrollTop = log.scrollHeight;
     } catch { /* the log is diagnostic only */ }
   }

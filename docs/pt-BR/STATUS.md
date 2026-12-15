@@ -1,6 +1,16 @@
 # Estado do projeto
 
+As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
+
+Os pacotes Linux de desenvolvimento reutilizam o importador de DLC incluído mesmo quando montados a partir de uma cópia do repositório no Windows. A importação e a reinstalação passaram no Ubuntu 24.04 via WSL sem o SDK .NET do sistema no PATH.
+
 [English](../en/STATUS.md) · **Português** · Atualizado em 07/12/2026 · Versão pública 0.7.1 · [Notas da 0.7.1](../releases/0.7.1.md)
+
+Nas builds de desenvolvimento no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação. A autorização gráfica ainda precisa de teste real.
+
+No Linux sem Python 3.12, o launcher de desenvolvimento instala o interpretador privado sem os links simbólicos opcionais que bloqueavam a preparação na 0.7.1. [#367](https://github.com/Vnnc1/MK8-online/issues/367)
+
+Se o instalador encontrar outro AppImage de mesmo nome e conteúdo diferente, ele mostra o caminho e preserva o arquivo. Escolha outra pasta do programa. Uma cópia idêntica pode ser reutilizada. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
 A 0.7.1 é a versão pública atual. Ela traz a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
 
@@ -40,6 +50,8 @@ No pacote Windows da prévia 0.7.0, a [leitura de um amiibo sintético](log/mii.
 Duas instâncias Windows com contas Nextendo separadas confirmaram a [lista nativa de amigos e a entrada pelo ID da sala](log/nextendo.md#teste-de-amigos-com-duas-instâncias-windows). A entrada pelo nome do amigo ficou desativada no MK8-online. Duas instâncias do Nextendo Ryujinx 1.10.7 executando MK8 4.0.1 reproduziram o botão desativado e entraram na mesma sala pelo ID.
 
 A candidata Windows abriu, fechou e reabriu o cartão de amigo do Nextendo com e sem os recursos Mii opcionais. O modelo e os retratos apareceram com os recursos instalados.
+
+No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolvimento oferece o ambiente Ubuntu mesmo quando o launcher já abre no sistema. [#330](https://github.com/Vnnc1/MK8-online/issues/330)
 
 ## Qualificação
 

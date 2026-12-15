@@ -33,6 +33,8 @@ pub struct Request {
     pub install: Installation,
     pub candidate: bool,
     pub username: String,
+    #[serde(default)]
+    pub browser_language: String,
     pub nextendo: bool,
     pub mods: Vec<String>,
 }
@@ -155,7 +157,7 @@ fn attempt(request: &Request, scratch: &Path) -> Result<Option<Vec<String>>> {
     crate::game_settings::configure_menu(scratch, (&request.install).into())?;
     #[cfg(target_os = "linux")]
     crate::fsr::configure(&request.local)?;
-    let language = crate::language::effective(&request.local);
+    let language = crate::language::selected(&request.local, &request.browser_language);
     std::env::set_var("MK8_UI_LANGUAGE", &language);
     std::env::set_var("MK8_SETTINGS_LANGUAGE", &language);
     let mut tries = 0;
