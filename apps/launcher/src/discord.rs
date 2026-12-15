@@ -149,8 +149,6 @@ fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> i
 mod tests {
     use super::*;
 
-    
-
     #[test]
     fn socket_candidates_preserve_index_and_prefer_native() {
         let dir = std::path::Path::new("runtime");

@@ -2,8 +2,6 @@
 
 [English](../en/RELEASING.md) · **Português**
 
-Defina a variável de repositório do GitHub Actions `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord para pacotes Windows e Linux. Em builds locais, defina a variável antes de compilar. Nunca use um token ou segredo do cliente.
-
 Este é o fluxo para o mantenedor e para agentes de IA que preparam uma release. Os testadores recebem o `setup.exe` pelos Releases do GitHub e se atualizam pelo próprio Launcher (**Suporte → Atualizar agora**).
 
 O atualizador consulta a API pública do GitHub sem autenticação. O repositório e os anexos precisam estar públicos; enquanto estiverem privados, a consulta falha. A versão 0.1.6 foi empacotada com `MK8_UPDATE_REPO=Vnnc1/MK8-online`: mudar a visibilidade desse mesmo repositório para público não exige recompilar nem configurar o PC do jogador. Não embuta tokens no launcher.
