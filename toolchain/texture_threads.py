@@ -100,6 +100,7 @@ def prepare(runtime):
 
     exec_c = vulkan/'exec.c'
     text = exec_c.read_text(encoding='utf-8')
-    if 'mk8_tex_entry(NvnDescPool *p, uint32_t tic, int type) {' + GUARD not in text:
+    # (px_tex_fast.py, applied later, takes these two guards off again: then this has been applied too)
+    if 'mk8_tex_entry(NvnDescPool *p, uint32_t tic, int type) {' + GUARD not in text and 'toolchain/px_tex_fast.py' not in text:
         text = guard_functions(text, EXEC_FUNCTIONS, 'exec.c', allow_static=True)
         exec_c.write_text(text, encoding='utf-8')

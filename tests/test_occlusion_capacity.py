@@ -29,6 +29,18 @@ typedef struct {
     uint64_t *rep_out[MK8_OQ_MAX]; unsigned rep_after[MK8_OQ_MAX];
 } Mk8Oq;
 static Mk8Oq mk8_oq[1] = {{.pool=1}};
+/* toolchain/px_occlusion.py: the serial path (no parallel phase), its query and report ranges the slot's own */
+typedef struct { Mk8Oq oq; } Mk8PxCtx;
+static Mk8PxCtx *mk8oq_ctx;
+#define mk8px_mi(segs, ordinal) ((void)(segs), (ordinal))
+#define MK8PX_OSEGS(o) NULL
+#define MK8PX_QMAX(o) MK8_OQ_MAX
+#define MK8PX_RMAX MK8_OQ_MAX
+#define MK8PX_CHQ 4096
+#define MK8PX_REPMAX 4096
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py off) */
+static int mk8oq_on;  /* (oq_chunk_stats.py off) */
+static void mk8oq_report(uint64_t *out) { (void)out; }
 static int cur_sub, cq_lock, locked, mk8_occlusion_flags;
 static unsigned flushes, submits;
 static uint64_t samples[MK8_OQ_MAX], total;

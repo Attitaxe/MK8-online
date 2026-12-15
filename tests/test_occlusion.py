@@ -13,6 +13,16 @@ from native import DEFAULT_COMPILER
 import occlusion
 
 
+SERIAL_PHASE = r'''
+typedef struct { Mk8Oq oq; const uint64_t *final_q[64]; int nfinal; bool forced_now; } Mk8PxCtx;
+static Mk8PxCtx *mk8oq_ctx;  /* (no parallel phase) */
+static uint64_t mk8px_forced;
+#define MK8PX_OSEGS(o) ((o) >= mk8_oq && (o) < mk8_oq + SUBS ? &mk8px_oseg[(o) - mk8_oq] : NULL)
+#define MK8PX_RMAX MK8_OQ_MAX
+#define MK8PX_QMAX(o) MK8_OQ_MAX
+'''
+
+
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
 class OcclusionTests(unittest.TestCase):
     def test_reports_and_conditional_dependencies(self):
@@ -20,11 +30,21 @@ class OcclusionTests(unittest.TestCase):
             out = Path(folder)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out)
             text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
-            for needle in ('mk8_oq_resolve_done(done);', 'VK_QUERY_TYPE_OCCLUSION',
-                           'vkCmdBeginQuery(qcb, o->pool, o->n++, mk8_occlusion_flags);',
+            begin = ('vkCmdBeginQuery(qcb, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n), mk8_occlusion_flags);'
+                     if 'toolchain/px_occlusion.py' in text else  # (a parallel phase's queries in its own range)
+                     'vkCmdBeginQuery(qcb, o->pool, o->n++, mk8_occlusion_flags);')
+            for needle in ('mk8_oq_resolve_done(done);', 'VK_QUERY_TYPE_OCCLUSION', begin,
                            'vkCmdBeginQuery(s->main, o->pool, 0, mk8_occlusion_flags);', 'mk8_oq_carry = true;'):
                 self.assertIn(needle, text)
             state = text[text.index('// MK8 (toolchain/occlusion.py): SAMPLES_PASSED reports'):text.index('static void cq_resolve_done(uint64_t done) {  // every slot')]
+            context = "// MK8 (toolchain/px_occlusion.py): a chunk's own occlusion and counter context during a parallel phase"
+            if context in state:
+                # (px_occlusion.py: the slots' query ranges are real code; a phase's context and the shared-state lock
+                # are not exercised here, so the serial path stands in for them)
+                segs = text[text.index("// MK8 (toolchain/px_occlusion.py): a slot's queries as ordinal ranges"):
+                            text.index('static uint64_t *mk8px_prev_out;')]
+                cut = state.index(context)
+                state = segs + state[:cut] + SERIAL_PHASE + state[state.index('// MK8 (toolchain/conditional_gpu.py): reports resolved so far'):]
             condition = text[text.index('        case CMD_SET_RENDER_ENABLE:', text.index('static void exec_list(')):]
             condition = condition[:condition.index('        case CMD_REPORT_VALUE:')]
             known = text[text.index('// (cq_lock held) Report f is final'):
@@ -40,6 +60,9 @@ class OcclusionTests(unittest.TestCase):
 #include <vulkan/vulkan.h>
 #define SUBS 8
 #define LOG(...) ((void)0)
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py off) */
+static int mk8oq_on;  /* (oq_chunk_stats.py off) */
+static void mk8oq_cond(const uint64_t *q, int path) { (void)q; (void)path; }
 static jmp_buf failure;
 static void fail(void) { longjmp(failure, 1); }
 #define FATAL(...) fail()

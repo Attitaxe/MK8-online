@@ -53,7 +53,7 @@ class TextureThreadsLockTests(unittest.TestCase):
             c = Path(folder)/'lock.c'
             exe = Path(folder)/'lock'
             c.write_text(source, encoding='utf-8')
-            build = subprocess.run([str(DEFAULT_COMPILER), '-std=gnu11', '-O2', '-pthread', str(c), '-o', str(exe)],
+            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-std=gnu11', '-O2', '-pthread', str(c), '-o', str(exe)],
                                    capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
@@ -71,6 +71,17 @@ class TextureThreadsPatchTests(unittest.TestCase):
             for file, names in (('textures.c', texture_threads.TEXTURE_FUNCTIONS), ('exec.c', texture_threads.EXEC_FUNCTIONS)):
                 text = (vulkan/file).read_text(encoding='utf-8')
                 for name in names:
+                    if name == 'mk8_tex_entry' and 'MK8 (px_tex_fast.py)' in text:
+                        # (px_tex_fast.py: the pool read needs no lock; only its cube fallback takes it)
+                        body = text[text.index('static const NvnTexEntry *mk8_tex_entry('):]
+                        body = body[:body.index('\n}\n')]
+                        self.assertIn('    MK8_TEX_GUARD();  // MK8 (toolchain/px_tex_fast.py): only the cube fallback', body)
+                        self.assertLess(body.index('MK8_TEX_GUARD();'), body.index('mk8_texpool_cube('))
+                        continue
+                    if name == 'resolved_texture_info' and 'toolchain/px_tex_fast.py): no outer lock' in text:
+                        # (px_tex_fast.py: the textures.c entry points it calls take the lock themselves)
+                        self.assertEqual(text.count('VkImageView prepared_depth) {  // MK8 (toolchain/px_tex_fast.py): no outer lock'), 1)
+                        continue
                     self.assertEqual(len(re.findall(r'\b' + name + r'\([^)]*\) \{ MK8_TEX_GUARD\(\);', text)), 1, (file, name))
             textures = (vulkan/'textures.c').read_text(encoding='utf-8')
             # every non-static function definition in textures.c is either guarded or known not to need it

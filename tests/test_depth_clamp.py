@@ -32,6 +32,9 @@ PREFIX = r'''
 #include "nvn/nvn.h"
 #include "nvn/maxwell/shader.h"
 #include "nvn/buildsync.h"
+#include "nvn/castle_blur.h"  /* (Mk8BlurSequence: the blur state apply_state carries) */
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py off) */
+static bool mk8px_in_phase;  /* (par_exec_run.py: no parallel phase here) */
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); exit(1); } } while(0)
 static jmp_buf fatal_return;
 static bool expect_fatal;
@@ -300,7 +303,10 @@ class DepthClampTests(unittest.TestCase):
                     .replace('    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n', ''),
                 'KEY': between(text,'static float fixed_point_key(','static void pipe_key(')
                     +between(text,'static void pipe_key(','\n}\n')+'\n}\n',
-                'APPLY': between(text,'static bool apply_state(','static void exec_list('),
+                # (px_thread_state.py's phase seeding sits ahead of exec_list: not part of the state applied)
+                'APPLY': between(text,'static bool apply_state(',
+                                 "// MK8 (toolchain/px_thread_state.py): the per-thread state at a phase's start"
+                                 if 'toolchain/px_thread_state.py' in text else 'static void exec_list('),
                 'PREFETCH': between(text,'static void scan_list(','// LARECOMP_PREFETCH_VERIFY=1:'),
             }
             source=PREFIX

@@ -23,7 +23,8 @@ class PxPremarkTests(unittest.TestCase):
             prep = text[text.index('static void mk8px_prepare(uint64_t handle) {'):]
             prep = prep[:prep.index('\n}\n')]
             # marked after the walk (every target noted), before backend_execute runs the list
-            self.assertLess(prep.index('mk8px_shadow(h, 1, &s);'), prep.index('mk8pm_apply();'))
+            # (the one-walk plan shadows each called list inside its loop: the last of those comes first)
+            self.assertLess(prep.rindex('mk8px_shadow('), prep.index('mk8pm_apply();'))
             body = text[text.index('void backend_execute(uint64_t handle) {'):]
             self.assertLess(body.index('mk8px_prepare(handle);'), body.index('exec_list(handle, 0);'))
             # the first-write / fresh clear decisions stay in begin_pass, untouched by the pre-pass

@@ -19,6 +19,8 @@ class ThreadLocalStaticsTests(unittest.TestCase):
             runtime = prepare_host_sources(UPSTREAM, Path(folder))
             text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
             for _, new in thread_local_statics.REPLACEMENTS:
+                if 'toolchain/px_tex_fast.py' in text:  # (the view memo then also carries the texture's scale)
+                    new = new.replace('VkImageView view; } memo[4096];', 'VkImageView view; float sc0, sc1; } memo[4096];')
                 self.assertEqual(text.count(new), 1, new[:80])
             self.assertIn('static _Atomic uint64_t gcopy_gen;', text)
             self.assertIn('static _Atomic uint64_t mk8_uw_gen = 1;', text)
