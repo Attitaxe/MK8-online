@@ -2,9 +2,43 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Relatórios, idioma e verificações em segundo plano — 14/12/2026
+
+O relatório seleciona apenas os logs antigos do jogo com os nomes previstos, ignora caminhos com links e oculta dados pessoais nos valores de texto do JSON antes da serialização. A limpeza mantém os 20 relatórios numerados mais recentes do launcher e preserva outros ZIPs. No Ubuntu 24.04 via WSL, o launcher criou um ZIP legível com Python 3 na ausência do `bsdtar`. Consultas de estado terminaram durante uma verificação simulada de atualização.
+
+As ferramentas de preparação gravam as mensagens no idioma escolhido. Ao trocar o idioma, o launcher traduz as linhas existentes na tela sem regravar os arquivos. No Windows, o importador de mods usa o modo UTF-8 do Python porque o modo isolado ignora as variáveis de ambiente de codificação. A verificação das DLLs usa os mesmos catálogos da compilação. A ligação de módulos em espanhol mantém o prefixo usado para acompanhar o progresso. O guia local usa o idioma do jogo. Se o catálogo falhar, o instalador abre em português com um aviso e permite escolher o idioma novamente. Os testes no Chromium cobriram a instalação em inglês e espanhol, a nova tentativa de carregar o catálogo e os três idiomas do guia. Após 12 atualizações simuladas de uma lista de 100 amigos da Steam e a coleta de lixo, restaram apenas os últimos 100 indicadores de presença.
+
+## Verificação do importador de DLC no Linux — 14/12/2026
+
+O pacote `481a9c52abcee69d` usava CRLF em Program.cs e compile-import-tool.ps1. O hash da DLL conferia, mas o das fontes divergia. A preparação do DLC tentava recompilar a ferramenta e exigia o SDK .NET 10. O Git agora mantém LF nos dois arquivos. O teste do pacote executa a preparação com PATH vazio antes de iniciar o importador. No Ubuntu 24.04 via WSL, o pacote anterior reproduziu o erro do SDK e `e8db78e95102d9d8` importou e reinstalou o mesmo Booster Course Pass em um perfil temporário.
+
+## Preparação no desktop Ubuntu — 14/12/2026
+
+No Ubuntu 24.04 o jogador instalou libarchive-tools, depois instalou manualmente as dependências de compilação e chegou a uma corrida. Quando o sudo exige autenticação, a candidata usa pkexec para executar apt-get install sem permitir remoções. Verifica ensurepip antes de criar o ambiente virtual. Os testes simulam autorização, cancelamento, falha do APT e nova tentativa. Falta validar o diálogo no desktop.
+
+## Nova tentativa no instalador do launcher Linux — 10/12/2026
+
+No launcher 0.7.1 publicado, em Ubuntu 24.04, uma falha de extração seguida de outro clique em Instalar na mesma janela chegou a Preparar as pastas e mostrou `File exists (os error 17)`. A tentativa anterior havia deixado uma pasta temporária nomeada com o PID do instalador. Cada tentativa agora usa uma pasta única e remove essa pasta quando a extração falha. Erros de pasta indicam o caminho envolvido.
+
+O tarball e o AppImage corrigidos passaram pela instalação inicial, pela nova tentativa após falha de extração induzida e pela instalação com uma pasta temporária anterior do mesmo PID. O teste também confirmou que um arquivo ocupando o caminho da pasta do programa é preservado e identificado no erro. Falta o reteste no computador Ubuntu original.
+
+O computador Ubuntu original também mostrou `No such file or directory (os error 2)` em Preparar as pastas. Um teste sem `bsdtar` reproduziu a falha. Instalar `libarchive-tools` resolveu o problema nesse computador. O instalador agora extrai o tar.gz Linux incorporado com o código Rust de arquivos compactados já usado pelo launcher. Os testes dos pacotes bloqueiam `bsdtar` na primeira abertura.
+
+## Extração do Python privado (#367) — 14/12/2026
+
+No Ubuntu 24.04 x86-64, o launcher 0.7.1 recusou libpython3.12.so no arquivo standalone verificado. O relato do CachyOS indicava um link de terminfo. O mesmo arquivo contém 1.049 links simbólicos. A extração agora ignora esses links antes de validar a árvore. As verificações de tamanho, SHA-256 e caminhos gerenciados continuam ativas. Com o mesmo arquivo, a candidata instalou o Python 3.12.16, criou um ambiente virtual com pip e reutilizou o interpretador. Faltam ensaios diretos no CachyOS e ARM64.
+
+## Conflito no destino do AppImage (#344) — 14/12/2026
+
+No Ubuntu 24.04, um arquivo diferente no destino provocou o erro 17 do Linux. O instalador agora informa o caminho antes da cópia e também trata um conflito ao publicar o arquivo. O relato do Bazzite não identifica o caminho da falha. Esta mudança cobre apenas a instalação do AppImage.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
+
+## Primeira abertura no Bazzite (#330) — 14/12/2026
+
+Com as bibliotecas disponíveis e sem contêiner existente, o AppRun da 0.7.1 abria o launcher diretamente. O teste reproduziu a falta da pergunta com comandos simulados. O AppRun agora verifica `/run/ostree-booted` e pede confirmação antes de criar o ambiente. Passaram os casos de recusa, execução direta, opção de desativar e execução dentro do contêiner. Falta testar no Bazzite real. O erro 2 do relato não identifica qual arquivo faltou.
 
 ## Linux em ARM64 (#309) — 06/12/2026
 

@@ -26,6 +26,8 @@ Os dados ficam em `$XDG_DATA_HOME/MK8-online` ou `~/.local/share/MK8-online`. Ma
 
 ### Pacotes do Ubuntu 24.04
 
+Nas builds de desenvolvimento no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação. Se cancelar, tente novamente quando quiser. Se a autorização gráfica estiver indisponível ou o APT falhar, execute o comando indicado no erro e tente novamente. A lista completa para instalação manual está abaixo.
+
 ```sh
 sudo apt update
 sudo apt install build-essential clang lld llvm cmake pkg-config python3.12-venv curl ca-certificates \
@@ -70,10 +72,12 @@ O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambie
 3. No launcher, escolha os arquivos do jogo, **Preparar jogo** e **Iniciar jogo**.
 4. Para o modo de jogo, na Steam: *Adicionar um jogo → Adicionar um jogo não-Steam → MK8-online — Jogar*.
 
+No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolvimento oferece o ambiente Ubuntu mesmo quando o launcher já abre no sistema. O WebKitGTK permite abrir a janela, mas a preparação também precisa de compiladores.
+
 Ao abrir o pacote num sistema imutável (SteamOS, Bazzite, Fedora Atomic) com Distrobox, o AppRun:
 
 - cria o contêiner `mk8-ubuntu` a partir de `docker.io/library/ubuntu:24.04` na primeira abertura, depois de perguntar, com as bibliotecas do launcher, os compiladores e os drivers Vulkan do Mesa (os mesmos pacotes da lista do Ubuntu acima);
-- instala em **Ferramentas** qualquer pacote acrescentado numa versão posterior (no contêiner o sudo não pede senha; em outros sistemas Ubuntu, Ferramentas mostra o `sudo apt install` exato, só com os pacotes que faltam);
+- instala os pacotes ausentes em **Ferramentas** com sudo sem senha dentro do contêiner;
 - executa o launcher dentro dele em toda abertura, inclusive pelo menu e pela Steam (`MK8_DISTROBOX` escolhe outro nome de contêiner; `MK8_NO_DISTROBOX=1` desliga isso);
 - cria duas entradas no menu quando o launcher é instalado: **MK8-online** e **MK8-online — Jogar**, que inicia o modo Solo direto.
 

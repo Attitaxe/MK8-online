@@ -130,26 +130,10 @@ pub fn download(local: &Path, last: Option<&str>) -> Result<Vec<u8>> {
     const LIMIT: u64 = 64 << 20;
     let path = Path::new(last.ok_or("Gere um relatório antes de baixar o ZIP.")?);
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let stamp = name
-        .strip_prefix("mk8-report-")
-        .and_then(|n| n.strip_suffix(".zip"));
-    if path.parent() != Some(folder(local).as_path())
-        || !stamp.is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-    {
+    if path.parent() != Some(folder(local).as_path()) || !report_name(name) {
         return Err("Caminho de relatório inválido.".into());
     }
-    for ancestor in path.ancestors() {
-        let meta = fs::symlink_metadata(ancestor).map_err(|e| e.to_string())?;
-        let linked = meta.file_type().is_symlink();
-        #[cfg(windows)]
-        let linked = {
-            use std::os::windows::fs::MetadataExt;
-            linked || meta.file_attributes() & 0x400 != 0
-        };
-        if linked {
-            return Err("Relatório em caminho com link recusado.".into());
-        }
-    }
+    crate::debug_options::plain(path)?;
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let meta = file.metadata().map_err(|e| e.to_string())?;
     if !meta.is_file() || meta.len() > LIMIT {
@@ -211,7 +195,30 @@ fn replace_ignore_case(text: &str, needle: &str, with: &str) -> String {
     out
 }
 
+fn report_name(name: &str) -> bool {
+    name.strip_prefix("mk8-report-")
+        .and_then(|n| n.strip_suffix(".zip"))
+        .is_some_and(digits)
+}
+
+fn digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn redact_values(value: &mut Value, clean: &impl Fn(&str) -> String) {
+    match value {
+        Value::String(text) => *text = clean(text),
+        Value::Array(items) => items.iter_mut().for_each(|item| redact_values(item, clean)),
+        Value::Object(map) => map.values_mut().for_each(|item| redact_values(item, clean)),
+        _ => {}
+    }
+}
+
 fn tail(path: &Path) -> Option<String> {
+    crate::debug_options::plain(path).ok()?;
+    if !path.is_file() {
+        return None;
+    }
     let mut file = fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
     file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
@@ -232,9 +239,24 @@ fn stamp() -> u64 {
 
 /// Previous game logs kept by `mk8_installer::rotate_game_log`, newest first.
 fn previous_game_logs(local: &Path, count: usize) -> Vec<PathBuf> {
-    let mut logs: Vec<PathBuf> = fs::read_dir(local.join("logs"))
+    let dir = local.join("logs");
+    if crate::debug_options::plain(&dir).is_err() {
+        return Vec::new();
+    }
+    let mut logs: Vec<PathBuf> = fs::read_dir(dir)
         .map(|dir| dir.filter_map(|e| e.ok().map(|e| e.path())).collect())
         .unwrap_or_default();
+    logs.retain(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix("game-")?.strip_suffix(".log"))
+            .is_some_and(|n| {
+                n.split_once('-')
+                    .map_or_else(|| digits(n), |(t, i)| digits(t) && digits(i))
+            })
+            && crate::debug_options::plain(p).is_ok()
+            && p.is_file()
+    });
     logs.sort_by_key(|p| std::cmp::Reverse(fs::metadata(p).and_then(|m| m.modified()).ok()));
     logs.truncate(count);
     logs
@@ -248,8 +270,15 @@ pub fn create(
     summary: Value,
 ) -> Result<PathBuf> {
     let reports = folder(local);
+    crate::debug_options::plain(&reports)?;
     fs::create_dir_all(&reports).map_err(|e| e.to_string())?;
-    let name = format!("mk8-report-{}", stamp());
+    let name = format!(
+        "mk8-report-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_micros()
+    );
     let stage = reports.join(format!("{name}.partial"));
     fs::create_dir(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
     let result = fill(local, runtime, &stage, reason, summary).and_then(|files| {
@@ -262,7 +291,21 @@ pub fn create(
             .arg("-C")
             .arg(&stage)
             .args(&files);
-        let output = cmd.output().map_err(|e| e.to_string())?;
+        let output = cmd.output();
+        #[cfg(target_os = "linux")]
+        let output = output.or_else(|error| {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                return Err(error);
+            }
+            // Ubuntu can generate a setup report before libarchive-tools is installed.
+            Command::new("python3")
+                .args(["-I", "-m", "zipfile", "-c"])
+                .arg(std::path::absolute(&zip)?)
+                .args(&files)
+                .current_dir(&stage)
+                .output()
+        });
+        let output = output.map_err(|e| e.to_string())?;
         if !output.status.success() {
             return Err(format!(
                 "Falha ao compactar o relatório: {}",
@@ -273,7 +316,9 @@ pub fn create(
     });
     // (the staging folder was created above by this call: nothing else lives in it)
     let _ = fs::remove_dir_all(&stage);
-    prune(&reports);
+    if result.is_ok() {
+        prune(&reports);
+    }
     result
 }
 
@@ -290,6 +335,11 @@ fn fill(
         ("launch.log".into(), local.join("launch.log")),
         ("build.log".into(), local.join("build.log")),
         ("setup.log".into(), local.join("setup.log")),
+        ("ctgp.log".into(), local.join("ctgp.log")),
+        (
+            "fsr.log".into(),
+            crate::fsr::data_dir().join(crate::fsr::install::BUILD_LOG),
+        ),
         ("dlc.log".into(), local.join("dlc.log")),
         ("candidate.json".into(), local.join("candidate.json")),
         ("config.json".into(), local.join("config.json")),
@@ -313,12 +363,21 @@ fn fill(
     let mut included = Vec::new();
     for (name, path) in sources {
         if let Some(text) = tail(&path) {
-            fs::write(stage.join(&name), redact(&text)).map_err(|e| e.to_string())?;
+            let text = if name.ends_with(".json") {
+                let Ok(mut value) = serde_json::from_str::<Value>(&text) else {
+                    continue;
+                };
+                redact_values(&mut value, &redact);
+                value.to_string()
+            } else {
+                redact(&text)
+            };
+            fs::write(stage.join(&name), text).map_err(|e| e.to_string())?;
             included.push(name.clone());
             files.push(name);
         }
     }
-    let info = json!({
+    let mut info = json!({
         "reason": reason,
         "created_unix": stamp(),
         "launcher_version": env!("CARGO_PKG_VERSION"),
@@ -328,8 +387,9 @@ fn fill(
         "files": included,
         "launcher": summary,
     });
+    redact_values(&mut info, &redact);
     let text = serde_json::to_string_pretty(&info).map_err(|e| e.to_string())?;
-    fs::write(stage.join("report.json"), redact(&text)).map_err(|e| e.to_string())?;
+    fs::write(stage.join("report.json"), text).map_err(|e| e.to_string())?;
     files.insert(0, "report.json".into());
     Ok(files)
 }
@@ -351,7 +411,13 @@ fn prune(reports: &Path) {
     let mut zips: Vec<PathBuf> = fs::read_dir(reports)
         .map(|dir| dir.filter_map(|e| e.ok().map(|e| e.path())).collect())
         .unwrap_or_default();
-    zips.retain(|p| p.extension().is_some_and(|e| e == "zip"));
+    zips.retain(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(report_name)
+            && crate::debug_options::plain(p).is_ok()
+            && p.is_file()
+    });
     zips.sort_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).ok());
     let excess = zips.len().saturating_sub(KEEP);
     for path in zips.into_iter().take(excess) {
@@ -362,6 +428,30 @@ fn prune(reports: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn report_scope_and_structured_redaction() {
+        let root = std::env::temp_dir().join(format!("mk8-scope-{}", std::process::id()));
+        let logs = root.join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        for name in ["game-11-2.log", "private.txt", "game-notes.log"] {
+            fs::write(logs.join(name), "fixture").unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(logs.join("private.txt"), logs.join("game-22.log")).unwrap();
+        assert_eq!(previous_game_logs(&root, 3), [logs.join("game-11-2.log")]);
+        fs::write(root.join("keep.zip"), "mine").unwrap();
+        for i in 0..=KEEP {
+            fs::write(root.join(format!("mk8-report-{i}.zip")), "").unwrap();
+        }
+        prune(&root);
+        assert!(root.join("keep.zip").exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), KEEP + 2);
+        let mut data = json!({"true": [true,"true"]});
+        redact_values(&mut data, &|s| s.replace("true", "<user>"));
+        assert_eq!(data, json!({"true":[true,"<user>"]}));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn github_draft_keeps_destination_and_encodes_user_text() {
@@ -438,6 +528,7 @@ mod tests {
             format!("ValueError: invalid DLC in {profile}\\Downloads\n"),
         )
         .unwrap();
+        fs::write(local.join("ctgp.log"), "ctgp").unwrap();
         fs::write(local.join("prod.keys"), "private key fixture").unwrap();
         fs::write(local.join("vulkan-check.log"), "DLL dependency failed\n").unwrap();
         record_launch_failure(
@@ -475,6 +566,7 @@ mod tests {
         assert!(names.contains("report.json") && names.contains("game.log"));
         assert!(names.contains("vulkan-check.log"));
         assert!(names.contains("launch.log"));
+        assert!(names.contains("ctgp.log"));
         let launch = fs::read_to_string(local.join("launch.log")).unwrap();
         assert!(launch.contains("mk8drecomp") && launch.contains("layout helper"));
         assert!(!launch.to_lowercase().contains(&profile.to_lowercase()));

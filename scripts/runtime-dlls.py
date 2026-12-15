@@ -219,6 +219,8 @@ def prefetch():
 
 
 if __name__ == '__main__':
+    from messages import configure
+    configure()
     if sys.argv[1:] == ['--prefetch']:
         prefetch()
     else:

@@ -1,4 +1,5 @@
 """Prepare the Linux tool environment and check native build dependencies."""
+import importlib.util
 import os
 import platform
 from pathlib import Path
@@ -63,22 +64,25 @@ def dependency_problem():
         return "Ferramentas Linux ausentes: " + ", ".join(missing)
     if subprocess.run(["pkg-config", "--print-errors", "--exists", *PACKAGES[1:]], env=pkg_config_env()).returncode:
         return "Bibliotecas de desenvolvimento ausentes (pkg-config)."
+    if importlib.util.find_spec("ensurepip") is None and not venv_works(ROOT / "local/python/bin/python"):
+        return "Python 3.12 sem suporte a venv (ensurepip)."
     return None
 
 
 def check_dependencies(install=False):
-    """With `install`, on Ubuntu/Debian the missing packages are installed where sudo needs no password (the
-    Steam Deck's Distrobox); elsewhere the error names the exact apt command, not the whole list."""
+    """Only explicit preparation may install packages. The launcher's --check stays read-only."""
     problem = dependency_problem()
     if not problem:
         return
     absent = linux_packages.missing() if linux_packages.ubuntu_like() else []
-    if install and absent and linux_packages.passwordless_sudo():
+    if install and absent:
         print("Instalando os pacotes do Ubuntu que faltam: " + " ".join(absent), flush=True)
-        linux_packages.install(absent)
-        problem = dependency_problem()
-        if not problem:
-            return
+        if linux_packages.passwordless_sudo():
+            linux_packages.install(absent)
+        elif not linux_packages.desktop_install(absent):
+            raise ValueError(problem + " Instale com: sudo apt update && sudo apt install " + " ".join(absent))
+        importlib.invalidate_caches()
+        return check_dependencies()
     if absent:
         problem += " Instale com: sudo apt install " + " ".join(absent)
     raise ValueError(problem)

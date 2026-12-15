@@ -8,7 +8,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from cargo_target import target_dir
-from launcher_payload import write_payload
+from launcher_payload import LINUX_PAYLOAD, WINDOWS_PAYLOAD, write_payload
 from package_guard import audit_archive
 from recomplauncher import NAME as RECOMPLAUNCHER, manifest as recomplauncher_manifest
 from release import workspace_version
@@ -32,7 +32,7 @@ def main():
     if WINDOWS:
         subprocess.run([sys.executable, ROOT / "scripts/build-ffmpeg.py"], check=True)
         subprocess.run([sys.executable, ROOT / "scripts/prebuild-host.py"], check=True)
-    payload = OUTPUT / "launcher-source.zip"
+    payload = OUTPUT / (WINDOWS_PAYLOAD if WINDOWS else LINUX_PAYLOAD)
     digest = write_payload(payload, WINDOWS)
     env = dict(os.environ, MK8_LAUNCHER_PAYLOAD=str(payload), MK8_LAUNCHER_PAYLOAD_ID=digest)
     flags = env["CARGO_ENCODED_RUSTFLAGS"].split("\x1f") if env.get("CARGO_ENCODED_RUSTFLAGS") else env.get("RUSTFLAGS", "").split()
