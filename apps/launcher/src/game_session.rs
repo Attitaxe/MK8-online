@@ -154,7 +154,7 @@ pub fn run() -> Result<i32> {
     }
     crate::debug_options::configure(&request.local)
         .map_err(|e| format!("configure debug options: {e}"))?;
-    let overlay_language = crate::language::effective(&request.local, &request.browser_language);
+    let overlay_language = crate::language::selected(&request.local, &request.browser_language);
     std::env::set_var("MK8_UI_LANGUAGE", &overlay_language);
     std::env::set_var("MK8_SETTINGS_LANGUAGE", overlay_language);
     std::env::remove_var("MK8_SETTINGS_ROMFS");

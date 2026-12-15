@@ -463,4 +463,7 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(REPO / "toolchain"))
+    from messages import configure
+    configure()
     main()

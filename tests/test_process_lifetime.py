@@ -88,7 +88,7 @@ def alive(pid):
 def system_language():
     """The launcher's default without language.json (apps/launcher/src/language.rs `effective`)."""
     primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff
-    return {0x16: 'pt-BR', 0x09: 'en'}.get(primary, 'es')
+    return {0x16: 'pt-BR', 0x0a: 'es'}.get(primary, 'en')
 
 
 @unittest.skipUnless(os.name == 'nt', 'Windows process lifetime')

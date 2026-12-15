@@ -133,4 +133,6 @@ def setup():
 
 
 if __name__ == '__main__':
+    from messages import configure
+    configure()
     setup()
