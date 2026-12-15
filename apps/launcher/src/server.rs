@@ -1043,6 +1043,7 @@ impl App {
             return;
         };
         let request = mod_diagnosis::Request {
+            browser_language: self.browser_language.clone(),
             local: self.local.clone(),
             install,
             candidate,
@@ -1091,7 +1092,7 @@ impl App {
             {
                 retry_offline = automatic_mods;
             }
-            let language = crate::language::effective(&self.local);
+            let language = crate::language::effective(&self.local, &self.browser_language);
             let detail =
                 crate::game_session::exit_reason(&log, exit.code(), &language).or_else(|| {
                     if !nextendo {
@@ -1281,7 +1282,10 @@ impl App {
         status["nextendo_trusted"] = json!(mk8_installer::nextendo_trusted(&self.local));
         status["nextendo_mod_choice_saved"] = json!(nextendo_mod_choice(&self.local).is_some());
         status["nextendo_refusal_message"] = json!(self.nextendo_refusal.as_deref().map(|code| {
-            crate::game_session::nextendo_message(code, &crate::language::effective(&self.local))
+            crate::game_session::nextendo_message(
+                code,
+                &crate::language::effective(&self.local, &self.browser_language),
+            )
         }));
         status["steam_join_after_mii"] =
             json!(!self.offline_play && self.steam_join_after_mii.is_some());
@@ -2504,7 +2508,6 @@ impl App {
                 }
                 Ok(json!({"message":"Abrindo o GitHub no navegador. Revise antes de publicar."}))
             }
-            ("POST", "/api/update/check") => update::check(self.portable_home.is_some()),
             ("POST", "/api/update/install" | "/api/update/portable") => {
                 self.status();
                 if self.session_busy()
@@ -2534,6 +2537,19 @@ impl App {
             _ => Err("Rota não encontrada".into()),
         }
     }
+}
+
+fn api_response(req: Request, result: Result<Value>) {
+    let (code, data) = match result {
+        Ok(value) => (200, json!({"ok":true,"data":value})),
+        Err(error) => (400, json!({"ok":false,"error":error})),
+    };
+    response(
+        req,
+        code,
+        data.to_string(),
+        "application/json; charset=utf-8",
+    );
 }
 
 pub(crate) fn response(req: Request, code: u16, text: String, mime: &str) {
@@ -2723,6 +2739,7 @@ fn launcher_appearance(html: &str, local: &Path) -> String {
 pub fn serve(mut app: App, server: Server, authority: String, url: String, token: String) {
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
+    let mut update_check: Option<std::thread::JoinHandle<()>> = None;
     for mut req in server.incoming_requests() {
         let host = req
             .headers()
@@ -3147,16 +3164,21 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             }
             continue;
         }
-        let (code, data) = match app.handle(&method, &path, &body) {
-            Ok(value) => (200, json!({"ok":true,"data":value})),
-            Err(error) => (400, json!({"ok":false,"error":error})),
-        };
-        response(
-            req,
-            code,
-            data.to_string(),
-            "application/json; charset=utf-8",
-        );
+        if method == Method::Post && path == "/api/update/check" {
+            // GitHub can take up to 20 seconds. Keep serving status and cancellation requests.
+            if app.imports_running() {
+                api_response(req, Err("Aguarde a importação do DLC ou do CTGP.".into()));
+            } else if update_check.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(req, Err("Verificação de atualizações em andamento.".into()));
+            } else {
+                let portable = app.portable_home.is_some();
+                update_check = Some(std::thread::spawn(move || {
+                    api_response(req, update::check(portable))
+                }));
+            }
+            continue;
+        }
+        api_response(req, app.handle(&method, &path, &body));
         if app.exit_requested {
             // (the installer waits for this process; give the answer time to reach the page)
             std::thread::sleep(std::time::Duration::from_millis(500));

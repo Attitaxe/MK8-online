@@ -1,5 +1,7 @@
 # Estado do projeto
 
+As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
+
 Os pacotes Linux de desenvolvimento reutilizam o importador de DLC incluído mesmo quando montados a partir de uma cópia do repositório no Windows. A importação e a reinstalação passaram no Ubuntu 24.04 via WSL sem o SDK .NET do sistema no PATH.
 
 [English](../en/STATUS.md) · **Português** · Atualizado em 07/12/2026 · Versão pública 0.7.1 · [Notas da 0.7.1](../releases/0.7.1.md)

@@ -23,13 +23,15 @@ pub fn read(local: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The language the launcher pages show: the saved choice, otherwise the system
-/// language with the same fallback as `web/i18n.js` (Portuguese, Spanish, else English).
+/// Prefer a saved choice, then the page language and finally the system default.
 /// An unset choice stays empty in `read`, so the pages and the game Menu can follow the browser.
-pub fn effective(local: &Path) -> String {
+pub fn effective(local: &Path, browser: &str) -> String {
     let saved = read(local);
     if !saved.is_empty() {
         return saved;
+    }
+    if valid(browser) {
+        return browser.to_owned();
     }
     #[cfg(windows)]
     let primary = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff;
@@ -94,9 +96,10 @@ mod tests {
         let root =
             std::env::temp_dir().join(format!("mk8-language-effective-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        assert!(valid(&effective(&root)));
+        assert!(valid(&effective(&root, "")));
+        assert_eq!(effective(&root, "pt-BR"), "pt-BR");
         write(&root, &json!({"language": "es"})).unwrap();
-        assert_eq!(effective(&root), "es");
+        assert_eq!(effective(&root, "pt-BR"), "es");
         std::fs::remove_file(root.join("language.json")).unwrap();
         std::fs::remove_dir(root).unwrap();
     }

@@ -33,7 +33,7 @@ window.i18n = (() => {
     catalog = loaded.catalog;
     patterns = loaded.patterns;
   }
-  const dynamic = new Map();
+  const dynamic = new WeakMap();
   const logs = new WeakMap();
   const staticText = new WeakMap();
   const registeredAttributes = new WeakMap();
@@ -119,14 +119,25 @@ window.i18n = (() => {
     }
     for (const element of document.querySelectorAll('[aria-label], [placeholder], [title]'))
       for (const [name, source] of registeredAttributes.get(element) || []) element.setAttribute(name, t(source));
-    for (const [element, { parts, translateFields }] of dynamic) {
-      if (!element.isConnected) { dynamic.delete(element); continue; }
+    for (const element of document.querySelectorAll("*")) {
+      if (!dynamic.has(element)) continue;
+      const { parts, translateFields } = dynamic.get(element);
       const translated = parts.map((part) => t(part, translateFields)).join("");
       if (element.textContent !== translated) element.textContent = translated;
     }
   }
   if (picker) picker.disabled = true;
-  const ready = load(language).then((loaded) => {
+  const ready = load(language).catch(() => {
+    const warning = document.createElement("p");
+    warning.setAttribute("role", "alert");
+    warning.textContent = language === "es"
+      ? "No se pudo cargar el idioma. Se usará portugués. Vuelve a elegir el idioma para reintentar."
+      : "Language files unavailable. Showing Portuguese. Select your language again to retry.";
+    (document.querySelector("main") || document.body).prepend(warning);
+    window.addEventListener("languagechange", () => warning.remove(), { once: true });
+    language = "pt-BR";
+    return load(language);
+  }).then((loaded) => {
     use(language, loaded);
     register(document.documentElement);
     render();

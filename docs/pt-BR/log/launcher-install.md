@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Relatórios, idioma e verificações em segundo plano — 14/12/2026
+
+O relatório seleciona apenas os logs antigos do jogo com os nomes previstos, ignora caminhos com links e oculta dados pessoais nos valores de texto do JSON antes da serialização. A limpeza mantém os 20 relatórios numerados mais recentes do launcher e preserva outros ZIPs. No Ubuntu 24.04 via WSL, o launcher criou um ZIP legível com Python 3 na ausência do `bsdtar`. Consultas de estado terminaram durante uma verificação simulada de atualização.
+
+O launcher traduz as mensagens de preparação na tela e preserva os arquivos de log originais. O guia local usa o idioma do jogo. Se o catálogo falhar, o instalador abre em português com um aviso e permite escolher o idioma novamente. Os testes no Chromium cobriram a instalação em inglês e espanhol, a nova tentativa de carregar o catálogo e os três idiomas do guia. Após 12 atualizações simuladas de uma lista de 100 amigos da Steam e a coleta de lixo, restaram apenas os últimos 100 indicadores de presença.
+
 ## Verificação do importador de DLC no Linux — 14/12/2026
 
 O pacote `481a9c52abcee69d` usava CRLF em Program.cs e compile-import-tool.ps1. O hash da DLL conferia, mas o das fontes divergia. A preparação do DLC tentava recompilar a ferramenta e exigia o SDK .NET 10. O Git agora mantém LF nos dois arquivos. O teste do pacote executa a preparação com PATH vazio antes de iniciar o importador. No Ubuntu 24.04 via WSL, o pacote anterior reproduziu o erro do SDK e `e8db78e95102d9d8` importou e reinstalou o mesmo Booster Course Pass em um perfil temporário.

@@ -45,6 +45,11 @@ class LanguageTests(unittest.TestCase):
         page.route("http://mk8.test/**", route)
         page.goto("http://mk8.test/")
         raw = (
+            "ValueError: Ferramentas Linux ausentes: clang, lld Instale com: sudo apt install clang lld\n"
+            "== Etapa 1/1: Ferramentas Linux ==\n"
+            "Instalando os pacotes do Ubuntu que faltam: clang lld\n"
+            "Importação: reaproveitando arquivos extraídos.\n"
+            "Dependências verificadas: 109 executáveis/DLLs.\n"
             "== Etapa 1/1: Importação do Booster Course Pass ==\n"
             "  File \"C:\\Example\\import_dlc.py\", line 119\n"
             "ValueError: DLC: dados do jogo fora da pasta selecionada.\n"
@@ -64,6 +69,11 @@ class LanguageTests(unittest.TestCase):
         }""", [raw, warning])
         log = page.locator("#log")
         notice = page.locator("#warning")
+        expect(log).to_contain_text("ValueError: Missing Linux tools: clang, lld Install with: sudo apt install clang lld")
+        expect(log).to_contain_text("Step 1/1: Linux tools")
+        expect(log).to_contain_text("Installing missing Ubuntu packages: clang lld")
+        expect(log).to_contain_text("Import: reusing extracted files.")
+        expect(log).to_contain_text("Dependencies verified: 109 executables/DLLs.")
         expect(log).to_contain_text("Step 1/1: Booster Course Pass import")
         expect(log).to_contain_text("ValueError: DLC: game data is outside the selected folder.")
         expect(log).to_contain_text("Step 1/1 (Booster Course Pass import) failed (exit code: 1). DLC: game data is outside")
@@ -75,12 +85,55 @@ class LanguageTests(unittest.TestCase):
         )
         page.select_option("#language", "es")
         expect(log).to_contain_text("Paso 1/1:")
+        expect(log).to_contain_text("Paso 1/1: Herramientas de Linux")
+        expect(log).to_contain_text("Instalando los paquetes de Ubuntu que faltan: clang lld")
         expect(log).to_contain_text("ValueError: DLC: los datos del juego están fuera de la carpeta seleccionada.")
         expect(notice).to_contain_text(f"en el NSP/NSZ del Booster Course Pass 0100152000023001 v65536 falta {member}")
         page.select_option("#language", "pt-BR")
         expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
         self.assertEqual(raw, log.text_content())
         self.assertEqual(warning, notice.text_content())
+
+    def test_missing_catalog_keeps_installer_usable_and_allows_retry(self):
+        page = self.browser.new_page(locale="en-US")
+        self.addCleanup(page.close)
+
+        def route(req):
+            path = req.request.url.removeprefix("http://mk8.test/")
+            if path.startswith("api/"):
+                req.fulfill(json={"ok": True, "data": {"platform": "linux", "version": "test",
+                    "app": "/app", "data": "/data", "free_gib": None}})
+            else:
+                req.fulfill(path=WEB / (path or "setup.html"))
+
+        page.route("http://mk8.test/**", route)
+        page.route("**/en.json", lambda req: req.fulfill(status=503), times=1)
+        page.goto("http://mk8.test/")
+        expect(page.locator("#language")).to_have_value("pt-BR")
+        expect(page.locator("#data")).to_have_value("/data")
+        page.select_option("#language", "en")
+        page.click("#go-paths")
+        page.fill("#data", "relative")
+        expect(page.locator("#space")).to_have_text("Choose folders using absolute paths.")
+        page.select_option("#language", "es")
+        expect(page.locator("#space")).to_have_text("Elige carpetas con rutas absolutas.")
+
+    def test_guide_uses_game_language(self):
+        page = self.browser.new_page(locale="de-DE")
+        self.addCleanup(page.close)
+        for lang, title in [("", "How to Play"), ("pt-BR", "Como jogar"), ("es", "Cómo jugar")]:
+            def route(req):
+                path = req.request.url.removeprefix("http://mk8.test/")
+                if path:
+                    req.fulfill(path=WEB / path)
+                else:
+                    html = (WEB / "how-to-play.html").read_text(encoding="utf-8")
+                    req.fulfill(content_type="text/html", body=html.replace("__LANGUAGE__", lang))
+
+            page.route("http://mk8.test/**", route)
+            page.goto("http://mk8.test/")
+            expect(page.locator("h1")).to_have_text(title)
+            page.unroute("http://mk8.test/**", route)
 
     def start_launcher(self, folder):
         state_file = folder / "launcher.json"
@@ -307,6 +360,10 @@ class LanguageTests(unittest.TestCase):
         page.get_by_role("button", name="Install", exact=True).click()
         rebuild = page.locator("#build")
         expect(rebuild).to_have_text("Rebuild game")
+        page.evaluate("refresh()")
+        requests.clear()
+        page.evaluate("Promise.all([refresh(), refresh()])")
+        self.assertFalse({"/api/game/log", "/api/log"} & {path for path, _ in requests})
         expect(rebuild).to_be_visible()
         expect(rebuild).to_be_enabled()
         expect(page.locator("#build-done")).to_be_visible()
@@ -339,6 +396,10 @@ class LanguageTests(unittest.TestCase):
         page.reload()
         page.get_by_role("button", name="Install", exact=True).click()
         expect(rebuild).to_have_text("Rebuild game")
+        page.evaluate("refresh()")
+        requests.clear()
+        page.evaluate("Promise.all([refresh(), refresh()])")
+        self.assertFalse({"/api/game/log", "/api/log"} & {path for path, _ in requests})
         expect(rebuild).to_be_visible()
         for field, value in (("game_pid", 123), ("setup", {"state": "running", "steps": [], "total": 0})):
             previous = status[field]
