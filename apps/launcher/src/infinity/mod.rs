@@ -21,7 +21,7 @@ use store::{Account, Store};
 
 const ACCOUNTS: &str = "https://id.anarqz.dev";
 const DIRECTORY: &str = "https://beholder.anarqz.dev";
-pub const DISCORD: &str = "https://discord.gg/8G8DEZ9Ukr";
+pub const DISCORD: &str = "https://discord.gg/ZQqmRuD4MJ";
 pub const PRIVACY: &str = "https://id.anarqz.dev/privacy";
 /// This game's id in the server directory.
 const GAME: &str = "deluxekartmp";
