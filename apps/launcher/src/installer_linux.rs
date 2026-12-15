@@ -237,6 +237,28 @@ mod package {
         Ok(format!("\"{quoted}\""))
     }
 
+    #[test]
+    fn appimage_conflict_preserves_previous_copy_and_allows_retry() {
+        let dir = std::env::temp_dir().join(format!("mk8-image-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let entry = dir.join("source");
+        let target = dir.join("Launcher.AppImage");
+        fs::write(&entry, "new").unwrap();
+        fs::write(&target, "old").unwrap();
+        let install = || copy_package(&dir, &entry, &dir, &target, true);
+        let error = install().unwrap_err().to_string();
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        fs::remove_file(&target).unwrap();
+        install().unwrap();
+        install().unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"new");
+        fs::remove_file(&target).unwrap();
+        fs::remove_file(&entry).unwrap();
+        fs::remove_dir(&dir).unwrap();
+        assert!(error.contains(&target.display().to_string()));
+        assert!(error.contains("Escolha outra pasta"));
+    }
+
     fn copy_package(
         source: &Path,
         entry: &Path,
@@ -257,10 +279,19 @@ mod package {
             .as_nanos();
         let stage = parent.join(format!(".mk8-install-{}-{stamp}", std::process::id()));
         if image {
-            if target.exists()
-                && mk8_manifest::hash_file(target)?.sha256 == mk8_manifest::hash_file(entry)?.sha256
-            {
-                return Ok(());
+            let conflict = || -> Error {
+                format!(
+                    "Já existe outro arquivo em {}. Escolha outra pasta do programa.",
+                    target.display()
+                )
+                .into()
+            };
+            if target.try_exists()? {
+                if mk8_manifest::hash_file(target)?.sha256 == mk8_manifest::hash_file(entry)?.sha256
+                {
+                    return Ok(());
+                }
+                return Err(conflict());
             }
             let mut file = fs::OpenOptions::new()
                 .write(true)
@@ -270,7 +301,12 @@ mod package {
                 std::io::copy(&mut fs::File::open(entry)?, &mut file)?;
                 file.set_permissions(fs::metadata(entry)?.permissions())?;
                 file.sync_all()?;
-                fs::hard_link(&stage, target)?;
+                if let Err(error) = fs::hard_link(&stage, target) {
+                    if error.kind() == std::io::ErrorKind::AlreadyExists {
+                        return Err(conflict());
+                    }
+                    return Err(error.into());
+                }
                 Ok(())
             })();
             let _ = fs::remove_file(stage);

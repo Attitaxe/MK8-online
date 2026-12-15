@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Verificação do importador de DLC no Linux — 14/12/2026
+
+O pacote `481a9c52abcee69d` usava CRLF em Program.cs e compile-import-tool.ps1. O hash da DLL conferia, mas o das fontes divergia. A preparação do DLC tentava recompilar a ferramenta e exigia o SDK .NET 10. O Git agora mantém LF nos dois arquivos. O teste do pacote executa a preparação com PATH vazio antes de iniciar o importador. No Ubuntu 24.04 via WSL, o pacote anterior reproduziu o erro do SDK e `e8db78e95102d9d8` importou e reinstalou o mesmo Booster Course Pass em um perfil temporário.
+
 ## Preparação no desktop Ubuntu — 14/12/2026
 
 No Ubuntu 24.04 o jogador instalou libarchive-tools, depois instalou manualmente as dependências de compilação e chegou a uma corrida. Quando o sudo exige autenticação, a candidata usa pkexec para executar apt-get install sem permitir remoções. Verifica ensurepip antes de criar o ambiente virtual. Os testes simulam autorização, cancelamento, falha do APT e nova tentativa. Falta validar o diálogo no desktop.
@@ -14,9 +18,21 @@ O tarball e o AppImage corrigidos passaram pela instalação inicial, pela nova 
 
 O computador Ubuntu original também mostrou `No such file or directory (os error 2)` em Preparar as pastas. Um teste sem `bsdtar` reproduziu a falha. Instalar `libarchive-tools` resolveu o problema nesse computador. O instalador agora extrai o tar.gz Linux incorporado com o código Rust de arquivos compactados já usado pelo launcher. Os testes dos pacotes bloqueiam `bsdtar` na primeira abertura.
 
+## Extração do Python privado (#367) — 14/12/2026
+
+No Ubuntu 24.04 x86-64, o launcher 0.7.1 recusou libpython3.12.so no arquivo standalone verificado. O relato do CachyOS indicava um link de terminfo. O mesmo arquivo contém 1.049 links simbólicos. A extração agora ignora esses links antes de validar a árvore. As verificações de tamanho, SHA-256 e caminhos gerenciados continuam ativas. Com o mesmo arquivo, a candidata instalou o Python 3.12.16, criou um ambiente virtual com pip e reutilizou o interpretador. Faltam ensaios diretos no CachyOS e ARM64.
+
+## Conflito no destino do AppImage (#344) — 14/12/2026
+
+No Ubuntu 24.04, um arquivo diferente no destino provocou o erro 17 do Linux. O instalador agora informa o caminho antes da cópia e também trata um conflito ao publicar o arquivo. O relato do Bazzite não identifica o caminho da falha. Esta mudança cobre apenas a instalação do AppImage.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
+
+## Primeira abertura no Bazzite (#330) — 14/12/2026
+
+Com as bibliotecas disponíveis e sem contêiner existente, o AppRun da 0.7.1 abria o launcher diretamente. O teste reproduziu a falta da pergunta com comandos simulados. O AppRun agora verifica `/run/ostree-booted` e pede confirmação antes de criar o ambiente. Passaram os casos de recusa, execução direta, opção de desativar e execução dentro do contêiner. Falta testar no Bazzite real. O erro 2 do relato não identifica qual arquivo faltou.
 
 ## Linux em ARM64 (#309) — 06/12/2026
 

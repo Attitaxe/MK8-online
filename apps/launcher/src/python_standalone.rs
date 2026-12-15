@@ -81,6 +81,26 @@ fn run(cmd: &mut Command) -> Result<()> {
     }
 }
 
+// The pinned distributions contain optional aliases for Python, libraries and terminfo.
+// Use the versioned executable directly and keep managed trees free of links (#367).
+fn extract(archive: &Path, stage: &Path) -> std::io::Result<()> {
+    let input = flate2::read::GzDecoder::new(fs::File::open(archive)?);
+    for entry in tar::Archive::new(input).entries()? {
+        let mut entry = entry?;
+        let kind = entry.header().entry_type();
+        if kind.is_symlink() {
+            continue;
+        }
+        if !(kind.is_file() || kind.is_dir()) || !entry.unpack_in(stage)? {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Entrada inválida no arquivo do Python.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn install(root: &Path) -> Result<PathBuf> {
     if !root.is_absolute() {
         return Err("A raiz das ferramentas deve ser absoluta.".into());
@@ -129,21 +149,16 @@ pub fn install(root: &Path) -> Result<PathBuf> {
     println!("Extraindo CPython com SHA-256 verificado…");
     let stage = local.join(format!("cpython-staging-{}", id()));
     fs::create_dir(&stage).map_err(|e| e.to_string())?;
-    let extracted = run(Command::new("tar")
-        .stdin(Stdio::null())
-        .arg("--no-same-owner")
-        .arg("-xzf")
-        .arg(&archive)
-        .arg("-C")
-        .arg(&stage))
-    .and_then(|()| checked_tree(&stage, &local))
-    .and_then(|()| {
-        if ready(&stage.join("python/bin/python3.12")) {
-            Ok(())
-        } else {
-            Err("CPython extraído não passou na verificação de versão.".into())
-        }
-    });
+    let extracted = extract(&archive, &stage)
+        .map_err(|e| e.to_string())
+        .and_then(|()| checked_tree(&stage, &local))
+        .and_then(|()| {
+            if ready(&stage.join("python/bin/python3.12")) {
+                Ok(())
+            } else {
+                Err("CPython extraído não passou na verificação de versão.".into())
+            }
+        });
     if let Err(error) = extracted {
         let _ = fs::remove_dir_all(&stage);
         return Err(error);
@@ -159,6 +174,39 @@ pub fn install(root: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extracts_versioned_interpreter_without_optional_aliases() {
+        let local = std::env::temp_dir().join(format!("mk8-python-links-{}", id()));
+        let stage = local.join("stage");
+        fs::create_dir_all(&stage).unwrap();
+        let archive = local.join("python.tar.gz");
+        let gzip = flate2::write::GzEncoder::new(
+            fs::File::create(&archive).unwrap(),
+            flate2::Compression::fast(),
+        );
+        let mut tar = tar::Builder::new(gzip);
+        let mut header = tar::Header::new_gnu();
+        header.set_mode(0o755);
+        header.set_size(0);
+        header.set_entry_type(tar::EntryType::Symlink);
+        tar.append_link(&mut header, "python/bin/python3", "python3.12")
+            .unwrap();
+        header.set_entry_type(tar::EntryType::Regular);
+        header.set_size(4);
+        tar.append_data(&mut header, "python/bin/python3.12", &b"test"[..])
+            .unwrap();
+        tar.into_inner().unwrap().finish().unwrap();
+
+        extract(&archive, &stage).unwrap();
+        checked_tree(&stage, &local).unwrap();
+        assert_eq!(
+            fs::read(stage.join("python/bin/python3.12")).unwrap(),
+            b"test"
+        );
+        assert!(fs::symlink_metadata(stage.join("python/bin/python3")).is_err());
+        fs::remove_dir_all(local).unwrap();
+    }
 
     #[test]
     fn pinned_archive_is_required() {

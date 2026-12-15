@@ -72,6 +72,8 @@ O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambie
 3. No launcher, escolha os arquivos do jogo, **Preparar jogo** e **Iniciar jogo**.
 4. Para o modo de jogo, na Steam: *Adicionar um jogo → Adicionar um jogo não-Steam → MK8-online — Jogar*.
 
+No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolvimento oferece o ambiente Ubuntu mesmo quando o launcher já abre no sistema. O WebKitGTK permite abrir a janela, mas a preparação também precisa de compiladores.
+
 Ao abrir o pacote num sistema imutável (SteamOS, Bazzite, Fedora Atomic) com Distrobox, o AppRun:
 
 - cria o contêiner `mk8-ubuntu` a partir de `docker.io/library/ubuntu:24.04` na primeira abertura, depois de perguntar, com as bibliotecas do launcher, os compiladores e os drivers Vulkan do Mesa (os mesmos pacotes da lista do Ubuntu acima);

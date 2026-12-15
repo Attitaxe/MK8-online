@@ -7,6 +7,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -79,6 +80,10 @@ def run(entry, arguments, folder):
         wait_started(local / "launcher.json", child, log)
         versions = xdg / "MK8-online/versions"
         importer, = versions.glob("*/tools/mk8-import/mk8-import.dll")
+        # DLC setup checks the build receipt even when the bundled executable runs.
+        # A packaged install must reuse it without a system SDK or a download.
+        subprocess.run([sys.executable, importer.parents[2] / "scripts/setup-import-tool.py"],
+                       cwd=folder, timeout=30, env=dict(env, PATH=""), check=True)
         status = subprocess.run([importer.parent / "dotnet/dotnet", importer],
                                 cwd=folder, timeout=30, env=env).returncode
         if status != 2:

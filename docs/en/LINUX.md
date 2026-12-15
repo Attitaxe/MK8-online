@@ -72,6 +72,8 @@ The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret 
 3. In the launcher, choose the game files, **Prepare game** and **Start game**.
 4. For Game Mode, in Steam: *Add a Game → Add a Non-Steam Game → MK8-online — Play*.
 
+On Bazzite and other OSTree systems with Distrobox, the development package offers the Ubuntu environment even when the launcher can already open on the host. WebKitGTK lets the launcher open, but preparing the game also requires compilers.
+
 Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
 - creates the `mk8-ubuntu` box from `docker.io/library/ubuntu:24.04` on the first open, after asking, with the launcher's libraries, the compilers and the Mesa Vulkan drivers (the same packages as the Ubuntu list above);

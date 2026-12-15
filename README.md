@@ -53,7 +53,13 @@ The native **Online → Friends** menu can read the signed-in Nextendo friend li
 
 In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass.
 
+On Linux without Python 3.12, the development launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1.
+
+If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused.
+
 **Steam Deck (new, in testing):** in Desktop Mode, open the AppImage and accept creating the Ubuntu environment; it prepares everything itself and adds a **MK8-online — Play** entry to add to Steam for Game Mode. [Step by step](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox)
+
+On Bazzite and other OSTree systems with Distrobox, the development package offers the Ubuntu environment even when the launcher can already open on the host.
 
 ## Requirements
 
@@ -80,6 +86,8 @@ Launcher game settings include short descriptions, lock while the game runs, and
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
 
 Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
+
+The Linux packages include the Booster Course Pass importer and its .NET runtime. If an earlier development build asks for the .NET 10 SDK during import, open the corrected launcher with your existing data folder and retry.
 
 Reimport an existing CTGP Deluxe pack to pick up the 0.7.1 course audio fixes, including the assigned soundtracks for courses that reuse the original game's music. Your CTGP save stays in place.
 After a mod-related startup crash, the launcher checks which mods reproduce the crash and shows what it disabled. [RomFS mod recovery](docs/en/GUIDE.md#romfs-mods)

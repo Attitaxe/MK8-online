@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Linux DLC importer receipt — 2026-12-14
+
+Payload `481a9c52abcee69d` contained CRLF in Program.cs and compile-import-tool.ps1. The bundled DLL matched its receipt, but the source hash differed. DLC setup tried to rebuild the tool and required the .NET 10 SDK. Both files now use LF on checkout. The package test runs setup with an empty PATH before launching the importer. On Ubuntu 24.04 under WSL, the previous payload reproduced the SDK error and `e8db78e95102d9d8` imported and reinstalled the same Booster Course Pass in a disposable profile.
+
 ## Ubuntu desktop preparation — 2026-12-14
 
 On Ubuntu 24.04 the player installed libarchive-tools, then installed the missing build dependencies manually and reached a race. The candidate uses pkexec for apt-get install with package removal disabled when sudo needs authentication. It checks ensurepip before creating a virtual environment. Tests simulate authorization, cancellation, APT failure and retry. The desktop dialog remains unverified.
@@ -14,9 +18,21 @@ The patched tarball and AppImage passed fresh setup, retry after an injected ext
 
 The original Ubuntu computer also returned `No such file or directory (os error 2)` during Prepare folders. A test with `bsdtar` absent reproduced that error. Installing `libarchive-tools` fixed it on the original computer. The installer now unpacks its embedded Linux tar.gz with the launcher's existing Rust archive code. The installer package tests block `bsdtar` during first startup.
 
+## Private Python extraction (#367) — 2026-12-14
+
+On Ubuntu 24.04 x86-64, the 0.7.1 launcher rejected libpython3.12.so in the verified standalone archive. The CachyOS report named a terminfo alias. The same archive contains 1,049 symbolic links. The installer now skips these aliases before validating the tree. Size, SHA-256 and managed path checks remain in place. With the same archive the candidate installed Python 3.12.16, created a virtual environment with pip and reused the interpreter. CachyOS and ARM64 still need direct testing.
+
+## AppImage destination conflict (#344) — 2026-12-14
+
+On Ubuntu 24.04, a different file at the destination triggered Linux error 17. The installer now reports the path before copying and also handles a conflict during publication. The Bazzite report does not identify the failing path. This change covers AppImage installation only.
+
 ## Quit on the main F1 menu (#313) — 2026-12-06
 
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
+
+## First launch on Bazzite (#330) — 2026-12-14
+
+With all shared libraries present and no existing box, the 0.7.1 AppRun launched directly. The regression reproduced the missing prompt with stand-in commands. AppRun now checks `/run/ostree-booted` and asks before creating the box. Declining, direct launch, opt-out and running inside the container passed. A real Bazzite test remains open. The reported error 2 does not identify the missing file.
 
 ## Linux on ARM64 (#309) — 2026-12-06
 

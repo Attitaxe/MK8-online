@@ -86,6 +86,21 @@ exit 0
             run = lambda *args, **extra: subprocess.run([entry, *args], env=dict(env, **extra), stdin=subprocess.DEVNULL,
                                                          capture_output=True, text=True, timeout=30)
             (root / "answer").write_text("1")
+            # Bazzite can load the launcher on the host but needs the box to build the game (#330).
+            marker = root / "ostree-booted"
+            entry.write_text(entry.read_text().replace("/run/ostree-booted", str(marker)))
+            (root / "ldd").write_text("#!/bin/sh\nexit 0\n")
+            self.assertEqual(run("--play").returncode, 0)
+            marker.touch()
+            self.assertEqual(run("--play", MK8_NO_DISTROBOX="1").returncode, 0)
+            self.assertEqual(run("--play", CONTAINER_ID="mk8-ubuntu").returncode, 0)
+            self.assertNotIn("kdialog", log.read_text())
+            self.assertEqual(run("--play").returncode, 1)
+            self.assertIn("kdialog --title MK8-online --yesno", log.read_text())
+            self.assertNotIn("distrobox create", log.read_text())
+            marker.unlink()
+            (root / "ldd").write_text("#!/bin/sh\n" + fakes["ldd"])
+            log.write_text("")
             declined = run("--play")
             self.assertEqual(declined.returncode, 1)
             self.assertNotIn("distrobox create", log.read_text())
