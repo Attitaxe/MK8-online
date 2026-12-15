@@ -36,7 +36,9 @@ bool mk8_split_race_full_speed(void) {
     if (!rules) return false;
     // Same two count fields as MK8's race-rules accessor at main+0x86f154.
     uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
-    if (eight_players && players >= 5 && players <= 8) {
+    // 5-8 players follow the same preference as 3-4: the game's own cadence (each view at 30) unless split-screen
+    // 60 fps is on. Full rate for 8 views cost the Steam Machine ~45 fps and 75% game speed.
+    if (eight_players && normal_full_rate && players >= 5 && players <= 8) {
         if (mk8_8p_trace()) {
             static unsigned logged;
             unsigned bit = 1u << players;

@@ -487,6 +487,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dlc(runtime)
     from shared_vram import prepare as prepare_shared_vram
     prepare_shared_vram(runtime)
+    from device_bda import prepare as prepare_device_bda  # (RADV global buffer list)
+    prepare_device_bda(runtime)
     from present_mode import prepare as prepare_present_mode
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache
@@ -753,8 +755,40 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dynres_median(runtime)
     from build_priority import prepare as prepare_build_priority
     prepare_build_priority(runtime)
-    from compute_gpu import prepare as prepare_compute_gpu  # (last: its boundaries are the final exec.c text)
+    from compute_gpu import prepare as prepare_compute_gpu  # (before the parallel-translation chain, which patches its text)
     prepare_compute_gpu(runtime)
+    from script_players import prepare as prepare_script_players
+    prepare_script_players(runtime)
+    from game_wait_profile import prepare as prepare_game_wait_profile  # (MK8_GAME_WAITS=1)
+    prepare_game_wait_profile(runtime)
+    from cb_scan import prepare as prepare_cb_scan  # (MK8_CB_SCAN=1)
+    prepare_cb_scan(runtime)
+    from par_exec import prepare as prepare_par_exec  # (MK8_PAR_EXEC=K)
+    prepare_par_exec(runtime)
+    from oq_chunk_stats import prepare as prepare_oq_chunk_stats  # (MK8_OQ_CHUNK_STATS=1)
+    prepare_oq_chunk_stats(runtime)
+    from flush_causes import prepare as prepare_flush_causes  # (MK8_FLUSH_CAUSES=1)
+    prepare_flush_causes(runtime)
+    from par_exec_check import prepare as prepare_par_exec_check  # (MK8_PX_CHECK=1)
+    prepare_par_exec_check(runtime)
+    from px_hazards import prepare as prepare_px_hazards  # (MK8_PX_HAZARDS=1)
+    prepare_px_hazards(runtime)
+    from px_premark import prepare as prepare_px_premark  # (MK8_PX_PREMARK=1)
+    prepare_px_premark(runtime)
+    from px_occlusion import prepare as prepare_px_occlusion  # (occlusion and counters per parallel chunk)
+    prepare_px_occlusion(runtime)
+    from transient_threads import prepare as prepare_transient_threads  # (per-thread transient chunks)
+    prepare_transient_threads(runtime)
+    from thread_local_statics import prepare as prepare_thread_local_statics  # (draw-path scratch and caches per thread)
+    prepare_thread_local_statics(runtime)
+    from par_exec_run import prepare as prepare_par_exec_run  # (MK8_PX_RUN=1)
+    prepare_par_exec_run(runtime)
+    from px_thread_state import prepare as prepare_px_thread_state  # (per-thread chunk state, shared state guarded)
+    prepare_px_thread_state(runtime)
+    from texture_threads import prepare as prepare_texture_threads  # (last: guards the final entry points)
+    prepare_texture_threads(runtime)
+    from px_tex_fast import prepare as prepare_px_tex_fast  # (after texture_threads: lock-free repeat lookups)
+    prepare_px_tex_fast(runtime)
     return runtime
 
 
@@ -813,6 +847,8 @@ def build_host(source, output, workers=None, game_library=None):
               '-DGAME_ID="mk8d"',
               # MK8_MALLOC_SITES=1: diagnostic build counting heap bytes by allocation site (malloc_sites.c, #206)
               *(['-DMK8_MALLOC_SITES=1'] if malloc_sites else []),
+              # MK8_HOST_LINE_TABLES=1: line tables only (same code), so perf annotate and call graphs name source lines
+              *(['-gline-tables-only'] if os.environ.get('MK8_HOST_LINE_TABLES') == '1' else []),
               '-DGAME_TITLE="Mario Kart 8 Deluxe - MK8-online"', '-DGAME_TITLE_ID=0x0100152000022000ull',
               '-DGAME_DISPLAY_VERSION="4.0.1"', '-DGAME_BUNDLE_ID="org.mk8online.mk8d"',
               '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',

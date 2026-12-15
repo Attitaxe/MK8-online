@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
     LD32(rules + 0x19c) = 4;
     __atomic_store_n(&g_settings.split_screen_60fps,!enabled,__ATOMIC_RELAXED);
     assert(interval(false) == (!enabled ? 1 : 2));
-    LD32(rules + 0x19c) = 8;
+    LD32(rules + 0x19c) = 8;  // (5-8 players follow the split-screen 60 fps preference too)
     assert(interval(false) == (!enabled ? 1 : 2));
     eight_players = 0;
     assert(interval(false) == 2);
