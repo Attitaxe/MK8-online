@@ -34,6 +34,8 @@ class SettingsModulesTests(unittest.TestCase):
         env = os.environ.copy()
         if self._testMethodName == 'test_discord_presence_opt_in':
             env['MK8_DISCORD_APP_ID'] = '123'
+        elif self._testMethodName == 'test_discord_presence_unavailable_without_id':
+            env['MK8_DISCORD_APP_ID'] = '0'  # Disable even when CI embedded an ID.
         else:
             env.pop('MK8_DISCORD_APP_ID', None)
         if env.get('MK8_TEST_EMBEDDED') == '1':

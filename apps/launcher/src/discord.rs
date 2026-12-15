@@ -9,7 +9,14 @@ fn application_id(value: Option<&str>) -> Option<u64> {
 }
 
 pub fn configured_id() -> Option<u64> {
-    application_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
+    resolve_id(
+        std::env::var("MK8_DISCORD_APP_ID").ok().as_deref(),
+        option_env!("MK8_DISCORD_APP_ID"),
+    )
+}
+
+fn resolve_id(runtime: Option<&str>, packaged: Option<&str>) -> Option<u64> {
+    application_id(runtime.or(packaged))
 }
 
 pub fn enabled(local: &std::path::Path) -> bool {
@@ -65,10 +72,19 @@ fn connect(index: u8) -> Option<std::os::unix::net::UnixStream> {
         .filter_map(std::env::var_os)
         .find(|path| !path.is_empty())
         .unwrap_or_else(|| "/tmp".into());
-    std::os::unix::net::UnixStream::connect(
-        std::path::PathBuf::from(dir).join(format!("discord-ipc-{index}")),
-    )
-    .ok()
+    socket_paths(std::path::Path::new(&dir), index)
+        .into_iter()
+        .find_map(|path| std::os::unix::net::UnixStream::connect(path).ok())
+}
+
+#[cfg(any(unix, test))]
+fn socket_paths(dir: &std::path::Path, index: u8) -> [std::path::PathBuf; 3] {
+    let name = format!("discord-ipc-{index}");
+    [
+        dir.join(&name),
+        dir.join("app/com.discordapp.Discord").join(&name),
+        dir.join("snap.discord").join(name),
+    ]
 }
 
 fn send(out: &mut impl Write, opcode: u32, data: &[u8]) -> io::Result<()> {
@@ -121,6 +137,28 @@ fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packaged_id_and_developer_override() {
+        assert_eq!(resolve_id(None, Some("123")), Some(123));
+        assert_eq!(resolve_id(Some("456"), Some("123")), Some(456));
+        assert_eq!(resolve_id(Some("0"), Some("123")), None);
+        assert_eq!(resolve_id(None, Some("")), None);
+        assert_eq!(resolve_id(None, None), None);
+    }
+
+    #[test]
+    fn socket_candidates_preserve_index_and_prefer_native() {
+        let dir = std::path::Path::new("runtime");
+        assert_eq!(
+            socket_paths(dir, 7),
+            [
+                dir.join("discord-ipc-7"),
+                dir.join("app/com.discordapp.Discord/discord-ipc-7"),
+                dir.join("snap.discord/discord-ipc-7"),
+            ]
+        );
+    }
 
     #[derive(Default)]
     struct Client {

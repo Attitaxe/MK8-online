@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       MK8_UPDATE_REPO: ${{ github.repository }}
+      MK8_DISCORD_APP_ID: ${{ vars.MK8_DISCORD_APP_ID }}
       MK8_RELAY_URL: ${{ vars.MK8_RELAY_URL }}
     steps:
       - uses: actions/checkout@v4

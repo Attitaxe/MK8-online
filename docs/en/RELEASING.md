@@ -2,6 +2,8 @@
 
 **English** · [Português](../pt-BR/RELEASING.md)
 
+Set the GitHub Actions repository variable `MK8_DISCORD_APP_ID` to the public numeric Discord Application ID for Windows and Linux packages. For local builds, set it before compiling. Never use a token or client secret.
+
 This is the workflow for the maintainer and for AI agents preparing a release. Testers get `setup.exe` from GitHub Releases and update from the launcher itself (**Support → Update now**).
 
 The updater queries the public GitHub API without authentication, so the repository and its assets must be public; while they are private, the query fails. Version 0.1.6 was packaged with `MK8_UPDATE_REPO=Vnnc1/MK8-online`: making that same repository public needs no rebuild and no change on the player's PC. Never embed tokens in the launcher.
