@@ -190,6 +190,36 @@ GPU_READ_BOX_NEW = ('        __atomic_fetch_or(&gpu_read_bits[pg >> 6], 1ull << 
                     '        ;\n'
                     '    __atomic_store_n(&gpu_read_any, true, __ATOMIC_RELAXED);\n')
 
+# st is per thread, but vk_exec_init (the UI thread) and vk_exec_reset (the main thread, at a reboot) take its
+# defaults on their own threads: the queue worker that executes the lists would start from a zeroed state (a 0x0
+# viewport, channel mask 0: the track is not drawn). Those two bump a generation instead, and the thread that runs
+# or scans a list takes the defaults itself when it sees a new one. After a reset its references were released with
+# the pools and textures (backend_reset), so they are dropped, not released again.
+ST_READY_ANCHOR = 'void vk_exec_init(void) {\n'
+ST_READY = r"""
+static unsigned mk8px_st_gen;  // MK8 (toolchain/px_thread_state.py): bumped where st's defaults are asked for
+static void mk8px_st_ready(void) {
+    static _Thread_local unsigned seen;
+    unsigned gen = __atomic_load_n(&mk8px_st_gen, __ATOMIC_ACQUIRE);
+    if (seen == gen) return;
+    if (seen) { st.tpool = st.spool = NULL; memset(&st.rt, 0, sizeof st.rt); }  // (released by the reset)
+    seen = gen;
+    st_defaults();
+}
+
+"""
+ST_GEN_BUMPS = [
+    ('        if (vkCreateQueryPool(g_vk.dev, &qi, NULL, &prof_qp) != VK_SUCCESS) prof_qp = VK_NULL_HANDLE;\n    }\n    st_defaults();\n}\n',
+     '        if (vkCreateQueryPool(g_vk.dev, &qi, NULL, &prof_qp) != VK_SUCCESS) prof_qp = VK_NULL_HANDLE;\n    }\n    st_defaults();\n'
+     '    __atomic_fetch_add(&mk8px_st_gen, 1, __ATOMIC_RELEASE);  // (the executing thread takes them: mk8px_st_ready)\n}\n'),
+    ('    vc_epoch++;\n    st_defaults();\n}\n',
+     '    vc_epoch++;\n    st_defaults();\n'
+     '    __atomic_fetch_add(&mk8px_st_gen, 1, __ATOMIC_RELEASE);  // (the executing thread takes them: mk8px_st_ready)\n}\n'),
+    ('void backend_execute(uint64_t handle) {\n',
+     'void backend_execute(uint64_t handle) {\n    mk8px_st_ready();  // MK8 (toolchain/px_thread_state.py)\n'),
+]
+ST_SHADOW = '    g_shadow = st;\n'  # (backend_prefetch and backend_prefetch_async: the scan starts from this thread's st)
+
 
 def replace(text, old, new):
     if text.count(old) != 1:
@@ -219,4 +249,10 @@ def prepare(runtime):
     import re
     text = text[:i] + re.sub(r'\bwide_frame\b', 'mk8px_wide_frame', body) + text[end:]
     text = replace(text, API_ANCHOR, API.lstrip('\n') + API_ANCHOR)
+    text = replace(text, ST_READY_ANCHOR, ST_READY.lstrip('\n') + ST_READY_ANCHOR)
+    for old, new in ST_GEN_BUMPS:
+        text = replace(text, old, new)
+    if text.count(ST_SHADOW) != 2:
+        raise ValueError(f'Per-thread translation state boundary changed: prefetch shadow ({text.count(ST_SHADOW)})')
+    text = text.replace(ST_SHADOW, '    mk8px_st_ready();\n' + ST_SHADOW)
     path.write_text(text, encoding='utf-8')

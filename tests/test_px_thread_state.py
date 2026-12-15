@@ -19,8 +19,32 @@ class PxThreadStateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             runtime = prepare_host_sources(UPSTREAM, Path(folder))
             text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
-            for _, new in px_thread_state.TLS + px_thread_state.SHARED:
+            shared = list(px_thread_state.SHARED)
+            if 'toolchain/pending_box.py' in text:  # (the box form of gpu_read_mark)
+                shared[0] = (px_thread_state.GPU_READ_BOX_OLD, px_thread_state.GPU_READ_BOX_NEW)
+            for _, new in px_thread_state.TLS + shared:
+                if new.startswith('static VkDescriptorBufferInfo gmem_info(void) {') and 'px_tex_fast.py' in text:
+                    # (px_tex_fast.py puts its lock-free read for a phase ahead of the guard: the guard stays inside)
+                    body = text[text.index('static VkDescriptorBufferInfo gmem_info(void) {'):]
+                    self.assertIn('    MK8PX_SHARED();', body[:body.index('\n}\n')])
+                    continue
                 self.assertEqual(text.count(new), 1, new[:80])
+            # st's defaults are taken by the thread that executes or scans a list, not where they are asked for
+            self.assertIn('static _Thread_local ExecState st;', text)
+            self.assertEqual(text.count('__atomic_fetch_add(&mk8px_st_gen, 1, __ATOMIC_RELEASE);'), 2)
+            for entry in ('void backend_execute(uint64_t handle) {\n    mk8px_st_ready();',
+                          'void backend_prefetch(const uint64_t *handles, int n) {',
+                          'bool backend_prefetch_async(const uint64_t *handles, int n) {'):
+                body = text[text.index(entry):]
+                body = body[:body.index('\n}\n')]
+                self.assertIn('mk8px_st_ready();', body, entry)
+                if 'prefetch' in entry:
+                    self.assertLess(body.index('mk8px_st_ready();'), body.index('g_shadow = st;'))
+            for owner in ('void vk_exec_init(void) {', 'void vk_exec_reset(void) {'):
+                body = text[text.index(owner):]
+                body = body[:body.index('\n}\n')]
+                self.assertLess(body.index('st_defaults();'), body.index('mk8px_st_gen'), owner)
+            self.assertLess(text.index('static void mk8px_st_ready(void) {'), text.index('void vk_exec_init(void) {'))
             # draw_'s wide_frame is the seeded per-thread one, and only that
             self.assertNotIn('static uint64_t wide_frame', text)
             code = '\n'.join(line.split('//')[0] for line in text.splitlines())  # (comments may name it)
