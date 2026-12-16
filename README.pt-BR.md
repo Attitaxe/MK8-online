@@ -81,7 +81,7 @@ O launcher salva automaticamente os caminhos dos pacotes e das chaves em **Arqui
 Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicada. O launcher confere o `control.nacp` antes de preparar a build.
 
 Em **Configurações → Configurações do jogo → Controles**, ajuste a zona morta e a vibração ou selecione um comando e pressione o novo botão ou tecla.
-Em **Vídeo**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. As builds de desenvolvimento também oferecem **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).
+Em **Imagem**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. As builds de desenvolvimento também oferecem **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).
 As configurações do jogo no launcher incluem descrições curtas, ficam bloqueadas durante a execução e são atualizadas quando o jogo fecha. Para excluir um Mii salvo, selecione-o em **Perfil Mii** e confirme usando o botão da lixeira.
 
 Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. Escolha o jogo normal ou o CTGP Deluxe. [Guia de importação](docs/pt-BR/GUIDE.md#importar-saves)

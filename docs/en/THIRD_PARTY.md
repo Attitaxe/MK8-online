@@ -44,7 +44,7 @@ The [reference client's account layout](https://git.nextendo.network/NextendoNet
 
 ## 5–8 player split screen (experimental)
 
-`runtime/mk8/eight_players/mk8dx8p.cpp` is the [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) mod by LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adapted to run inside the recompiled game (changes marked `MK8-online:`). It is distributed under the [GPL-2.0](../licenses/mk8dx-8p-GPL-2.0.txt). The project has received permission to include the port in MK8-online releases. [Port notes](../../runtime/mk8/eight_players/README.md)
+`runtime/mk8/eight_players/mk8dx8p.cpp` is the [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) mod by LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adapted to run inside the recompiled game (changes marked `MK8-online:`). The mod's own files are licensed [GPL-2.0-or-later](https://github.com/LorenzoMorelli/mk8dx-8p/commit/ac56b4789a) for all commits, including the one ported here ([licence text](../licenses/mk8dx-8p-GPL-2.0.txt)). Only its `src/program/main.cpp` is included. The exlaunch-derived files that remain GPL-2.0-only are not, and `lib.hpp`, `shim.cpp` and `lib/nx/kernel/svc.h` are MK8-online stand-ins. The author has also given permission to include the port in MK8-online releases. [Port notes](../../runtime/mk8/eight_players/README.md)
 
 ## Game language codes
 

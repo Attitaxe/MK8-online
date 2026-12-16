@@ -44,5 +44,12 @@ experiment. It requires both `MK8_PX_RUN=1` and `MK8_PAR_EXEC` of at least 2 and
 
 ## Licence
 
-mk8dx-8p is distributed under the GNU General Public License **version 2** (`LICENSE-mk8dx-8p`), like exlaunch.
-MK8-online is GPL-3.0-or-later. See the [third-party notices](../../../docs/en/THIRD_PARTY.md) for release permission.
+mk8dx-8p's own files are licensed under the GNU General Public License version 2 **or (at your option) any later
+version**. Upstream commit [`ac56b4789a`](https://github.com/LorenzoMorelli/mk8dx-8p/commit/ac56b4789a) applies this to
+all earlier commits, including `87856f9b`. This is compatible with MK8-online's GPL-3.0-or-later, and the combined
+program is distributed under GPL-3.0-or-later. `LICENSE-mk8dx-8p` is the GPL-2.0 text that upstream ships.
+
+Only the mod's `src/program/main.cpp` is vendored. Upstream's exlaunch-derived files stay GPL-2.0-only
+([`fece237891`](https://github.com/LorenzoMorelli/mk8dx-8p/commit/fece237891)), and none of them are copied here.
+`lib.hpp`, `shim.cpp` and `lib/nx/kernel/svc.h` are MK8-online stand-ins. The author has also given permission to include
+the port in MK8-online releases. See the [third-party notices](../../../docs/en/THIRD_PARTY.md).

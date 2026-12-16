@@ -122,7 +122,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **5–8 player local split-screen** is off by default in development builds. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
 
-**Video → 60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
+**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
 
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 

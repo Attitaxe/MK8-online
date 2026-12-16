@@ -42,7 +42,7 @@ O [formato usado pelo cliente de referência](https://git.nextendo.network/Nexte
 
 ## Tela dividida com 5–8 jogadores (experimental)
 
-`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Ele é distribuído sob a [GPL-2.0](../licenses/mk8dx-8p-GPL-2.0.txt). O projeto recebeu autorização para incluir a adaptação nas versões públicas do MK8-online. [Notas do port](../../runtime/mk8/eight_players/README.md)
+`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Os arquivos do próprio mod são licenciados sob a [GPL-2.0-or-later](https://github.com/LorenzoMorelli/mk8dx-8p/commit/ac56b4789a) em todos os commits, inclusive o adaptado aqui ([texto da licença](../licenses/mk8dx-8p-GPL-2.0.txt)). Só o `src/program/main.cpp` foi incluído. Os arquivos derivados do exlaunch, que continuam GPL-2.0-only, ficaram de fora, e `lib.hpp`, `shim.cpp` e `lib/nx/kernel/svc.h` são substitutos escritos pelo MK8-online. O autor também autorizou incluir a adaptação nas versões públicas do MK8-online. [Notas do port](../../runtime/mk8/eight_players/README.md)
 
 ## Códigos de idioma do jogo
 
