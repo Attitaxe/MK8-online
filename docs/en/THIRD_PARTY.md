@@ -316,3 +316,7 @@ Windows process supervision (2026-11-09): [Microsoft — Job Objects](https://le
 Issue #4 diagnosis (2026-11-09): the [official lz4 4.4.5 metadata](https://pypi.org/pypi/lz4/4.4.5/json) distinguish the SHA-256 of the source archive and of the CPython 3.12 Windows x64 wheel. Installation follows pip's documentation on [configuration and PIP_CONFIG_FILE](https://pip.pypa.io/en/stable/topics/configuration/) and [only-binary](https://pip.pypa.io/en/stable/cli/pip_install/#cmdoption-only-binary). Dependency hashes and notices remain preserved.
 
 [CPython 3.12.10 x64 on NuGet](https://www.nuget.org/packages/python/3.12.10), distributed by the CPython maintainers and documented in [Using Python on Windows](https://docs.python.org/3.12/using/windows.html#the-nuget-org-packages). The bootstrap downloads the original package from `api.nuget.org`, SHA-256 `0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8`. Full extraction preserves `tools/LICENSE.txt` and the included notices (Python Software Foundation License and component licenses). The interpreter is not redistributed in the repository.
+
+## Cemuhook / DSU (#377)
+
+The optional motion client follows the [Cemuhook protocol description](https://v1993.github.io/cemuhook-protocol/).

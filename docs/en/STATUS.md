@@ -4,6 +4,8 @@ Home/Guide opens settings by default. Turn off **Home opens settings** under Con
 
 Development builds translate more tool and game preparation messages, check for updates in the background and skip repeated reads of hidden logs after jobs finish.
 
+XInput users can add motion from one local DSU server. See the [controller guide](GUIDE.md#controllers).
+
 The Linux development packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
 
 **English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
