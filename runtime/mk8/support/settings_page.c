@@ -236,6 +236,35 @@ static unsigned menu_presence(uint64_t manager,uint64_t end,bool main_menu) {
     return waiting ? online_presence(manager,end) : main_menu ? RPC_MENU : 0;
 }
 
+// 4.0.1 main+0x854394 resolves the online service through context slot 7.
+// +0x847aa4 maintains the 12 player records. +0x82423c clears the key on
+// departure. Count occupied seats even before a player has cast a vote.
+static unsigned lobby_humans(uint64_t end) {
+    uint64_t app=LD64(MAIN_BASE+0x1358c70);
+    if(app!=MAIN_BASE+0x133ebd0) return 0;
+    uint64_t context=LD64(app+0x28);
+    if(!race_heap(context,0x1d0,end)) return 0;
+    uint64_t online=LD64(context+0x1c8);
+    if(!race_heap(online,0x4da,end) || LD32(online+0x348)!=1 || !LD8(online+0x4d9)) return 0;
+    uint64_t room=LD64(online+0x220);
+    if(!race_heap(room,0x3f8,end) || LD8(room+0x193)) return 0;
+
+    unsigned humans=0;
+    for(unsigned i=0;i<12;i++) {
+        uint64_t slot=room+0x1b8+i*0x30;
+        uint64_t key=LD64(slot);
+        if(!key) continue;
+        // Compare the full player key as in +0x849a98. Two players on
+        // one system can share the first word. Never publish identifiers.
+        for(unsigned j=0;j<i;j++) {
+            uint64_t prev=room+0x1b8+j*0x30;
+            if(LD64(prev)==key && LD16(prev+8)==LD16(slot+8)) return 0;
+        }
+        humans++;
+    }
+    return humans;
+}
+
 // The supervisor owns game.log. Publish only numeric IDs and expire stale
 // activity if this UI callback stops. Keep the disabled path cheap.
 static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main_menu) {
@@ -253,8 +282,9 @@ static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main
     unsigned mode=rules ? LD32(rules+8) : menu_presence(manager,end,main_menu);
     if(!rules && !mode && !active) return;
     active=rules || mode;
-    LOG("[mk8:race:v1] %u %u %u\n",mode,
-        rules ? LD32(rules+0x1a0) : 0u,rules ? race_humans(rules) : 0u);
+    unsigned humans=rules ? race_humans(rules) : 0;
+    if(!rules && (mode==RPC_FRIEND || mode==RPC_WORLD)) humans=lobby_humans(end);
+    LOG("[mk8:race:v1] %u %u %u\n",mode,rules ? LD32(rules+0x1a0) : 0u,humans);
 }
 
 static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {

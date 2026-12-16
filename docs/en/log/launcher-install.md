@@ -4,9 +4,11 @@
 
 ## Discord Rich Presence - 2026-12-16
 
+Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.
+
 The supervisor displays “Mode | Course.” above “Racing | 🟢 2 Players.” during races. Active menu and WiFi pages select “In the menu.”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
 
-The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. Unknown counts show only “Racing”.
+The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. If the count is unavailable, races show only “Racing” on the second line and lobbies omit that line.
 
 The launcher stores the opt-in separately in `discord-presence.json`. A missing or invalid preference disables sharing. For testing, set `MK8_DISCORD_APP_ID` to a public numeric Discord application ID before starting the launcher. No token or secret is required.
 

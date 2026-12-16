@@ -1295,6 +1295,29 @@ static void check_controller_footer(uint64_t manager) {
     assert(last_edit==MK8_EDIT_CANCEL);
     native_style=true;
 }
+static void check_lobby_humans(void) {
+    uint64_t end=HEAP_BASE+sizeof memory, online=HEAP_BASE+1024, room=HEAP_BASE+4096;
+    game_root=MAIN_BASE+0x133ebd0;
+    root_context=HEAP_BASE+8;
+    ST64(root_context+0x1c8,online);
+    ST64(online+0x220,room);
+    ST32(online+0x348,1); ST8(online+0x4d9,1);
+    assert(!lobby_humans(end));
+    uint64_t first=room+0x1b8, second=first+0x30, last=first+11*0x30;
+    ST64(first,1); ST32(first+0x18,UINT32_MAX); // no vote yet
+    assert(lobby_humans(end)==1);
+    ST64(second,1); ST8(second+9,1); ST64(last,2);
+    assert(lobby_humans(end)==3);
+    ST64(first,0); assert(lobby_humans(end)==2);
+    ST64(first,1); ST8(second+9,0); assert(!lobby_humans(end));
+    for(unsigned i=0;i<12;i++) ST64(first+i*0x30,i+1);
+    assert(lobby_humans(end)==12);
+    ST8(online+0x4d9,0); assert(!lobby_humans(end));
+    ST8(online+0x4d9,1); ST64(online+0x220,end-8); assert(!lobby_humans(end));
+    game_root=root_context=0;
+    memset(memory,0,sizeof memory);
+}
+
 static void check_presence_pages(void) {
     uint64_t m=HEAP_BASE, pages=m+3104, registry=m+3200, p=m+4096, end=m+32768;
     uint64_t services=m+4800, service=m+4904, state=m+5000;
@@ -1321,6 +1344,7 @@ static void check_presence_pages(void) {
 }
 
 int main(void) {
+    check_lobby_humans();
     check_presence_pages();
     uint64_t title_manager=HEAP_BASE+20000,title_page=HEAP_BASE+25000;
     ST64(title_manager+0xc68,title_page);

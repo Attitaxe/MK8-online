@@ -4,9 +4,11 @@
 
 ## Discord Rich Presence - 2026-12-16
 
+Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.
+
 Durante a corrida, o supervisor mostra “Modo | Pista.” acima de “Racing | 🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In the menu.”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
 
-A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Quando o total é desconhecido, a linha mostra apenas “Racing”.
+A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Sem contagem disponível, a segunda linha mostra apenas “Racing” nas corridas e fica oculta nas salas.
 
 O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
 

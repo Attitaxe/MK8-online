@@ -30,6 +30,15 @@ pub fn configured_id() -> Option<u64> {
     chosen_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
 }
 
+fn player_count(humans: Option<u8>) -> Option<String> {
+    match humans {
+        Some(1) => Some("🟠 1 Player.".into()),
+        Some(n @ 2..=11) => Some(format!("🟢 {n} Players.")),
+        Some(12) => Some("🔴 12 Players.".into()),
+        _ => None,
+    }
+}
+
 fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
     let mut packet = json!({
         "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
@@ -43,15 +52,21 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
     match presence {
         None => {}
         Some(Presence::Menu) => data["details"] = json!("In the menu."),
-        Some(Presence::Friendroom) => data["details"] = json!("Waiting Friendroom."),
-        Some(Presence::Worldwide) => data["details"] = json!("Waiting Worldwide."),
+        Some(Presence::Friendroom(n) | Presence::Worldwide(n)) => {
+            data["details"] = if matches!(presence, Some(Presence::Friendroom(_))) {
+                json!("Waiting Friendroom.")
+            } else {
+                json!("Waiting Worldwide.")
+            };
+            if let Some(count) = player_count(n) {
+                data["state"] = json!(count);
+            }
+        }
         Some(Presence::Racing(race)) => {
             data["details"] = json!(format!("{} | {}.", race.mode, race.course));
-            data["state"] = match race.humans {
-                Some(1) => json!("Racing | 🟠 1 Player."),
-                Some(n @ 2..=11) => json!(format!("Racing | 🟢 {n} Players.")),
-                Some(12) => json!("Racing | 🔴 12 Players."),
-                _ => json!("Racing"),
+            data["state"] = match player_count(race.humans) {
+                Some(count) => json!(format!("Racing | {count}")),
+                None => json!("Racing"),
             };
         }
     }
@@ -422,11 +437,37 @@ mod tests {
     }
 
     #[test]
+    fn waiting_shows_current_lobby_count() {
+        for (status, label, count) in [
+            (
+                Presence::Friendroom(Some(1)),
+                "Waiting Friendroom.",
+                "🟠 1 Player.",
+            ),
+            (
+                Presence::Worldwide(Some(6)),
+                "Waiting Worldwide.",
+                "🟢 6 Players.",
+            ),
+            (
+                Presence::Friendroom(Some(12)),
+                "Waiting Friendroom.",
+                "🔴 12 Players.",
+            ),
+        ] {
+            let packet = activity(42, 100, Some(status));
+            let data = &packet["args"]["activity"];
+            assert_eq!(data["details"], label);
+            assert_eq!(data["state"], count);
+        }
+    }
+
+    #[test]
     fn waiting_and_menu_clear_race_details() {
         for (status, label) in [
             (Presence::Menu, "In the menu."),
-            (Presence::Friendroom, "Waiting Friendroom."),
-            (Presence::Worldwide, "Waiting Worldwide."),
+            (Presence::Friendroom(None), "Waiting Friendroom."),
+            (Presence::Worldwide(None), "Waiting Worldwide."),
         ] {
             let packet = activity(42, 100, Some(status));
             let data = &packet["args"]["activity"];

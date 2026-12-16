@@ -123,39 +123,47 @@ pub struct Race {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presence {
     Menu,
-    Friendroom,
-    Worldwide,
+    Friendroom(Option<u8>),
+    Worldwide(Option<u8>),
     Racing(Race),
 }
 
 fn parse(line: &str) -> Option<Presence> {
-    match line.trim() {
-        "4 0 0" => Some(Presence::Menu),
-        "5 0 0" => Some(Presence::Friendroom),
-        "6 0 0" => Some(Presence::Worldwide),
-        _ => parse_race(line).map(Presence::Racing),
+    let mut fields = line.split_ascii_whitespace();
+    let mode = fields.next()?;
+    let id = fields.next()?.parse::<usize>().ok()?;
+    let count = fields.next()?.parse::<u8>().ok()?;
+    if fields.next().is_some() {
+        return None;
     }
+    let humans = (1..=12).contains(&count).then_some(count);
+    if id == 0 {
+        return match mode {
+            "4" if count == 0 => Some(Presence::Menu),
+            "5" => Some(Presence::Friendroom(humans)),
+            "6" => Some(Presence::Worldwide(humans)),
+            _ => None,
+        };
+    }
+    parse_race(mode, id, humans).map(Presence::Racing)
 }
 
-fn parse_race(line: &str) -> Option<Race> {
-    let mut fields = line.split_ascii_whitespace();
-    let mode = match fields.next()? {
+fn parse_race(mode: &str, id: usize, humans: Option<u8>) -> Option<Race> {
+    let mode = match mode {
         "0" => "Grand Prix",
         "1" => "VS Race",
         "2" => "Time Trials",
         "3" => "Battle",
         _ => return None,
     };
-    let id = fields.next()?.parse::<usize>().ok()?;
     let course = *COURSES.get(id.checked_sub(16)?)?;
-    let count = fields.next()?.parse::<u8>().ok()?;
-    if fields.next().is_some() || (mode == "Battle") != (67..=74).contains(&id) {
+    if (mode == "Battle") != (67..=74).contains(&id) {
         return None;
     }
     Some(Race {
         mode,
         course,
-        humans: (1..=12).contains(&count).then_some(count),
+        humans,
     })
 }
 
@@ -214,13 +222,20 @@ mod tests {
     #[test]
     fn only_known_races() {
         assert_eq!(parse("4 0 0"), Some(Presence::Menu));
-        assert_eq!(parse("5 0 0"), Some(Presence::Friendroom));
-        assert_eq!(parse("6 0 0"), Some(Presence::Worldwide));
-        assert_eq!(parse("6 0 1"), None);
-        assert_eq!(parse_race("0 27 1").unwrap().course, "Mario Kart Stadium");
-        assert_eq!(parse_race("1 122 12").unwrap().course, "Wii Rainbow Road");
-        assert_eq!(parse_race("3 72 0").unwrap().humans, None);
-        assert_eq!(parse_race("2 28 13").unwrap().humans, None);
+        assert_eq!(parse("5 0 0"), Some(Presence::Friendroom(None)));
+        assert_eq!(parse("6 0 0"), Some(Presence::Worldwide(None)));
+        assert_eq!(parse("6 0 1"), Some(Presence::Worldwide(Some(1))));
+        assert_eq!(parse("5 0 12"), Some(Presence::Friendroom(Some(12))));
+        assert_eq!(parse("5 0 13"), Some(Presence::Friendroom(None)));
+        assert_eq!(parse("4 0 2"), None);
+        let race = |line| match parse(line) {
+            Some(Presence::Racing(race)) => race,
+            _ => panic!("expected race"),
+        };
+        assert_eq!(race("0 27 1").course, "Mario Kart Stadium");
+        assert_eq!(race("1 122 12").course, "Wii Rainbow Road");
+        assert_eq!(race("3 72 0").humans, None);
+        assert_eq!(race("2 28 13").humans, None);
         for bad in [
             "0 0 0",
             "4 27 2",
