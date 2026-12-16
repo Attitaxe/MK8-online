@@ -11,6 +11,7 @@ mod fsr;
 mod game_session;
 mod game_settings;
 mod graphics;
+mod infinity;
 #[cfg(windows)]
 mod installer;
 #[cfg(target_os = "linux")]

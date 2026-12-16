@@ -457,6 +457,14 @@
                 </div>
               </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
+              <div id="play-server" class="play-server" hidden>
+                <span id="play-server-name" role="status"></span>
+                <div class="row">
+                  <button id="play-infinity" type="button">Jogar no Infinity</button>
+                  <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
+                </div>
+              </div>
+              <p id="play-server-error" class="field-error" role="alert" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
@@ -606,12 +614,52 @@
         <section id="session" class="panel" hidden>
           <h1>Online</h1>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
+            <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span><span class="service-badge">BETA</span></button>
             <button id="online-nextendo" type="button" disabled aria-pressed="false" aria-describedby="nextendo-unavailable" aria-controls="online-nextendo-panel"><img src="/service-icons/nextendo.png" alt="" width="24" height="24"><span>Nextendo</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
-          <p id="nextendo-unavailable" class="hint">Nextendo indisponível. Use as salas da Steam.</p>
+          <p id="nextendo-unavailable" class="hint">Nextendo indisponível. Use o Infinity ou as salas da Steam.</p>
           <button type="button" class="ghost" id="nextendo-forget" hidden>Remover login salvo do Nextendo</button>
-          <section hidden id="online-nextendo-panel" class="online-panel" aria-labelledby="online-nextendo">
+          <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
+            <div class="online-block">
+              <h2>Conta Infinity</h2>
+              <p id="infinity-profile" role="status"></p>
+              <p id="infinity-error" class="field-error" role="alert" hidden></p>
+              <form id="infinity-name-form" hidden>
+                <label for="infinity-name">Escolha seu gamertag</label>
+                <div class="row">
+                  <input id="infinity-name" type="text" minlength="3" maxlength="16" pattern="[A-Za-z0-9_\-]+" autocomplete="off" spellcheck="false" required>
+                  <button id="infinity-create" type="submit" class="primary">Criar conta</button>
+                </div>
+                <p class="hint">Use de 3 a 16 letras, números, - ou _.</p>
+              </form>
+              <div class="row" id="infinity-account-actions">
+                <button id="infinity-login" type="button" class="primary">Entrar com o Discord</button>
+                <button id="infinity-reopen" type="button" hidden>Abrir o navegador de novo</button>
+                <a id="infinity-page" target="_blank" rel="noopener noreferrer" hidden>Abrir a página de login</a>
+                <button id="infinity-cancel" type="button" class="ghost" hidden>Cancelar login</button>
+                <button id="infinity-logout" type="button" hidden>Sair do Infinity</button>
+              </div>
+              <p class="hint">O login cria sua conta e coloca você no servidor do Infinity no Discord. Para jogar, aceite as regras e continue no servidor. Sua conta do Discord precisa ter pelo menos 7 dias.</p>
+              <p class="hint" id="infinity-links"><a href="https://discord.gg/ZQqmRuD4MJ" target="_blank" rel="noopener noreferrer">Discord do Infinity</a> · <a href="https://id.anarqz.dev/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade</a></p>
+            </div>
+            <div class="online-block">
+              <h2>Servidores</h2>
+              <p id="infinity-count" class="hint" role="status"></p>
+              <p id="infinity-play" role="status"></p>
+              <p id="infinity-play-error" class="field-error" role="alert" hidden></p>
+              <section id="infinity-official" aria-labelledby="infinity-official-title" hidden>
+                <h3 id="infinity-official-title">Servidores oficiais</h3>
+                <p id="infinity-official-none" class="hint">Nenhum servidor oficial no ar agora.</p>
+                <ul id="infinity-official-servers" class="mp-list infinity-servers"></ul>
+              </section>
+              <details id="infinity-community" hidden>
+                <summary id="infinity-community-title">Servidores da comunidade</summary>
+                <ul id="infinity-community-servers" class="mp-list infinity-servers"></ul>
+              </details>
+            </div>
+          </section>
+          <section id="online-nextendo-panel" class="online-panel" aria-labelledby="online-nextendo" hidden>
             <div class="online-block">
               <h2>Conta Nextendo</h2>
               <p id="nextendo-profile" role="status"></p>

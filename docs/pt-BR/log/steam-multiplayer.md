@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Infinity em teste (beta) na fix-chore — 15/12/2026
+
+O #376 (que contém o #375) foi integrado em `feat/infinity-beta`, a partir da `fix-chore`. O único conflito foi em `toolchain/native.py`: o patch da lista de amigos do Infinity roda antes do patch de 5-8 jogadores, que continua por último porque confere seus pontos contra as mudanças dos outros adaptadores. Nenhum dos 335 pontos de `runtime/mk8/eight_players/sites.json` fica em `main_178.c`, a unidade que o Infinity altera, e o `main_178.c` gerado de uma build local tem o SHA-256 que o patch exige.
+
+O servidor oficial do InfinityMP, "Infinity Official" (América do Sul, 50 lugares), aparece na lista do Infinity desde 15/12/2026, e a conexão TLS com ele abriu em cerca de 0,23 s a partir do Brasil. A aba e o guia agora tratam o Infinity como teste e indicam onde relatar problemas.
+
+Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings` e `cargo test --workspace --locked` passaram; `test_infinity_runtime` (3), as regressões Python do CI e os testes de 5-8 jogadores, patches de modo e amigos nativos (56) passaram. Ainda não testado: uma corrida pelo servidor oficial entre duas casas, nosso build com o do fork 0.8.0-infinity.1 na mesma sala, e o Linux.
+
+## Infinity: correções sobre o PR #375
+
+- `infinity_supported` agora exige que o módulo principal importe `mk8_infinity_friend_mii` (`guest_has_infinity_friends`), como já fazem a tela dividida e a LAN direta. Uma atualização só do runtime mantém um módulo principal antigo sem o patch da lista de amigos, e os amigos do Infinity ficavam vazios. Essa build agora fica desatualizada e pede uma build completa.
+- **Iniciar jogo** voltou a ser offline. **Jogar no Infinity**, abaixo dele, reserva o lugar (ou a fila), e a aba Online abre na Steam, então o launcher não consulta os serviços do Infinity até o jogador escolhê-lo ou ter uma conta.
+- Enquanto o jogo roda, o acompanhamento de amigos mantém o único login do jogador. Um novo lugar depois que o servidor reinicia agora é pedido com esse login (`Seat::join_signed_in`), e não com um segundo, que o Identity Provider recusa com `NAME_TAKEN`. O servidor falso dos testes recusa um segundo login da mesma forma.
+- O `lobbyEndpoint` de um servidor da lista precisa ser um endereço IPv4 público, a menos que o próprio servidor de lugares esteja em `127.0.0.1`. Endereços privados, de loopback, link-local, de NAT de operadora, multicast e não especificados são recusados.
+
 ## scripts/test-multiplayer.py (#353)
 
 O teste multijogador inicia dois launchers com cópias separadas da candidata e dos saves. Somente as cópias omitem os registros de DLC. Para executar sem Cargo, defina `MK8_TEST_BINARIES` como a pasta de Launcher e mk8-relay. `MK8_TEST_LAUNCHER` e `MK8_TEST_RELAY` têm prioridade para cada executável. No Linux, a limpeza alcança o grupo de processos de cada sessão de teste mesmo se o launcher já tiver encerrado.
