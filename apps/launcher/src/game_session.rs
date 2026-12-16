@@ -235,6 +235,8 @@ pub fn run() -> Result<i32> {
         }
         std::env::set_var("RECOMP_MOD_DIR", empty);
     }
+    #[cfg(windows)]
+    let _renhdrum = crate::renhdrum::configure(&request.local, &request.install);
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {
             std::env::set_var("MK8_NEXTENDO_SESSION", name);

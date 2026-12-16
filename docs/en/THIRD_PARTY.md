@@ -4,6 +4,12 @@
 
 > Translation of the Portuguese file, which remains the reference record. If the two disagree, the Portuguese text and the license files in [docs/licenses](../licenses/) prevail.
 
+## DualSense USB haptics (Windows, optional)
+
+[RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0) by Three-Dola translates vibration into left and right actuator signals through its [C API](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). The Windows launcher fetches the official `renhdrum.dll` only after opt-in. The launcher includes the [MIT license, project notices and Opus BSD license](../licenses/RenHDrum-0.8.0.txt) and writes them to `NOTICES.txt` alongside the cached library.
+
+The pinned Windows x64 release is 1,053,696 bytes with SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. See the [USB setup guide](GUIDE.md#controllers).
+
 ## Community icons
 
 The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11.3. [Project](https://github.com/twbs/icons/tree/v1.11.3) · [MIT license](../licenses/bootstrap-icons-MIT.txt)

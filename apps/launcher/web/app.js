@@ -346,6 +346,8 @@ function changedGameSettings() {
   for (const input of $("settings-groups").querySelectorAll("[data-key]")) {
     const { key, kind } = input.dataset;
     const previous = settingsBaseline[key];
+    // Switching USB mode only previews the matching default. Persist actual slider edits.
+    if (key === "rumble_intensity" && input.dataset.automatic === "true") continue;
     if (kind === "volume") {
       if (Number(input.value) !== Math.round(Number(previous) * 100))
         patch[key] = String(Number(input.value) / 100);
@@ -353,7 +355,7 @@ function changedGameSettings() {
     }
     const value = input.type === "checkbox" ? input.checked ? "1" : "0"
       : input.type === "number" ? String(input.valueAsNumber) : input.value;
-    if (value !== previous) patch[key] = value;
+    if (value !== previous || (key === "rumble_intensity" && input.dataset.edited === "true")) patch[key] = value;
   }
   return patch;
 }
@@ -458,6 +460,17 @@ async function loadGameSettings(force = false) {
           input.required = true;
         }
         input.oninput = () => {
+          if (field.key === "rumble_intensity" && input.dataset.automatic === "true") {
+            input.dataset.automatic = "false";
+            input.dataset.edited = "true";
+          }
+          if (field.key === "dualsense_hd") {
+            const slider = grid.querySelector('[data-key="rumble_intensity"]');
+            if (slider?.dataset.automatic === "true") {
+              slider.value = input.checked ? data.dualsense_default : group.fields.find(f => f.key === "rumble_intensity").default;
+              updateRangeValue(slider);
+            }
+          }
           if (input.type === "range") updateRangeValue(input);
           markSettingsDirty();
         };
@@ -572,6 +585,10 @@ async function loadGameSettings(force = false) {
   for (const input of $("settings-groups").querySelectorAll("[data-key]")) {
     if (input.dataset.key === "split_screen_60fps") input.disabled = splitUnsupported;
     else if (input.dataset.key === "bloom") input.disabled = bloomUnsupported;
+    else if (input.dataset.key === "dualsense_hd") {
+      input.disabled = !data.dualsense_hd_supported;
+      input.title = input.disabled ? i18n.t("Atualize a build do jogo no Windows para usar a vibração HD do DualSense.") : "";
+    }
     else if (input.dataset.key === "rumble_intensity") input.disabled = vibrationUnsupported;
     else if (input.dataset.key === "course_music") input.disabled = musicUnsupported;
     else if (input.dataset.key === "stick_deadzone") input.disabled = deadzoneUnsupported;
@@ -579,6 +596,13 @@ async function loadGameSettings(force = false) {
     if (!input.disabled && input.dataset.key in drafts && value === previousSettings[input.dataset.key]) {
       keptDraft = true;
       continue;
+    }
+    if (input.dataset.key === "rumble_intensity") {
+      // Keep the preview with an unsaved USB toggle across a game-exit refresh.
+      if (data.rumble_automatic && input.dataset.automatic === "true" &&
+          "dualsense_hd" in drafts && data.values.dualsense_hd === previousSettings.dualsense_hd) continue;
+      input.dataset.automatic = String(data.rumble_automatic);
+      delete input.dataset.edited;
     }
     if (input.type === "checkbox") input.checked = value !== "0";
     else {

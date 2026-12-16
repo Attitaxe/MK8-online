@@ -147,9 +147,21 @@ Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar
 
 Durante uma corrida solo, se o único controle atribuído for desconectado, você pode reconectá-lo sem fio ou conectar outro controle para assumir o Jogador 1. Isso também funciona quando USB e Bluetooth identificam o controle como dispositivos diferentes. As atribuições explícitas de jogadores e os pares de Joy-Cons mantêm suas vagas.
 
-**Vibração HD:** no Pro Controller original do Switch, nos Joy-Con individuais e num par identificável de Joy-Con oficiais via Bluetooth. Os demais controles usam a vibração da SDL.
+A **vibração HD** funciona no Pro Controller original do Switch, nos Joy-Con individuais e em um par identificável de Joy-Con oficiais via Bluetooth. No Windows, há também um modo opcional para o DualSense via USB. Os demais controles usam a vibração padrão da SDL.
 
-A zona morta dos analógicos começa em 10%. A **intensidade da vibração** começa em 25% da saída calibrada de cada controle. Selecione 0% em **Controles** no menu F1 para parar a vibração de todos os jogadores. Também é possível usar o controle deslizante em **Configurações → Configurações do jogo → Controles** no launcher antes de iniciar o jogo. As opções anteriores ligado e desligado passam a 100% e 0%.
+A zona morta dos analógicos começa em 10%. A **intensidade da vibração** começa em 25% para a vibração padrão e os controles Nintendo e em 50% para o DualSense com vibração HD via USB. Se você já escolheu uma intensidade, ela vale para todos os jogadores, mesmo ao trocar de modo. Selecione 0% para desativar a vibração de todos os controles. As opções anteriores ligado e desligado passam a 100% e 0%.
+
+**Vibração HD do DualSense via USB (Windows)**
+
+A vibração HD do DualSense vem desligada. O launcher só baixa a biblioteca depois que você ativa a opção.
+
+1. Conecte o DualSense com um cabo USB de dados. Mantenha o dispositivo de reprodução do controle habilitado no Windows. Continue usando os alto-falantes ou fones habituais para o som do jogo.
+2. Em **Configurações → Configurações do jogo → Controles**, ative **Vibração HD do DualSense (USB)**, salve e inicie o jogo. Se ativar a opção em **F1 → Controles** durante a partida e aparecer **Pendente**, feche o menu para salvar. Escolha **F1 → Sair → Sair do jogo** e abra o jogo pelo launcher. **Reiniciar o jogo** mantém o mesmo processo e a instalação continua pendente.
+3. Na primeira abertura com a opção ligada, o launcher baixa o [RenHDrum 0.8.0](THIRD_PARTY.md) do GitHub (cerca de 1 MB) e confere o tamanho e o SHA-256. A cópia verificada funciona sem internet e continua disponível após atualizar a build do jogo. O launcher pode permanecer aberto.
+
+Nos estados **Pendente** e **Falha na instalação**, a vibração padrão continua com a intensidade inicial de 25%. **Ligado** indica que o launcher verificou o RenHDrum para esta sessão. A intensidade inicial da vibração HD do DualSense via USB passa a 50%. Um valor salvo, inclusive 0%, sempre tem prioridade. Se a instalação falhar, mantenha a opção selecionada, saia do jogo e abra-o novamente pelo launcher com acesso à internet. Depois que a biblioteca carregar, desligue e ligue a vibração HD no F1 para comparar os modos na mesma sessão. Desligar a opção mantém a cópia local.
+
+Se sentir apenas a vibração padrão, confira se o cabo transmite dados, se o Windows reconhece o dispositivo de áudio de quatro canais a 48 kHz do controle e se o Steam Input ou outro remapeador está ocultando o controle físico. Confira a **intensidade da vibração** e procure `[RenHDrum] DualSense USB ready` em `game.log`. Se a opção estiver indisponível no launcher, atualize a build do jogo para Windows. Via Bluetooth, o DualSense usa a vibração padrão. O modo HD atua apenas nos motores das empunhaduras e mantém o alto-falante e os gatilhos adaptáveis inalterados.
 
 **Direção por movimento:** conecte um controle que forneça giroscópio e acelerômetro à SDL. No menu de pausa da corrida, pressione **Y** para ativar os **controles por movimento** e segure o controle como um volante.
 
