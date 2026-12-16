@@ -44,6 +44,8 @@ A revisão 5 restaura as sete músicas do jogo original selecionadas pelo CTGP 1
 
 A aba Online abre na Steam; **Online → Infinity** faz o login com o Discord e lista os servidores, e **Jogar → Jogar no Infinity** abre o jogo no escolhido. **Iniciar jogo** continua offline e não precisa de conta. Um servidor da lista não pode mandar o jogo para um endereço privado ou local, a menos que ele próprio esteja neste computador. Duas instâncias do jogo no mesmo PC correram juntas em um servidor local, por conexão direta e pelo relay, apareceram uma para a outra em Amigos e entraram na sala de um amigo pela lista e pelo código. O servidor oficial do InfinityMP (América do Sul) está no ar desde 15/12/2026; o jogo entre duas casas por ele ainda não foi testado nesta branch. O botão do Nextendo fica desativado. A integração continua no código.
 
+A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página do WebKit falhar, o launcher recarrega a página uma vez e desativa o WebGL até fechar a janela. Alterações não salvas podem ser perdidas.
+
 **Perfil Mii** usa um menu suspenso para os perfis salvos e pede confirmação para excluir o perfil selecionado. **Configurações** separa os controles do jogo da paleta e do estilo dos cantos do launcher. Os padrões do primeiro uso são Original 16:9, zona morta de 10%, vibração de 25% e o limite original de 30 FPS em tela dividida com três ou quatro jogadores. A opção Bloom mostra a N64 Rainbow Road em 16:9.
 
 As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
