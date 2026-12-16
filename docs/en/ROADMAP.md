@@ -4,7 +4,7 @@
 
 MK8-online is **experimental**: it reaches the menu, completes races and has run two multiplayer instances on one machine, but it has known defects. Nothing here is qualified (`gameplay_verified=false`). Technical detail and evidence for each item are in the [status summary](STATUS.md) and the dated [technical log](log/README.md).
 
-Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use.
+Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use · **[next]** planned after this release.
 
 ## 0.8.0 release
 
@@ -13,6 +13,9 @@ Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but c
 - **[validation] 5–8 player split-screen.** Scripted inputs reached an eight-player race; physical controllers are still pending.
 - **[visible] Dolphin Shoals shader pauses.** The first build of the water shaders can pause the race for 2–5 s on a cold cache.
 - **[visible] Slow exit after the window closes.** The game can keep rendering for several seconds while it waits for the GPU and saves the pipeline cache.
+- **[next] Online service.** Infinity (beta) is the service to test in 0.8.0. Rustendo, our own server, is in development as an alternative. Both are in beta; whether MK8-online keeps one or offers both depends on these tests.
+- **[next] Weaker PCs and player settings.** Keep cutting CPU and GPU cost on 2-core CPUs, integrated graphics and older GPUs, and give players more graphics and performance settings to tune for their own PC.
+- **[next] Vulkan 1.2.** Support for GPUs and drivers that only offer Vulkan 1.2 is in progress; 0.8.0 still needs Vulkan 1.3. Other compatibility and portability work (hardware, drivers, systems) will be reviewed over time.
 
 ## 0.7.1 release
 
