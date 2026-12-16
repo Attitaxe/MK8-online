@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cc
 import texture_threads
 
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
@@ -53,7 +53,7 @@ class TextureThreadsLockTests(unittest.TestCase):
             c = Path(folder)/'lock.c'
             exe = Path(folder)/'lock'
             c.write_text(source, encoding='utf-8')
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-std=gnu11', '-O2', '-pthread', str(c), '-o', str(exe)],
+            build = subprocess.run([*cc(), '-std=gnu11', '-O2', '-pthread', str(c), '-o', str(exe)],
                                    capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)

@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Extra rows in F1 after eight-player support — 2026-12-15
+
+The shared Settings layout initially showed all eight rows. F1 updates only the first five, leaving row 6 at the same height as the help panel. Rows 6–8 now start hidden until controller setup requests them. Regenerate the settings layout for existing builds. Verified the packed MK8 4.0.1 layout used by both cursor and fader pages and the compiled eight-seat controller test. In-game appearance still needs confirmation.
+
 ## DualSense USB rumble on Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
 
 The [optional libraries menu in mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) informed the opt-in flow. MK8's game supervisor waits until the next game launch. On a supported Windows build with `dualsense_hd = 1`, it verifies `renhdrum/0.8.0/renhdrum.dll` in the launcher data folder and downloads the [pinned release](../THIRD_PARTY.md) only if needed. It keeps a read handle open while the game runs. The runtime receives the absolute path and checks the C ABI. A DLL beside the game executable is ignored.
