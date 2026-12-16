@@ -50,28 +50,32 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
     if mode != 'time-trial':
         start += ',760:A:6'  # (Grand Prix, first in the list)
     if mode == 'time-trial':
+        # The A at 580 now closes the "Select a Mii" picker the test profile brings up (every run since 13/12/2026),
+        # leaving the main menu on Single Player: enter it at 760, then the old sequence 60 frames later. Without it
+        # the DOWN chose Multiplayer and the run went back and forth between Grand Prix classes and characters.
+        start += ',760:A:6'
         track = COURSES.index(course) if track is None else track
-        start += ',880:DOWN:6'
+        start += ',940:DOWN:6'
         for frame in range(940, 2401, 160):
             if frame == 1740:  # the cup screen: column, then row (the cursor starts on Mushroom Cup)
                 # (the screen takes input from ~1680 on, a few frames later in some runs: a press there was lost and the
                 # Egg Cup run raced Cloudtop Cruise; the moves start later and the confirm waits for them)
                 moves = ['RIGHT'] * (cup % 6) + ['DOWN'] * (cup // 6)
                 for step, button in enumerate(moves):
-                    start += f',{1700 + step * 16}:{button}:6'
+                    start += f',{1760 + step * 16}:{button}:6'
                 frame = 1820
             elif frame == 1900:
                 for step in range(track):
-                    start += f',{1890 + step * 28}:RIGHT:6'
+                    start += f',{1950 + step * 28}:RIGHT:6'
                 frame = 2000
-            start += f',{frame}:A:6'
+            start += f',{frame + 60}:A:6'
     else:
         start += ''.join(f',{frame}:A:6' for frame in range(920, 2401, 160))
         # A held without a release never leaves the first race's standings (14/11/2026: frames 20000-52000 there).
         # Release it one frame in 120 so the results and the next race start; still accelerating while racing.
         return start + ''.join(f',{frame}:A:{min(119, last_frame + 10 - frame)}'
                                for frame in range(2700, last_frame + 10, 120))
-    return start + f',2700:A:{max(last_frame - 2690, 10)}'
+    return start + f',2760:A:{max(last_frame - 2750, 10)}'
 
 
 def profile_environment(profile):

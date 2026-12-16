@@ -428,3 +428,7 @@ Setup concluído: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55.750.656 by
 ## Nova tentativa após falha no download da biblioteca (#301)
 
 Reabrir Perfil Mii tenta novamente baixar a biblioteca após uma falha. O launcher reaproveita o download em andamento e a biblioteca que já estiver pronta. Reabrir o perfil após simular uma falha de conexão reproduz o comportamento anterior de tentativa única e verifica que o novo fluxo tenta novamente.
+
+## Testes de Time Trial depois do seletor "Select a Mii" (2026-12-15)
+
+Desde 13/12/2026 o perfil de teste abre um seletor "Select a Mii" depois da tela de título, e o `A` no quadro 580 passou a fechá-lo em vez de entrar em Single Player. O menu principal ficava então em Single Player, e o `DOWN` em 880 da receita de Time Trial escolhia Multiplayer: o teste ia e voltava entre as classes do Grand Prix e uma tela de personagens para dois jogadores e nunca corria. Isso afetou todo `scripts/test-race.py time-trial` (com qualquer copa ou pista) a partir dessa data (quadros 400–1150 a cada 50 em `local/race-time-trial-cwmkcgaj`). A receita agora entra em Single Player com um `A` em 760, escolhe Time Trials com o `DOWN` em 940 e mantém o resto da sequência 60 quadros depois. `local/race-time-trial-jkaohzm5` correu Sweet Sweet Canyon (cronômetro em 0:02.796 no quadro 3000). As receitas de Grand Prix e da copa completa não mudaram.

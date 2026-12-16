@@ -109,19 +109,19 @@ class RaceScriptTests(unittest.TestCase):
             self.assertEqual([int(s[0]) for s in steps], sorted(int(s[0]) for s in steps))
             rights = [s for s in steps if s[1] == 'RIGHT']
             self.assertEqual(len(rights), turns)
-            # (between the cup's confirm at 1820 and the track's at 2000)
-            self.assertTrue(all(1820 < int(s[0]) < 2000 for s in rights))
-            self.assertIn(['1820', 'A', '6'], steps)
-            self.assertIn(['2000', 'A', '6'], steps)
-            self.assertEqual(steps[-1], ['2700', 'A', '3810'])
+            # (between the cup's confirm at 1880 and the track's at 2060)
+            self.assertTrue(all(1880 < int(s[0]) < 2060 for s in rights))
+            self.assertIn(['1880', 'A', '6'], steps)
+            self.assertIn(['2060', 'A', '6'], steps)
+            self.assertEqual(steps[-1], ['2760', 'A', '3750'])
 
     def test_cup_moves_come_before_the_cup_is_confirmed(self):
         # Bell Cup: five columns right and one row down, then the fourth track.
         steps = [entry.split(':') for entry in race_input('time-trial', 4400, cup=11, track=3).split(',')]
         self.assertEqual([int(s[0]) for s in steps], sorted(int(s[0]) for s in steps))
-        cup = [s[1] for s in steps if 1600 < int(s[0]) < 1820 and s[1] != 'A']
+        cup = [s[1] for s in steps if 1660 < int(s[0]) < 1880 and s[1] != 'A']
         self.assertEqual(cup, ['RIGHT'] * 5 + ['DOWN'])
-        track = [s[1] for s in steps if 1820 < int(s[0]) < 2000]
+        track = [s[1] for s in steps if 1880 < int(s[0]) < 2060]
         self.assertEqual(track, ['RIGHT'] * 3)
 
     def test_both_modes_start_in_single_player(self):
@@ -131,7 +131,11 @@ class RaceScriptTests(unittest.TestCase):
             self.assertEqual(steps[:2], [['400', 'A', '6'], ['580', 'A', '6']])
             self.assertFalse([s for s in steps if s[1] == 'DOWN' and int(s[0]) < 700], mode)
         self.assertIn('760:A:6', race_input('grand-prix', 4400))
-        self.assertNotIn('760:A:6', race_input('time-trial', 4400))  # (Time Trials is chosen with the DOWN at 880)
+        # (13/12/2026 on: the A at 580 closes the test profile's "Select a Mii" picker; the one at 760 enters Single
+        # Player and Time Trials is chosen with the DOWN at 940)
+        time_trial = race_input('time-trial', 4400)
+        self.assertIn('760:A:6', time_trial)
+        self.assertIn('940:DOWN:6', time_trial)
 
     def test_grand_prix_keeps_existing_navigation(self):
         script = race_input('grand-prix', 5200)

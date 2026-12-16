@@ -426,3 +426,7 @@ Setup completed: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55,750,656 byt
 ## Retry after a library download fails (#301)
 
 Opening Mii Profile again retries a failed library download. The launcher shares any download already in progress and reuses a ready library. Reopening the profile after a simulated connection failure reproduces the old one-attempt behavior and verifies that the new launch flow retries.
+
+## Time Trial test runs after the "Select a Mii" picker (2026-12-15)
+
+Since 13/12/2026 the test profile brings up a "Select a Mii" picker after the title screen, and the `A` at frame 580 now closes it instead of entering Single Player. The main menu then stood on Single Player, and the Time Trial recipe's `DOWN` at 880 chose Multiplayer: the run went back and forth between the Grand Prix classes and a two-player character screen and never raced. This affected every `scripts/test-race.py time-trial` run (with any cup or track) from that date on (frames 400–1150 every 50 frames in `local/race-time-trial-cwmkcgaj`). The recipe now enters Single Player with an `A` at 760, chooses Time Trials with the `DOWN` at 940, and keeps the rest of the sequence 60 frames later. `local/race-time-trial-jkaohzm5` raced Sweet Sweet Canyon (timer at 0:02.796 on frame 3000). The Grand Prix and full-cup recipes are unchanged.
