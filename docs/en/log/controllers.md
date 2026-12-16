@@ -16,6 +16,17 @@ For an opt-in network check, run `cargo test --locked -p mk8-online renhdrum::te
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Native tests cover both states and both menus. Chromium checked the three translations and verified that the disabled setting survives a reload.
 
+## 5–8 players with the merged build: scripted race and the game library key — 2026-12-15
+
+On the Intel UHD 620 laptop (fix-chore `2660f6e`), a game library built before the #314 merge had only the runtime half of the port: `[mk8:8p] 335 hooks installed`, but after the "Five to eight players can race using one Nintendo Switch 2 system" screen **OK** returned to the main menu and the controller applet was never called. A full build (54 of 483 units recompiled, 7 min) fixed it: Multiplayer → 8P → OK → 50cc → `[hid] controller support (players 8..8): 8 player(s)` → eight-seat character screen → an eight-view Mario Kart Stadium race. The script: player 1 `400:A, 580:A (Mii picker), 760:DOWN, RIGHT ×6 from 880, 1150:A, 1400:A, 1700:A`, then A held as in the full-cup recipe; players 2–8 (`LARECOMP_INPUT2..8`) only the held A from 1900. Measured from frame 4500 to 9000 at 50cc, 1280×720, no errors in any run:
+
+- default (parallel recording on, 3 threads): 39.2 FPS (p10 34.7);
+- `MK8_PX_RUN=1` alone: no frame is cut (`no cut`), 39.0; with `MK8_PAR_EXEC=2` about half of the frames translate in parallel, 35.9: slower on this 2-core CPU;
+- Video → Frame skipping on: 50.1 (p10 46.9), views correct;
+- four players without `MK8_EIGHT_PLAYERS`: 53.9, port not installed, applet asks for 4.
+
+`toolchain/build.py` keys the game library on the toolchain's Python files, so a launcher update with a changed adapter already builds the library again. `runtime/mk8/eight_players/sites.json` was not part of the key, although both main's generated sites and the runtime's hooks come from it: a change to it alone would have kept the old library beside new hooks. It is now in `guest_input_files()` (`tests/test_eight_players.py`).
+
 ## Eight controllers on Windows: RawInput and WGI in 5–8 player mode — 2026-12-07
 
 SDL's default Windows backend reads Xbox-class controllers through XInput, which has four user slots, so with 5–8 players only four such controllers appeared. In eight-player mode (`MK8_EIGHT_PLAYERS`) `mk8_init_window_input` now enables SDL's RawInput backend, which lists every controller, and WGI, which supplies their separate triggers and rumble beyond the four XInput slots. One to four players keep the default backends. `tests/steam_gamepads_harness.c` checks both settings; `tests/test_steam_gamepads.py` and `tests/test_mixed_gamepads.py` pass. Eight virtual DS4 controllers joined and drove eight-player races; physical controllers are still untested.

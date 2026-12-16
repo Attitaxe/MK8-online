@@ -146,6 +146,19 @@ def game_data_root(config, local, identity):
     return local / 'game-data' / identity[:16]
 
 
+def guest_input_files():
+    """Files besides the game's own whose change makes the game library different (its key: build()).
+
+    The guest compiler invokes patch helpers throughout the toolchain: fingerprint them conservatively,
+    along with the shared runtime headers, the guest diagnostics unit and the 5-8 player site list that
+    toolchain/eight_players.py generates main's sites from (the runtime installs its hooks from the same
+    list, so a launcher runtime-only update must not keep a game library built from another one)."""
+    return [*(ROOT / "toolchain").rglob("*.py"),
+            *(ROOT / "runtime/mk8").rglob("*.h"),
+            ROOT / "runtime/mk8/support/ubsan_report.c",
+            ROOT / "runtime/mk8/eight_players/sites.json"]
+
+
 def build(config, local, prefer_runtime_update=False):
     require_space(local)
     started = time.perf_counter()
@@ -169,12 +182,7 @@ def build(config, local, prefer_runtime_update=False):
             inputs[str(p.relative_to(ROOT))] = sha(p)
     from native import TARGET
     inputs["target"] = TARGET
-    # The guest compiler invokes patch helpers throughout the toolchain. Fingerprint them
-    # conservatively, along with the shared runtime headers and the guest diagnostics unit.
-    guest_sources = [*(ROOT / "toolchain").rglob("*.py"),
-                     *(ROOT / "runtime/mk8").rglob("*.h"),
-                     ROOT / "runtime/mk8/support/ubsan_report.c"]
-    inputs.update({p.relative_to(ROOT).as_posix(): sha(p) for p in guest_sources})
+    inputs.update({p.relative_to(ROOT).as_posix(): sha(p) for p in guest_input_files()})
     identity = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     if prefer_runtime_update and try_runtime_update(config, local, identity, profile_path, upstream, profile["modules"]):
         return

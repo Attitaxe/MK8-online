@@ -16,6 +16,17 @@ Para testar o download no Windows, rode `cargo test --locked -p mk8-online renhd
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Os testes nativos cobrem os dois estados e os dois menus. O teste no Chromium verificou os três idiomas e confirmou que a opção continua desligada após recarregar.
 
+## 5–8 jogadores com a build integrada: corrida por script e a chave da biblioteca do jogo — 15/12/2026
+
+No notebook com Intel UHD 620 (fix-chore `2660f6e`), uma biblioteca do jogo compilada antes do merge do #314 tinha só a metade do port que fica no runtime: `[mk8:8p] 335 hooks installed`, mas depois da tela "Five to eight players can race using one Nintendo Switch 2 system" o **OK** voltava ao menu principal e o applet de controles nunca era chamado. Uma build completa (54 de 483 unidades recompiladas, 7 min) resolveu: Multiplayer → 8P → OK → 50cc → `[hid] controller support (players 8..8): 8 player(s)` → tela de personagens com oito vagas → corrida no Mario Kart Stadium com oito visões. O script: jogador 1 `400:A, 580:A (seletor de Mii), 760:DOWN, RIGHT ×6 a partir de 880, 1150:A, 1400:A, 1700:A`, depois A segurado como na receita da copa completa; jogadores 2–8 (`LARECOMP_INPUT2..8`) só o A segurado a partir de 1900. Medido do quadro 4500 ao 9000 em 50cc, 1280×720, sem erros em nenhuma execução:
+
+- padrão (gravação paralela ligada, 3 threads): 39,2 FPS (p10 34,7);
+- só `MK8_PX_RUN=1`: nenhum quadro é cortado (`no cut`), 39,0; com `MK8_PAR_EXEC=2` cerca de metade dos quadros é traduzida em paralelo, 35,9: mais lento nesta CPU de 2 núcleos;
+- Vídeo → Frame skipping ligado: 50,1 (p10 46,9), visões corretas;
+- quatro jogadores sem `MK8_EIGHT_PLAYERS`: 53,9, port não instalado, o applet pede 4.
+
+`toolchain/build.py` usa os arquivos Python da toolchain na chave da biblioteca do jogo, então uma atualização do launcher com um adaptador alterado já recompila a biblioteca. `runtime/mk8/eight_players/sites.json` não fazia parte da chave, embora os sites gerados no main e os hooks do runtime venham dele: uma mudança só nele manteria a biblioteca antiga ao lado de hooks novos. Agora ele está em `guest_input_files()` (`tests/test_eight_players.py`).
+
 ## Oito controles no Windows: RawInput e WGI no modo de 5–8 jogadores — 2026-12-07
 
 O backend padrão do SDL no Windows lê controles da classe Xbox pelo XInput, que tem quatro vagas, então com 5–8 jogadores só quatro desses controles apareciam. No modo de oito jogadores (`MK8_EIGHT_PLAYERS`), `mk8_init_window_input` agora liga o backend RawInput do SDL, que lista todos os controles, e o WGI, que fornece gatilhos separados e vibração além das quatro vagas do XInput. De um a quatro jogadores continuam com os backends padrão. `tests/steam_gamepads_harness.c` verifica as duas configurações; `tests/test_steam_gamepads.py` e `tests/test_mixed_gamepads.py` passam. Oito controles DS4 virtuais entraram e correram corridas com oito jogadores; controles físicos ainda não foram testados.
