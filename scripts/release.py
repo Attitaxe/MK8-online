@@ -37,6 +37,12 @@ def workspace_version():
     return re.search(r'^version\s*=\s*"([^"]+)"', section, re.M).group(1)
 
 
+def launcher_version():
+    """The version the launcher reports: CI adds "-<short commit>" through MK8_BUILD_COMMIT (apps/launcher/build.rs)."""
+    commit = "".join(c for c in os.environ.get("MK8_BUILD_COMMIT", "").strip() if c.isascii() and c.isalnum())[:7]
+    return f"{workspace_version()}-{commit}" if commit else workspace_version()
+
+
 def bump(version):
     if not VERSION.match(version):
         raise SystemExit(f"Versão inválida: {version} (use 1.2.3 ou 1.2.3-alpha.1)")

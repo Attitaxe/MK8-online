@@ -58,6 +58,9 @@ jobs:
             tests.test_package_payload tests.test_package_guard tests.test_guest_source tests.test_prebuilt_host \
             tests.test_shader_budget_burst
       - name: Build and verify packages
+        env:
+          # Builds other than a release tag report "<version>-<short commit>" in the launcher.
+          MK8_BUILD_COMMIT: ${{ github.ref_type != 'tag' && (github.event.pull_request.head.sha || github.sha) || '' }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             python scripts/release-linux.py --tag "$GITHUB_REF_NAME"
