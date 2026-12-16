@@ -2,9 +2,30 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Vibração do DualSense via USB no Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
+
+O [menu de bibliotecas opcionais do mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) serviu de referência para a ativação. No MK8, o supervisor aguarda a próxima abertura do jogo. Em uma build compatível do Windows com `dualsense_hd = 1`, ele verifica `renhdrum/0.8.0/renhdrum.dll` na pasta de dados do launcher e baixa a [versão fixada](../THIRD_PARTY.md) apenas se necessário. Ele mantém o arquivo aberto para leitura enquanto o jogo roda. O runtime recebe o caminho absoluto e confere a ABI em C. Uma DLL ao lado do executável do jogo é ignorada.
+
+Reiniciar pelo menu do jogo mantém o processo host. As duas telas de controles distinguem a preferência salva da verificação do supervisor para o processo atual. A preferência sobrevive à reinicialização. Para concluir uma instalação pendente, é preciso abrir o jogo novamente pelo launcher. A tentativa de abrir a saída ocorre ao conectar o controle ou mudar a opção, evitando repetições a cada efeito quando falta a biblioteca.
+
+O runtime associa o controle do jogador ao dispositivo WASAPI pelo identificador do contêiner. Cada thread envia sinais apenas aos dois canais dos atuadores. Se o dispositivo estiver ausente ou for incompatível, a SDL assume a vibração daquele jogador. O caminho dos controles Nintendo continua independente.
+
+Para testar o download no Windows, rode `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact`. Defina `MK8_TEST_RENHDRUM_DLL` com o caminho da DLL verificada para incluir a separação dos lados e o silêncio do alto-falante em `python -m unittest discover -s tests -p test_dualsense_usb.py`. Confira separadamente no controle físico a primeira ativação, o uso sem internet, a intensidade em 0%, a reconexão do cabo e a atribuição por jogador.
+
 ## Home/Guide (#351)
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Os testes nativos cobrem os dois estados e os dois menus. O teste no Chromium verificou os três idiomas e confirmou que a opção continua desligada após recarregar.
+
+## 5–8 jogadores com a build integrada: corrida por script e a chave da biblioteca do jogo — 15/12/2026
+
+No notebook com Intel UHD 620 (fix-chore `2660f6e`), uma biblioteca do jogo compilada antes do merge do #314 tinha só a metade do port que fica no runtime: `[mk8:8p] 335 hooks installed`, mas depois da tela "Five to eight players can race using one Nintendo Switch 2 system" o **OK** voltava ao menu principal e o applet de controles nunca era chamado. Uma build completa (54 de 483 unidades recompiladas, 7 min) resolveu: Multiplayer → 8P → OK → 50cc → `[hid] controller support (players 8..8): 8 player(s)` → tela de personagens com oito vagas → corrida no Mario Kart Stadium com oito visões. O script: jogador 1 `400:A, 580:A (seletor de Mii), 760:DOWN, RIGHT ×6 a partir de 880, 1150:A, 1400:A, 1700:A`, depois A segurado como na receita da copa completa; jogadores 2–8 (`LARECOMP_INPUT2..8`) só o A segurado a partir de 1900. Medido do quadro 4500 ao 9000 em 50cc, 1280×720, sem erros em nenhuma execução:
+
+- padrão (gravação paralela ligada, 3 threads): 39,2 FPS (p10 34,7);
+- só `MK8_PX_RUN=1`: nenhum quadro é cortado (`no cut`), 39,0; com `MK8_PAR_EXEC=2` cerca de metade dos quadros é traduzida em paralelo, 35,9: mais lento nesta CPU de 2 núcleos;
+- Vídeo → Frame skipping ligado: 50,1 (p10 46,9), visões corretas;
+- quatro jogadores sem `MK8_EIGHT_PLAYERS`: 53,9, port não instalado, o applet pede 4.
+
+`toolchain/build.py` usa os arquivos Python da toolchain na chave da biblioteca do jogo, então uma atualização do launcher com um adaptador alterado já recompila a biblioteca. `runtime/mk8/eight_players/sites.json` não fazia parte da chave, embora os sites gerados no main e os hooks do runtime venham dele: uma mudança só nele manteria a biblioteca antiga ao lado de hooks novos. Agora ele está em `guest_input_files()` (`tests/test_eight_players.py`).
 
 ## Oito controles no Windows: RawInput e WGI no modo de 5–8 jogadores — 2026-12-07
 

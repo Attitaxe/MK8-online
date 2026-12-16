@@ -2,9 +2,30 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## DualSense USB rumble on Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
+
+The [optional libraries menu in mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) informed the opt-in flow. MK8's game supervisor waits until the next game launch. On a supported Windows build with `dualsense_hd = 1`, it verifies `renhdrum/0.8.0/renhdrum.dll` in the launcher data folder and downloads the [pinned release](../THIRD_PARTY.md) only if needed. It keeps a read handle open while the game runs. The runtime receives the absolute path and checks the C ABI. A DLL beside the game executable is ignored.
+
+The in-game reboot keeps the host process alive. Both Controls views distinguish the saved request from the supervisor's verification for the current process. The former survives reboot. Starting the game again from the launcher completes pending setup. The controller tries to open an output on attach or a change to the setting, so missing libraries do not trigger a retry on every effect.
+
+The runtime matches the assigned controller to its WASAPI endpoint by device container. Each worker writes only the two actuator channels. A missing or incompatible endpoint falls back to SDL for that player. The Nintendo path stays independent.
+
+For an opt-in network check, run `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact` on Windows. Set `MK8_TEST_RENHDRUM_DLL` to the verified DLL path to include left/right rendering and speaker silence in `python -m unittest discover -s tests -p test_dualsense_usb.py`. Check first activation, offline reuse, 0% mute, cable reconnect and player assignment on hardware separately.
+
 ## Home/Guide (#351)
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Native tests cover both states and both menus. Chromium checked the three translations and verified that the disabled setting survives a reload.
+
+## 5–8 players with the merged build: scripted race and the game library key — 2026-12-15
+
+On the Intel UHD 620 laptop (fix-chore `2660f6e`), a game library built before the #314 merge had only the runtime half of the port: `[mk8:8p] 335 hooks installed`, but after the "Five to eight players can race using one Nintendo Switch 2 system" screen **OK** returned to the main menu and the controller applet was never called. A full build (54 of 483 units recompiled, 7 min) fixed it: Multiplayer → 8P → OK → 50cc → `[hid] controller support (players 8..8): 8 player(s)` → eight-seat character screen → an eight-view Mario Kart Stadium race. The script: player 1 `400:A, 580:A (Mii picker), 760:DOWN, RIGHT ×6 from 880, 1150:A, 1400:A, 1700:A`, then A held as in the full-cup recipe; players 2–8 (`LARECOMP_INPUT2..8`) only the held A from 1900. Measured from frame 4500 to 9000 at 50cc, 1280×720, no errors in any run:
+
+- default (parallel recording on, 3 threads): 39.2 FPS (p10 34.7);
+- `MK8_PX_RUN=1` alone: no frame is cut (`no cut`), 39.0; with `MK8_PAR_EXEC=2` about half of the frames translate in parallel, 35.9: slower on this 2-core CPU;
+- Video → Frame skipping on: 50.1 (p10 46.9), views correct;
+- four players without `MK8_EIGHT_PLAYERS`: 53.9, port not installed, applet asks for 4.
+
+`toolchain/build.py` keys the game library on the toolchain's Python files, so a launcher update with a changed adapter already builds the library again. `runtime/mk8/eight_players/sites.json` was not part of the key, although both main's generated sites and the runtime's hooks come from it: a change to it alone would have kept the old library beside new hooks. It is now in `guest_input_files()` (`tests/test_eight_players.py`).
 
 ## Eight controllers on Windows: RawInput and WGI in 5–8 player mode — 2026-12-07
 

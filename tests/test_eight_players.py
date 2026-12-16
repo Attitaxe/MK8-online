@@ -67,6 +67,12 @@ class EightPlayerSiteTests(unittest.TestCase):
         self.assertEqual(set(eight_players_gen.PATCHES),
                          {int(s['addr'], 16) for s in data['sites']} | {int(w['addr'], 16) for w in data['words']})
 
+    def test_site_list_is_part_of_the_game_library_key(self):
+        # (a launcher runtime-only update keeps the game library only while its key is unchanged)
+        import build
+        self.assertIn(eight_players.SITES, build.guest_input_files())
+        self.assertIn(ROOT/'toolchain/eight_players_gen.py', build.guest_input_files())
+
     def test_generator_boundary(self):
         # eight_players_gen renders with emit_function's own jump/refs (the pinned gen.py).
         gen = (ROOT/'upstream/smm2recomp/recomp/tools/gen.py').read_text(encoding='utf-8')
