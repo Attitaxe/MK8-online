@@ -907,7 +907,7 @@ static unsigned option_count(void) {
 
 static unsigned menu_action_count(void) {
     if(nextendo_page()) return menu_level==MENU_ROOM_DETAILS ? room_detail_row_count() : service_count;
-    return menu_level==MENU_HOME ? HOME_COUNT : play_count;
+    return menu_level==MENU_HOME ? mk8_home_count() : play_count;
 }
 static void paint_theme(Cpu *c) {
     int selected = mk8_settings_variant();
@@ -969,7 +969,7 @@ static void paint(Cpu *c) {
                 enum PlayAction action=play_actions[index];
                 label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_play_open_nextendo :
                     mk8_menu_launcher_actions[action-PLAY_MII].label;
-            } else label=mk8_menu_pages[mk8_home_pages[index]];
+            } else label=mk8_menu_pages[mk8_home_pages[mk8_home_item(index)]];
             text(c,panes->labels[i],mk8_menu_label(mk8_menu_language(),label)); text(c,panes->values[i],"");
             row_ink(panes->labels[i],true);
             call(c,index==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
@@ -1781,7 +1781,8 @@ static void finish_play_action(Cpu *c) {
         if(exiting) { exit_from=0; return; }
     } else if(action==PLAY_ENTER) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
-        play_actions[0]=PLAY_RESUME; play_actions[1]=PLAY_NEXTENDO; play_count=2;
+        play_actions[0]=PLAY_RESUME; play_count=1;
+        if(mk8_nextendo_enabled()) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
         mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
@@ -2052,6 +2053,11 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
             stock_cursors(c,HIDE_CURSORS);
             if(top_root) visible(c,top_root,"N_Btn_00",false);
         }
+        // Rows past SETTINGS_VISIBLE belong to the controller panel. Hidden, they keep the layout's placeholder text off the Menu.
+        for(unsigned i=SETTINGS_VISIBLE+1;i<=CONTROLLER_MAX_ROWS;i++) {
+            char name[24]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
+            visible(c,panes->root,name,false);
+        }
         visible(c,panes->root,"N_Settings",false); appear(c,0); draw(c);
         if(!confirming) { visible(c,panes->root,"N_Settings",true); dialog_open_sound(c); }
         LOG("[mk8:settings] native selector entering\n");
@@ -2191,12 +2197,13 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(focus!=old_focus) draw(c);
                 begin_play_action(c,play ? (close ? PLAY_LEAVE : play_actions[focus]) : PLAY_ENTER);
             } else {
-                if(close) { menu_level=MENU_HOME; focus=HOME_SETTINGS; offset=0; }
+                if(close) { menu_level=MENU_HOME; focus=mk8_home_slot(HOME_SETTINGS); offset=0; }
                 else if(confirm) {
                     pulse_slot(c,focus-offset+1);
-                    if(focus==HOME_SETTINGS) enter_settings_category(c,MENU_QUICK);
-                    else if(focus==HOME_NEXTENDO) enter_service(MENU_HOME,MENU_ROOMS);
-                    else if(focus==HOME_EXIT) enter_settings_category(c,MENU_QUIT);
+                    unsigned item=mk8_home_item(focus);
+                    if(item==HOME_SETTINGS) enter_settings_category(c,MENU_QUICK);
+                    else if(item==HOME_NEXTENDO) enter_service(MENU_HOME,MENU_ROOMS);
+                    else if(item==HOME_EXIT) enter_settings_category(c,MENU_QUIT);
                 }
                 if(close || confirm || old_focus!=focus) {
                     if(close) menu_back_feedback(c);
@@ -2280,7 +2287,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(!rich_category() || !mk8_native_rows_back()) {
                     if(rich_category()) mk8_native_rows_close();
                     if(settings_from_service) return_to_service();
-                    else { menu_level=MENU_HOME; focus=quit ? HOME_EXIT : HOME_SETTINGS; offset=0; }
+                    else { menu_level=MENU_HOME; focus=mk8_home_slot(quit ? HOME_EXIT : HOME_SETTINGS); offset=0; }
                 }
                 menu_back_feedback(c); draw(c);
             }

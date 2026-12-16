@@ -85,7 +85,7 @@ static void check_native_pages() {
     visible("Back in the game, select Online Play."); visible("Account: Test racer"); visible("Nextendo active");
     click("Back to game"); assert(closed);
     online=false;
-    visible("Local session"); visible("Account: Test racer"); visible("Nextendo is unavailable.");
+    visible("Local session"); visible("Account: Test racer"); visible("Online: use Play on Infinity.");
     memset(state.username,'W',sizeof state.username-1);
     state.username[sizeof state.username-1]=0;
     Mk8PlaySession session;
@@ -104,9 +104,13 @@ static void check_native_pages() {
         }
     }
     state.state=NX_SIGNED_OUT;
-    visible("Account: signed out of Nextendo"); visible("MK8 Deluxe 4.0.1");
+    visible("Account: offline"); visible("MK8 Deluxe 4.0.1");
     click("Open Nextendo"); visible("Nextendo is unavailable.");
     press(ImGuiKey_Q); // Return to Play for the next fixture.
+    nextendo_switch=false; // The default: no Nextendo row or button.
+    std::string off=native_frame();
+    assert(off.find("Nextendo")==std::string::npos && off.find("Online: use Play on Infinity.")!=std::string::npos);
+    nextendo_switch=true;
 }
 
 static void check_quit_back() {

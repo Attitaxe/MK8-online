@@ -41,6 +41,16 @@ static inline unsigned mk8_home_row(int page) {
     if (page==MENU_EXIT) return HOME_EXIT;
     return page==MENU_SETTINGS ? HOME_SETTINGS : page==MENU_PLAY ? HOME_PLAY : HOME_NEXTENDO;
 }
+#ifdef __cplusplus
+extern "C" bool mk8_nextendo_enabled(void);
+#else
+bool mk8_nextendo_enabled(void);
+#endif
+// Nextendo is off unless MK8_NEXTENDO_TEST=1, so the Menu lists it only then.
+// Rows are what the player sees; HOME_* names the item in each row.
+static inline unsigned mk8_home_count(void) { return mk8_nextendo_enabled() ? HOME_COUNT : HOME_COUNT-1; }
+static inline unsigned mk8_home_item(unsigned row) { return !mk8_nextendo_enabled() && row>=HOME_NEXTENDO ? row+1 : row; }
+static inline unsigned mk8_home_slot(unsigned item) { return !mk8_nextendo_enabled() && item>HOME_NEXTENDO ? item-1 : item; }
 static const Mk8MenuLabel mk8_nx_views[]={{"Rooms","Salas","Salas"},{"Friends","Amigos","Amigos"}};
 
 enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_AUDIO, MENU_CONTROLS, MENU_ACCOUNT, MENU_MODS,

@@ -1,16 +1,21 @@
 """The notice MK8's Online Play shows without a network: how this build plays with others.
 
 Upstream's notice (runtime/ui/online_rows.mm) asks SMM2 players to sign in to its community service (Nextendo
-Network). MK8 4.0.1's Online Play talks to Nintendo's servers, which this build does not reach; races with friends go
-through a room of the MK8-online launcher and the game's own LAN Play. CTGP starts offline and gets its own notice.
+Network). MK8 4.0.1's Online Play works when the launcher starts the game on an Infinity server (Play on Infinity); races with
+friends can also go through a room of the MK8-online launcher and the game's own LAN Play. CTGP starts offline and gets its own notice.
 """
 
 OLD = '''        snprintf(t, sizeof t, "You're offline. The game needs its online service, even for Course Practice: open %s, "
                  "Online, and sign in to Nextendo Network.", menu);
 '''
-NEW = '''        snprintf(t, sizeof t, "Online Play needs Nintendo's servers, which this build doesn't use (%s has no MK8 service). "
-                 "To race friends: join a room in the MK8-online launcher (Multiplayer), then in Wireless Play hold L + R "
-                 "and press the left stick for LAN Play.", menu);  // MK8 (toolchain/online_notice.py)
+NEW = '''        (void)menu;  // MK8 (toolchain/online_notice.py): Online Play works only when the launcher starts the game on Infinity.
+        snprintf(t, sizeof t, "%s", mk8_menu_text(mk8_menu_language(),
+                 "To play online, close the game and start it with Play on Infinity, under Start game in the launcher. "
+                 "For LAN races, join a room in the MK8-online launcher, then in Wireless Play hold L + R and press the left stick.",
+                 "Para jogar online, feche o jogo e abra pelo botão Jogar no Infinity, abaixo de Iniciar jogo no launcher. "
+                 "Para correr via LAN, entre numa sala do launcher e, no Wireless Play, segure L + R e aperte o analógico esquerdo.",
+                 "Para jugar en línea, cierra el juego y ábrelo con Jugar en Infinity, debajo de Iniciar juego en el launcher. "
+                 "Para carreras por LAN, entra en una sala del launcher y, en Wireless Play, mantén L + R y pulsa el stick izquierdo."));
 '''
 SIGNED_IN = "    if (nextendo_signed_in() && net_backend_setting() != NET_BACKEND_NEXTENDO)"
 CTGP_NOTICE = '''    const char *pack = getenv("MK8_ROMFS_OVERLAY");
