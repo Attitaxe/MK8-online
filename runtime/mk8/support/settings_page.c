@@ -269,22 +269,34 @@ static unsigned lobby_humans(uint64_t end) {
 // activity if this UI callback stops. Keep the disabled path cheap.
 typedef struct {
     unsigned mode,course,humans;
-    uint64_t heartbeat;
+    uint64_t heartbeat,seen;
 } RacePresence;
 
+// Standings, Next Round and loading take well under a minute, and the load
+// from the lobby roulette into a race takes seconds. Pages this tick cannot
+// identify (course or character select, title) last longer, so the hold ends.
+#define RPC_RACE_HOLD_NS 60000000000ull
+#define RPC_LOBBY_HOLD_NS 20000000000ull
+
 static bool presence_changed(RacePresence *last,uint64_t now,unsigned mode,unsigned course,unsigned humans) {
-    // Standings, Next Round and loading gaps have no menu signal. Keep only
-    // the last race values, never a pointer into the previous scene.
-    if(!mode && !course) {
-        if(last->course) {
+    // Without a race or page signal, repeat the last race or lobby values for
+    // a bounded time, never a pointer into the previous scene. Then clear.
+    bool detected=mode || course;
+    if(!detected) {
+        uint64_t hold=last->course ? RPC_RACE_HOLD_NS :
+            last->mode==RPC_FRIEND || last->mode==RPC_WORLD ? RPC_LOBBY_HOLD_NS : 0;
+        if(hold && now-last->seen<hold) {
             mode=last->mode;
             course=last->course;
             humans=last->humans;
-        } else if(!last->mode) return false;
+        } else if(!last->mode && !last->course) return false;
     }
-    if(mode==last->mode && course==last->course && humans==last->humans && now<last->heartbeat)
+    uint64_t seen=detected ? now : last->seen;
+    if(mode==last->mode && course==last->course && humans==last->humans && now<last->heartbeat) {
+        last->seen=seen;
         return false;
-    *last=(RacePresence){mode,course,humans,now+30000000000ull};
+    }
+    *last=(RacePresence){mode,course,humans,now+30000000000ull,seen};
     return true;
 }
 

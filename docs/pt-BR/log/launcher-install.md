@@ -12,7 +12,7 @@ No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto
 
 ## Discord Rich Presence - 2026-12-16
 
-O runtime mantém a última corrida durante a classificação e o carregamento até detectar um menu, uma sala ou outra corrida. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada 30 segundos, antes do limite de 45 segundos do launcher.
+O runtime mantém a última corrida durante a classificação e o carregamento até detectar um menu, uma sala ou outra corrida, por no máximo 60 segundos. A seleção de pista e de personagem e a tela de título não têm sinal de corrida, então a atividade volta para “In menu”. A sala fica visível por até 20 segundos durante o carregamento da corrida. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada 30 segundos, antes do limite de 45 segundos do launcher.
 
 O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As duas consultas continuam mesmo se a próxima corrida começar. Cada consulta substitui a contagem exibida apenas quando há um número válido diferente. Entre as consultas, a contagem da corrida permanece fixa. Sem mudanças, não envia atualizações.
 

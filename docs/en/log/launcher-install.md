@@ -12,7 +12,7 @@ In a browser regression, opening Play no longer requests a WebGL context for the
 
 ## Discord Rich Presence - 2026-12-16
 
-The runtime retains the last race through standings and loading until it detects a menu, lobby or another race. It samples once per second and logs changes plus a 30-second keep-alive before the launcher’s 45-second timeout.
+The runtime retains the last race through standings and loading until it detects a menu, lobby or another race, for at most 60 seconds. Course and character select and the title screen have no race signal, so the activity then clears to “In menu”. A lobby is kept for up to 20 seconds through the load into its race. It samples once per second and logs changes plus a 30-second keep-alive before the launcher’s 45-second timeout.
 
 Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
 
