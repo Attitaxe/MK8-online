@@ -1470,6 +1470,8 @@ class LauncherTests(unittest.TestCase):
           };
         })();""")
         page.goto(self.urls[0])
+        # (#383) The preview starts on the first visit to the Mii screen, not with the page.
+        page.locator('[data-tab="miis"]').click()
         expect(page.locator('html')).to_have_attribute('data-mii-stream-drained-before-wasm','true')
         token=page.locator('meta[name="mk8-token"]').get_attribute('content')
         result=page.request.get(self.urls[0]+'/api/status',headers={'X-MK8-Token':token},timeout=5000)
