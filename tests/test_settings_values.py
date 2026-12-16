@@ -84,6 +84,58 @@ int main(int argc,char **argv) {
     }
     assert(mk8_settings_input_native());
     mk8_settings_values_context(true); mk8_settings_values_sync();
+    if(argc==4 && !strncmp(argv[3],"pc:",3)) {
+        extern void mk8_pc_startup(SDL_Window *);
+        extern const char *mk8_present_request(const char *);
+        extern SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *);
+        assert(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMEPAD|SDL_INIT_AUDIO));
+        SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d);
+        d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.naxes=SDL_GAMEPAD_AXIS_COUNT; d.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+        d.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1; d.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;
+        d.name="F1 input test";
+        SDL_JoystickID id=SDL_AttachVirtualJoystick(&d); assert(id);
+        SDL_Gamepad *pad=SDL_OpenGamepad(id); assert(pad);
+        SDL_Joystick *j=SDL_GetGamepadJoystick(pad);
+        SDL_Window *window=SDL_CreateWindow("Test",320,200,SDL_WINDOW_HIDDEN); assert(window);
+        mk8_pc_startup(window);
+        request(SETTINGS_BEGIN,0,0);
+        if(!strcmp(argv[3],"pc:set")) {
+            assert(!g_settings.monitor && !g_settings.presentation && !g_settings.audio_output && !mk8_reduce_menu_motion());
+            assert(!mk8_present_request(NULL));
+            request(SETTINGS_STEP,find(0,"Monitor").id,1);
+            request(SETTINGS_STEP,find(0,"Presentation").id,1);
+            request(SETTINGS_STEP,find(1,"Audio output").id,1);
+            request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Reduce menu motion").id,1);
+            assert(!mk8_present_request(NULL));
+            assert(SDL_SetJoystickVirtualButton(j,SDL_GAMEPAD_BUTTON_SOUTH,true));
+            SDL_UpdateJoysticks(); mk8_settings_values_sync();
+            int n=0;
+            SDL_JoystickID *ids=SDL_GetGamepads(&n);
+            assert(ids && n);
+            if(ids[0]==id) {
+                assert(!strcmp(find(2,"Controller test").value,SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_SOUTH)));
+                assert(SDL_SetJoystickVirtualButton(j,SDL_GAMEPAD_BUTTON_SOUTH,false));
+                assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTX,32767));
+                SDL_UpdateJoysticks(); mk8_settings_values_sync();
+                assert(strstr(find(2,"Controller test").value,"L 100,0"));
+                assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,32767));
+                SDL_UpdateJoysticks(); mk8_settings_values_sync();
+                assert(strstr(find(2,"Controller test").value,"LT 100%"));
+            }
+            SDL_free(ids);
+            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2);
+        } else {
+            assert(!strcmp(mk8_present_request(NULL),"fifo"));
+            assert(!strcmp(mk8_present_request("mailbox"),"mailbox"));
+            assert(find(1,"Audio output").current==1);
+            SDL_AudioSpec spec={SDL_AUDIO_F32,2,48000};
+            SDL_AudioStream *stream=mk8_open_output(&spec); assert(stream);
+            SDL_DestroyAudioStream(stream);
+        }
+        assert(g_settings.monitor==1 && g_settings.presentation==1 && g_settings.audio_output && mk8_reduce_menu_motion());
+        SDL_CloseGamepad(pad); SDL_DetachVirtualJoystick(id); SDL_DestroyWindow(window); SDL_Quit();
+        return 0;
+    }
 #ifdef _WIN32
     if(argc==4 && !strncmp(argv[3],"usb:",4)) {
         const char *label="DualSense HD Rumble (USB)";
@@ -157,7 +209,7 @@ int main(int argc,char **argv) {
 #else
     enum { EXTRA_USB_ROW=0 };
 #endif
-    assert(mk8_settings_values_count(0)==3 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22+EXTRA_USB_ROW);
+    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==6 && mk8_settings_values_count(2)==23+EXTRA_USB_ROW);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_INTERFACE,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -173,6 +225,9 @@ int main(int argc,char **argv) {
         Mk8Setting row; assert(mk8_settings_values_row(2,i,&row));
         assert(strcmp(row.label,"Controllers start at P2") && strcmp(row.label,"Joy-Con mode"));
     }
+    assert(!find(2,"Controller test").enabled);
+    assert(!strcmp(find(0,"Presentation").value,"Automatic"));
+    assert(!strcmp(find(1,"Audio output").value,"No outputs found"));
     check_tips();
     assert(!strcmp(find(0,"Aspect ratio").value,"Original 16:9"));
     // The launcher may read the INI while the overlay remains open. A drag
@@ -358,7 +413,7 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,find(1,"Movie audio").id,1); assert(!g_settings.movie_audio);
     request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1); assert(g_settings.language==1);
     request(SETTINGS_STEP,find(2,"Button icons").id,1); assert(g_settings.prompts==1);
-    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==30+EXTRA_USB_ROW);
+    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==31+EXTRA_USB_ROW);
     check_tips();
     assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_LALT && g_bind_key[BIND_ZR]==SDL_SCANCODE_SPACE);
     request(SETTINGS_ACTIVATE,find(2,"ZL").id,0); assert(mk8_settings_values_capturing());
@@ -432,6 +487,13 @@ int main(int argc,char **argv) {
             ini.write_text('pads_from_p2 = 1\r\njoycon_mode = horizontal\r\nbind_key_a = F10\r\nbind_key_zl = Left Alt\r\nbind_key_zr = Space\r\n',encoding='utf-8',newline='')
             env=dict(os.environ,LARECOMP_SETTINGS=str(ini),
                      PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH',''))
+            pc=root/'pc.ini'
+            pc.write_text('monitor = -1\npresentation = 99\naudio_output = 42junk\nreduce_menu_motion = 1junk\n')
+            for stage in ('pc:set','pc:load'):
+                result=subprocess.run([exe,pc,root/'missing/settings.ini',stage],
+                    env={**env,'LARECOMP_SETTINGS':str(pc),'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS':'1','SDL_VIDEO_DRIVER':'dummy','SDL_AUDIO_DRIVER':'dummy'},
+                    capture_output=True,text=True,timeout=25)
+                self.assertEqual(result.returncode,0,result.stderr[-2000:])
             env.pop('MK8_GAMEPAD_LAYOUT', None)
             for key in ('MK8_RENHDRUM_DLL','MK8_RENHDRUM_FAILED','MK8_SETTINGS_LANGUAGE'):
                 env.pop(key,None)

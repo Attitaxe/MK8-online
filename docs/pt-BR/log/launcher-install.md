@@ -4,6 +4,8 @@
 
 ## F1 e mods instalados
 
+Em 1280 × 720 no Windows, a apresentação automática usou Mailbox e a escolha VSync persistiu como FIFO na próxima execução. Os testes com dispositivos virtuais SDL cobriram a leitura do controle e a reabertura da saída de áudio. Faltam testes com monitores, áudio e controle físicos e no Linux.
+
 No Windows, o teste nativo em 1280 × 720 usou seis mods temporários. Ao mover Rainy Roads da primeira para a terceira posição, ele passou a ter prioridade sobre Winter Roads no arquivo em comum. O teste conferiu a ordem em `mods.ini` e a seleção de Rainy Roads após voltar à lista com a opção de reinício.
 
 O layout nativo usa seis degradês brancos e um degradê dourado móvel. Eles se estendem por 440 e 380 unidades a partir do centro, respectivamente. A altura do fundo acompanha o espaçamento das linhas, reservando duas unidades para a divisória. No menu principal, em Mods e em Sair, o fundo ocupa 68 de 70 unidades. Em Online e nos ajustes, ocupa 58 de 60. Regenere o layout privado de ajustes junto com o host para ver os fundos. Capturas no Windows em 1280 × 720 cobriram o menu principal, Online, ajustes rápidos, Mods sem conteúdo, Sair e sua confirmação. A tela de atribuição para dois jogadores usou entradas programadas. As setas das linhas mantêm as dimensões externas, com menos espaço entre as hastes. Falta testar com controles físicos.

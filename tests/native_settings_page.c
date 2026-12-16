@@ -1699,3 +1699,5 @@ int main(void) {
     check_camera_feedback();
     check_compact_pause(manager);
 }
+
+bool mk8_reduce_menu_motion(void) { return false; }

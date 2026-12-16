@@ -4,6 +4,8 @@
 
 ## F1 and installed mods
 
+At 1280 × 720 on Windows, Automatic used Mailbox and selecting VSync yielded FIFO on relaunch. SDL virtual devices covered controller input and reopening the saved audio output. Physical monitor switching, audio, controllers and Linux remain unverified.
+
 The Windows native test at 1280 × 720 used six temporary mods. Moving Rainy Roads from first to third gave it priority over Winter Roads for their shared file. The saved order in `mods.ini` matched the list. Back kept Rainy Roads selected when the restart action appeared.
 
 The native layout uses six white gradients and one movable gold gradient. The fades extend 440 and 380 units from the center respectively. The fill height follows the row spacing, leaving two units for the divider. Home, Mods and Quit use 68 units of fill on a 70-unit row. Online and settings use 58 on a 60-unit row. Regenerate the private settings layout with the host to see the fills. Windows captures at 1280 × 720 covered Home, Online, Quick settings, empty Mods, Quit and its confirmation. The two-player assignment screen used scripted input. Its row chevrons keep their original bounds, with less space between the slants. Physical controllers remain unverified.

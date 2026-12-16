@@ -25,3 +25,5 @@ bool mk8_settings_values_main_menu(void);
 bool mk8_settings_style_active(void);
 int mk8_settings_variant(void);
 bool mk8_settings_input_native(void); // Renderer input can arrive before the first values sync.
+
+bool mk8_reduce_menu_motion(void);

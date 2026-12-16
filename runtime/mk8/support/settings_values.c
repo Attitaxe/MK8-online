@@ -46,6 +46,145 @@ int mk8_settings_variant(void) {
 }
 void menu_notice(const char *,double);
 
+// SDL display queries belong on the window thread. Keep launch preferences
+// separate from edits so a swapchain rebuild or new movie cannot apply half a change.
+enum { MONITOR=BINDING+2*BIND_KEY_COUNT, PRESENTATION, OUTPUT, MOTION, PAD_TEST };
+static int displays, presentation;
+static char screens[33][48];
+static unsigned output, outputs[33];
+static char speakers[33][80];
+static int devices;
+static _Atomic bool reduced;
+bool mk8_reduce_menu_motion(void) { return reduced; }
+
+void mk8_pc_startup(SDL_Window *window) {
+    presentation=g_settings.presentation;
+    output=g_settings.audio_output;
+    int n=0;
+    SDL_DisplayID *ids=SDL_GetDisplays(&n);
+    displays=ids ? (n>32 ? 32 : n) : 0;
+    for(int i=1;i<=displays;i++) {
+        SDL_Rect bounds;
+        if(SDL_GetDisplayBounds(ids[i-1],&bounds))
+            snprintf(screens[i],sizeof screens[i],"#%d  %d x %d",i,bounds.w,bounds.h);
+        else snprintf(screens[i],sizeof screens[i],"#%d",i);
+        if(i==g_settings.monitor && !getenv("LARECOMP_HIDDEN") && !getenv("LARECOMP_WINDOW")) {
+            int center=SDL_WINDOWPOS_CENTERED_DISPLAY(ids[i-1]);
+            if(!SDL_SetWindowPosition(window,center,center) || !SDL_SyncWindow(window)) LOG("[display] %s\n",SDL_GetError());
+        }
+    }
+    SDL_free(ids);
+}
+
+const char *mk8_present_request(const char *env) {
+    static const char *const modes[]={NULL,"fifo","mailbox","immediate"};
+    return env && *env ? env : modes[presentation];
+}
+
+// SDL device IDs expire when the game exits. Match the name again on launch.
+static unsigned output_key(const char *name) { return name ? SDL_crc32(0,name,strlen(name)) : 0; }
+SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *spec) {
+    if(output) {
+        int n=0;
+        SDL_AudioDeviceID *ids=SDL_GetAudioPlaybackDevices(&n);
+        SDL_AudioStream *stream=NULL;
+        for(int i=0;ids && i<n && !stream;i++)
+            if(output_key(SDL_GetAudioDeviceName(ids[i]))==output)
+                stream=SDL_OpenAudioDeviceStream(ids[i],spec,NULL,NULL);
+        SDL_free(ids);
+        if(stream) return stream;
+        LOG("[audio] Selected output unavailable, using default\n");
+    }
+    return SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,spec,NULL,NULL);
+}
+
+static void scan_outputs(void) {
+    int n=0;
+    SDL_AudioDeviceID *ids=SDL_GetAudioPlaybackDevices(&n);
+    devices=0;
+    for(int i=0;ids && i<n && devices<32;i++) {
+        const char *name=SDL_GetAudioDeviceName(ids[i]);
+        unsigned key=output_key(name);
+        int k=0;
+        while(k<=devices && outputs[k]!=key) k++;
+        if(k<=devices) continue;
+        outputs[++devices]=key;
+        int prefix=snprintf(speakers[devices],sizeof speakers[0],"#%d ",devices);
+        SDL_utf8strlcpy(speakers[devices]+prefix,name,sizeof speakers[0]-prefix);
+    }
+    SDL_free(ids);
+}
+static int selected_output(void) {
+    for(int i=0;i<=devices;i++) if(outputs[i]==g_settings.audio_output) return i;
+    return -1;
+}
+static void pc_step(int id,int step) {
+    const char *env=getenv("LARECOMP_VK_PRESENT");
+    if(id==PRESENTATION && env && *env) return;
+    if(id==MOTION) { g_settings.reduce_menu_motion=!g_settings.reduce_menu_motion; return; }
+    int max=id==MONITOR ? displays : id==OUTPUT ? devices : 3;
+    int pos=id==MONITOR ? g_settings.monitor : id==OUTPUT ? selected_output() : g_settings.presentation;
+    if(pos<0 || pos>max) pos=0;
+    else if((pos+=step)<0 || pos>max) return;
+    if(id==MONITOR) g_settings.monitor=pos;
+    else if(id==OUTPUT) g_settings.audio_output=outputs[pos];
+    else g_settings.presentation=pos;
+}
+
+static void pc_row(Mk8Setting *v,int id,int pos,int max,const char *label,const char *value,const char *help) {
+    v->id=id; v->enabled=max>0 || pos<0 || pos>max;
+    v->kind=v->enabled ? SETTING_CHOICE : SETTING_INFO;
+    v->current=pos>=0 && pos<=max ? pos : 0;
+    v->maximum=max;
+    snprintf(v->label,sizeof v->label,"%s",label);
+    SDL_utf8strlcpy(v->value,value,sizeof v->value);
+    snprintf(v->help,sizeof v->help,"%s",help);
+}
+
+static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
+    Mk8MenuLanguage lang=mk8_menu_language();
+    const char *automatic=mk8_menu_text(lang,"System default","Padrão do sistema","Predeterminado");
+    const char *missing=mk8_menu_text(lang,"Unavailable","Indisponível","No disponible");
+    const char *help=mk8_menu_text(lang,"Close and relaunch to apply.","Feche e abra o jogo para aplicar.","Cierra y abre el juego para aplicar.");
+    int screen=g_settings.monitor, audio=selected_output();
+    pc_row(&next[MK8_MENU_VIDEO][sizes[MK8_MENU_VIDEO]++],MONITOR,screen,displays,
+           "Monitor",screen>displays ? missing : screen ? screens[screen] : automatic,help);
+    const char *modes[]={mk8_menu_text(lang,"Automatic","Automático","Automático"),"VSync (FIFO)","Mailbox",
+                        mk8_menu_text(lang,"Immediate","Imediato","Inmediato")};
+    const char *env=getenv("LARECOMP_VK_PRESENT");
+    pc_row(&next[MK8_MENU_VIDEO][sizes[MK8_MENU_VIDEO]++],PRESENTATION,env && *env ? 0 : g_settings.presentation,env && *env ? 0 : 3,
+           mk8_menu_text(lang,"Presentation","Apresentação","Presentación"),env && *env ? env : modes[g_settings.presentation],
+           env && *env ? "LARECOMP_VK_PRESENT" : help);
+    pc_row(&next[MK8_MENU_AUDIO][sizes[MK8_MENU_AUDIO]++],OUTPUT,audio,devices,
+           mk8_menu_text(lang,"Audio output","Saída de áudio","Salida de audio"),audio<0 ? missing : audio ? speakers[audio] :
+           devices ? automatic : mk8_menu_text(lang,"No outputs found","Sem saída de áudio","Sin salidas"),
+           !devices && !audio ? mk8_menu_text(lang,"Connect audio and reopen F1.","Conecte o áudio e reabra o F1.","Conecta audio y abre F1 de nuevo.") : help);
+    pc_row(&next[MK8_MENU_INTERFACE][sizes[MK8_MENU_INTERFACE]++],MOTION,reduced,1,
+           mk8_menu_text(lang,"Reduce menu motion","Reduzir animações","Reducir animaciones"),
+           reduced ? mk8_menu_text(lang,"On","Sim","Sí") : mk8_menu_text(lang,"Off","Não","No"),
+           mk8_menu_text(lang,"Skip F1 slides and selection pulses.","Sem deslizes e pulsos no F1.","Sin transiciones ni pulsos en F1."));
+    Mk8Setting *v=&next[MK8_MENU_CONTROLS][sizes[MK8_MENU_CONTROLS]++];
+    pc_row(v,PAD_TEST,0,0,mk8_menu_text(lang,"Controller test","Teste de controle","Probar mando"),
+           mk8_menu_text(lang,"Not connected","Desconectado","Desconectado"),
+           mk8_menu_text(lang,"First pad. Menu inputs still work.","1º. O menu continua ativo.","1º. El menú sigue activo."));
+    if(!pad) return;
+    SDL_LockJoysticks();
+    SDL_Gamepad *g=SDL_GetGamepadFromID(pad);
+    if(g) {
+        int b=0;
+        while(b<SDL_GAMEPAD_BUTTON_COUNT && !SDL_GetGamepadButton(g,(SDL_GamepadButton)b)) b++;
+        const char *button=b<SDL_GAMEPAD_BUTTON_COUNT ? SDL_GetGamepadStringForButton((SDL_GamepadButton)b) : NULL;
+        int lt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)*100/32767;
+        int rt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)*100/32767;
+        if(button) snprintf(v->value,sizeof v->value,"%s",button);
+        else if(lt || rt) snprintf(v->value,sizeof v->value,"LT %d%%  RT %d%%",lt,rt);
+        else snprintf(v->value,sizeof v->value,"L %d,%d  R %d,%d",
+            SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
+            SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
+    }
+    SDL_UnlockJoysticks();
+}
+
 // Sample on the renderer thread, including after a controller binding finishes.
 // Coalesce held buttons and slider drags before replacing the launcher's INI.
 void mk8_publish_settings(bool overlay, uint64_t now) {
@@ -93,13 +232,13 @@ void mk8_settings_values_context(bool value) { main_menu=value; }
 bool mk8_settings_values_main_menu(void) { return main_menu; }
 bool mk8_settings_values_request(int operation,int id,int value) {
     if(operation<SETTINGS_STEP || operation>SETTINGS_RESTART ||
-       ((operation==SETTINGS_STEP || operation==SETTINGS_SET || operation==SETTINGS_ACTIVATE) && (id<0 || id>=BINDING+2*BIND_KEY_COUNT))) return false;
+       ((operation==SETTINGS_STEP || operation==SETTINGS_SET || operation==SETTINGS_ACTIVATE) && (id<0 || id>=PAD_TEST))) return false;
     if(operation==SETTINGS_SET && !(id==VOLUME && mk8_settings_volume_valid(value)) &&
        !(id==RUMBLE && value>=0 && value<=MK8_RUMBLE_MAX) &&
        !(id==MK8_MENU_STICK_DEADZONE && value>=0 && value<=MK8_STICK_DEADZONE_MAX) &&
        !(id==CAMERA_DISTANCE && value>=MK8_CAMERA_DISTANCE_MIN && value<=MK8_CAMERA_DISTANCE_MAX)) return false;
-    if(operation==SETTINGS_STEP && (id>=BINDING || id==RESET || id==SHADERS || (value!=-1 && value!=1))) return false;
-    if(operation==SETTINGS_ACTIVATE && id!=RESET && id<BINDING) return false;
+    if(operation==SETTINGS_STEP && ((id>=BINDING && id<MONITOR) || id==RESET || id==SHADERS || (value!=-1 && value!=1))) return false;
+    if(operation==SETTINGS_ACTIVATE && id!=RESET && (id<BINDING || id>=MONITOR)) return false;
     bool detached=operation==SETTINGS_FINISH && value==SETTINGS_DETACHED;
     if((operation==SETTINGS_FINISH || operation==SETTINGS_RESTART) && (id || (value!=0 && value!=1 && !detached))) return false;
     if(operation==SETTINGS_ACTIVATE && id>=BINDING && (id-BINDING)/BIND_KEY_COUNT==BIND_DEV_PAD &&
@@ -112,7 +251,7 @@ bool mk8_settings_values_request(int operation,int id,int value) {
 
 static void apply(Request r) {
     if(r.operation==SETTINGS_BEGIN) {
-        if(!opened) { dirty=false; baseline=g_settings; }
+        if(!opened) { dirty=false; baseline=g_settings; scan_outputs(); }
         opened=true; if(saved!=-1) saved=0; return;
     }
     if(r.operation==SETTINGS_FINISH) {
@@ -131,6 +270,11 @@ static void apply(Request r) {
     }
     if(!opened) return;
     if(r.id<BINDING && !mk8_menu_option_enabled(r.id,main_menu)) return;
+    if(r.id>=MONITOR) {
+        pc_step(r.id,r.value);
+        dirty|=memcmp(&baseline,&g_settings,sizeof baseline)!=0;
+        return;
+    }
     if(r.id>=BINDING) {
         int dev=(r.id-BINDING)/BIND_KEY_COUNT, slot=(r.id-BINDING)%BIND_KEY_COUNT;
         if(r.operation==SETTINGS_ACTIVATE && slot<(dev==BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT)) bind_capture_begin(dev,slot);
@@ -217,18 +361,22 @@ void mk8_settings_values_sync(void) {
     int sizes[SETTINGS_CATEGORIES]={[MK8_MENU_INTERFACE]=1};
     int binding_count=mapping_device==BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT;
     int family=mapping_device==BIND_DEV_PAD ? bind_label_family() : 0;
+    static SDL_JoystickID pad;
     static char device[41];
     static uint64_t refresh_device;
     uint64_t now=SDL_GetTicks();
     if (opened && (!refresh_device || now>=refresh_device)) {
         int count=0;
         SDL_JoystickID *ids=SDL_GetGamepads(&count);
+        pad=ids && count ? ids[0] : 0;
         const char *name=ids && count ? SDL_GetGamepadNameForID(ids[0]) : NULL;
         SDL_utf8strlcpy(device,name ? name : "No controller connected",sizeof device);
         SDL_free(ids);
         refresh_device=now+1000;
     }
+    reduced=g_settings.reduce_menu_motion;
     for(int i=0;i<BINDING+binding_count;i++) {
+        if(i==MK8_MENU_DEVICE) pc_rows(next,sizes,opened ? pad : 0);
         const Mk8MenuOption *o=mk8_menu_option(i);
         int group=o ? o->group : MK8_MENU_CONTROLS;
         Mk8Setting *v=i==MK8_MENU_THEME ? &next[group][0] : &next[group][sizes[group]++];

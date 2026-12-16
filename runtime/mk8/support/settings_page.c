@@ -837,7 +837,7 @@ static void pane_scale(uint64_t pane,float scale) {
 }
 
 static void pulse_slot(Cpu *c,unsigned slot) {
-    if(slot>SETTINGS_VISIBLE) return;
+    if(slot>SETTINGS_VISIBLE || mk8_reduce_menu_motion()) return;
     if(pulse_pane) pane_scale(pulse_pane,1);
     char name[24]; snprintf(name,sizeof name,"L_SettingsRow%u",slot);
     pulse_pane=find(c,panes->root,name); pulse_at=plat_now_ns();
@@ -1052,7 +1052,8 @@ static void paint(Cpu *c) {
             char value[32];
             snprintf(value,sizeof value,replace_number ? "[%s]" : "%s_",number);
             text(c,panes->values[i],value);
-        } else text(c,panes->values[i],reset_confirm && offset+i==focus ? mk8_menu_text(mk8_menu_language(),"Confirm reset?","Redefinir?","¿Restablecer?") : row.value);
+        } else if(row.kind==SETTING_CHOICE) list_text(c,panes->values[i],row.value,20);
+        else text(c,panes->values[i],reset_confirm && offset+i==focus ? mk8_menu_text(mk8_menu_language(),"Confirm reset?","Redefinir?","¿Restablecer?") : row.value);
         call(c,offset+i==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
         bool actionable=row.enabled && row.kind!=SETTING_INFO;
         enabled[i]=actionable;
@@ -1110,7 +1111,7 @@ static void draw(Cpu *c) {
         refresh_rich_rows();
         if(!quit_page()) depth+=(int)rich_depth;
     }
-    if(painted_depth>=0 && painted_depth!=depth && active && !entering && !exiting && !restart_prompt) {
+    if(!mk8_reduce_menu_motion() && painted_depth>=0 && painted_depth!=depth && active && !entering && !exiting && !restart_prompt) {
         slide_direction=depth>painted_depth ? 1 : -1;
         slide_at=plat_now_ns(); incoming=false; painted_depth=depth;
         return; // Keep the outgoing rows until they have left the viewport.
