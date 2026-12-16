@@ -677,7 +677,11 @@ static void check_play_routes(void) {
     assert(exiting && decide_sounds==confirms+1 && cancel_sounds==cancels);
     mii_available=rooms_available=false;
 }
-static void open_page(void) { decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering); }
+static void open_page(void) {
+    for(unsigned i=6;i<=8;i++) ST8(HEAP_BASE+12400+i*128+0x58,1); // As the layout shows them.
+    decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering);
+    for(unsigned i=6;i<=8;i++) assert(!(LD8(HEAP_BASE+12400+i*128+0x58)&1));
+}
 static void apply_number(const char *s) { for(;*s;s++) assert(mk8_settings_page_key(*s)); mk8_settings_page_key(13); sample(0); }
 static void popup_key(uint64_t manager,uint64_t key) {
     popup_buttons=key; mk8_settings_page_frame(manager);

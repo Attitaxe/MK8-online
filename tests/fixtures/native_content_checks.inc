@@ -130,7 +130,8 @@ static void check_infinity_pages() {
     set_variable("MK8_NEXTENDO_TEST","0");
     online=false; seconds=1;
     visible("Use Play on Infinity in the launcher."); visible("Account: not on Infinity");
-    click("Open Infinity"); visible("Use Play on Infinity in the launcher.");
+    assert(native_frame().find("Open Infinity")==std::string::npos);
+    press(ImGuiKey_E); visible("Use Play on Infinity in the launcher.");
     assert(native_frame().find("Nextendo")==std::string::npos);
 
     infinity=true; ++seconds;
@@ -153,6 +154,7 @@ static void check_infinity_pages() {
     click("Friends"); visible("1 friends"); visible("Ana"); visible("Playing"); visible("To join a friend");
     press(ImGuiKey_Q); visible("Infinity active"); visible("Account: Kart_1");
     visible("Back in the game, select Online Play.");
+    click("Open Infinity"); visible("1 players online"); press(ImGuiKey_Escape);
     infinity=false;
     set_variable("MK8_NEXTENDO_TEST","1");
 }

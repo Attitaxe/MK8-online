@@ -209,10 +209,13 @@ static void mk8_hub_draw(float scale) {
         ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_Header]);
         if (ImGui::Button(mk8_menu_label(language,mk8_play_back), ImVec2(300*scale,64*scale))) set_open(false);
         ImGui::PopStyleColor();
-        if (ImGui::GetContentRegionAvail().x > 630*scale) ImGui::SameLine();
-        if(focus_play) { ImGui::SetKeyboardFocusHere(); focus_play=false; }
-        if (ImGui::Button(mk8_online_text(language,mk8_play_open_online), ImVec2(300*scale,64*scale))) {
-            open_home_page(MENU_NEXTENDO); nextendo_from_play=true;
+        // A game that was not started on Infinity can't join it.
+        if (mk8_menu_nextendo() || connected) {
+            if (ImGui::GetContentRegionAvail().x > 630*scale) ImGui::SameLine();
+            if(focus_play) { ImGui::SetKeyboardFocusHere(); focus_play=false; }
+            if (ImGui::Button(mk8_online_text(language,mk8_play_open_online), ImVec2(300*scale,64*scale))) {
+                open_home_page(MENU_NEXTENDO); nextendo_from_play=true;
+            }
         }
         ImGui::Spacing(); ImGui::Separator();
         ImGui::TextColored(muted,"%s",tr("This session", "Nesta sessão", "Esta sesión"));
