@@ -134,7 +134,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 SDL-compatible controllers, the keyboard and Switch controllers are supported. Steam Input can stay enabled for Spacewar when playing solo or in a Steam room; an idle virtual Steam controller leaves the player slot free for a physical controller detected through Windows GameInput.
 
-Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 0%, which preserves the existing response. You can change it in the launcher or in the F1 menu during play.
+Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 10%. You can change it in the launcher or in the F1 menu during play.
 
 **Choosing player 1:** at the title screen, press a button on the controller you want. A key, mouse click or tap selects the keyboard (**K** on the keyboard also works). Press **SL** or **SR** for a sideways Joy-Con. With one left and one right Joy-Con, a face button selects the pair; with several halves connected, hold **L** on the left half and **R** on the right half you want to pair, then release both. Return to the title to choose again.
 
@@ -180,6 +180,8 @@ Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Ho
 
 **Resume** returns directly to the game. **Online** shows the current session and launcher shortcuts when available. **Settings** groups options under Quick settings, Display, Graphics, Audio, Controls, Gameplay, Interface and Advanced. Changes save automatically. Some settings take effect on restart. **Quit** asks before restarting or leaving the game.
 
+**Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
+
 **F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
@@ -187,6 +189,10 @@ The main menu's **Info** button opens a local **How to Play** window covering co
 In the launcher, **In-game settings** covers video, audio, button icons, and input bindings. Select a binding and press the new input on the corresponding device. **Launcher settings** lets you change the color scheme or enable **Rounded corners**. In-game settings share `user-no-mii/mk8d.ini` with the F1 menu. **Play → Language** offers separate choices for Spanish (Spain), Spanish (Latin America), and Portuguese (Portugal). **Save settings** applies changes on the next start. **Reload from game** reads values saved by the F1 menu. Settings cannot be saved while the game or a preparation is using the data.
 
 In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
+
+Under **Controls → Calibrate sticks**, release both sticks on the first gamepad and select **Start**. After half a second the game samples peak radial drift for two seconds, rounds up and adds one percentage point. Select **Apply** to set the shared dead zone for all gamepads. Retry if the result exceeds 50% or there were too few samples.
+
+**Gameplay → P1 camera** shares the first player's pause-menu view for this session. **Advanced** shows rendered FPS, mean frame time and output FPS including generated frames. These readings refresh once per second with the menu open and do not measure simulation speed.
 
 **Controls → Controller test** shows buttons, triggers and sticks on the first SDL gamepad. Inputs still navigate the menu. **Interface → Reduce menu motion** skips F1 page slides and selection pulses.
 

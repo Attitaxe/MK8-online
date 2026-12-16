@@ -4,6 +4,8 @@
 
 ## F1 e mods instalados
 
+O teste de perfis no F1 nativo do Windows usou seis mods temporários. Salvar, desativar e restaurar Rainy Roads recuperou a seleção em `mods.ini`. A regressão rejeita perfis incompletos ou duplicados e reverte a mudança quando a gravação falha. Um controle SDL virtual com desvio radial de 5% gerou a proposta de 6%. A câmera P1 compartilha a seleção do menu de pausa. As taxas em Avançado usam os contadores da sobreposição de FPS.
+
 Em 1280 × 720 no Windows, a apresentação automática usou Mailbox e a escolha VSync persistiu como FIFO na próxima execução. Os testes com dispositivos virtuais SDL cobriram a leitura do controle e a reabertura da saída de áudio. Faltam testes com monitores, áudio e controle físicos e no Linux.
 
 No Windows, o teste nativo em 1280 × 720 usou seis mods temporários. Ao mover Rainy Roads da primeira para a terceira posição, ele passou a ter prioridade sobre Winter Roads no arquivo em comum. O teste conferiu a ordem em `mods.ini` e a seleção de Rainy Roads após voltar à lista com a opção de reinício.

@@ -622,6 +622,9 @@ int main(int argc, char **argv) {
     setup();
     if (!strcmp(argv[1],"first-person-default") || !strcmp(argv[1],"first-person-pause")) {
         assert(mk8_camera_menu_enabled());
+        extern void mk8_camera_f1_step(int);
+        mk8_camera_f1_step(-1); assert(mk8_camera_menu_choice(0)==2);
+        mk8_camera_f1_step(1);
         for (unsigned i=0; i<4; i++) assert(mk8_camera_menu_choice(i)==0);
         w32(Q+8,1); w32(Q+0x188,2);
         w32(W+0xb4,1); w32(W+0x58,1); w32(W+0x64,1);

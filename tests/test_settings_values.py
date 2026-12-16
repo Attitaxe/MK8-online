@@ -36,6 +36,11 @@ class SettingsValuesTests(unittest.TestCase):
 const char *const g_tunic_colours[N_TUNIC_COLOURS]={"Default"};
 const char *const g_heart_colours[N_HEART_COLOURS]={"Default"};
 static int windows,reboots,notices;
+uint64_t g_mk8_game_frames, g_mk8_output_frames;
+static unsigned view;
+bool mk8_camera_menu_enabled(void) { return true; }
+unsigned mk8_camera_menu_choice(unsigned seat) { assert(!seat); return view; }
+void mk8_camera_f1_step(int step) { view=(view+3+step)%3; }
 void mk8_publish_settings(bool overlay,uint64_t ticks);
 void mk8_rumble_set_intensity(int percent) { g_settings.rumble_automatic=false; g_settings.rumble_intensity=percent; }
 void menu_notice(const char *message,double seconds) {
@@ -121,6 +126,27 @@ int main(int argc,char **argv) {
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,32767));
                 SDL_UpdateJoysticks(); mk8_settings_values_sync();
                 assert(strstr(find(2,"Controller test").value,"LT 100%"));
+                assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTX,983));
+                assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTY,1310));
+                SDL_UpdateJoysticks();
+                int id_cal=find(2,"Calibrate sticks").id;
+                assert(!mk8_settings_values_request(SETTINGS_STEP,id_cal,1));
+                request(SETTINGS_ACTIVATE,id_cal,0);
+                assert(!strcmp(find(2,"Calibrate sticks").value,"Measuring..."));
+                request(SETTINGS_ACTIVATE,id_cal,0);
+                assert(!strcmp(find(2,"Calibrate sticks").value,"Start"));
+                request(SETTINGS_ACTIVATE,id_cal,0);
+                for(int t=0;t<60;t++) {
+                    SDL_Delay(45);
+                    g_mk8_game_frames+=3; g_mk8_output_frames+=6;
+                    mk8_settings_values_sync();
+                }
+                assert(strstr(find(MK8_MENU_ADVANCED,"Game frames").value,"ms"));
+                assert(strstr(find(MK8_MENU_ADVANCED,"Output frames").value,"FPS"));
+                assert(!strcmp(find(2,"Calibrate sticks").value,"Apply 6%"));
+                assert(mk8_stick_deadzone_percent()==10);
+                request(SETTINGS_ACTIVATE,id_cal,0);
+                assert(mk8_stick_deadzone_percent()==6);
             }
             SDL_free(ids);
             request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2);
@@ -209,7 +235,7 @@ int main(int argc,char **argv) {
 #else
     enum { EXTRA_USB_ROW=0 };
 #endif
-    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==6 && mk8_settings_values_count(2)==23+EXTRA_USB_ROW);
+    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==6 && mk8_settings_values_count(2)==24+EXTRA_USB_ROW);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_INTERFACE,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -226,6 +252,8 @@ int main(int argc,char **argv) {
         assert(strcmp(row.label,"Controllers start at P2") && strcmp(row.label,"Joy-Con mode"));
     }
     assert(!find(2,"Controller test").enabled);
+    assert(!find(2,"Calibrate sticks").enabled);
+    assert(!find(MK8_MENU_ADVANCED,"Game frames").enabled);
     assert(!strcmp(find(0,"Presentation").value,"Automatic"));
     assert(!strcmp(find(1,"Audio output").value,"No outputs found"));
     check_tips();
@@ -253,6 +281,10 @@ int main(int argc,char **argv) {
     assert(family_queries==before);
     request(SETTINGS_BEGIN,0,0);
     assert(family_queries>before);
+    request(SETTINGS_STEP,find(MK8_MENU_GAMEPLAY,"P1 camera").id,1);
+    assert(!strcmp(find(MK8_MENU_GAMEPLAY,"P1 camera").value,"Vehicle"));
+    request(SETTINGS_STEP,find(MK8_MENU_GAMEPLAY,"P1 camera").id,-1);
+    assert(!view);
     assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
     assert(*find(2,"Mapping device").help);
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++) {
@@ -413,7 +445,7 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,find(1,"Movie audio").id,1); assert(!g_settings.movie_audio);
     request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1); assert(g_settings.language==1);
     request(SETTINGS_STEP,find(2,"Button icons").id,1); assert(g_settings.prompts==1);
-    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==31+EXTRA_USB_ROW);
+    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==32+EXTRA_USB_ROW);
     check_tips();
     assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_LALT && g_bind_key[BIND_ZR]==SDL_SCANCODE_SPACE);
     request(SETTINGS_ACTIVATE,find(2,"ZL").id,0); assert(mk8_settings_values_capturing());

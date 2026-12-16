@@ -62,6 +62,10 @@ static void camera_menu_step(unsigned seat,int direction) {
     } while (!atomic_compare_exchange_weak(&camera_choices[seat],&current,next));
 }
 
+void mk8_camera_f1_step(int direction) {
+    if (pause_camera && (direction == -1 || direction == 1)) camera_menu_step(0,direction);
+}
+
 void mk8_camera_menu_click(unsigned seat) {
     if (pause_camera && seat<4 && (atomic_load(&camera_menu)&(1u<<seat)))
         camera_menu_step(seat,1);

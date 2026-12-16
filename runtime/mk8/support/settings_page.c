@@ -818,6 +818,7 @@ static void settings_tips(Cpu *c) {
     }
     Mk8Setting row=selected();
     if(row.kind==SETTING_NUMBER) row_tips[0].verb=mk8_menu_text(lang,"Edit","Editar","Editar");
+    if(row.kind==SETTING_ACTION) row_tips[0].verb=mk8_menu_text(lang,"Select","Selecionar","Elegir");
     if(row.kind==SETTING_BINDING) row_tips[0].verb=mk8_menu_text(lang,"Remap","Remapear","Reasignar");
     if(row.kind==SETTING_RESET) row_tips[0].verb=mk8_menu_text(lang,"Reset","Redefinir","Restablecer");
     unsigned first=row.enabled && row.kind!=SETTING_INFO ? 0 : 1;
@@ -2374,7 +2375,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(row.enabled && confirm && row.kind!=SETTING_INFO) pulse_slot(c,focus-offset);
                 if(row.enabled && confirm && row.kind==SETTING_NUMBER) { begin_number(row); change=true; }
                 else if(row.enabled && confirm && row.kind==SETTING_RESET) { reset_confirm=true; change=true; }
-                else if(row.enabled && confirm && row.kind==SETTING_BINDING) change|=post(SETTINGS_ACTIVATE,row.id,0);
+                else if(row.enabled && confirm && (row.kind==SETTING_BINDING || row.kind==SETTING_ACTION)) change|=post(SETTINGS_ACTIVATE,row.id,0);
                 else if(row.enabled && (direction || confirm) && row.kind==SETTING_CHOICE) change|=post(SETTINGS_STEP,row.id,direction ? direction : 1);
                 else if(row.enabled && direction && row.kind==SETTING_NUMBER) change|=post(SETTINGS_STEP,row.id,direction);
             } else if(!standalone && (direction || confirm)) {
