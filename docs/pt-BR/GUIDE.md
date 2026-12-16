@@ -165,6 +165,8 @@ Se sentir apenas a vibração padrão, confira se o cabo transmite dados, se o W
 
 **Direção por movimento:** conecte um controle que forneça giroscópio e acelerômetro à SDL. No menu de pausa da corrida, pressione **Y** para ativar os **controles por movimento** e segure o controle como um volante.
 
+Para usar um controle XInput com um servidor Cemuhook/DSU local, mantenha o mapeamento dos botões. Feche o launcher, defina `MK8_DSU=1:0` no ambiente dele e abra-o novamente. Isso associa o jogador 1 à vaga 0 do servidor em `127.0.0.1:26760`. O formato é `jogador:vaga[:porta]`, com um jogador de 1 a 4 e uma vaga de 0 a 3. Ative os **controles por movimento** conforme indicado acima. Os sensores nativos da SDL e o movimento da Steam têm prioridade. Remova a variável e reinicie para desativar o DSU.
+
 No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller via Bluetooth enquanto a Entrada Steam cuida dos botões e analógicos. O leitor de movimento inicia automaticamente. Se o controle desconectar, reconecte-o por Bluetooth para retomar a direção. Se os controles por movimento estiverem indisponíveis na sua configuração, selecione **Desativar Entrada Steam** em **Propriedades → Controle** do jogo na Steam e reinicie para usar o controle nativo. [Relato sobre a Entrada Steam #164](https://github.com/Vnnc1/MK8-online/issues/164)
 
 ## Menu do jogo e configurações

@@ -165,6 +165,8 @@ If you only feel standard rumble, check that the cable carries data, Windows exp
 
 **Motion steering:** connect a controller that exposes a gyroscope and accelerometer to SDL. In the race pause menu, press **Y** to enable **Tilt Controls**, then hold the controller like a steering wheel.
 
+For an XInput controller with a local Cemuhook/DSU server, keep your existing button mapping. Close the launcher, set `MK8_DSU=1:0` in its environment and reopen it. This pairs player 1 with server slot 0 at `127.0.0.1:26760`. The format is `player:slot[:port]` with one player from 1–4 and one slot from 0–3. Enable **Tilt Controls** as above. Native SDL sensors and Steam motion take priority. Remove the variable and restart to disable DSU.
+
 On Windows, the game can read motion from one Bluetooth Switch Pro Controller while Steam Input handles its buttons and sticks. The motion reader starts automatically. If the controller disconnects, reconnect it through Bluetooth to resume steering. If motion is unavailable with your setup, you can select **Disable Steam Input** in the game's **Properties → Controller** in Steam and restart to use the native controller. [Steam Input report #164](https://github.com/Vnnc1/MK8-online/issues/164)
 
 ## In-game menu and settings

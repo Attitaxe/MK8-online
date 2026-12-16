@@ -39,6 +39,7 @@ O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Delu
 - **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica nos ajustes de vídeo.
 - **Música das pistas:** desligue a opção nos ajustes de áudio para silenciar as faixas e a música da Superestrela, mantendo os efeitos sonoros.
 - **Conteúdo extra:** DLC Booster Course Pass opcional e pacote de pistas CTGP Deluxe experimental, ambos a partir dos seus arquivos, além de mods de RomFS que você mesmo instala (texturas, modelos, músicas). Por padrão, o launcher adiciona 16 copas do CTGP com nomes localizados para as pistas e rótulos dos consoles.
+- **DSU:** Controles XInput podem receber movimento de um servidor DSU local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles).
 
 As builds de desenvolvimento indicam os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
 

@@ -259,3 +259,7 @@ Four native tests passed: assignment with an invalid/failing first device, dupli
 **Limits:**
 - **Controllers:** player 1 is the keyboard + the first controller, and each extra controller is the next player. With **keyboard + 1 controller** there is no player 2: both command player 1, and the applet answers 1 player when the game asks for 2. Playing as two requires two physical controllers. A "keyboard is player 1" option is left as a next step.
 - **Not validated:** 3–4 players, Battle and split VS, physical controllers (the test used player 2 scripted through `LARECOMP_INPUT2`), full split GP and audio. `gameplay_verified` remains false.
+
+## Cemuhook / DSU (#377)
+
+The SDL event thread polls a nonblocking loopback socket only for an assigned pad without a native or Steam motion source. Samples expire after 250 ms. Windows and Ubuntu virtual controller tests cover packet validation, units, slot selection and reconnection. Physical steering has not been verified.

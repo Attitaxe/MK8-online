@@ -332,3 +332,6 @@ Quatro testes nativos aprovados: atribuição com primeiro dispositivo inválido
 - **Controles:** o jogador 1 é o teclado + o primeiro controle, e cada controle a mais é o próximo jogador. Com **teclado + 1 controle** não há jogador 2: os dois comandam o jogador 1, e o applet responde 1 jogador quando o jogo pede 2. Jogar a dois exige dois controles físicos. Uma opção "teclado é o jogador 1" fica como próximo passo.
 - **Não validado:** 3–4 jogadores, Batalha e VS dividido, controles físicos (o teste usou o jogador 2 roteirizado por `LARECOMP_INPUT2`), GP completo dividido e áudio. `gameplay_verified` continua falso.
 
+## Cemuhook / DSU (#377)
+
+A thread de eventos da SDL consulta um socket local sem bloqueio apenas para um controle atribuído sem sensores nativos ou movimento da Steam. As amostras expiram após 250 ms. Testes com controles virtuais no Windows e no Ubuntu cobrem validação de pacotes, unidades, seleção de vaga e reconexão. Falta verificar a direção com um controle físico.
