@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from native import DEFAULT_COMPILER, compiler_env
-from host import prepare_host_sources
+from host import DEPS, prepare_host_sources
 
 
 @unittest.skipUnless(os.name == 'nt' and DEFAULT_COMPILER.is_file(), 'Windows native compiler required')
@@ -20,10 +20,10 @@ class InstalledMods(unittest.TestCase):
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', cwd/'host')
             exe = cwd/'lookup.exe'
             subprocess.run([str(DEFAULT_COMPILER),'cc','-O1','-UNDEBUG','-target','x86_64-windows-gnu',
-                            '-I',str(runtime),str(ROOT/'tests/fixtures/manual_mods.c'),str(runtime/'usermods.c'),
+                            '-I',str(DEPS/'include'),'-I',str(runtime),str(ROOT/'tests/fixtures/manual_mods.c'),str(runtime/'usermods.c'),
                             str(runtime/'mods.c'),str(runtime/'romfs_build.c'),
                             str(ROOT/'runtime/mk8/support/romfs_overlay.c'),
-                            str(ROOT/'runtime/mk8/support/settings_menu.c'),'-o',str(exe)],
+                            str(ROOT/'runtime/mk8/support/settings_menu.c'),str(DEPS/'lib/libSDL3.dll.a'),'-o',str(exe)],
                            env=compiler_env(),check=True)
             def asset(folder, path, content):
                 file = cwd/folder/path
@@ -35,7 +35,7 @@ class InstalledMods(unittest.TestCase):
                                     ('explicit/romfs','explicit'),('pack','pack')]:
                 asset(folder,path,content)
             def run(*args, **env):
-                clean = dict(os.environ, RECOMP_MOD_DIR='', MK8_ROMFS_OVERLAY='', MK8_NEXTENDO_TEST='0',
+                clean = dict(os.environ, PATH=str(DEPS/'bin')+os.pathsep+os.environ['PATH'], RECOMP_MOD_DIR='', MK8_ROMFS_OVERLAY='', MK8_NEXTENDO_TEST='0',
                              MK8_NEXTENDO_ROMFS_MODS='0', MK8_SETTINGS_EXPERIMENT='0', MK8_SETTINGS_ROMFS='')
                 result = subprocess.run([str(exe),*args], cwd=cwd, env={**clean,**env}, capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
@@ -44,6 +44,19 @@ class InstalledMods(unittest.TestCase):
             run('disable')
             run('read',path,'base')
             run('soft-reset')
+            ini = cwd/'mods/mods.ini'
+            ini.write_text('A=0\nB=1\n')
+            (cwd/'mods/mods.ini.tmp').mkdir()
+            run('blocked')
+            self.assertEqual(ini.read_text(), 'A=0\nB=1\n')
+            (cwd/'mods/mods.ini.tmp').rmdir()
+            # A locked destination rejects replacement even after the temporary write succeeds.
+            with ini.open('rb'):
+                run('blocked')
+            self.assertEqual(ini.read_text(), 'A=0\nB=1\n')
+            self.assertFalse((cwd/'mods/mods.ini.tmp').exists())
+            run('priority')
+            run('read',path,'first')
             (cwd/'mods/mods.ini').write_text('A=1\nB=1\n')
             run('read',path,'second',MK8_ROMFS_OVERLAY='pack')
             asset('mods/B/romfs','NewFolder/Sample.bin','added')
@@ -74,7 +87,7 @@ class InstalledMods(unittest.TestCase):
             run('full-list',ids[-1])
             # The real outer mods.c buffer must reject a truncated explicit root.
             oversized = subprocess.run([str(exe),'read',path,'base'],cwd=cwd,
-                env=dict(os.environ,RECOMP_MOD_DIR='x'*18000,MK8_SETTINGS_EXPERIMENT='0',
+                env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ['PATH'],RECOMP_MOD_DIR='x'*18000,MK8_SETTINGS_EXPERIMENT='0',
                          MK8_ROMFS_OVERLAY='',MK8_NEXTENDO_TEST='0'),capture_output=True,text=True)
             self.assertNotEqual(oversized.returncode,0)
             self.assertIn('overlay paths too long',oversized.stderr)

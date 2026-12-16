@@ -49,62 +49,6 @@ def prepare_stock_rows(runtime):
                    'static int mk8_native_text_keyboard(const char *initial,int max_len,char *out,int cap) { return mk8_keyboard_run(initial,max_len,out,cap,true); }\n\n'+marker)
     menu.write_text(text,encoding='utf-8')
 
-    mods = ui/'mods_page.mm'
-    text = mods.read_text(encoding='utf-8')
-    marker = 'bool mods_page_used_back(void)'
-    text = replace(text,marker,'''static void mod_info(const char *label,const char *value,const char *help,bool upper) {
-    opt_disable_next();
-    opt_action(label,value,help,upper);
-}
-''' + marker)
-    # Only these option rows discard activation. File selection and download cancellation stay interactive.
-    for first_arg,count in (
-        ('g_note',1), ('"By"',2), ('"Category"',2), ('"Licence"',2), ('"Game files"',1),
-        ('"Code patches"',1), ('usermods_crash_note()',1), ('"None yet"',1), ('"Downloads"',1),
-        ('"File"',1), ('"Not for this game"',1), ('msg[0] ? msg : "Nothing found"',1),
-    ):
-        call='opt_action('+first_arg+','
-        if text.count(call)!=count:
-            raise ValueError('Unexpected number of mod information rows: '+first_arg)
-        text=text.replace(call,'mod_info('+first_arg+',')
-    text = replace(text,'static bool back_pressed(void) {','static bool back_pressed(void) {\n    if (mk8_collecting_rows()) return false;')
-    text = replace(text,'extern "C" bool mk8_mods_detail_back(void) {','''extern "C" unsigned mk8_mods_depth(void) {
-    return g_page==1 && g_mod>=0 ? (g_ask_remove ? 2 : 1) : g_page==2 && g_gb!=0 ? 1 : 0;
-}
-extern "C" bool mk8_mods_detail_back(void) {''')
-    text = replace(text,'    opt_action(msg, val, st == GB_BUSY', '    if (st!=GB_BUSY) opt_disable_next();\n    bool selected=opt_action(msg, val, st == GB_BUSY')
-    text = replace(text,'st == GB_BUSY && ImGui::IsItemClicked()', 'st == GB_BUSY && (mk8_collecting_rows() ? selected : ImGui::IsItemClicked())')
-    text = replace(text,'if (ImGui::IsItemFocused() && !list[i].details)', 'if (!mk8_collecting_rows() && ImGui::IsItemFocused() && !list[i].details)')
-    text = replace(text,'if (!have) gb_details(id);','if (!have || !m.details) gb_details(id);')
-    text = replace(text,'    if (g_mod >= 0) { page_mod(g_mod); return; }','''    if (g_mod >= 0) {
-        UserMod target;
-        if (!mk8_collecting_rows() || !usermods_get(g_mod,&target)) { page_mod(g_mod); return; }
-        ImGui::PushID(target.id); page_mod(g_mod); ImGui::PopID();
-        return;
-    }''')
-    text = replace(text,'            ImGui::PushID(i);','            ImGui::PushID(m.id);')
-    marker = 'static void page_mod(int i) {'
-    text = replace(text,marker,'''static void confirm_remove(int i,const UserMod &m) {
-    if (opt_action("Yes, remove it",m.name,"Deletes the mod's files from this device.")) {
-        usermods_remove(i); g_mod=-1; g_ask_remove=false;
-    } else if (mk8_collecting_rows() && opt_button("Cancel","Keep the mod installed.")) g_ask_remove=false;
-}
-''' + marker)
-    text = replace(text,'''    } else if (opt_button("Yes, remove it", "Deletes the mod's files from this device.")) {
-        usermods_remove(i);
-        g_mod = -1, g_ask_remove = false;
-    }''','    } else confirm_remove(i,m);')
-    text = replace(text,'    opt_section(m.name);','''    if (!mk8_collecting_rows()) opt_section(m.name);
-    else {
-        mod_info("Mod",m.name,desc,false);
-        if (g_ask_remove) {
-            confirm_remove(i,m);
-            return;
-        }
-    }''')
-    mods.write_text(text.replace('opt_section(', 'opt_heading('),encoding='utf-8')
-
-
 def prepare(runtime):
     header = ROOT/'runtime/mk8/ui/menu_exit.h'
     (runtime/'ui/menu_exit.h').write_bytes(header.read_bytes())
@@ -147,28 +91,12 @@ static void tab_quit(float scale, bool in_game) {
 
     mods = runtime / 'ui/mods_page.mm'
     text = mods.read_text(encoding='utf-8')
-    marker = 'static bool g_ask_remove;'
-    text = replace(text, marker, marker + """
-extern "C" bool mk8_mods_detail_back(void) {
-    if (g_page==1 && g_mod>=0) {
-        if (g_ask_remove) g_ask_remove=false;
-        else g_mod=-1;
-        return true;
-    }
-    if (g_page==2 && g_gb) { g_gb=0; return true; }
-    return false;
-}""")
-    for original in ('g_mod = -1, g_ask_remove = false, g_back_used = true;', 'g_gb = 0, g_back_used = true;'):
-        text = replace(text, 'if (back_pressed()) { '+original+' return; }',
-                       'if (back_pressed() && mk8_mods_detail_back()) { g_back_used=true; return; }')
-    for action in ('g_mod = -1, g_ask_remove = false;', 'g_gb = 0;'):
-        marker = '"Back to the list (B).", false)) { ' + action
-        text = replace(text, marker, marker + ' g_back_used=true;')
+    # Keep the pinned online rows. MK8 uses the launcher to install and delete mods.
+    start = text.index('static bool g_back_used;')
+    end = text.index('// The Online tab', start)
+    installed = (ROOT/'runtime/mk8/ui/installed_mods.inc').read_text(encoding='utf-8')
+    text = text[:start] + installed + text[end:]
     text = replace(text, '#include "option_rows.h"', '#include "option_rows.h"\n#include "menu_exit.h"')
-    text = replace(text, '    if (opt_button("Restart the game to apply",',
-                   '    static bool failed;\n    if (mk8_menu_exit_ready(opt_button("Restart the game to apply",')
-    text = replace(text, 'since your last save is lost."))\n        rt_request_reboot(2), menu_close();',
-                   'since your last save is lost."), failed))\n        rt_request_reboot(2), menu_close();')
     mods.write_text(text,encoding='utf-8')
 
     online = runtime/'ui/online_rows.mm'

@@ -18,12 +18,4 @@ static const Mk8StockRowLabel mk8_stock_labels[]={
     {MENU_ACCOUNT, {"Nextendo account","Conta Nextendo","Cuenta Nextendo"},{}},  // Keep service errors.
     {MENU_ACCOUNT, {"Cancel sign-in","Cancelar login","Cancelar inicio de sesión"},{"Stop waiting for browser sign-in.","Cancelar a espera pelo navegador.","Dejar de esperar al navegador."}},
     {MENU_ACCOUNT, {"Sign out","Sair da conta","Cerrar sesión"},{"Sign out of this device.","Sair da conta neste dispositivo.","Cerrar sesión en este dispositivo."}},
-    {MENU_MODS, {"Show","Exibir","Mostrar"},{"Choose a mod list.","Escolha uma lista de mods.","Elige una lista de mods."}},
-    {MENU_MODS, {"Search installed","Buscar instalados","Buscar instalados"},{"Filter by name, author or category.","Filtre por nome, autor ou categoria.","Filtra por nombre, autor o categoría."}},
-    {MENU_MODS, {"Restart the game to apply","Reiniciar para aplicar","Reiniciar para aplicar"},mk8_progress_warning},
-    {MENU_MODS, {"Load earlier","Carregar antes","Cargar antes"},{"Move one place earlier.","Mova uma posição para cima.","Sube una posición."}},
-    {MENU_MODS, {"Load later","Carregar depois","Cargar después"},{"Move one place later.","Mova uma posição para baixo.","Baja una posición."}},
-    {MENU_MODS, {"Remove","Remover","Eliminar"},{"Remove the mod from this device.","Remover o mod deste dispositivo.","Eliminar el mod de este dispositivo."}},
-    {MENU_MODS, {"Yes, remove it","Sim, remover","Sí, eliminar"},{"Delete this mod from this device.","Excluir este mod deste dispositivo.","Borrar este mod de este dispositivo."}},
-    {MENU_MODS, {"Cancel","Cancelar","Cancelar"},{"Keep the mod installed.","Manter o mod instalado.","Conservar el mod instalado."}},
 };

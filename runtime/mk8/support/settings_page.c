@@ -3,6 +3,7 @@
 #include "settings_values.h"
 #include "../ui/settings_children.h"
 #include "../ui/menu_play.h"
+extern bool mk8_nextendo_enabled(void);
 #include "../ui/menu_nextendo.h"
 #include "../net/social.h"
 #include "../ui/menu_launcher_actions.h"
@@ -60,6 +61,7 @@ static uint64_t slide_at,pulse_at,pulse_pane;
 static bool incoming;
 static unsigned rich_revision,rich_depth,rich_count;
 static unsigned parent_focus[4],parent_offset[4];
+static bool mods_page_open(void) { return menu_level==MENU_OPTIONS && category==MENU_MODS && !mk8_nextendo_enabled(); }
 static bool quit_page(void) { return menu_level==MENU_OPTIONS && category==MENU_QUIT; }
 static bool rich_category(void) { return menu_level==MENU_OPTIONS && category>=SETTINGS_CATEGORIES; }
 static uint64_t previous;
@@ -857,6 +859,7 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
     visible(c,panes->rows[5]+0x30,"L_Btn_LR",false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_content_label),mk8_menu_play_text(lang,&play_session,PLAY_CONTENT));
     text(c,panes->labels[5],line);
+    if(!mk8_nextendo_enabled()) { text(c,panes->values[5],""); return; }
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_account_label),mk8_menu_play_text(lang,&play_session,PLAY_ACCOUNT));
     // The status column has room for 30 units. Keep an ellipsis clear of UTF-16 surrogate pairs.
     uint16_t *label=(uint16_t *)(uintptr_t)(c->sp+128);
@@ -921,7 +924,7 @@ static void paint_theme(Cpu *c) {
 static void paint(Cpu *c) {
     paint_theme(c);
     bool options=menu_level==MENU_OPTIONS,play=menu_level==MENU_PLAY_ACTIONS;
-    bool rooms=nextendo_page(),quit=quit_page();
+    bool rooms=nextendo_page(),standalone=quit_page() || mods_page_open();
     if(panes->play_layout!=play || panes->nextendo_layout!=rooms) {
         // Play borrows the category heading and last row for read-only session details.
         controller_place(c,find(c,panes->root,"L_SettingsRow0"),0,play || rooms ? 174 : 150);
@@ -933,9 +936,9 @@ static void paint(Cpu *c) {
         if(play) controller_place(c,panes->labels[5],220,0);
         panes->play_layout=play; panes->nextendo_layout=rooms;
     }
-    const char *category_name=options && !quit ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
+    const char *category_name=options && !standalone ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
     const char *heading=menu_level==MENU_HOME ? mk8_menu_text(mk8_menu_language(),"Menu","Menu","Menú") :
-        mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? MENU_PLAY : quit ? MENU_EXIT : MENU_SETTINGS]);
+        mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? MENU_PLAY : mods_page_open() ? MENU_INSTALLED : quit_page() ? MENU_EXIT : MENU_SETTINGS]);
     if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_nx_room : mk8_nx_views[menu_level==MENU_FRIENDS]);
     if(panes->title_label) text(c,panes->title_label,heading);
     uint64_t shown_revision=mk8_settings_values_revision();
@@ -943,7 +946,7 @@ static void paint(Cpu *c) {
         menu_action_count();
     unsigned first=options ? 1 : 0;
     if(!count && !rich_category()) FATAL("[mk8:settings] settings catalogue unavailable\n");
-    if(quit && count && !focus) focus=1;
+    if(standalone && count && !focus) focus=1;
     if(focus>=count+first) focus=count+first-1;
     if(focus>=first && focus-first<offset) offset=focus-first;
     if(focus>=offset+SETTINGS_VISIBLE+first) offset=focus-SETTINGS_VISIBLE-first+1;
@@ -957,7 +960,7 @@ static void paint(Cpu *c) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
         if(!shown) continue;
-        controller_place(c,find(c,panes->root,name),0,options && !quit ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70);
+        controller_place(c,find(c,panes->root,name),0,options && !standalone ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70);
         // The value pane sits 195 units right of center and holds up to 49 UTF-16 units.
         controller_place(c,panes->values[i],0,0);
         if(rooms) { draw_nextendo_row(c,i,offset+i-1); continue; }
@@ -969,7 +972,7 @@ static void paint(Cpu *c) {
                 enum PlayAction action=play_actions[index];
                 label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_play_open_nextendo :
                     mk8_menu_launcher_actions[action-PLAY_MII].label;
-            } else label=mk8_menu_pages[mk8_home_pages[index]];
+            } else label=mk8_menu_pages[mk8_home_page(index,mk8_nextendo_enabled())];
             text(c,panes->labels[i],mk8_menu_label(mk8_menu_language(),label)); text(c,panes->values[i],"");
             row_ink(panes->labels[i],true);
             call(c,index==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
@@ -1781,7 +1784,8 @@ static void finish_play_action(Cpu *c) {
         if(exiting) { exit_from=0; return; }
     } else if(action==PLAY_ENTER) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
-        play_actions[0]=PLAY_RESUME; play_actions[1]=PLAY_NEXTENDO; play_count=2;
+        play_actions[0]=PLAY_RESUME; play_count=1;
+        if(mk8_nextendo_enabled()) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
         mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
@@ -2195,7 +2199,10 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 else if(confirm) {
                     pulse_slot(c,focus-offset+1);
                     if(focus==HOME_SETTINGS) enter_settings_category(c,MENU_QUICK);
-                    else if(focus==HOME_NEXTENDO) enter_service(MENU_HOME,MENU_ROOMS);
+                    else if(focus==HOME_NEXTENDO) {
+                        if(mk8_nextendo_enabled()) enter_service(MENU_HOME,MENU_ROOMS);
+                        else enter_settings_category(c,MENU_MODS);
+                    }
                     else if(focus==HOME_EXIT) enter_settings_category(c,MENU_QUIT);
                 }
                 if(close || confirm || old_focus!=focus) {
@@ -2214,17 +2221,17 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
             }
         }
         unsigned count=option_count();
-        bool quit=quit_page();
-        unsigned first_focus=quit && count ? 1 : 0;
+        bool standalone=quit_page() || mods_page_open();
+        unsigned first_focus=standalone && count ? 1 : 0;
         if(mk8_settings_values_capturing()) { previous=b; touched=touch; if(last_revision!=mk8_settings_values_revision()) draw(c); *c=saved; return; }
         int scroll=atomic_exchange(&wheel,0);
         if(!editing && !reset_confirm && scroll) { int next=(int)focus+scroll; focus=next<(int)first_focus ? first_focus : next>(int)count ? count : (unsigned)next; change=true; }
         if (touch && !touched) {
-            int row_top=quit ? 180 : 270, row_pitch=quit ? 70 : 60;
+            int row_top=standalone ? 180 : 270, row_pitch=standalone ? 70 : 60;
             if (x>=20 && x<=340 && y>=600 && y<=680) close=true;
             if(reset_confirm && focus>offset && focus<=offset+SETTINGS_VISIBLE && x>650 && x<1010 &&
                y>=270+(int)(focus-offset-1)*60 && y<=330+(int)(focus-offset-1)*60) confirm=true;
-            if(!quit && !editing && !reset_confirm && x>=200 && x<=1080 && y>=175 && y<=245) {
+            if(!standalone && !editing && !reset_confirm && x>=200 && x<=1080 && y>=175 && y<=245) {
                 focus=0; change=true;
                 if(x<=270) direction=-1; else if(x>=1010) direction=1; else confirm=true;
             }
@@ -2245,7 +2252,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
         else {
             // Bumpers change section from any normal options row. A modal consumes its own input.
             uint64_t bumpers=b&(3ull<<6);
-            if (!quit && !close && (edge&bumpers) && bumpers!=(3ull<<6) && !settings_from_service && !(rich_category() && rich_depth)) {
+            if (!standalone && !close && (edge&bumpers) && bumpers!=(3ull<<6) && !settings_from_service && !(rich_category() && rich_depth)) {
                 focus=0;
                 direction=bumpers==(1ull<<6) ? -1 : 1;
                 confirm=false;
@@ -2268,9 +2275,10 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 else if(row.enabled && confirm && row.kind==SETTING_BINDING) change|=post(SETTINGS_ACTIVATE,row.id,0);
                 else if(row.enabled && (direction || confirm) && row.kind==SETTING_CHOICE) change|=post(SETTINGS_STEP,row.id,direction ? direction : 1);
                 else if(row.enabled && direction && row.kind==SETTING_NUMBER) change|=post(SETTINGS_STEP,row.id,direction);
-            } else if(!quit && (direction || confirm)) {
+            } else if(!standalone && (direction || confirm)) {
                 if(confirm) pulse_slot(c,0);
-                unsigned group=(category_groups[category]+(direction<0 ? MENU_SETTINGS_GROUP_COUNT-1 : 1))%MENU_SETTINGS_GROUP_COUNT;
+                unsigned groups=mk8_nextendo_enabled() ? MENU_SETTINGS_GROUP_COUNT : MENU_ACCOUNT;
+                unsigned group=(category_groups[category]+(direction<0 ? groups-1 : 1))%groups;
                 enter_settings_category(c,group); change=true;
             }
         }
@@ -2280,7 +2288,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(!rich_category() || !mk8_native_rows_back()) {
                     if(rich_category()) mk8_native_rows_close();
                     if(settings_from_service) return_to_service();
-                    else { menu_level=MENU_HOME; focus=quit ? HOME_EXIT : HOME_SETTINGS; offset=0; }
+                    else { focus=mods_page_open() ? HOME_NEXTENDO : quit_page() ? HOME_EXIT : HOME_SETTINGS; menu_level=MENU_HOME; offset=0; }
                 }
                 menu_back_feedback(c); draw(c);
             }

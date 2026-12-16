@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## F1 and installed mods
+
+Both menus use the launcher's last-file-wins order. Tests cover overlapping files, failed staging and replacement, order rollback, soft restart, more than 32 categories and navigation with Nextendo disabled. Deletion stays in the launcher. The Windows event loop fixture counts DSU polling with the other input sources. In-game validation remains pending.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.

@@ -30,7 +30,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
 #define MK8_MENU_FIELDS(T,C,S) \
     C(ASPECT, VIDEO, "Aspect ratio", aspect, aspects, NULL, 1, ALWAYS, "Up to 32:9 in supported single views.") \
     S(CAMERA_DISTANCE, VIDEO, "Driving camera distance", NUMBER, "Forward and rear views. 100% is stock.") \
-    T(SPLIT_SCREEN_60FPS, VIDEO, "Split-screen 60 FPS", split_screen_60fps, false, ALWAYS, "Target 60 FPS per view with 3-4 players.") \
+    T(SPLIT_SCREEN_60FPS, VIDEO, "Split-screen 60 FPS", split_screen_60fps, false, ALWAYS, "Target 60 FPS per view with 3-8 players.") \
     T(BLOOM, VIDEO, "Bloom", bloom, true, ALWAYS, "Add a glow around bright objects.") \
     T(FULLSCREEN, VIDEO, "Fullscreen", fullscreen, false, ALWAYS, "F11 also toggles fullscreen.") \
     T(AUTO_HIDE_CURSOR, VIDEO, "Auto-hide cursor", auto_hide_cursor, true, ALWAYS, "Hide pointer when idle in fullscreen.") \

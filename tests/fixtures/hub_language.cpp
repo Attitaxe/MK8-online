@@ -70,11 +70,14 @@ static void SDL_PushEvent(SDL_Event *) { abort(); }
 #include "ui/mk8_hub.h"
 #undef ImGui
 static NxStatus state;
+static bool romfs_active, infinity_active;
+extern "C" bool mk8_mods_detail_back() { return false; }
+extern "C" bool mk8_active_romfs_mods() { return romfs_active; }
 static Mk8Social social;
 void nextendo_status(NxStatus *out) { *out=state; }
 uint64_t nextendo_pid() { return 0; }
 bool nextendo_username(char *,size_t) { return false; }
-NetBackend net_backend() { return online ? NET_BACKEND_NEXTENDO : NET_BACKEND_OURS; }
+NetBackend net_backend() { return infinity_active ? NET_BACKEND_INFINITY : online ? NET_BACKEND_NEXTENDO : NET_BACKEND_OURS; }
 static int refreshes;
 void mk8_social_refresh() { ++refreshes; }
 void mk8_social_snapshot(Mk8Social *out) { *out=social; }

@@ -14,7 +14,7 @@
 
 #define GAME_TITLE "fixture"
 static bool saved=true, back, changed, connection, disabled;
-static int reboots, exits, closes, messages, signins, signouts, removals;
+static int reboots, exits, closes, messages, signins, signouts;
 static std::string action, observed;
 static bool pressed(const char *label) {
     observed += std::string(label)+"\n";
@@ -74,9 +74,15 @@ bool usermods_get(int i,UserMod *out) {
 const char *usermods_crash_note() {return "";}
 bool usermods_changed_since_start() {return changed;}
 int usermods_conflicts(int,char *out,size_t) { *out=0; return 0; }
-void usermods_set_enabled(int i,bool on,char *off,size_t) {entries.at(i).enabled=on; *off=0;}
-void usermods_move(int i,int dir) {std::swap(entries.at(i),entries.at(i+dir));}
-bool usermods_remove(int i) {entries.erase(entries.begin()+i);++removals;return true;}
+static bool writable=true;
+bool usermods_set_enabled(int i,bool on,char *,size_t) {
+    if(writable) entries.at(i).enabled=on;
+    return writable;
+}
+bool usermods_move(int i,int dir) {
+    if(writable) std::swap(entries.at(i),entries.at(i+dir));
+    return writable;
+}
 
 static NxStatus account;
 static NetBackend backend=NET_BACKEND_OURS;
@@ -92,14 +98,6 @@ int net_backend_options(const NetBackendOption **out) {
 void nextendo_status(NxStatus *out) { *out=account; }
 static void sign_in() {++signins;account.state=NX_WAITING_BROWSER;}
 void nextendo_sign_out() {++signouts;account.state=NX_SIGNED_OUT;}
-static bool show_provider;
-static GbState download=GB_IDLE;
-static int download_cancels;
-GbState gb_install_state(int *id,float *progress,char *msg,int cap) {
-    *id=3; *progress=.5f; snprintf(msg,cap,"Provider status"); return download;
-}
-void gb_install_cancel() {++download_cancels; download=GB_IDLE;}
-
 #include "prepared_actions.inc"
 #include "ui/menu_play.h"
 static int native_exits;
@@ -108,7 +106,7 @@ static void menu_keyboard_title(const char *) {}
 static int mk8_native_text_keyboard(const char *,int,char *out,int cap) { snprintf(out,cap,"%s",typed.c_str()); return 1; }
 extern "C" void mk8_native_menu_exit() {++native_exits;}
 static bool online_rows_available() {return connection;}
-static void tab_mods() {if (show_provider) install_status_row(); else page_installed();}
+static void tab_mods() {mods_page();}
 static void tab_online() {online_rows();}
 extern "C" bool mk8_settings_shared_race(void) {return false;}
 #include "ui/native_rows.inc"
@@ -177,16 +175,17 @@ static void stock_rows() {
     read_only("Nextendo account"); assert(stock_row("Sign out").enabled);
     account.state=NX_ERROR; strcpy(account.message,"Fixture error"); mk8_native_rows_pump(1);
     assert(!strcmp(stock_row("Nextendo account").help,account.message));
-    mk8_native_rows_open(MENU_MODS); g_page=1; mk8_native_rows_pump(1);
+    mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1);
     select_row("A mod");
-    for (auto row : {"Mod","By","Category","Licence","Game files","Code patches"}) read_only(row);
-    assert(stock_row("On").enabled && stock_row("Load later").enabled);
-    select_row("Remove");
-    i=find_row("Yes, remove it",rev,depth); Mk8NativeRow mod;
-    assert(i>=0 && depth==2 && mk8_native_rows_get(i,rev,&mod) && !strcmp(mod.value,"A mod"));
+    for (auto row : {"Mod","Category","Licence","Priority","Code patches"}) read_only(row);
+    assert(stock_row("Enabled").enabled && stock_row("Load earlier").enabled);
+    read_only("Load later");
+    assert(find_row("Remove",rev,depth)<0);
+    i=find_row("Enabled",rev,depth);
     assert(mk8_native_rows_activate(i,rev,0)); strcpy(entries[g_mod].id,"replacement-with-same-display-name");
-    mk8_native_rows_pump(1); assert(!removals);
-    assert(mk8_native_rows_back()); mk8_native_rows_pump(1); assert(!g_ask_remove && !removals);
+    mk8_native_rows_pump(1); assert(entries[g_mod].enabled);
+    writable=false; select_row("Load earlier"); read_only("Save failed"); assert(g_mod==1);
+    writable=true;
     assert(mk8_native_rows_back()); mk8_native_rows_pump(1);
     typed="A mod"; select_row("Search installed"); assert(find_row("B mod",rev,depth)<0);
     typed.clear(); select_row("Search installed"); assert(find_row("B mod",rev,depth)>=0);
@@ -194,16 +193,21 @@ static void stock_rows() {
     mk8_native_rows_close(); mk8_native_rows_pump(1);
     assert(g_mod==-1 && mk8_native_rows_count(nullptr,nullptr)==0);
     entries.clear(); mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1); read_only("None yet");
-    show_provider=true; mk8_native_rows_pump(1); read_only("Provider status");
-    download=GB_BUSY; mk8_native_rows_pump(1); select_row("Provider status");
-    assert(download_cancels==1); read_only("Provider status");
+    for (int n=0;n<40;n++) {
+        UserMod m={};
+        snprintf(m.name,sizeof m.name,"Mod %d",n);
+        strcpy(m.id,m.name); strcpy(m.category,m.name);
+        entries.push_back(m);
+    }
+    mk8_native_rows_pump(1);
+    assert(find_row("Mod 39",rev,depth)>=0);
 }
 
 static void quit(const char *which) {
     observed.clear(); action=which; tab_quit(.65f,true);
     assert(!saw("About") && !saw("Version"));
 }
-static void mods(const char *which) {action=which;page_installed();}
+static void mods(const char *which) {action=which;mods_page();}
 static void online(const char *which) {action=which;online_rows();}
 int main() {
     quit("Quit to Desktop"); assert(mk8_quit_choice==2);
@@ -218,18 +222,18 @@ int main() {
         saved=true; quit(yes); assert(i==3 ? exits==1 : reboots==i);
     }
 
-    g_page=1; mods(""); assert(saw("None yet") && !mk8_mods_detail_back());
+    mods(""); assert(saw("None yet") && !mk8_mods_detail_back());
     UserMod one={},two={}; strcpy(one.name,"A mod"); strcpy(two.name,"B mod");
     strcpy(one.license,"MIT"); strcpy(one.category,"Racing"); one.has_exefs=true;
     strcpy(one.id,"mod-a"); strcpy(two.id,"mod-b"); one.has_romfs=two.has_romfs=true;
     entries={one,two}; mods("A mod"); assert(g_mod==0);
-    mods("On"); assert(entries[0].enabled);
+    mods("Enabled"); assert(entries[0].enabled);
     mods("Load later"); assert(g_mod==1 && !strcmp(entries[1].name,"A mod"));
-    mods("Remove"); assert(g_ask_remove && !removals);
-    back=true; mods(""); back=false; assert(!g_ask_remove && g_mod==1 && mods_page_used_back());
-    mods("< Back to installed mods"); assert(mods_page_used_back() && g_mod==-1 && entries.size()==2);
+    back=true; mods(""); back=false; assert(g_mod==-1 && mods_page_used_back());
     changed=true; saved=false; reboots=0; mods("Restart the game to apply"); assert(!reboots);
-    saved=true; mods("Restart the game to apply"); assert(reboots==2);
+    mods("Cancel"); assert(!confirm_restart && !reboots);
+    mods("Restart the game to apply"); mods("Yes, restart the game"); assert(!reboots && confirm_restart);
+    saved=true; mods("Yes, restart the game"); assert(reboots==1 && !confirm_restart);
     connection=false; online("Nextendo account"); assert(!signins);
     connection=true; online("Nextendo account"); assert(signins==1 && account.state==NX_WAITING_BROWSER);
     online("Cancel sign-in"); assert(signouts==1);

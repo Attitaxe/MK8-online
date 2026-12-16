@@ -442,7 +442,7 @@ bool settings_ahead_fast''')
     marker = '    bool fs = g_settings.fullscreen;'
     # These rows edit the shared catalog fields, so every Menu theme shows the same label and value.
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)->label, &g_settings.split_screen_60fps, false,
-               "Target 60 FPS per view with 3-4 players.");
+               "Target 60 FPS per view with 3-8 players.");
     mk8_video_toggle(MK8_MENU_FRAME_SKIPPING, mk8_menu_option(MK8_MENU_FRAME_SKIPPING)->help);
 ''' + marker)
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)->label, &g_settings.bloom, true, "Add a glow around bright objects.");

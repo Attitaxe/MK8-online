@@ -110,6 +110,8 @@ bool mk8_native_rows_back(void) {
 }
 static bool mii_available, rooms_available;
 static int mii_requests, rooms_requests;
+static bool nextendo_enabled=true;
+bool mk8_nextendo_enabled(void) { return nextendo_enabled; }
 static Mk8PlaySession test_session;
 static Mk8Social test_rooms;
 static bool rooms_connected, room_account_available;
@@ -1365,7 +1367,17 @@ int main(void) {
     assert(LD8(HEAP_BASE+12200+0x59)==255);
     finish_play_pulse(); assert(menu_level==MENU_PLAY_ACTIONS && focus==0);
     press(2); finish_play_pulse(); assert(menu_level==MENU_HOME && focus==MENU_PLAY);
-    press(1ull<<15);
+    nextendo_enabled=false; revision++; sample(0);
+    assert(!strcmp(rendered_labels[2],"Mods"));
+    press(1); finish_play_pulse(); assert(play_count==1 && !rendered[5][0]);
+    press(2); finish_play_pulse();
+    press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
+    press(2); assert(menu_level==MENU_HOME && focus==HOME_NEXTENDO);
+    press(1ull<<15); press(1); assert(category==SETTINGS_QUICK);
+    press(1ull<<12); assert(category==MENU_CONTROLS-MENU_VIDEO);
+    press(1ull<<14); assert(category==SETTINGS_QUICK);
+    press(2); press(1ull<<13);
+    nextendo_enabled=true; revision++; sample(0);
     check_native_rooms();
     check_native_friends(); press(1ull<<15);
     press(1); assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK && !panes->menu_cursor_active);

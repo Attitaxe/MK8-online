@@ -10,11 +10,20 @@ extern "C" {
 #include "net/mk8_social.h"
 }
 
+extern "C" bool mk8_active_romfs_mods(void);
+extern "C" bool mk8_mods_detail_back(void);
 extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
-    NxStatus account;
-    nextendo_status(&account);
-    out->signed_in = account.state == NX_SIGNED_IN;
-    out->connected = out->signed_in && net_backend() == NET_BACKEND_NEXTENDO;
+    *out = {};
+    NxStatus account{};
+    out->nextendo = online_rows_available();
+    if (out->nextendo) nextendo_status(&account);
+    out->signed_in = out->nextendo && account.state == NX_SIGNED_IN;
+    NetBackend backend = net_backend();
+    out->connected = out->signed_in && backend == NET_BACKEND_NEXTENDO;
+    out->infinity = backend == NET_BACKEND_INFINITY;
+    const char *relay = getenv("LARECOMP_LAN_RELAY");
+    out->relay = relay && *relay;
+    out->romfs = mk8_active_romfs_mods();
     const char *overlay = getenv("MK8_ROMFS_OVERLAY");
     out->modded = overlay && *overlay;
     snprintf(out->username, sizeof out->username, "%s", out->signed_in ? account.username : "");
@@ -96,6 +105,7 @@ static void mk8_hub_draw(float scale) {
     static bool nextendo_from_play,focus_account,focus_play,reset_room_scroll,reset_friend_scroll;
     auto open_home_page=[&](int destination) {
         if (page==MENU_EXIT && destination!=MENU_EXIT) mk8_quit_detail_back();
+        if (page==MENU_INSTALLED && destination!=MENU_INSTALLED) mk8_mods_detail_back();
         page=destination; account_return=-1; nextendo_from_play=focus_account=focus_play=false;
         reset_room_scroll=reset_friend_scroll=true;
     };
@@ -128,6 +138,8 @@ static void mk8_hub_draw(float scale) {
     Mk8PlaySession session;
     mk8_menu_play_session(&session);
     const bool connected = session.connected;
+    auto home = [&](unsigned row) { return mk8_home_page(row,session.nextendo); };
+    if (!session.nextendo && (page==MENU_NEXTENDO || page==MENU_SOCIAL)) open_home_page(MENU_PLAY);
     auto play_text = [&](Mk8PlayField field) { return mk8_menu_play_text(language,&session,field); };
     ImVec2 brand = ImGui::GetCursorScreenPos();
     const ImVec2 digit = ImGui::CalcTextSize("8");
@@ -137,21 +149,21 @@ static void mk8_hub_draw(float scale) {
     ImGui::TextUnformatted("MK8 online");
     ImGui::Separator();
     if (!popup && !typing) {
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1,false) || ImGui::IsKeyPressed(ImGuiKey_E,false)) open_home_page(mk8_home_pages[(mk8_home_row(page)+1)%HOME_COUNT]);
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1,false) || ImGui::IsKeyPressed(ImGuiKey_Q,false)) open_home_page(mk8_home_pages[(mk8_home_row(page)+HOME_COUNT-1)%HOME_COUNT]);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1,false) || ImGui::IsKeyPressed(ImGuiKey_E,false)) open_home_page(home((mk8_home_row(page)+1)%HOME_COUNT));
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1,false) || ImGui::IsKeyPressed(ImGuiKey_Q,false)) open_home_page(home((mk8_home_row(page)+HOME_COUNT-1)%HOME_COUNT));
     }
     body_h=ImGui::GetContentRegionAvail().y - 72*scale;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(10*scale,8*scale));
     float navigation_width=fminf(280*scale,w*.24f);
     if (nes_theme()) {
         float needed=ImGui::CalcTextSize(play_text(PLAY_SESSION)).x+22*scale;
-        for (int i: mk8_home_pages)
-            needed=fmaxf(needed,ImGui::CalcTextSize(mk8_menu_label(language,mk8_menu_pages[i])).x+92*scale);
+        for (unsigned i=0;i<HOME_COUNT;++i)
+            needed=fmaxf(needed,ImGui::CalcTextSize(mk8_menu_label(language,mk8_menu_pages[home(i)])).x+92*scale);
         navigation_width=fminf(w*.34f,fmaxf(navigation_width,needed));
     }
     ImGui::BeginChild("hub-navigation", ImVec2(navigation_width,body_h),ImGuiChildFlags_AlwaysUseWindowPadding);
     for (unsigned row=0; row<HOME_COUNT; ++row) {
-        const int i=mk8_home_pages[row];
+        const int i=home(row);
         const bool current=row==mk8_home_row(page);
         ImGui::PushID(i);
         ImGui::PushStyleColor(ImGuiCol_Button,current ? style.Colors[ImGuiCol_Header] : ImVec4(0,0,0,0));
@@ -190,7 +202,7 @@ static void mk8_hub_draw(float scale) {
     reveal = fminf(1, reveal + io.DeltaTime*3);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, reveal);
     ImGui::PushFont(nes_theme() ? menu_font_big() : g_font_big);
-    ImGui::TextUnformatted(mk8_menu_label(language,mk8_menu_pages[mk8_home_pages[mk8_home_row(page)]]));
+    ImGui::TextUnformatted(mk8_menu_label(language,mk8_menu_pages[home(mk8_home_row(page))]));
     ImGui::PopFont();
     if (page == MENU_PLAY) {
         ImGui::TextWrapped("%s",play_text(PLAY_INSTRUCTION));
@@ -198,16 +210,18 @@ static void mk8_hub_draw(float scale) {
         ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_Header]);
         if (ImGui::Button(mk8_menu_label(language,mk8_play_back), ImVec2(300*scale,64*scale))) set_open(false);
         ImGui::PopStyleColor();
-        if (ImGui::GetContentRegionAvail().x > 630*scale) ImGui::SameLine();
+        if (session.nextendo && ImGui::GetContentRegionAvail().x > 630*scale) ImGui::SameLine();
         if(focus_play) { ImGui::SetKeyboardFocusHere(); focus_play=false; }
-        if (ImGui::Button(mk8_menu_label(language,mk8_play_open_nextendo), ImVec2(300*scale,64*scale))) {
+        if (session.nextendo && ImGui::Button(mk8_menu_label(language,mk8_play_open_nextendo), ImVec2(300*scale,64*scale))) {
             open_home_page(MENU_NEXTENDO); nextendo_from_play=true;
         }
         ImGui::Spacing(); ImGui::Separator();
         ImGui::TextColored(muted,"%s",tr("This session", "Nesta sessão", "Esta sesión"));
-        ImGui::Text("%s: %s",mk8_menu_label(language,mk8_play_account_label),play_text(PLAY_ACCOUNT));
+        if (session.nextendo) ImGui::Text("%s: %s",mk8_menu_label(language,mk8_play_account_label),play_text(PLAY_ACCOUNT));
         ImGui::Text("%s: %s",mk8_menu_label(language,mk8_play_content_label),play_text(PLAY_CONTENT));
         mk8_draw_launcher_actions(language);
+    } else if (page == MENU_INSTALLED) {
+        tab_mods();
     } else if (page == MENU_NEXTENDO || page == MENU_SOCIAL) {
         for (int view=0;view<2;view++) {
             if(view) ImGui::SameLine();
@@ -311,6 +325,7 @@ static void mk8_hub_draw(float scale) {
         tab_quit(scale,true);
     } else {
         for (int i=0;i<MENU_SETTINGS_GROUP_COUNT;++i) {
+            if (!session.nextendo && (i==MENU_ACCOUNT || i==MENU_MODS)) continue;
             const char *name=mk8_menu_label(language,mk8_menu_groups[i]);
             if (i && ImGui::GetItemRectMax().x + style.ItemSpacing.x + ImGui::CalcTextSize(name).x + 2*style.FramePadding.x <
                 ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();

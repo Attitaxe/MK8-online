@@ -176,7 +176,9 @@ Native is the default in-game menu theme. Neon pairs violet with teal, Glacier u
 
 Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. The optional **native settings menu** adds a wrench entry to the game's main menu.
+In **F1 → Play**, resume the game or open the Mii profile or friend rooms when available. **Settings** contains video, audio and controls. **Quit** asks before restarting or leaving the game.
+
+**F1 → Mods** lists installed mods in load order. Select a mod to enable it or move it earlier or later. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 

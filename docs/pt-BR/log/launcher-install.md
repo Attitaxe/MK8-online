@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## F1 e mods instalados
+
+Os dois menus seguem a ordem do launcher, com prioridade do último mod para cada arquivo. Os testes cobrem arquivos em comum, falhas de gravação e substituição, restauração da ordem, reinício do jogo, mais de 32 categorias e navegação com Nextendo desativado. A exclusão fica no launcher. O teste do laço de eventos no Windows conta as consultas ao DSU junto com as demais entradas. Falta validar dentro do jogo.
+
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
 No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.

@@ -176,7 +176,9 @@ O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Gla
 
 Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Vídeo → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
+Em **F1 → Jogar**, volte à partida ou abra o perfil Mii ou as salas com amigos quando disponíveis. **Ajustes** reúne vídeo, áudio e controles. **Sair** pede confirmação para reiniciar ou sair do jogo.
+
+**F1 → Mods** lista os mods instalados em ordem de carregamento. Selecione um mod para ativá-lo ou mudar sua posição. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Volte à lista e confirme **Reiniciar para aplicar** após salvar seu progresso. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 

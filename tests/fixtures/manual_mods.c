@@ -52,7 +52,23 @@ static void read_asset(const char *asset,const char *expected) {
     assert(!"asset missing from RomFS index");
 }
 
+extern bool mk8_active_romfs_mods(void);
 int main(int argc, char **argv) {
+    if (argc==2 && !strcmp(argv[1],"blocked")) {
+        UserMod mod;
+        assert(!usermods_set_enabled(0,true,NULL,0));
+        assert(!usermods_move(0,1));
+        assert(usermods_get(0,&mod) && !mod.enabled && !strcmp(mod.id,"A"));
+        return 0;
+    }
+    if (argc==2 && !strcmp(argv[1],"priority")) {
+        UserMod mod;
+        assert(usermods_set_enabled(0,true,NULL,0));
+        assert(usermods_get(1,&mod) && mod.enabled);
+        read_asset("Course/sample.bin","second");
+        assert(usermods_move(0,1));
+        return 0;
+    }
     if (argc==3 && !strcmp(argv[1],"full-list")) {
         assert(usermods_count()==128);
         const char *last=argv[2];
@@ -65,11 +81,12 @@ int main(int argc, char **argv) {
     if (argc==2 && !strcmp(argv[1],"soft-reset")) {
         read_asset("Course/sample.bin","base");
         usermods_set_enabled(0,true,NULL,0);
-        assert(usermods_changed_since_start());
+        assert(!mk8_active_romfs_mods() && usermods_changed_since_start());
         read_asset("Course/sample.bin","base");
         soft_reset();
         read_asset("Course/sample.bin","first");
         assert(!usermods_changed_since_start());
+        assert(mk8_active_romfs_mods());
         usermods_set_enabled(0,false,NULL,0);
         soft_reset();
         read_asset("Course/sample.bin","base");
