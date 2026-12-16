@@ -1472,7 +1472,7 @@ function renderInfinity(info) {
   const servers = info.servers ?? [];
   i18n.text($("infinity-count"), !info.listed ? "Procurando servidores…"
     : !info.servers ? "Não foi possível consultar os servidores."
-    : servers.length ? "" : "Nenhum servidor no ar ainda.");
+    : servers.length ? "" : "Nenhum servidor no ar agora.");
   const play = info.play;
   i18n.text($("infinity-play"), play ? (play.position ? `Na fila de ${play.name}: posição ${play.position}`
     : `Entrando em ${play.name}…`) : info.game ? "Jogo em execução" : "");

@@ -172,7 +172,7 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 
 ## Infinity account
 
-**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. The game servers are not online yet: for now the tab keeps your account and lists servers when they open.
+**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. Infinity is in **testing (beta)**: InfinityMP runs the official server, in South America. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
 
 1. Choose **Sign in with Discord** and finish in your browser. Check that the page shows the same code as the launcher.
 2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.

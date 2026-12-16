@@ -2107,7 +2107,7 @@
   "Verificando a conta {0}…": "Checking the account {0}…",
   "Procurando servidores…": "Looking for servers…",
   "Não foi possível consultar os servidores.": "Could not get the server list.",
-  "Nenhum servidor no ar ainda.": "No servers are online yet.",
+  "Nenhum servidor no ar agora.": "No servers are online right now.",
   "Servidores oficiais": "Official servers",
   "Nenhum servidor oficial no ar agora.": "No official servers are online right now.",
   "Servidores da comunidade": "Community servers",
