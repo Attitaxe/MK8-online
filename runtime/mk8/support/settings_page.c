@@ -909,6 +909,7 @@ static void enter_settings_category(Cpu *c,unsigned group) {
     if(rich_category()) mk8_native_rows_open(group);
 }
 
+extern int mk8_native_mod_return_row(unsigned revision);
 static void refresh_rich_rows(void) {
     unsigned depth;
     int count=mk8_native_rows_count(&rich_revision,&depth);
@@ -921,6 +922,10 @@ static void refresh_rich_rows(void) {
         } else {
             focus=depth<sizeof parent_focus/sizeof *parent_focus ? parent_focus[depth] : 0;
             offset=depth<sizeof parent_offset/sizeof *parent_offset ? parent_offset[depth] : 0;
+            if(category==MENU_MODS && !depth) {
+                int index=mk8_native_mod_return_row(rich_revision);
+                if(index>=0) focus=(unsigned)index+1;
+            }
         }
         rich_depth=depth;
     }

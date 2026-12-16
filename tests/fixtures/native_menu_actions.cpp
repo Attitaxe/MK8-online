@@ -49,9 +49,11 @@ static int step(const char *l,const char *v,const char *desc,bool adjust=false,b
 static bool opt_action(const char *l,const char *v,const char *d,bool named=true) {return step(l,v,d,false,named)==2;}
 static bool opt_button(const char *l,const char *d) {return step(l,"",d)==2;}
 static bool opt_toggle(const char *l,bool *v,bool,const char *d) {if(!step(l,*v?"On":"Off",d)) return false; *v=!*v; return true;}
-static bool opt_choice(const char *l,int *v,const char *const *names,int count,int,const char *d) {
+static bool opt_choice(const char *l,int *v,const char *const *names,int count,int,const char *d,bool wrap=true) {
     int s=step(l,names[*v],d,true); if (!s) return false;
-    *v=(*v+(s==2 ? 1:s)+count)%count; return true;
+    int next=*v+(s==2 ? 1:s);
+    if (!wrap && (next<0 || next>=count)) return false;
+    *v=(next+count)%count; return true;
 }
 static void opt_text(const char *l,char *buf,size_t cap,const char *,const char *d) {
     if (mk8_collecting_rows()) mk8_collect_text(0,l,buf,cap,d);
@@ -73,7 +75,10 @@ bool usermods_get(int i,UserMod *out) {
 }
 const char *usermods_crash_note() {return "";}
 bool usermods_changed_since_start() {return changed;}
-int usermods_conflicts(int,char *out,size_t) { *out=0; return 0; }
+int mk8_shared_mods(int i,int *out,int cap) {
+    if(entries.size()!=2 || !entries[1-i].enabled || !cap) return 0;
+    *out=1-i; return 1;
+}
 static bool writable=true;
 bool usermods_set_enabled(int i,bool on,char *,size_t) {
     if(writable) entries.at(i).enabled=on;
@@ -177,22 +182,29 @@ static void stock_rows() {
     assert(!strcmp(stock_row("Nextendo account").help,account.message));
     mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1);
     select_row("A mod");
-    for (auto row : {"Mod","Category","Licence","Priority","Code patches"}) read_only(row);
-    assert(stock_row("Enabled").enabled && stock_row("Load earlier").enabled);
-    read_only("Load later");
+    for (auto row : {"Category","Licence","Overrides","Code patches"}) read_only(row);
+    assert(stock_row("A mod").enabled && stock_row("Load order").adjustable);
+    select_row("Load order",1); assert(g_mod==1);
+    select_row("Load order",-1); assert(g_mod==0); read_only("Overridden by");
+    assert(!strcmp(stock_row("Overridden by").value,"#2  B mod"));
+    changed=false;
+    assert(mk8_native_rows_back()); mk8_native_rows_pump(1);
+    i=find_row("A mod",rev,depth);
+    assert(i==1 && mk8_native_mod_return_row(rev)==i && mk8_native_mod_return_row(rev-1)<0);
+    select_row("A mod"); select_row("Load order",1);
     assert(find_row("Remove",rev,depth)<0);
-    i=find_row("Enabled",rev,depth);
+    i=find_row("A mod",rev,depth);
     assert(mk8_native_rows_activate(i,rev,0)); strcpy(entries[g_mod].id,"replacement-with-same-display-name");
     mk8_native_rows_pump(1); assert(entries[g_mod].enabled);
-    writable=false; select_row("Load earlier"); read_only("Save failed"); assert(g_mod==1);
+    writable=false; select_row("Load order",-1); read_only("Save failed"); assert(g_mod==1);
     writable=true;
     assert(mk8_native_rows_back()); mk8_native_rows_pump(1);
     typed="A mod"; select_row("Search installed"); assert(find_row("B mod",rev,depth)<0);
-    typed.clear(); select_row("Search installed"); assert(find_row("B mod",rev,depth)>=0);
+    typed.clear(); select_row("Clear search"); assert(find_row("B mod",rev,depth)>=0);
     i=find_row("A mod",rev,depth); assert(mk8_native_rows_activate(i,rev,0));
     mk8_native_rows_close(); mk8_native_rows_pump(1);
     assert(g_mod==-1 && mk8_native_rows_count(nullptr,nullptr)==0);
-    entries.clear(); mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1); read_only("None yet");
+    entries.clear(); mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1); read_only("No mods installed");
     for (int n=0;n<40;n++) {
         UserMod m={};
         snprintf(m.name,sizeof m.name,"Mod %d",n);
@@ -222,13 +234,13 @@ int main() {
         saved=true; quit(yes); assert(i==3 ? exits==1 : reboots==i);
     }
 
-    mods(""); assert(saw("None yet") && !mk8_mods_detail_back());
+    mods(""); assert(saw("No mods installed") && !mk8_mods_detail_back());
     UserMod one={},two={}; strcpy(one.name,"A mod"); strcpy(two.name,"B mod");
     strcpy(one.license,"MIT"); strcpy(one.category,"Racing"); one.has_exefs=true;
-    strcpy(one.id,"mod-a"); strcpy(two.id,"mod-b"); one.has_romfs=two.has_romfs=true;
+    strcpy(one.id,"mod-a"); strcpy(two.id,"mod-b"); one.has_romfs=two.has_romfs=true; one.nfiles=two.nfiles=1; two.enabled=true;
     entries={one,two}; mods("A mod"); assert(g_mod==0);
-    mods("Enabled"); assert(entries[0].enabled);
-    mods("Load later"); assert(g_mod==1 && !strcmp(entries[1].name,"A mod"));
+    mods("A mod"); assert(entries[0].enabled);
+    mods("Load order"); assert(g_mod==1 && !strcmp(entries[1].name,"A mod"));
     back=true; mods(""); back=false; assert(g_mod==-1 && mods_page_used_back());
     changed=true; saved=false; reboots=0; mods("Restart the game to apply"); assert(!reboots);
     mods("Cancel"); assert(!confirm_restart && !reboots);

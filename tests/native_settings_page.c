@@ -92,6 +92,7 @@ static void request_reopen(void);
 static int rich_group=-1;
 static unsigned rich_version,rich_level;
 void mk8_native_rows_open(int group) { rich_group=group; rich_level=0; rich_version++; }
+int mk8_native_mod_return_row(unsigned revision) { (void)revision; return -1; }
 void mk8_native_rows_close(void) { rich_group=-1; rich_level=0; rich_version++; }
 int mk8_native_rows_count(unsigned *revision,unsigned *depth) {
     *revision=rich_version; *depth=rich_level; return rich_group<0 ? 0 : 2;

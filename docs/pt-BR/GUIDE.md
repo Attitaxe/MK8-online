@@ -180,7 +180,7 @@ Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a cha
 
 **Continuar** volta diretamente ao jogo. **Online** mostra a sessão atual e os atalhos disponíveis do launcher. **Ajustes** reúne Rápidos, Tela, Gráficos, Áudio, Controles, Jogabilidade, Interface e Avançado. Os ajustes são salvos automaticamente. Alguns só entram em vigor ao reiniciar. **Sair** pede confirmação para reiniciar ou sair do jogo.
 
-**F1 → Mods** lista os mods instalados em ordem de carregamento. Selecione um mod para ativá-lo ou mudar sua posição. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Volte à lista e confirme **Reiniciar para aplicar** após salvar seu progresso. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
+**F1 → Mods** lista os mods instalados em ordem de carregamento. Busque por nome, autor ou categoria. Abra um mod e selecione o nome para ativá-lo ou desativá-lo. Use esquerda ou direita em **Ordem de carga** para mudar sua posição na lista completa, mesmo com a busca ativa. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Volte à lista e confirme **Reiniciar para aplicar** após salvar seu progresso. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 

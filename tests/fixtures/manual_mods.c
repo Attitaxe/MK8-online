@@ -66,7 +66,12 @@ int main(int argc, char **argv) {
         assert(usermods_set_enabled(0,true,NULL,0));
         assert(usermods_get(1,&mod) && mod.enabled);
         read_asset("Course/sample.bin","second");
+        int shared=-1;
+        assert(mk8_shared_mods(0,&shared,1)==1 && shared==1);
         assert(usermods_move(0,1));
+        assert(mk8_shared_mods(1,&shared,1)==1 && shared==0);
+        assert(usermods_set_enabled(0,false,NULL,0));
+        assert(mk8_shared_mods(1,&shared,1)==0);
         return 0;
     }
     if (argc==3 && !strcmp(argv[1],"full-list")) {

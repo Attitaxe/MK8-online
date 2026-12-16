@@ -4,6 +4,8 @@
 
 ## F1 and installed mods
 
+The Windows native test at 1280 × 720 used six temporary mods. Moving Rainy Roads from first to third gave it priority over Winter Roads for their shared file. The saved order in `mods.ini` matched the list. Back kept Rainy Roads selected when the restart action appeared.
+
 The native layout uses six white gradients and one movable gold gradient. The fades extend 440 and 380 units from the center respectively. The fill height follows the row spacing, leaving two units for the divider. Home, Mods and Quit use 68 units of fill on a 70-unit row. Online and settings use 58 on a 60-unit row. Regenerate the private settings layout with the host to see the fills. Windows captures at 1280 × 720 covered Home, Online, Quick settings, empty Mods, Quit and its confirmation. The two-player assignment screen used scripted input. Its row chevrons keep their original bounds, with less space between the slants. Physical controllers remain unverified.
 
 The native and fallback menus share five main actions and eight settings groups. The option IDs and saved values are unchanged. The fallback uses a grid that adapts to label width. The automated menu trigger opens the fallback directly. Test the native selector with F1 or with `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` after reaching the main menu. On Windows, scripted F1 input opened the native menu at 1280 × 720. All eight settings groups appeared in sequence. The Portuguese run returned from Online, Settings and Mods, then closed and saved with Resume.

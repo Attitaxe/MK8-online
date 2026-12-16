@@ -38,6 +38,7 @@ static char g_overlay'''),
     # Both the launcher and the game use the last enabled layer for each file.
     adapt('usermods.h', [
         ('void usermods_move(', 'bool usermods_move('),
+        ('int usermods_conflicts(', 'int mk8_shared_mods(int i, int *indices, int cap);\nint usermods_conflicts('),
         ('bool usermods_remove(int i);              // deletes its folder', ''),
         ('void usermods_set_enabled(', 'bool usermods_set_enabled('),
     ], omit=('// On / off. Turning one on', 'void usermods_set_enabled('))
@@ -78,6 +79,16 @@ bool usermods_move(int i, int delta) {
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
+}
+// Use indices, since display names may repeat or contain commas.
+int mk8_shared_mods(int i, int *indices, int cap) {
+    pthread_mutex_lock(&g_lock);
+    ensure_scanned();
+    int n = 0;
+    for (int k = 0; i >= 0 && i < g_n && k < g_n && n < cap; k++)
+        if (k != i && g_e[k].m.enabled && share_a_file(&g_e[i], &g_e[k])) indices[n++] = k;
+    pthread_mutex_unlock(&g_lock);
+    return n;
 }
 int usermods_conflicts("""),
         ('#include "rt.h"', '#include "rt.h"\n#include "hle.h"'),
