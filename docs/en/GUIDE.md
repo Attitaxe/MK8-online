@@ -147,9 +147,21 @@ Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements
 
 In an active solo race, if the only assigned controller disconnects, you can reconnect it wirelessly or connect a different controller to take over Player 1. This also works when USB and Bluetooth report different device identities. Explicit player assignments and paired Joy-Cons retain their reservations.
 
-**HD Rumble:** supported on the original Switch Pro Controller, individual Joy-Cons and one identifiable pair of official Bluetooth Joy-Cons. Other controllers use SDL rumble.
+**HD Rumble** works on the original Switch Pro Controller, individual Joy-Cons and one identifiable pair of official Bluetooth Joy-Cons. Windows also has an optional USB mode for DualSense controllers. Other controllers use standard SDL rumble.
 
-The analog stick dead zone defaults to 10%. **Rumble intensity** defaults to 25% of each controller's calibrated output. Set it to 0% under **Controls** in the F1 menu to stop vibration for all players. You can also use the slider in the launcher's **Settings → In-game settings → Controls** before starting the game. Earlier On and Off selections carry over to 100% and 0%.
+The analog stick dead zone defaults to 10%. **Rumble intensity** defaults to 25% for standard rumble and Nintendo controllers, and 50% for DualSense HD over USB. A saved slider value applies to all players, including when you change modes. Set it to 0% to mute all controllers. Earlier On and Off selections carry over to 100% and 0%.
+
+**DualSense HD Rumble over USB (Windows)**
+
+DualSense HD Rumble is off by default. The launcher downloads the library only after you enable it.
+
+1. Connect the DualSense with a USB data cable. Keep its playback device enabled in Windows. Leave your usual speakers or headphones selected for game audio.
+2. In **Settings → In-game settings → Controls**, turn on **DualSense HD Rumble (USB)**, save and start the game. If you enable it in **F1 → Controls** during play and see **Pending**, close the menu to save. Choose **F1 → Quit → Quit to Desktop**, then open the game from the launcher. **Restart the Game** stays in the same process and leaves setup pending.
+3. On the first enabled start, the launcher downloads [RenHDrum 0.8.0](THIRD_PARTY.md) from GitHub (about 1 MB) and verifies its size and SHA-256. It reuses the verified copy offline and across game rebuilds. The launcher can stay open.
+
+**Pending** and **Setup failed** both keep standard rumble at its usual 25% default. **On** means the launcher verified RenHDrum for this session. The default then becomes 50% for DualSense USB HD. A saved slider value, including 0%, always takes priority. If setup fails, leave the option selected, quit to desktop and start the game through the launcher with internet access to retry. Once the library is loaded, switch HD off and on in F1 to compare both modes during the same session. Turning it off leaves the cache in place.
+
+If you only feel standard rumble, check that the cable carries data, Windows exposes the controller's four-channel 48 kHz audio device and a remapper or Steam Input is not hiding the physical controller. Check **Rumble intensity** and look for `[RenHDrum] DualSense USB ready` in `game.log`. If the launcher option is disabled, update the Windows game build. Bluetooth uses standard rumble. This mode sends vibration to the grips only and leaves the controller speaker and adaptive triggers alone.
 
 **Motion steering:** connect a controller that exposes a gyroscope and accelerometer to SDL. In the race pause menu, press **Y** to enable **Tilt Controls**, then hold the controller like a steering wheel.
 

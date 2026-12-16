@@ -142,7 +142,8 @@
     movie_audio: 'Reproduz o áudio dos vídeos do jogo.',
     mute_in_background: 'Silencia o jogo quando outra janela está em foco.',
     course_music: 'Desligue para correr só com os efeitos.',
-    rumble_intensity: '0% desliga a vibração. 25% é o padrão para novas instalações.',
+    dualsense_hd: 'Ao ativar, o launcher baixa o RenHDrum do GitHub (~1 MB) na próxima abertura do jogo.',
+    rumble_intensity: '0% desliga a vibração. O padrão é 50% para o DualSense HD via USB e 25% para os demais controles.',
     language: 'Muda o idioma na próxima abertura do jogo.',
     prompts: 'Símbolos Nintendo, Xbox ou PlayStation.',
     stick_deadzone: 'Ignora movimentos pequenos perto do centro dos analógicos.',
@@ -298,6 +299,11 @@
     if (assignBinding(value)) event.preventDefault();
   });
   function syncFields() {
+    const hd = byKey('dualsense_hd');
+    const hint = get('config-field-dualsense_hd-hint');
+    if (hd && hint) i18n.text(hint, hd.checked
+      ? 'Se o jogo estiver aberto, escolha Sair do jogo. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.'
+      : hints.dualsense_hd);
     for (const button of form.querySelectorAll('.binding-button')) {
       const input = button.previousElementSibling;
       button.textContent = input.selectedOptions[0]?.textContent || input.value;

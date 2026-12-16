@@ -1,4 +1,5 @@
 #pragma once
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -48,6 +49,30 @@ static const Mk8MenuLabel mk8_menu_groups[MENU_SETTINGS_GROUP_COUNT] = {
     {"Quick settings","Rápidos","Ajustes rápidos"}, {"Video","Vídeo","Vídeo"}, {"Audio","Áudio","Audio"},
     {"Controls","Controle","Controles"}, {"Account","Conta","Cuenta"}, {"Mods","Mods","Mods"}
 };
+
+#ifdef _WIN32
+// Both Controls views keep the saved request selectable during setup.
+// The value must still make sense when the footer is hidden.
+static inline const char *mk8_dualsense_value(bool requested, bool verified) {
+    Mk8MenuLanguage lang = mk8_menu_language();
+    if (!requested) return mk8_menu_text(lang, "Off", "Desligado", "Desactivado");
+    if (verified) return mk8_menu_text(lang, "On", "Ligado", "Activado");
+    if (getenv("MK8_RENHDRUM_FAILED"))
+        return mk8_menu_text(lang, "Setup failed", "Falha na instalação", "Error de instalación");
+    return mk8_menu_text(lang, "Pending", "Pendente", "Pendiente");
+}
+static inline const char *mk8_dualsense_help(bool requested, bool verified) {
+    Mk8MenuLanguage lang = mk8_menu_language();
+    if (verified)
+        return mk8_menu_text(lang, "RenHDrum installed. USB or SDL fallback.",
+            "RenHDrum instalado. USB ou SDL.", "RenHDrum instalado. USB o SDL.");
+    if (requested)
+        return mk8_menu_text(lang, "Quit to Desktop, then use the launcher.",
+            "Saia do jogo e abra pelo launcher.", "Sal del juego y ábrelo en el launcher.");
+    return mk8_menu_text(lang, "Downloads RenHDrum on launch (~1 MB).",
+        "Baixa RenHDrum ao abrir o jogo (~1 MB).", "Descarga RenHDrum al iniciar (~1 MB).");
+}
+#endif
 
 static inline const char *mk8_menu_save_error(void) {
     return mk8_menu_text(mk8_menu_language(),

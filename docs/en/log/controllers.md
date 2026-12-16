@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## DualSense USB rumble on Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
+
+The [optional libraries menu in mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) informed the opt-in flow. MK8's game supervisor waits until the next game launch. On a supported Windows build with `dualsense_hd = 1`, it verifies `renhdrum/0.8.0/renhdrum.dll` in the launcher data folder and downloads the [pinned release](../THIRD_PARTY.md) only if needed. It keeps a read handle open while the game runs. The runtime receives the absolute path and checks the C ABI. A DLL beside the game executable is ignored.
+
+The in-game reboot keeps the host process alive. Both Controls views distinguish the saved request from the supervisor's verification for the current process. The former survives reboot. Starting the game again from the launcher completes pending setup. The controller tries to open an output on attach or a change to the setting, so missing libraries do not trigger a retry on every effect.
+
+The runtime matches the assigned controller to its WASAPI endpoint by device container. Each worker writes only the two actuator channels. A missing or incompatible endpoint falls back to SDL for that player. The Nintendo path stays independent.
+
+For an opt-in network check, run `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact` on Windows. Set `MK8_TEST_RENHDRUM_DLL` to the verified DLL path to include left/right rendering and speaker silence in `python -m unittest discover -s tests -p test_dualsense_usb.py`. Check first activation, offline reuse, 0% mute, cable reconnect and player assignment on hardware separately.
+
 ## Home/Guide (#351)
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Native tests cover both states and both menus. Chromium checked the three translations and verified that the disabled setting survives a reload.

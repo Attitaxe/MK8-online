@@ -190,6 +190,12 @@
       "title": "Controles e idioma",
       "fields": [
         {
+          "key": "dualsense_hd",
+          "label": "Vibração HD do DualSense (USB)",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
           "key": "rumble_intensity",
           "label": "Intensidade da vibração",
           "default": "25",
