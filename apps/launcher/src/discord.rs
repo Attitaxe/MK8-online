@@ -199,6 +199,26 @@ fn readable(stream: &std::os::unix::net::UnixStream) -> io::Result<bool> {
     }
 }
 
+// Discord derives elapsed time from the original start timestamp. Only
+// publish changed activity, coalescing roster changes within the same room
+// or race. Never delay a transition, the first valid count or its removal.
+fn should_publish(previous: Presence, current: Presence, elapsed: Duration) -> bool {
+    use Presence::{Friendroom, Racing, Worldwide};
+    if previous == current {
+        return false;
+    }
+    let count_only = match (previous, current) {
+        (Friendroom(Some(_)), Friendroom(Some(_))) | (Worldwide(Some(_)), Worldwide(Some(_))) => {
+            true
+        }
+        (Racing(a), Racing(b)) => {
+            a.mode == b.mode && a.course == b.course && a.humans.is_some() && b.humans.is_some()
+        }
+        _ => false,
+    };
+    !count_only || elapsed >= Duration::from_secs(120)
+}
+
 fn session<S: Read + Write>(
     stream: &mut S,
     id: u64,
@@ -211,17 +231,24 @@ fn session<S: Read + Write>(
     let handshake = json!({"v":1, "client_id":id.to_string()});
     send(stream, 0, &serde_json::to_vec(&handshake)?)?;
     let mut ready = false;
-    let mut published = None;
+    let mut published: Option<(Presence, Instant)> = None;
     let mut next = now();
     loop {
         if ready && now() >= next {
             // Mode selection and loading have no active Top page. Keep the
             // menu activity until a room or race is positively identified.
-            let race = current().or(Some(Presence::Menu));
-            if published != Some(race) {
-                send(stream, 1, &serde_json::to_vec(&activity(pid, start, race))?)?;
-                published = Some(race);
-                next = now() + Duration::from_secs(4);
+            let status = current().unwrap_or(Presence::Menu);
+            let at = now();
+            if published.is_none_or(|(previous, sent)| {
+                should_publish(previous, status, at.duration_since(sent))
+            }) {
+                send(
+                    stream,
+                    1,
+                    &serde_json::to_vec(&activity(pid, start, Some(status)))?,
+                )?;
+                published = Some((status, at));
+                next = at + Duration::from_secs(4);
             } else {
                 next = now() + Duration::from_secs(1);
             }
@@ -346,6 +373,61 @@ mod tests {
         .unwrap();
         expected.extend_from_slice(b"\x04\0\0\0\x04\0\0\0ping");
         assert_eq!(client.output, expected);
+    }
+
+    #[test]
+    fn count_updates_wait_two_minutes_but_transitions_do_not() {
+        use Presence::{Friendroom, Menu, Racing, Worldwide};
+        let race = Race {
+            mode: "VS Race",
+            course: "Water Park",
+            humans: Some(2),
+        };
+        for (before, after) in [
+            (Friendroom(Some(2)), Friendroom(Some(3))),
+            (Worldwide(Some(12)), Worldwide(Some(11))),
+            (
+                Racing(race),
+                Racing(Race {
+                    humans: Some(4),
+                    ..race
+                }),
+            ),
+        ] {
+            assert!(!should_publish(before, after, Duration::from_secs(119)));
+            assert!(should_publish(before, after, Duration::from_secs(120)));
+            assert!(!should_publish(after, after, Duration::from_secs(240)));
+        }
+        for (before, after) in [
+            (Menu, Friendroom(Some(2))),
+            (Friendroom(Some(2)), Worldwide(Some(2))),
+            (Worldwide(None), Worldwide(Some(2))),
+            (Worldwide(Some(2)), Racing(race)),
+            (
+                Racing(race),
+                Racing(Race {
+                    course: "Mario Kart Stadium",
+                    ..race
+                }),
+            ),
+            (
+                Racing(race),
+                Racing(Race {
+                    mode: "Grand Prix",
+                    ..race
+                }),
+            ),
+            (
+                Racing(race),
+                Racing(Race {
+                    humans: None,
+                    ..race
+                }),
+            ),
+            (Racing(race), Menu),
+        ] {
+            assert!(should_publish(before, after, Duration::ZERO));
+        }
     }
 
     #[test]

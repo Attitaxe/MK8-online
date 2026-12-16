@@ -4,6 +4,8 @@
 
 ## Discord Rich Presence - 2026-12-16
 
+Discord uses the original session start time for elapsed time. The supervisor sends changes of screen, lobby type, mode or course on the next activity check. Within the same lobby or race, it waits at least two minutes between changes to a known player count. A newly available count appears immediately and an unavailable count is hidden. Unchanged activity sends no updates.
+
 Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.
 
 The supervisor displays “Mode | Course.” above “🟢 2 Players.” during races. Active menu and WiFi pages select “In menu”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
