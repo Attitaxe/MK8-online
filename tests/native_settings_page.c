@@ -1439,6 +1439,10 @@ int main(void) {
     for(int i=0;i<6;i++) press(1ull<<15);
     assert(focus==6 && offset==1);
     mk8_settings_page_wheel(3); sample(0); assert(focus==9 && offset==4);
+    panes->row_focus=HEAP_BASE+27664;
+    focus=0; revision++; sample(0);
+    assert(offset==4 && (LD8(panes->row_focus+0x58)&1) && pane_float(panes->row_focus,0x34)==150);
+    panes->row_focus=0;
     focus=0; offset=0; finger=true; tx=1050; ty=420; sample(0); finger=false; sample(0);
     assert(focus==3 && catalogue[0][2].current==1);
     while(focus<13) press(1ull<<15);

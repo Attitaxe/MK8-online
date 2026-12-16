@@ -1046,7 +1046,8 @@ static void paint(Cpu *c) {
         row_ink(panes->labels[i],actionable); row_ink(panes->values[i],actionable);
         visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && (row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER));
     }
-    unsigned slot=rooms && service_header ? 0 : focus-offset+(options ? 0 : 1);
+    bool heading_selected=(rooms && service_header) || (options && focus==0);
+    unsigned slot=heading_selected ? 0 : focus-offset+(options ? 0 : 1);
     for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
         row_fill(c,panes->row_fills[i],enabled[i],y[i]);
         uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
