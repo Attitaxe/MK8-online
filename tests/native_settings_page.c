@@ -1372,7 +1372,7 @@ int main(void) {
     assert(!strcmp(rendered_labels[4],"Mods") && !strcmp(rendered_labels[5],"Quit"));
     press(1ull<<15);
     press(1); finish_play_pulse(); assert(play_count==1 && !rendered[5][0]);
-    assert(strstr(rendered_labels[4],"Steam") && strstr(rendered_labels[4],"Infinity"));
+    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
     press(2); finish_play_pulse();
     press(1ull<<15); press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
     press(2); assert(menu_level==MENU_HOME && focus==3);

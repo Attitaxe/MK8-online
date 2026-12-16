@@ -864,13 +864,14 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
         // Row four is outside the three possible actions. Keep it out of navigation.
         visible(c,panes->root,"L_SettingsRow4",true);
         controller_place(c,find(c,panes->root,"L_SettingsRow4"),0,-86);
-        controller_place(c,panes->labels[4],0,0);
+        controller_place(c,panes->labels[4],-200,0);
+        controller_place(c,panes->values[4],0,0);
         call(c,0x700044ee50ull,panes->rows[4],1,0,0,0);
         visible(c,panes->rows[4]+0x30,"L_Btn_LR",false);
         row_ink(panes->labels[4],false);
-        text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play   ·   Infinity: Online Play",
-              "Steam: LAN   ·   Infinity: Jogo online","Steam: LAN   ·   Infinity: Juego en línea"));
-        text(c,panes->values[4],"");
+        row_ink(panes->values[4],false);
+        text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
+        text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
         return;
     }
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_account_label),mk8_menu_play_text(lang,&play_session,PLAY_ACCOUNT));
