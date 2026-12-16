@@ -10,7 +10,7 @@
 - No Windows, um jogo do Infinity abre sem `SteamAppId` e `SteamGameId`, e com a camada Fossilize da Steam desligada. Em uma corrida de 15/12/2026, o jogo de um dos jogadores carregou essa camada como o aplicativo 480 e parou por cerca de 25 s enquanto compilava shaders. A camada é suspeita, não causa comprovada. Sem esses ids, o runtime não acompanha o GameInput para controles do Steam Input; o SDL continua lendo os controles.
 - O menu da chave inglesa mostrava as linhas 6 a 8 do layout com texto de exemplo ("Featured Driver 1") até a página de controles ser aberta uma vez: o layout tem oito linhas desde a página de controles de 5-8 jogadores, e o menu só escondia as cinco dele. Agora ele as esconde sempre que é desenhado.
 
-Verificação no Windows: testes do launcher com servidor e jogo substitutos, testes do menu nativo nos dois modos, `cargo fmt --check` e Clippy. Ainda não testado: o menu no jogo aberto, um controle do Steam Input no Infinity, e o Linux.
+Verificação no Windows: testes do launcher com servidor e jogo substitutos, testes do menu nativo nos dois modos, `cargo fmt --check` e Clippy, e o menu no jogo aberto no servidor oficial. Ainda não testado: a lista de salas e as pistas de um servidor real (precisam do DeluxeKartMP 0.3.0), um controle do Steam Input no Infinity, e o Linux.
 
 ## Infinity em teste (beta) na fix-chore — 15/12/2026
 

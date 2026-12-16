@@ -10,7 +10,7 @@
 - On Windows, an Infinity game starts without `SteamAppId` and `SteamGameId`, and with Steam's Fossilize layer off. In a race on 2026-12-15 one player's game loaded that layer as application 480 and stopped for about 25 s while it built shaders. The layer is a suspect, not a proven cause. Without those ids the runtime does not watch GameInput for Steam Input controllers; SDL still reads controllers.
 - The wrench menu showed the rows 6-8 of its layout with placeholder text ("Featured Driver 1") until the controller page had been opened once: the layout has eight rows since the 5-8 player controller page, and the menu hid only its own five. It now hides them each time it draws.
 
-Checked on Windows: launcher tests against a stand-in server and game, native menu tests in both modes, `cargo fmt --check` and Clippy. Not yet tested: the menu in a running game, a Steam Input controller on Infinity, and Linux.
+Checked on Windows: launcher tests against a stand-in server and game, native menu tests in both modes, `cargo fmt --check` and Clippy, and the menu in a running game on the official server. Not yet tested: the room list and courses from a real server (they need DeluxeKartMP 0.3.0), a Steam Input controller on Infinity, and Linux.
 
 ## Infinity in testing (beta) on fix-chore — 2026-12-15
 
