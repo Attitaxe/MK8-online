@@ -2,6 +2,13 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
+## Infinity: fixes on top of PR #375
+
+- `infinity_supported` now requires the main module to import `mk8_infinity_friend_mii` (`guest_has_infinity_friends`), as split-screen and direct LAN do. A runtime-only update keeps an older main module without the friend-list patch, and Infinity's friends were then empty. Such a build is now stale and asks for a full build.
+- **Start game** is offline again. **Play on Infinity**, under it, takes the seat (or the line), and Online opens on Steam, so the launcher asks Infinity's services nothing until the player chooses it or has an account.
+- While the game runs, the friends watcher holds the player's one sign-in. A new seat after a server restart is now asked for with that sign-in (`Seat::join_signed_in`), not with a second one that the Identity Provider refuses with `NAME_TAKEN`. The test fake refuses a second sign-in the same way.
+- A listed server's `lobbyEndpoint` must be a public IPv4 address, unless the seat server itself is on `127.0.0.1`. Private, loopback, link-local, carrier-grade NAT, multicast and unspecified addresses are refused.
+
 ## scripts/test-multiplayer.py (#353)
 
 The multiplayer test starts two launchers with separate copies of the candidate and saves. Only the copies omit DLC records. Set `MK8_TEST_BINARIES` to the directory containing Launcher and mk8-relay to run without Cargo. `MK8_TEST_LAUNCHER` and `MK8_TEST_RELAY` override individual paths. Linux cleanup targets each test session’s own process group even after its launcher exits.

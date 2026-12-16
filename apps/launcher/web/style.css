@@ -361,7 +361,10 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
   mask-composite: intersect;
 }
 .play-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .7rem; }
-.play-actions .hint { flex-basis: 100%; text-align: center; }
+.play-actions .hint, .play-actions .field-error { flex-basis: 100%; text-align: center; }
+.play-server { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.play-server[hidden] { display: none; }
+.play-server span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
 #play button {
   background: var(--surface-2);
   min-height: 40px;
@@ -613,16 +616,18 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 @media(max-width:850px) { .mii-creator { grid-template-columns:1fr; } .mii-stage { position:static; } }
 /* Online */
 #online-nextendo:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
-.online-services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.online-services { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #session .online-services button { display:flex; align-items:center; justify-content:center; gap:.55rem; text-align:center; padding:.7rem .8rem; }
 #session .online-services img { flex:none; object-fit:contain; }
+#session .online-services .service-badge { flex:none; padding:.1rem .4rem; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.06em; line-height:1.2; }
 .online-panel { display: grid; gap: 1.15rem; padding-inline: clamp(.6rem, 1.6vw, 1.15rem); }
 .online-block + .online-block { padding-top: 1.15rem; border-top: 1px solid var(--line); }
 .online-block h2 { margin-bottom: .4rem; }
 .online-account-links #nextendo-manage { padding:.65rem 1.1rem; border:1px solid var(--line-2); background:var(--surface-2); color:var(--text); text-decoration:none; font-weight:550; }
 .online-account-links #nextendo-manage:is(:hover,:focus-visible) { border-color:var(--accent); }
 .online-account-links #nextendo-register { margin-inline-start:.35rem; font-size:.85rem; }
-#nextendo-rooms { padding-inline-start:.9rem; }
+:is(#nextendo-rooms, .infinity-servers) { padding-inline-start:.9rem; }
+#infinity-name-form { margin-block:.6rem; }
 .online-block details { margin-top:.85rem; }
 .online-block summary { cursor:pointer; color:var(--muted); }
 .online-block details label { margin-top:.65rem; }

@@ -656,6 +656,7 @@ mod tests {
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             nextendo_session_supported: false,
+            infinity_supported: false,
             nextendo_launcher_supported: false,
             nextendo_romfs_mods_supported: false,
             live_settings_supported: false,
