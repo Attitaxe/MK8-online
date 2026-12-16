@@ -81,7 +81,6 @@ def prepare_stock_rows(runtime):
     text = replace(text,'if (!open && !kbd && !g_settings.show_fps','if (!open && !kbd && !mk8_native_rows_active() && !g_settings.show_fps')
     text = replace(text,'    ImGui::NewFrame();','    ImGui::NewFrame();\n    if (!kbd && mk8_native_rows_active()) mk8_native_rows_pump(scale);')
     text = replace(text,'void menu_toggle(void) { if (!g_open.load()', 'void menu_toggle(void) { if (mk8_collecting_rows()) return; if (!g_open.load()')
-    text = replace(text,'mk8_quit_consumed_back=ask &&','mk8_quit_consumed_back=!mk8_collecting_rows() && ask &&')
     # The same game keyboard can clear a search filter. Stock name entry continues to require a nonempty name.
     sig = 'extern "C" int menu_keyboard_run(const char *initial, int max_len, char *out, int cap)'
     text = replace(text,sig+' {','extern "C" void nvn_represent(void);\nstatic int mk8_keyboard_run(const char *initial,int max_len,char *out,int cap,bool allow_empty) {')
@@ -98,35 +97,27 @@ def prepare(runtime):
     menu = runtime / 'ui/menu.mm'
     text = menu.read_text(encoding='utf-8')
     start = text.index('static void tab_quit(float scale, bool in_game) {')
-    end = text.index('    const char *lost', start)
-    original = text[start:end]
-    marker = '    if (ask && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))'
-    if original.count(marker) != 1:
-        raise ValueError('Quit confirmation Back handling changed')
-    text = replace(text, original, """#include "menu_exit.h"
-static int mk8_quit_choice;
-static bool mk8_quit_save_failed;
-static bool mk8_quit_consumed_back;
-static bool mk8_quit_detail_back(void) {
-    bool pending=mk8_quit_choice!=0 || mk8_quit_consumed_back;
-    mk8_quit_choice=0; mk8_quit_consumed_back=mk8_quit_save_failed=false;
-    return pending;
-}
-static void tab_quit(float scale, bool in_game) {
-    int &ask=mk8_quit_choice;
-    mk8_quit_consumed_back=ask && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false) || ImGui::IsKeyPressed(ImGuiKey_Escape,false));
-    if (mk8_quit_consumed_back) ask=0;
-    if (!ask) mk8_quit_save_failed=false;
-""")
-    text = replace(text, 'if (opt_action(ask == 3 ?', 'if (mk8_menu_exit_ready(opt_action(ask == 3 ?')
-    text = replace(text, 'if (opt_action("Cancel", "", "Stays where you are.")) ask = 0;',
-                   'if (opt_action("Cancel", "", "Stays where you are.")) { ask=0; mk8_quit_consumed_back=true; }')
-    text = replace(text, 'ask == 1 ? d1 : d2)) {\n            settings_save();',
-                   'ask == 1 ? d1 : d2), mk8_quit_save_failed)) {')
-    text = replace(text, '''    opt_section("About");
-    opt_action("Version", app_version(), "This program's version (and build number, in an app). Please include it "
-               "in bug reports.", false);
-''', '')
+    end = text.index('static void tab_about(void) {', start)
+    quit_page = (ROOT/'runtime/mk8/ui/quit_page.inc').read_text(encoding='utf-8')
+    text = replace(text, text[start:end], '#include "menu_exit.h"\n' + quit_page + '\n')
+    # The quick-exit handler bypasses exit() on both hosts after saving the GPU cache.
+    # Windows permits the foreground game to hand focus back to its own launcher.
+    terminate = """int code = mk8_quit_status();
+    if (code == 81) {
+        const char *value = getenv("MK8_LAUNCHER_QUIT");
+        unsigned long pid = value ? strtoul(value, NULL, 10) : 0;
+        if (pid && pid != ASFW_ANY) AllowSetForegroundWindow(pid);
+    }
+    TerminateProcess(GetCurrentProcess(), code)"""
+    for name, old, new in (
+        ('platform/windows.c', 'TerminateProcess(GetCurrentProcess(), 0)', terminate),
+        ('platform/linux.c', '_exit(0)', '_exit(mk8_quit_status())'),
+    ):
+        platform = runtime/name
+        marker = 'void plat_terminate(void) { '
+        source = replace(platform.read_text(encoding='utf-8'), marker + old,
+                         'extern int mk8_quit_status(void);\n' + marker + new)
+        platform.write_text(source, encoding='utf-8')
     start = text.index('// "v0.5.3" and, in an app bundle')
     end = text.index('#include "menu_exit.h"',start)
     text = text[:start] + text[end:]

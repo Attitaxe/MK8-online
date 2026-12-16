@@ -146,7 +146,7 @@ static void check_quit_back() {
         ImGuiKey key=use_nes ? ImGuiKey_GamepadFaceRight : ImGuiKey_Escape;
         press(key);
         assert(!closed && mk8_quit_choice==0);
-        visible("Quit to Start Screen");
+        visible("Return to Launcher");
         press(key);
         assert(closed);
     }

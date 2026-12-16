@@ -183,7 +183,7 @@ int main(int argc,char **argv) {
             assert(find(2,"Rumble intensity").current==50);
         } else {
             assert(!strcmp(row.value, getenv("MK8_RENHDRUM_FAILED") ? "Setup failed" : "Pending"));
-            assert(strstr(row.help,"Quit to Desktop") && strstr(row.help,"launcher"));
+            assert(strstr(row.help,"Reopen") && strstr(row.help,"launcher"));
             assert(find(2,"Rumble intensity").current==25);
         }
         check_tips();

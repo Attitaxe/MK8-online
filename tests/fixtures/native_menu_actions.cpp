@@ -155,7 +155,7 @@ static void stock_rows() {
     mk8_native_rows_open(MENU_QUIT); mk8_native_rows_pump(1);
     assert(mk8_native_rows_count(nullptr,nullptr)==3);
     unsigned rev,depth; int i=find_row("Quit to Desktop",rev,depth); assert(i>=0 && !depth);
-    select_row("Quit to Desktop"); unsigned before; assert(find_row("Cancel",before,depth)>=0 && depth==1);
+    select_row("Quit to Desktop"); unsigned before; assert(find_row("Cancel",before,depth)==0 && depth==1);
     assert(mk8_native_rows_count(nullptr,nullptr)==2);
     Mk8NativeRow warning; int yes=find_row("Yes, quit to Desktop",before,depth);
     assert(yes>=0 && mk8_native_rows_get(yes,before,&warning) && !strcmp(warning.help,mk8_progress_warning.en));
@@ -236,16 +236,24 @@ static void quit(const char *which) {
 static void mods(const char *which) {action=which;mods_page();}
 static void online(const char *which) {action=which;online_rows();}
 int main() {
-    quit("Quit to Desktop"); assert(mk8_quit_choice==2);
+    quit(""); assert(!saw("Return to Launcher"));
+#ifdef _WIN32
+    _putenv_s("MK8_LAUNCHER_QUIT","1");
+#else
+    setenv("MK8_LAUNCHER_QUIT","1",1);
+#endif
+    quit("Quit to Desktop"); assert(mk8_quit_choice==3);
     quit("Cancel"); assert(mk8_quit_consumed_back && !mk8_quit_choice && !exits);
     assert(mk8_quit_detail_back() && !exits);
-    quit("Restart the Game"); back=true; quit(""); back=false;
+    quit("Restart Game"); back=true; quit(""); back=false;
     assert(mk8_quit_detail_back() && !reboots);
     for (int i=1;i<=3;++i) {
-        quit(i==1 ? "Restart the Game" : i==2 ? "Quit to Start Screen" : "Quit to Desktop");
-        const char *yes=i==1 ? "Yes, restart the game" : i==2 ? "Yes, quit to Start Screen" : "Yes, quit to Desktop";
+        quit(i==1 ? "Restart Game" : i==2 ? "Return to Launcher" : "Quit to Desktop");
+        const char *yes=i==1 ? "Yes, restart the game" : i==2 ? "Yes, return to launcher" : "Yes, quit to Desktop";
         reboots=0; saved=false; quit(yes); assert(!reboots && !exits && messages);
-        saved=true; quit(yes); assert(i==3 ? exits==1 : reboots==i);
+        saved=true; quit(yes);
+        assert(i==1 ? reboots==1 && !exits : !reboots && exits==1 && mk8_quit_status()==(i==2 ? 81 : 82));
+        exits=0;
     }
 
     mods(""); assert(saw("No mods installed") && !mk8_mods_detail_back());

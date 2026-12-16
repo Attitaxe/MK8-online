@@ -78,6 +78,8 @@ Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a
 
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
+A prévia Windows 4.0.1 abortava ao reiniciar porque a thread principal liberava apenas as próprias referências locais. O renderizador agora registra os últimos pools de descritores e alvos de renderização de cada thread de envio e os libera após concluir a tradução. Reiniciar chegou à tela de título com envio assíncrono ligado e desligado. As duas saídas salvam os ajustes, selecionam Cancelar por padrão e dispensam a reinicialização. O supervisor distingue as saídas explícitas do fechamento normal da janela.
+
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
 
 ## Primeira abertura no Bazzite (#330) — 14/12/2026

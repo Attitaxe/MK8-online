@@ -123,7 +123,7 @@ static inline const char *mk8_dualsense_help(bool requested, bool verified) {
         return mk8_menu_text(lang, "RenHDrum installed. USB or SDL fallback.",
             "RenHDrum instalado. USB ou SDL.", "RenHDrum instalado. USB o SDL.");
     if (requested)
-        return mk8_menu_text(lang, "Quit to Desktop, then use the launcher.",
+        return mk8_menu_text(lang, "Reopen the game from the launcher.",
             "Saia do jogo e abra pelo launcher.", "Sal del juego y ábrelo en el launcher.");
     return mk8_menu_text(lang, "Downloads RenHDrum on launch (~1 MB).",
         "Baixa RenHDrum ao abrir o jogo (~1 MB).", "Descarga RenHDrum al iniciar (~1 MB).");

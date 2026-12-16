@@ -1300,7 +1300,7 @@
   "Ícones dos botões": "Iconos de los botones",
   "Vibração HD do DualSense (USB)": "Vibración HD de DualSense (USB)",
   "Ao ativar, o launcher baixa o RenHDrum do GitHub (~1 MB) na próxima abertura do jogo.": "Al activar esta opción, el launcher descarga RenHDrum de GitHub (~1 MB) al volver a iniciar el juego.",
-  "Se o jogo estiver aberto, escolha Sair do jogo. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.": "Si el juego está abierto, elige Salir del juego. Inícialo desde el launcher para descargar y verificar RenHDrum de GitHub (~1 MB) si hace falta. Si falla, se mantiene la vibración estándar.",
+  "Se o jogo estiver aberto, escolha Voltar ao launcher. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.": "Si el juego está abierto, elige Volver al launcher. Inícialo desde el launcher para descargar y verificar RenHDrum de GitHub (~1 MB) si hace falta. Si falla, se mantiene la vibración estándar.",
   "Atualize a build do jogo no Windows para usar a vibração HD do DualSense.": "Actualiza la compilación del juego en Windows para usar la vibración HD de DualSense.",
   "Intensidade da vibração": "Intensidad de la vibración",
   "0% desliga a vibração. 100% é o padrão de cada controle.": "El 0% desactiva la vibración. El 100% es el valor predeterminado de cada mando.",

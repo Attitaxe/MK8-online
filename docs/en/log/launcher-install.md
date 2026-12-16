@@ -78,6 +78,8 @@ They were measured only in eight-player races; with fewer players, check images 
 
 ## Quit on the main F1 menu (#313) — 2026-12-06
 
+The Windows 4.0.1 preview aborted during in-place restart because the main thread released its own thread-local bindings. The renderer now records the last descriptor pools and render targets owned by each submitter and releases them after draining translation. Restart reached the title screen with asynchronous submission enabled and disabled. Both exit destinations save settings, default to Cancel and skip the reboot path. The supervisor distinguishes explicit exits from ordinary window closes.
+
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
 
 ## First launch on Bazzite (#330) — 2026-12-14
