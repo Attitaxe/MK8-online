@@ -364,3 +364,7 @@ SDL/Vulkan preflight diagnosis (2026-11-18): consulted [SDL Windows thread namin
 ### Ampliação temporal no Vulkan
 
 A integração Windows de Super Resolution deriva do trabalho de DieMitchell na [PR #83](https://github.com/Vnnc1/MK8-online/pull/83), revisão `93b817d`. Os cabeçalhos da API AMD em `runtime/mk8/graphics/ffx` acompanham o aviso e a licença do [FidelityFX SDK 2.4.0](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v2.4.0). A interface NGX usada pelo runtime está em `runtime/mk8/graphics/ngx`. O launcher obtém os componentes opcionais dos repositórios dos fabricantes mediante aceite dos termos. [Licença do componente AMD](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/v2.4.0/docs/license.md) · [Licença do componente NVIDIA](https://github.com/NVIDIA/DLSS/blob/v310.9.16/LICENSE.txt)
+
+## Cemuhook / DSU (#377)
+
+O cliente opcional de movimento segue a [descrição do protocolo Cemuhook](https://v1993.github.io/cemuhook-protocol/).

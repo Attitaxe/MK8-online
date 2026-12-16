@@ -14,6 +14,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Gráficos](#gráficos)
 - [Controles](#controles)
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
+- [Conta Infinity](#conta-infinity)
 - [Online com o Nextendo](#online-com-o-nextendo)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
@@ -165,6 +166,8 @@ Se sentir apenas a vibração padrão, confira se o cabo transmite dados, se o W
 
 **Direção por movimento:** conecte um controle que forneça giroscópio e acelerômetro à SDL. No menu de pausa da corrida, pressione **Y** para ativar os **controles por movimento** e segure o controle como um volante.
 
+Para usar um controle XInput com um servidor Cemuhook/DSU local, mantenha o mapeamento dos botões. Feche o launcher, defina `MK8_DSU=1:0` no ambiente dele e abra-o novamente. Isso associa o jogador 1 à vaga 0 do servidor em `127.0.0.1:26760`. O formato é `jogador:vaga[:porta]`, com um jogador de 1 a 4 e uma vaga de 0 a 3. Ative os **controles por movimento** conforme indicado acima. Os sensores nativos da SDL e o movimento da Steam têm prioridade. Remova a variável e reinicie para desativar o DSU.
+
 No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller via Bluetooth enquanto a Entrada Steam cuida dos botões e analógicos. O leitor de movimento inicia automaticamente. Se o controle desconectar, reconecte-o por Bluetooth para retomar a direção. Se os controles por movimento estiverem indisponíveis na sua configuração, selecione **Desativar Entrada Steam** em **Propriedades → Controle** do jogo na Steam e reinicie para usar o controle nativo. [Relato sobre a Entrada Steam #164](https://github.com/Vnnc1/MK8-online/issues/164)
 
 ## Menu do jogo e configurações
@@ -183,9 +186,23 @@ No launcher, **Configurações** reúne vídeo, áudio, ícones dos botões, ord
 
 Para mudar um mapeamento, selecione o comando em **Configurações → Configurações do jogo → Controles** e pressione a tecla ou o botão no dispositivo correspondente. Em **Configurações do launcher**, você pode trocar a paleta ou ativar **Cantos arredondados**.
 
+## Conta Infinity
+
+**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. O Infinity está em **teste (beta)**: o servidor oficial é mantido pelo InfinityMP, na América do Sul. Relate problemas nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues) e diga se jogou por conexão direta ou pelo relay.
+
+1. Escolha **Entrar com o Discord** e conclua no navegador. Confira se a página mostra o mesmo código do launcher.
+2. Aceite as regras. O login coloca você no servidor do Infinity no Discord, e sua conta do Discord precisa ter pelo menos 7 dias.
+3. Escolha um gamertag se este for seu primeiro jogo do Infinity.
+
+Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Jogar no Infinity** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (**Sair da fila** sai dela), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar jogo** funciona como antes e não precisa de conta.
+
+Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
+
+Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
+
 ## Online com o Nextendo
 
-O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Infinity**, ou **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 
 Em **Online**, selecione **Remover login salvo do Nextendo** para apagar a credencial local deste perfil sem acessar o serviço. No Linux, é preciso ter o jogo preparado com suporte ao chaveiro.
 

@@ -39,6 +39,18 @@ def linux_libraries():
 
 
 def prepare_host_sources(source, output):
+    # A gamepad layer toggle has no Alt key. Cancel it if keyboard navigation takes over (#368).
+    imgui = (source/'third_party/imgui/imgui.cpp').read_text(encoding='utf-8')
+    start = 'g.NavWindowingToggleLayer = start_windowing_with_gamepad ? true : false;'
+    keyboard = '    if (g.NavWindowingToggleLayer && g.NavInputSource == ImGuiInputSource_Keyboard)'
+    if imgui.count(start) != 1 or imgui.count(keyboard) != 1:
+        raise ValueError('ImGui window navigation boundary changed')
+    imgui = imgui.replace(start, start + '\n            g.NavWindowingToggleKey = ImGuiKey_None;')
+    imgui = imgui.replace(keyboard, '''    if (g.NavInputSource == ImGuiInputSource_Keyboard && g.NavWindowingToggleKey == ImGuiKey_None)
+        g.NavWindowingToggleLayer = false;
+''' + keyboard)
+    output.mkdir(parents=True, exist_ok=True)
+    (output/'imgui.cpp').write_text(imgui, encoding='utf-8')
     runtime = output/'runtime'
     shutil.copytree(source/'runtime', runtime, dirs_exist_ok=True)
     from texture_copy import prepare as prepare_texture_copy
@@ -435,6 +447,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_online_notice(runtime)
     from nextendo import prepare as prepare_nextendo
     prepare_nextendo(runtime)
+    from infinity import prepare as prepare_infinity
+    prepare_infinity(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline
@@ -828,7 +842,7 @@ def build_host(source, output, workers=None, game_library=None):
         run([sys.executable, source/'tools/gen_vk_shim.py', DEPS/'include', source/'runtime/platform/vulkan-1.exports', shim], output/'vk-shim.log', env)
         patch_vk_shim(shim)
         # Export only the shared runtime ABI used by the generated game code.
-        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
+        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
         exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
         from eight_players import EXPORTS as eight_player_exports
@@ -876,7 +890,8 @@ def build_host(source, output, workers=None, game_library=None):
     else:
         sources = [p for p in sources if p.name != 'sampler.c']
         sources += [source/'runtime/platform/linux.c']
-    sources += [source/'third_party/imgui'/name for name in ['imgui.cpp', 'imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends/imgui_impl_sdl3.cpp', 'backends/imgui_impl_vulkan.cpp']]
+    sources.append(output/'imgui.cpp')
+    sources += [source/'third_party/imgui'/name for name in ['imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends/imgui_impl_sdl3.cpp', 'backends/imgui_impl_vulkan.cpp']]
     sources = [runtime/p.relative_to(source/'runtime') if p.is_relative_to(source/'runtime') else p for p in sources]
     headers = {str(p.relative_to(source)): digest(p) for folder in ['runtime', 'third_party', 'games/mk8d'] for p in (source/folder).rglob('*.h')}
     headers.update(prepared_headers(runtime))

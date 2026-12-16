@@ -12,6 +12,10 @@ O runtime associa o controle do jogador ao dispositivo WASAPI pelo identificador
 
 Para testar o download no Windows, rode `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact`. Defina `MK8_TEST_RENHDRUM_DLL` com o caminho da DLL verificada para incluir a separação dos lados e o silêncio do alto-falante em `python -m unittest discover -s tests -p test_dualsense_usb.py`. Confira separadamente no controle físico a primeira ativação, o uso sem internet, a intensidade em 0%, a reconexão do cabo e a atribuição por jogador.
 
+## Entrada mista (#368)
+
+Segurar o botão frontal esquerdo e pressionar Enter reproduziu a asserção de #368. A preparação do host cancela a alternância pendente do controle quando o teclado assume a navegação. O snapshot original permanece intacto. O teste também abre uma janela modal durante a troca, o que limpa a janela de destino. A regressão de menu no Windows e o teste de entrada no Ubuntu passam. O relato de desempenho no SteamOS continua em aberto.
+
 ## Home/Guide (#351)
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Os testes nativos cobrem os dois estados e os dois menus. O teste no Chromium verificou os três idiomas e confirmou que a opção continua desligada após recarregar.
@@ -343,3 +347,6 @@ Quatro testes nativos aprovados: atribuição com primeiro dispositivo inválido
 - **Controles:** o jogador 1 é o teclado + o primeiro controle, e cada controle a mais é o próximo jogador. Com **teclado + 1 controle** não há jogador 2: os dois comandam o jogador 1, e o applet responde 1 jogador quando o jogo pede 2. Jogar a dois exige dois controles físicos. Uma opção "teclado é o jogador 1" fica como próximo passo.
 - **Não validado:** 3–4 jogadores, Batalha e VS dividido, controles físicos (o teste usou o jogador 2 roteirizado por `LARECOMP_INPUT2`), GP completo dividido e áudio. `gameplay_verified` continua falso.
 
+## Cemuhook / DSU (#377)
+
+A thread de eventos da SDL consulta um socket local sem bloqueio apenas para um controle atribuído sem sensores nativos ou movimento da Steam. As amostras expiram após 250 ms. Testes com controles virtuais no Windows e no Ubuntu cobrem validação de pacotes, unidades, seleção de vaga e reconexão. Falta verificar a direção com um controle físico.

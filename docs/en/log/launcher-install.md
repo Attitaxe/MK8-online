@@ -2,6 +2,14 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Linux launcher recovery after a WebKit page crash
+
+On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.
+
+The editor waits for its first visible visit before creating the preview and loading the parts library. Both the main Linux window and the setup window that hands off to the launcher handle a WebKit crash. The handler disables WebGL on that view before reloading. A second crash with WebGL already off does not trigger another reload. Restarting the launcher allows a new attempt at 3D. This leaves the Vulkan runtime unchanged.
+
+In a browser regression, opening Play no longer requests a WebGL context for the hidden preview. In an isolated Ubuntu test under Xvfb, terminating the test page process once produced a replacement in the same launcher. Terminating the replacement caused no further reload. The user confirmed that both the WebGL-off workaround and the updated launcher worked on the affected Ubuntu machine. The hardware retest did not establish whether the fallback was triggered.
+
 ## Discord Rich Presence - 2026-12-16
 
 Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
