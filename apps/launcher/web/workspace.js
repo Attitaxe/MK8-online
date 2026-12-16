@@ -38,15 +38,6 @@
     };
   }).catch(error => notice(error.message, true));
 
-  const resetMods = document.createElement('button');
-  resetMods.type = 'button';
-  resetMods.id = 'nextendo-mods-reset';
-  resetMods.className = 'ghost';
-  resetMods.hidden = true;
-  resetMods.disabled = true;
-  i18n.text(resetMods, 'Restaurar pergunta sobre mods no Nextendo');
-  resetMods.onclick = () => action(() => api('nextendo/mods/reset', {}));
-  launcher.append(resetMods);
   for (const section of [game, launcher]) {
     section.setAttribute('role', 'tabpanel');
     section.setAttribute('aria-labelledby', section.id.replace('panel', 'tab'));

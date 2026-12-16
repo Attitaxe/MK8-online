@@ -35,7 +35,7 @@ static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8Play
     case PLAY_INSTRUCTION:
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
-            : mk8_menu_text(lang,"Online: use Play on Infinity.","Online: use Jogar no Infinity.","En línea: usa Jugar en Infinity.");
+            : mk8_menu_text(lang,"Online: use Start game.","Online: use Iniciar jogo.","En línea: usa Iniciar juego.");
     case PLAY_VERSION:
         return "MK8 Deluxe 4.0.1";
     }

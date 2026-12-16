@@ -1414,19 +1414,16 @@ let lastSteamError = null;
 let steamData = null;
 let onlineService = "steam";
 function chooseOnline(service) {
-  if (service === "nextendo" && $("online-nextendo").disabled) return;
   onlineService = service;
-  for (const name of ["infinity", "nextendo", "steam"]) {
+  for (const name of ["infinity", "steam"]) {
     const selected = name === service;
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
   if (service === "steam") loadSteam();
-  else if (service === "nextendo") loadNextendo();
   else loadInfinity();
 }
 $("online-infinity").onclick = () => chooseOnline("infinity");
-$("online-nextendo").onclick = () => chooseOnline("nextendo");
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);
@@ -1535,11 +1532,12 @@ function renderInfinity(info) {
   i18n.text($("infinity-community-title"), `Servidores da comunidade (${community.length})`);
   $("infinity-community-servers").replaceChildren(...community.map(row));
 }
-// Which server "Play on Infinity" uses, with that button, under Start game. Nothing without an account: Online has the sign-in.
+// The server Start game enters on Infinity. Nothing without an account: Start game opens the sign-in.
 function renderPlayServer() {
   const info = infinityInfo;
-  const offline = !canStartGame && !gamePid || ctgpOffline || nextendoSupported || steamSession;
-  // A line being waited in stays in view: its button leaves it.
+  const offline = !canStartGame && !gamePid || ctgpOffline || steamSession;
+  $("play-beta").hidden = offline || !!gamePid;
+  // A line being waited in stays in view: Start game leaves it.
   $("play-server").hidden = !info?.play && (!info?.name || offline || !!info.game);
   $("play-server-error").hidden = !info?.play_error || offline;
   if (!info) return;
@@ -1589,68 +1587,6 @@ $("infinity-name-form").onsubmit = event => {
   action(() => infinityCommand("name", { name: $("infinity-name").value }));
 };
 
-let nextendoLoading = false;
-async function loadNextendo() {
-  if ($("session").hidden || onlineService !== "nextendo" || nextendoLoading) return;
-  nextendoLoading = true;
-  try {
-    const info = await api("nextendo/state");
-    const {supported, signed_in: signedIn, signing_in: signingIn, can_change: canChange} = info;
-    $("nextendo-login").hidden = signedIn || signingIn;
-    $("nextendo-register").hidden = signedIn || signingIn;
-    $("nextendo-login").disabled = !supported || !canChange;
-    $("nextendo-logout").hidden = !signedIn && !signingIn;
-    $("nextendo-logout").disabled = !canChange;
-    i18n.text($("nextendo-logout"), signingIn ? "Cancelar login" : "Sair do Nextendo");
-    const profile = $("nextendo-profile");
-    if (signingIn) i18n.text(profile, "Conclua o login no navegador.");
-    else if (signedIn && info.username) i18n.text(profile, `Jogando como: ${info.username}`);
-    else i18n.text(profile, signedIn ? "Conta conectada. Nome indisponível."
-      : info.login_failed ? "O login não foi concluído. Tente novamente."
-      : supported ? "Você não entrou no Nextendo." : "Prepare ou atualize a build para entrar no Nextendo.");
-    const count = $("nextendo-count");
-    if (signedIn && Number.isInteger(info.players)) {
-      i18n.text(count, info.stale ? `${info.players} jogadores na última atualização.` : `${info.players} jogadores online`);
-    } else i18n.text(count, signedIn ? "Dados das salas indisponíveis." : "Entre no Nextendo para ver jogadores e salas.");
-    if (signedIn && Array.isArray(info.rooms)) {
-      $("nextendo-rooms").replaceChildren(...info.rooms.map(room => {
-        const occupancy = document.createElement("span");
-        occupancy.textContent = `${room.players}/${room.capacity}`;
-        return listItem(room.mode || i18n.t("Modo não informado"), [occupancy]);
-      }));
-    } else $("nextendo-rooms").replaceChildren();
-  } catch (_) {
-    i18n.text($("nextendo-profile"), "Não foi possível consultar o Nextendo.");
-  } finally {
-    nextendoLoading = false;
-  }
-  loadNextendoPing().catch(() => {});
-}
-// (#283) TCP connect time to Nextendo's game server and account service, measured by the launcher.
-async function loadNextendoPing() {
-  if ($("online-nextendo").disabled) return;
-  const ping = await api("nextendo/ping");
-  const line = $("nextendo-ping");
-  line.dataset.quality = !ping.measured ? "" : ping.game_ms == null ? "down" : ping.game_ms < 80 ? "good" : ping.game_ms < 150 ? "fair" : "poor";
-  if (!ping.measured) i18n.text(line, "Medindo o ping do Nextendo…");
-  else if (ping.game_ms == null) i18n.text(line, "O servidor de jogo do Nextendo não respondeu.");
-  else if (ping.account_ms == null) i18n.text(line, `Ping do servidor de jogo: ${ping.game_ms} ms`);
-  else i18n.text(line, `Ping do servidor de jogo: ${ping.game_ms} ms · contas: ${ping.account_ms} ms`);
-  if (!ping.measured || ping.running) setTimeout(() => loadNextendoPing().catch(() => {}), 1500);
-}
-async function changeNextendoAccount(command) {
-  await api(`nextendo/${command}`, {});
-  await loadNextendo();
-  return viewOnly;
-}
-$("nextendo-login").onclick = () => action(() => nextendoTrusted
-  ? changeNextendoAccount("login") : confirmNextendo(() => changeNextendoAccount("login")));
-$("nextendo-logout").onclick = () => action(() => changeNextendoAccount("logout"));
-$("nextendo-forget").onclick = () => action(async () => {
-  if (!confirm(i18n.t("Remover o login salvo do Nextendo deste perfil?"))) return viewOnly;
-  await api("nextendo/logout", {});
-  return { message: "Login salvo do Nextendo removido." };
-});
 function listItem(text, buttons) {
   const row = document.createElement("li");
   const label = document.createElement("span");
@@ -1734,20 +1670,12 @@ $("steam-overlay").onclick = () => action(() => api("session/steam-overlay-invit
 $("friend-filter").oninput = renderSteam;
 $("leave").onclick = () => action(() => api("session/stop", {}));
 setInterval(loadSteam, 5000);
-setInterval(loadNextendo, 2000);
 setInterval(loadInfinity, 2000);
 
 /* ---------- Jogar e suporte ---------- */
 const playSolo = () => api("play", { online: false });
-async function playAuto(options = {}) {
-  const result = await api("play", { startup: "auto", ...options });
-  if (!result.nextendo_mod_prompt) return result;
-  $("nextendo-mods-remember").checked = false;
-  $("nextendo-mods-update").hidden = result.can_load_mods;
-  $("nextendo-mods-load").disabled = !result.can_load_mods;
-  $("nextendo-mods-dialog").showModal();
-  return viewOnly;
-}
+// Steam rooms and CTGP start the game without Infinity (CTGP plays offline).
+const playAuto = () => api("play", { startup: "auto" });
 const playOffline = () => api("play", { startup: "offline" });
 const optionsPanel = $("play-options-panel");
 const optionsToggle = $("play-options");
@@ -1781,43 +1709,24 @@ let steamSession = false;
 
 function renderStartButton() {
   const stopping = stopRequested?.pid === gamePid && stopRequested.until > Date.now();
-  // While a seat on an Infinity server is being taken, that game is the one that starts.
-  const entering = !gamePid && (infinityPending || !!infinityInfo?.play);
-  const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo" : "Iniciar jogo");
+  // While a seat on an Infinity server is being taken, that game is the one that starts; in a line, Start game leaves it.
+  const play = !gamePid && infinityInfo?.play;
+  const inLine = !!play && play.position > 0;
+  const entering = !gamePid && (infinityPending || !!play) && !inLine;
+  const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
+    : entering ? "Iniciando jogo…" : inLine ? "Sair da fila" : "Iniciar jogo");
   const start = $("play-main");
   i18n.text(start, text);
-  start.disabled = savingMod || !!launchPending || stopping || entering || (!gamePid && (!canStartGame || modsImporting));
+  start.disabled = savingMod || !!launchPending || stopping || entering
+    || (!gamePid && !inLine && (!canStartGame || modsImporting));
   playSplit.dataset.running = String(!!gamePid);
   playSplit.setAttribute("aria-busy", String(!!launchPending || stopping));
-  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending || !!entering;
+  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending || entering || inLine;
   optionsToggle.hidden = !!gamePid;
   optionsToggle.disabled = $("play-offline").disabled = optionsDisabled;
   if (optionsDisabled) showPlayOptions(false);
-  renderInfinityButton();
   updateSettingsLock();
 }
-// "Play on Infinity", under Start game: its own button, so Start game never needs an account or a server.
-function renderInfinityButton() {
-  const button = $("play-infinity");
-  const entering = !gamePid && infinityInfo?.play;
-  const inLine = entering && entering.position > 0;
-  i18n.text(button, infinityPending || entering && !inLine ? "Iniciando jogo…" : inLine ? "Sair da fila" : "Jogar no Infinity");
-  button.disabled = infinityPending || (entering && !inLine)
-    || (!entering && (savingMod || modsImporting || !canStartGame || !!launchPending));
-  button.setAttribute("aria-busy", String(infinityPending || !!entering && !inLine));
-}
-$("play-infinity").onclick = async () => {
-  showPlayOptions(false);
-  if (infinityInfo?.play) return action(() => infinityCommand("leave"));
-  if (busy || launchPending || infinityPending) return;
-  infinityPending = true;
-  renderStartButton();
-  try { await action(playInfinity); }
-  finally {
-    infinityPending = false;
-    renderStartButton();
-  }
-};
 
 async function playAction(label, fn) {
   if (busy || launchPending) return;
@@ -1839,67 +1748,30 @@ $("play-main").onclick = () => {
       stopRequested = { pid, until: Date.now() + 5000 };
     });
   }
-  return playAction("Iniciando jogo…", () => withPilot("play", () => {
-    if (!ctgpOffline && nextendoSupported && !nextendoTrusted) return confirmNextendo(startAutoWithFeedback);
-    return playAuto();
-  }));
+  if (infinityInfo?.play) return action(() => infinityCommand("leave"));
+  if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
+  // (BETA) Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
+  if (busy || launchPending || infinityPending) return;
+  infinityPending = true;
+  renderStartButton();
+  return action(playInfinity).finally(() => {
+    infinityPending = false;
+    renderStartButton();
+  });
 };
 $("play-offline").onclick = () => {
   showPlayOptions(false);
   return playAction("Iniciando jogo…", () => withPilot("play", playOffline));
 };
-async function startAutoWithFeedback(options) {
-  launchPending = "Iniciando jogo…";
-  renderStartButton();
-  try {
-    const result = await playAuto(options);
-    if (result !== viewOnly) await refresh();
-    return result;
-  } finally {
-    launchPending = "";
-    renderStartButton();
-  }
-}
-$("nextendo-mods-cancel").onclick = () => $("nextendo-mods-dialog").close();
-for (const [button, load] of [["nextendo-mods-load", true], ["nextendo-mods-skip", false]]) {
-  $(button).onclick = () => {
-    $("nextendo-mods-dialog").close();
-    return playAction("Iniciando jogo…", () => playAuto({
-      load_romfs_mods: load, remember_mods: $("nextendo-mods-remember").checked,
-    }));
-  };
-}
 $("play-online").onclick = () => action(() => withPilot("session", () => api("play", { online: true })));
-let nextendoSupported = false;
-let nextendoTrusted = false;
 let ctgpOffline = false;
-let nextendoAfterConsent;
-function confirmNextendo(start) {
-  nextendoAfterConsent = start;
-  $("nextendo-consent").showModal();
-  return viewOnly;
-}
-$("nextendo-cancel").onclick = () => $("nextendo-consent").close();
 $("community-links").onclick = $("support-credits").onclick = $("infinity-links").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
   event.preventDefault();
   api("community/link", { url: link.href }).catch(error => notice(error.message, true));
 };
-$("nextendo-account-links").onclick = event => {
-  const link = event.target.closest("a");
-  if (!link || $("nextendo-account-links").dataset.native !== "true") return;
-  event.preventDefault();
-  action(() => api("nextendo/account", { register: link.pathname === "/register" }));
-};
-$("nextendo-accept").onclick = () => action(async () => {
-  const key = $("nextendo-key").textContent;
-  $("nextendo-consent").close();
-  await api("nextendo/trust", { key });
-  nextendoTrusted = true;
-  return nextendoAfterConsent();
-});
-let lastReport = null, lastRefusal = null, lastFallback = false;
+let lastReport = null;
 let update = null;
 function renderUpdate(result) {
   update = result;
@@ -2025,9 +1897,6 @@ function refresh() {
 async function refreshStatus() {
   const status = await api("status");
   ctgpOffline = !!status.ctgp?.enabled;
-  const resetModChoice = $("nextendo-mods-reset");
-  if (resetModChoice) resetModChoice.hidden = !status.nextendo_available;
-  if (resetModChoice) resetModChoice.disabled = !status.nextendo_mod_choice_saved;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
@@ -2078,14 +1947,8 @@ async function refreshStatus() {
   $("update-help").hidden = Boolean(portable?.zip_updates);
   $("portable-update-help").hidden = !portable?.zip_updates;
   $("open-updates").hidden = !(status.windowed && $("portable-update-path").textContent);
-  const refusal = status.nextendo_refusal_message;
-  const fellBack = !!status.nextendo_fell_back;
-  if (fellBack && !lastFallback) notice("O Nextendo não respondeu a tempo. Iniciando o jogo offline.");
-  lastFallback = fellBack;
-  if (refusal && refusal !== lastRefusal && lastReport !== null) notice(refusal, true);
-  lastRefusal = refusal;
   if (status.last_report && status.last_report !== lastReport) {
-    if (lastReport !== null && !refusal && !fellBack) notice("O jogo fechou com erro. Um relatório foi salvo em Suporte.", true);
+    if (lastReport !== null) notice("O jogo fechou com erro. Um relatório foi salvo em Suporte.", true);
     lastReport = status.last_report;
     $("report-path").textContent = status.last_report;
   } else if (lastReport === null) lastReport = "";
@@ -2128,19 +1991,8 @@ async function refreshStatus() {
   renderStartButton();
   $("play-online").hidden = !status.session.connected;
   $("play-online").disabled = !canStartGame || !!gamePid || !status.session.connected;
-  const available = status.nextendo_available === true;
-  $("online-nextendo").disabled = !available;
-  $("nextendo-unavailable").hidden = available;
-  $("nextendo-forget").hidden = available;
-  $("nextendo-forget").disabled = !!gamePid || running || status.setup.state === "running" || dlcBusy || miiBusy;
-  if (!available && onlineService === "nextendo") chooseOnline("steam");
-  nextendoSupported = available && Boolean(status.nextendo_supported);
-  nextendoTrusted = Boolean(status.nextendo_trusted);
   renderPlayServer();
   $("community-links").dataset.native = String(status.windowed);
-  $("nextendo-account-links").dataset.native = String(status.windowed);
-  $("nextendo-key").textContent = status.nextendo_game_key;
-  $("nextendo-rebuild").hidden = !(status.candidate || status.installed) || status.nextendo_supported;
   const session = status.session;
   const active = session.hosting || session.slot !== null;
   for (const id of ["steam-host", "steam-host-manual"]) {

@@ -66,14 +66,7 @@ class MiiDesignFlowTests(unittest.TestCase):
             self.assertFalse(response['ok'])
             self.assertIn('Mii', response['error'])
         status = page.evaluate("api('status')")
-        status.update(candidate=True, nextendo_available=True, nextendo_supported=True, nextendo_trusted=False)
-
-        def trust(route):
-            self.assertEqual(route.request.post_data_json, {'key': status['nextendo_game_key']})
-            status['nextendo_trusted'] = True
-            route.fulfill(json={'ok': True, 'data': {}})
-
-        page.route('**/api/nextendo/trust', trust)
+        status.update(candidate=True)
         page.route('**/api/status', lambda route: route.fulfill(json={'ok':True, 'data':status}))
         calls = []
         def play(route):
@@ -81,7 +74,8 @@ class MiiDesignFlowTests(unittest.TestCase):
             route.fulfill(json={'ok':True,'data':{}})
         page.route('**/api/play', play)
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-main').click()
+        page.locator('#play-options').click()
+        page.locator('#play-offline').click()
         expect(page.locator('#mii-play-prompt')).to_be_visible()
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#play')).to_be_visible()
@@ -92,18 +86,16 @@ class MiiDesignFlowTests(unittest.TestCase):
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#session')).to_be_visible()
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-main').click()
-        expect(page.locator('#nextendo-consent')).to_be_hidden()
+        page.locator('#play-options').click()
+        page.locator('#play-offline').click()
         page.locator('#mii-name').fill('Piloto')
         page.locator('#mii-continue').click()
         expect(page.locator('#mii-workshop')).to_be_visible()
         expect(page.locator('#mii-save')).to_have_text('Salvar e continuar')
         self.assertFalse(calls)
         page.locator('#mii-save').click()
-        expect(page.locator('#nextendo-consent')).to_be_visible()
-        page.locator('#nextendo-accept').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls, [{'startup':'auto'}])
+        self.assertEqual(calls, [{'startup':'offline'}])
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
         page.locator('#play-offline').click()

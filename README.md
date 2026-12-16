@@ -31,8 +31,8 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 - **Native build:** the game runs as a native Windows or Linux executable, with no emulator.
 - **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish. Tool jobs inherit the selected launcher language; unsupported languages fall back to English.
 - **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap. In the preview, the body plays the game's own animations and shows the chosen height and build.
-- **Multiplayer:** Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Infinity**, or **Online → Steam** and LAN Play in the game to race friends.
-- **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and Nextendo Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
+- **Multiplayer:** **Start game** plays online on **Infinity**, in **beta**: expect bugs and disconnects. Choose **Start offline** from the arrow to play without it. **Online → Steam** and LAN Play in the game also race friends. **Rustendo** is coming soon.
+- **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and online Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
 - **Camera selector:** Each local player starts in Third Person. Open kart stats or pause and tilt the right stick left or right to select Third Person, First Person (Vehicle), or First Person (Character). On a sideways Joy-Con, press the stick to advance to the next view. Clicking a player's Camera panel also advances that player's view.
 - **Frame skipping:** Turn this on in Video settings to reuse rendered views when race rendering falls behind. It works in solo and split-screen and defaults to Off.
 - **Fullscreen:** the idle mouse pointer hides by default. Change this in Video settings.
@@ -75,7 +75,7 @@ The launcher saves your package and key paths automatically in **Game files**.
 1. Run the installer and choose the application and data folders. No administrator rights are needed.
 2. In **Install → Game files**, choose **Game packages** to extract your base game and 4.0.1 update with your console keys, or **Already extracted folder** to use a folder the launcher checks for the executable, assets and 4.0.1 metadata.
 3. Choose **Prepare game**. It downloads any missing tools and builds the game in one operation. The first build takes around 30 minutes. A new package import also serves as the game's playable asset folder.
-4. Create a Mii or import a saved `.charinfo` in **Mii profile**. Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Infinity**, or **Online → Steam** and LAN Play in the game to race friends. Opening a saved profile with the parts library installed prepares missing game models automatically. If the game was running during Mii model preparation, close it and reopen **Mii profile** to retry. If the 3D preview is unavailable, you can still edit and save using the numbered options.
+4. Create a Mii or import a saved `.charinfo` in **Mii profile**. **Start game** plays online on Infinity (beta, sign in under **Online → Infinity**); **Start offline**, from the arrow, plays without it. **Online → Steam** and LAN Play in the game also race friends. Opening a saved profile with the parts library installed prepares missing game models automatically. If the game was running during Mii model preparation, close it and reopen **Mii profile** to retry. If the 3D preview is unavailable, you can still edit and save using the numbered options.
 
 If you select an already extracted game folder, use one with the 4.0.1 update applied. The launcher checks its `control.nacp` before preparing the build.
 
@@ -103,7 +103,7 @@ If an installed Booster Course Pass fails verification, turn it off under **Play
 
 ## Project status
 
-MK8-online is a **public test**. It reaches the menu and completes full cups, and online races have been played on Nextendo, but it has known defects and is **not qualified**: `gameplay_verified` and `multiplayer_verified` remain `false`. On the reference PC (RX 580), measured race sections hold around 60 FPS. First-use shader stutters and VRAM growth between courses are still open.
+MK8-online is a **public test**. It reaches the menu and completes full cups, and online races have been played, but it has known defects and is **not qualified**: `gameplay_verified` and `multiplayer_verified` remain `false`. On the reference PC (RX 580), measured race sections hold around 60 FPS. First-use shader stutters and VRAM growth between courses are still open.
 
 [Current status](docs/en/STATUS.md) · [Roadmap](docs/en/ROADMAP.md)
 

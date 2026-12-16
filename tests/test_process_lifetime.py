@@ -46,13 +46,6 @@ fn main() {
             fs::write("pack-path.txt",env::var("MK8_ROMFS_OVERLAY").unwrap()).unwrap();
             fs::write("menu-path.txt",env::var("MK8_SETTINGS_ROMFS").unwrap_or_default()).unwrap();
         }
-        if args.iter().any(|arg| arg=="--nextendo-login-play") {
-            assert!(env::var_os("MK8_SETTINGS_ROMFS").is_none());
-            assert_eq!(env::var("MK8_ROMFS_OVERLAY").unwrap(), "");
-            assert!(env::var_os("MK8_MENU_PROTOTYPE").is_none());
-            fs::write("nextendo-theme.txt",fs::read("mk8d.ini").unwrap()).unwrap();
-            fs::write("nextendo-mods.txt",env::var("MK8_NEXTENDO_ROMFS_MODS").unwrap_or_default()).unwrap();
-        }
         return;
     }
     fs::write("game.pid", std::process::id().to_string()).unwrap();
@@ -215,11 +208,10 @@ class LifetimeTests(unittest.TestCase):
             self.assertEqual(ini.read_bytes(),light)
             self.assertEqual(json.loads(preference.read_bytes()),legacy)
 
-    def test_ctgp_without_custom_menu_and_nextendo_launch_with_selected_theme(self):
+    def test_ctgp_without_custom_menu(self):
         data=self.base/'pack-menu'
         request,env,launch=self.probe_install(data)
         saves=data/'user-no-mii'
-        ini=saves/'mk8d.ini'
         pack=data/'ctgp/pack'
         (pack/'romfs/Course').mkdir(parents=True)
         (pack/'romfs/Course/fixture.bin').write_bytes(b'track')
@@ -228,21 +220,12 @@ class LifetimeTests(unittest.TestCase):
         (data/'ctgp.json').write_text('{"enabled":true}')
         request['install']['pack_supported']=True
         request.update(network=None)
-        env.update(MK8_PACK_PROBE='1', MK8_SETTINGS_ROMFS='stale-layout', MK8_NEXTENDO_TEST='1',
-                   RECOMP_NEXTENDO_TLS_PIN='0'*64, RECOMP_NEXTENDO_ZNC_TLS_PIN='1'*64)
+        env.update(MK8_PACK_PROBE='1', MK8_SETTINGS_ROMFS='stale-layout')
         env.pop('MK8_MENU_PROTOTYPE',None)
         result=launch()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertEqual(Path((saves/'pack-path.txt').read_text()),pack/'romfs')
         self.assertEqual((saves/'menu-path.txt').read_text(),'')
-        request['nextendo']=True
-        for theme in ('Native','Neon','Glacier','Ember'):
-            with self.subTest(nextendo=theme):
-                current=f'theme = {theme}\nvolume = 1.50\n'.encode()
-                ini.write_bytes(current)
-                result=launch()
-                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-                self.assertEqual((saves/'nextendo-theme.txt').read_bytes(),current)
 
     def test_ctgp_custom_menu_launches_before_tools_are_installed(self):
         data = self.base/'pack-menu-no-tools'
@@ -359,61 +342,6 @@ class LifetimeTests(unittest.TestCase):
             with response:
                 return json.load(response)
         return process, post
-
-    def test_nextendo_mod_choice_reaches_runtime_and_survives_restart(self):
-        data = self.base/'nextendo-modded-launch'
-        request, _, _ = self.probe_install(data)
-        manifest = request['install']
-        candidate = data/'candidate.json'
-        candidate.write_text(json.dumps(manifest))
-        mods = data/'user-no-mii/mods'
-        (mods/'Sample/romfs').mkdir(parents=True)
-        ini = mods/'mods.ini'
-        ini.write_text('Sample=1\nOrphan=1\n')
-        (mods.parent/'mk8d.ini').write_text('theme = Native\n')
-        result_file = mods.parent/'nextendo-mods.txt'
-        env = dict(MK8_TEST_INPUT_PROBE='1', MK8_NEXTENDO_TEST='1',
-                   RECOMP_NEXTENDO_TLS_PIN='0'*64, RECOMP_NEXTENDO_ZNC_TLS_PIN='1'*64,
-                   MK8_NEXTENDO_ROMFS_MODS='1')
-        app, post = self.launcher(data, **env)
-        self.assertTrue(post('/api/mii/create', {'name':'Pilot','color':0,'gender':0})['ok'])
-        auto = {'startup':'auto'}
-        old = {'nextendo_mod_prompt':True,'can_load_mods':False}
-        choice = {'nextendo_mod_prompt':True,'can_load_mods':True}
-        def launch(**options):
-            answer = post('/api/play', dict(auto, **options))
-            self.assertTrue(answer['ok'], answer)
-            return answer['data']
-
-        self.assertEqual(post('/api/play',auto)['data'],old)
-        self.assertFalse(post('/api/play',dict(auto,load_romfs_mods=True))['ok'])
-        self.assertFalse(result_file.exists())
-
-        manifest['nextendo_romfs_mods_supported'] = True
-        candidate.write_text(json.dumps(manifest))
-        self.assertEqual(post('/api/play',auto)['data'],choice)
-        launch(load_romfs_mods=True, remember_mods=True)
-        wait_for(result_file.exists)
-        self.assertEqual(result_file.read_text(),'1')
-        app.terminate()
-        app.wait(timeout=10)
-        app, post = self.launcher(data, **env)
-        result_file.unlink()
-        launch()
-        wait_for(result_file.exists)
-        self.assertEqual(result_file.read_text(),'1')
-        self.assertTrue(post('/api/nextendo/mods/reset')['ok'])
-        self.assertEqual(post('/api/play',auto)['data'],choice)
-        result_file.unlink()
-        launch(load_romfs_mods=False, remember_mods=True)
-        wait_for(result_file.exists)
-        self.assertEqual(result_file.read_text(),'')
-        self.assertTrue(post('/api/nextendo/mods/reset')['ok'])
-        ini.write_text('Sample=0\nOrphan=1\n')
-        result_file.unlink()
-        launch()
-        wait_for(result_file.exists)
-        self.assertEqual(result_file.read_text(),'')
 
     def test_game_survives_launcher_and_blocks_other_instances_until_exit(self):
         data = self.base/'game-data'

@@ -152,9 +152,7 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 #mii-delete-warning { margin: 0; overflow-wrap: anywhere; }
 .confirmation-dialog { border-radius: var(--control-radius); }
 .confirmation-dialog .row { justify-content: flex-end; }
-:is(#nextendo-mods-dialog, #mod-crash-dialog) h2 { margin-top: 0; }
-#nextendo-mods-dialog label { display: inline-grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem; }
-#nextendo-mods-remember { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; accent-color: var(--accent); }
+#mod-crash-dialog h2 { margin-top: 0; }
 #mod-crash-list { max-height: 35vh; overflow: auto; overflow-wrap: anywhere; }
 .mii-creation-steps, .mii-area-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mii-identity, #mii-workshop { padding-inline: clamp(.6rem, 1.2vw, 1rem); }

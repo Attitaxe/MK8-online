@@ -15,7 +15,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [Controllers](#controllers)
 - [In-game menu and settings](#in-game-menu-and-settings)
 - [Infinity account](#infinity-account)
-- [Online play with Nextendo](#online-play-with-nextendo)
+- [Rustendo (coming soon)](#rustendo-coming-soon)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
 - [CTGP Deluxe course pack](#ctgp-deluxe-course-pack)
@@ -40,7 +40,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. The launcher skips Nextendo sign-in and connects to Steam when its client is already running. Choose **Start offline** from the arrow to start a local game with online integration off. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account), still in **beta**: without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -116,7 +116,7 @@ Optional components are downloaded from the vendor after you accept their terms 
 
 On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC from the vendor SDK on the launcher's **FSR** page after you accept the license. Open that page from the sidebar or the link below the upscaler in Video settings, then select **Upscaling → Version**. To test temporal upscaling by itself, turn **Frame generation** off and restart the game.
 
-**Aspect ratio:** Original 16:9, Stretch, or **Ultrawide (experimental)**. On Windows, Ultrawide shows more of the course between 16:9 and 32:9 and keeps the HUD proportional. With one local driver, it supports Time Trial, Grand Prix, local VS with or without teams, all five local battle modes and Nextendo Worldwide VS. Spectating, split-screen and replays keep their 16:9 framing. Click **Save settings** before starting the game.
+**Aspect ratio:** Original 16:9, Stretch, or **Ultrawide (experimental)**. On Windows, Ultrawide shows more of the course between 16:9 and 32:9 and keeps the HUD proportional. With one local driver, it supports Time Trial, Grand Prix, local VS with or without teams, all five local battle modes and online Worldwide VS. Spectating, split-screen and replays keep their 16:9 framing. Click **Save settings** before starting the game.
 
 **Driving camera distance:** 75% to 150% (100% is the original). It moves the forward and rear driving cameras in those same races. The opening close-up keeps its original distance.
 
@@ -190,17 +190,18 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.
 3. Choose a gamertag if this is your first Infinity game.
 
-After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Play on Infinity** takes your place there, or puts you in line when it is full (**Leave the line** leaves it), and starts the game; then choose **Online Play** in the game. **Start game** works as before and needs no account.
+After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Start game** takes your place there, or puts you in line when it is full (the button then reads **Leave the line**), and starts the game; then choose **Online Play** in the game. **Start offline**, from the arrow, needs no account.
+
+> [!WARNING]
+> Online play on Infinity is a **beta** and still in testing. Expect bugs, disconnects and races that don't finish. If something fails, use **Start offline** and report the problem in the [project issues](https://github.com/Vnnc1/MK8-online/issues).
 
 To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
 
 You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
-## Online play with Nextendo
+## Rustendo (coming soon)
 
-Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Infinity**, or **Online → Steam** and LAN Play in the game to race friends.
-
-Under **Online**, select **Remove saved Nextendo sign-in** to clear the local credential for this profile without contacting the service. On Linux this requires a prepared game with keyring support.
+**Online** shows **Rustendo** marked **COMING SOON**. It can't be opened yet. Until then, play online on Infinity or in Steam rooms.
 
 ## Steam rooms with friends
 
@@ -243,7 +244,7 @@ Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**
 
 Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
 
-When Nextendo is available and RomFS mods are enabled, **Start game** lets you load them or start without them. **Don't show this again** remembers the choice. To ask again, use **Settings → Launcher settings → Reset Nextendo mods prompt**. **Start offline** loads enabled mods. Use only cosmetic mods on Nextendo. [Nextendo terms](https://nextendo.network/tos)
+Enabled mods load with **Start game** and **Start offline**. Online, use only cosmetic mods.
 
 Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
 

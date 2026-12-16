@@ -23,24 +23,6 @@
       <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
       <button id="notice-close" type="button" class="ghost" aria-label="Fechar aviso"><span aria-hidden="true">×</span></button>
     </div>
-    <dialog id="nextendo-consent" aria-labelledby="nextendo-heading">
-      <h2 id="nextendo-heading">Conectar ao Nextendo</h2>
-      <p>O servidor de corrida usa um certificado próprio. Esta é a chave observada nos testes do projeto. A confirmação pelo Nextendo está pendente.</p>
-      <code id="nextendo-key" dir="ltr"></code>
-      <p>Autorize o acesso no navegador. Enquanto o launcher estiver aberto, você poderá reabrir o jogo com a mesma conta. No jogo, selecione Online Play.</p>
-      <div class="cta"><button class="ghost" id="nextendo-cancel" autofocus>Cancelar</button><button class="primary" id="nextendo-accept">Confiar e entrar</button></div>
-    </dialog>
-    <dialog id="nextendo-mods-dialog" class="confirmation-dialog" aria-labelledby="nextendo-mods-heading" aria-describedby="nextendo-mods-warning">
-      <h2 id="nextendo-mods-heading">Carregar mods com o Nextendo?</h2>
-      <p id="nextendo-mods-warning">Há mods RomFS ativados. Use apenas mods cosméticos no Nextendo.</p>
-      <p id="nextendo-mods-update" hidden>Atualize a build do jogo para usar mods no Nextendo.</p>
-      <label><input id="nextendo-mods-remember" type="checkbox"><span>Não mostrar novamente</span></label>
-      <div class="row">
-        <button type="button" class="ghost" id="nextendo-mods-cancel">Cancelar</button>
-        <button type="button" class="ghost" id="nextendo-mods-skip" autofocus>Iniciar sem mods</button>
-        <button type="button" class="primary" id="nextendo-mods-load">Carregar mods</button>
-      </div>
-    </dialog>
     <dialog id="mod-crash-dialog" class="confirmation-dialog" aria-labelledby="mod-crash-title" aria-describedby="mod-crash-detail">
       <h2 id="mod-crash-title">Falha com mods RomFS</h2>
       <p id="mod-crash-detail"></p>
@@ -459,11 +441,9 @@
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
               <div id="play-server" class="play-server" hidden>
                 <span id="play-server-name" role="status"></span>
-                <div class="row">
-                  <button id="play-infinity" type="button">Jogar no Infinity</button>
-                  <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
-                </div>
+                <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
               </div>
+              <p id="play-beta" class="hint play-beta" hidden><span class="service-badge">BETA</span> Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.</p>
               <p id="play-server-error" class="field-error" role="alert" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
@@ -615,13 +595,13 @@
           <h1>Online</h1>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
             <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span><span class="service-badge">BETA</span></button>
-            <button id="online-nextendo" type="button" disabled aria-pressed="false" aria-describedby="nextendo-unavailable" aria-controls="online-nextendo-panel"><img src="/service-icons/nextendo.png" alt="" width="24" height="24"><span>Nextendo</span></button>
+            <button id="online-rustendo" type="button" disabled aria-describedby="rustendo-soon"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge service-soon">EM BREVE</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
-          <p id="nextendo-unavailable" class="hint">Nextendo indisponível. Use o Infinity ou as salas da Steam.</p>
-          <button type="button" class="ghost" id="nextendo-forget" hidden>Remover login salvo do Nextendo</button>
+          <p id="rustendo-soon" class="hint">O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.</p>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
+              <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
               <h2>Conta Infinity</h2>
               <p id="infinity-profile" role="status"></p>
               <p id="infinity-error" class="field-error" role="alert" hidden></p>
@@ -657,25 +637,6 @@
                 <summary id="infinity-community-title">Servidores da comunidade</summary>
                 <ul id="infinity-community-servers" class="mp-list infinity-servers"></ul>
               </details>
-            </div>
-          </section>
-          <section id="online-nextendo-panel" class="online-panel" aria-labelledby="online-nextendo" hidden>
-            <div class="online-block">
-              <h2>Conta Nextendo</h2>
-              <p id="nextendo-profile" role="status"></p>
-              <p id="nextendo-ping" class="nextendo-ping hint" aria-live="polite"></p>
-              <div class="row online-account-links" id="nextendo-account-links">
-                <button id="nextendo-login" type="button" disabled>Entrar no Nextendo</button>
-                <button id="nextendo-logout" type="button" hidden>Sair do Nextendo</button>
-                <a id="nextendo-manage" href="https://nextendo.network/account" target="_blank" rel="noopener noreferrer">Gerenciar conta</a>
-                <a id="nextendo-register" href="https://nextendo.network/register" target="_blank" rel="noopener noreferrer">Criar conta Nextendo</a>
-              </div>
-              <p class="hint" id="nextendo-rebuild" hidden>Atualize a build do jogo para usar o Nextendo.</p>
-            </div>
-            <div class="online-block">
-              <h2>Salas de Mario Kart 8 Deluxe</h2>
-              <p id="nextendo-count" class="hint" role="status">Entre no Nextendo para ver jogadores e salas.</p>
-              <ul id="nextendo-rooms" class="mp-list"></ul>
             </div>
           </section>
           <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">

@@ -16,7 +16,7 @@ The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11
 
 ## Online service icons
 
-The launcher uses the supplied Steam and Nextendo service marks to identify the two Online selectors.
+The launcher uses the supplied Steam and Infinity service marks to identify their Online selectors. The Rustendo mark was supplied by the maintainer for its coming-soon selector.
 
 ## Mii creator
 

@@ -14,7 +14,7 @@ Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap
 
 ## Ícones dos serviços online
 
-O launcher usa as marcas fornecidas da Steam e do Nextendo para identificar os dois seletores da página Online.
+O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seletor "em breve".
 
 ## Criador de Miis
 

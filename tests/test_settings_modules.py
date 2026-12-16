@@ -427,23 +427,6 @@ class SettingsModulesTests(unittest.TestCase):
         style, width, _ = ring('label.game-source-option:has(#source-packages)')
         self.assertEqual((style, width), ('solid', '2px'))
 
-    def test_online_page_shows_nextendo_ping(self):
-        # (#283) The launcher measures the connect time; the page only reports it.
-        page = self.page
-        status = page.evaluate("api('status')")
-        status['nextendo_available'] = True
-        page.route('**/api/status', lambda route: route.fulfill(json={'ok': True, 'data': status}))
-        page.evaluate("refresh()")
-        answers = [{'game_ms': None, 'account_ms': None, 'measured': False, 'running': True},
-                   {'game_ms': 42, 'account_ms': 31, 'measured': True, 'running': False}]
-        page.route('**/api/nextendo/ping', lambda route: route.fulfill(
-            json={'ok': True, 'data': answers.pop(0) if len(answers) > 1 else answers[0]}))
-        page.locator('[data-tab="session"]').click()
-        page.locator('#online-nextendo').click()
-        ping = page.locator('#nextendo-ping')
-        expect(ping).to_have_text('Ping do servidor de jogo: 42 ms · contas: 31 ms', timeout=5000)
-        expect(ping).to_have_attribute('data-quality', 'good')
-
     def test_optional_graphics_component_requires_reading_and_acceptance(self):
         page = self.page
         caps = {'gpu':'Radeon test GPU', 'rdna4':False, 'rtx':False, 'amd':False,
@@ -485,7 +468,7 @@ class SettingsModulesTests(unittest.TestCase):
         candidate = {'schema':2, 'identity':'test', 'profile':'mk8d-smm2-experimental',
                      'executable':{'path':'old.exe', 'sha256':'0'*64, 'bytes':1},
                      'files':{}, 'data_root':'.', 'shader_root':'.', 'gameplay_verified':False,
-                     'dlc_supported':True, 'nextendo_supported':True,
+                     'dlc_supported':True,
                      'menu_themes_supported':True, 'menu_light_themes_supported':True, 'native_menu_palettes':True,
                      'direct_lan_guest_supported':True, 'infinity_supported':True}
         path = self.local/'candidate.json'
@@ -500,9 +483,6 @@ class SettingsModulesTests(unittest.TestCase):
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['romfs_long_paths_supported'] = True
-        path.write_text(json.dumps(candidate))
-        self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
-        candidate['nextendo_session_supported'] = True
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['live_settings_supported'] = True

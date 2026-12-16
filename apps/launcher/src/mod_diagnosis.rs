@@ -35,7 +35,6 @@ pub struct Request {
     pub username: String,
     #[serde(default)]
     pub browser_language: String,
-    pub nextendo: bool,
     pub mods: Vec<String>,
 }
 
@@ -222,7 +221,6 @@ fn probe(
         &request.local,
         scratch,
         &request.username,
-        request.nextendo,
     )?;
     let deadline = deadline.min(Instant::now() + Duration::from_secs(30));
     let exit = loop {

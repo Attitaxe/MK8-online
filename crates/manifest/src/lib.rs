@@ -52,23 +52,14 @@ pub struct Installation {
     /// The game library takes added cups (`MK8_CUPS_EXTRA`, toolchain/cup_relocation.py): CTGP's "added" layout.
     #[serde(default)]
     pub cups_supported: bool,
-    /// This host verifies community TLS by hostname and supports the default in-game hub.
-    #[serde(default)]
-    pub nextendo_supported: bool,
     /// This runtime can apply the launcher-selected temporal upscaler during presentation.
     #[serde(default)]
     pub temporal_upscaling_supported: bool,
     #[serde(default)]
     pub romfs_long_paths_supported: bool,
-    #[serde(default)]
-    pub nextendo_session_supported: bool,
     /// The runtime has the Infinity online backend (toolchain/infinity.py).
     #[serde(default)]
     pub infinity_supported: bool,
-    #[serde(default)]
-    pub nextendo_launcher_supported: bool,
-    #[serde(default)]
-    pub nextendo_romfs_mods_supported: bool,
     #[serde(default)]
     pub live_settings_supported: bool,
     /// The host loads all three Menu themes from the shared INI and mounts the wrench for each.
