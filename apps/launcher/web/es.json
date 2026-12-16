@@ -2121,5 +2121,7 @@
   "EM BREVE": "PRÓXIMAMENTE",
   "O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.": "Rustendo llega pronto. Por ahora, juega en línea en Infinity o en las salas de Steam.",
   "O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.": "El juego en línea en Infinity aún está en pruebas. Espera errores, desconexiones y carreras que no terminan. Si algo falla, inicia sin conexión desde la flecha junto a Iniciar juego y reporta el problema.",
-  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Iniciar juego entra en línea en Infinity, aún en pruebas: puede tener errores y desconexiones. Para jugar sin internet, usa Iniciar sin conexión desde la flecha."
+  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Iniciar juego entra en línea en Infinity, aún en pruebas: puede tener errores y desconexiones. Para jugar sin internet, usa Iniciar sin conexión desde la flecha.",
+  "Atualize a build do jogo para liberar esta aba.": "Actualiza la build del juego para desbloquear esta pestaña.",
+  "O launcher foi atualizado depois que o jogo foi preparado. Atualize a build antes de jogar.": "El launcher se actualizó después de preparar el juego. Actualiza la build antes de jugar."
 }

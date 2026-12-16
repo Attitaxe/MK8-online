@@ -329,6 +329,26 @@ class SettingsModulesTests(unittest.TestCase):
         expect(theme).to_have_value('Ember')
         self.assertFalse((self.local/'debug-options.json').exists())
 
+    def test_a_build_from_another_launcher_version_locks_every_tab_but_install_and_support(self):
+        page = self.page
+        version = page.evaluate("api('status')")['version']
+        candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
+                     'executable':{'path':'old.exe','sha256':'0'*64,'bytes':1},'files':{},
+                     'data_root':str(self.local),'shader_root':str(self.local)}
+        (self.local/'candidate.json').write_text(json.dumps(candidate))
+        (self.local/'built-with.json').write_text(json.dumps({'version':'0.0.1'}))
+        page.reload()
+        for tab in ('play','session','miis','settings'):
+            expect(page.locator(f'.nav [data-tab="{tab}"]')).to_be_disabled()
+        for tab in ('install','support'):
+            expect(page.locator(f'.nav [data-tab="{tab}"]')).to_be_enabled()
+        expect(page.locator('#install')).to_be_visible()
+        page.evaluate("showTab('settings')")
+        expect(page.locator('#install')).to_be_visible()
+        (self.local/'built-with.json').write_text(json.dumps({'version':version}))
+        page.reload()
+        expect(page.locator('.nav [data-tab="settings"]')).to_be_enabled()
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'
@@ -337,6 +357,8 @@ class SettingsModulesTests(unittest.TestCase):
         candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
                      'executable':record,'files':{'settings-layout':record},'data_root':str(self.local),'shader_root':str(self.local)}
         (self.local/'candidate.json').write_text(json.dumps(candidate))
+        version = self.page.evaluate("api('status')")['version']
+        (self.local/'built-with.json').write_text(json.dumps({'version':version}))
         debug = self.local/'debug-options.json'
         debug.write_text(json.dumps({'graphics_capture':True,'audio_recording':False,'native_settings':True}))
         ini = self.local/'user-no-mii/mk8d.ini'
