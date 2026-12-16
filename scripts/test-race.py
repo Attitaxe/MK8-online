@@ -39,12 +39,14 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
     # the Single Player mode list takes input from ~700).
     start = '400:A:6,580:A:6'
     if full_cup:
-        # User-verified 200cc cup recipe: title, 1P, GP mode (A at 760), 4xDOWN through
-        # 50/100/150/mirror to 200cc, confirm class/character/kart parts/cup 1,
-        # then hold A (accelerate in-race, advance results) to the end.
-        start += ',760:A:6'
-        start += ''.join(f',{frame}:DOWN:6' for frame in (940, 1000, 1060, 1120))
-        start += ''.join(f',{frame}:A:6' for frame in (1240, 1420, 1600, 1780, 1960, 2140))
+        # User-verified 200cc cup recipe: title, 1P, GP mode, 4xDOWN through 50/100/150/mirror
+        # to 200cc, confirm class/character/kart parts/cup 1, then hold A (accelerate in-race,
+        # advance results) to the end. Since 13/12/2026 the A at 580 closes the test profile's
+        # "Select a Mii" picker: Single Player is entered at 760 and Grand Prix at 940. (Before,
+        # the DOWNs landed on the mode list, wrapped back to Grand Prix and the cup ran at 50cc.)
+        start += ',760:A:6,940:A:6'
+        start += ''.join(f',{frame}:DOWN:6' for frame in (1120, 1180, 1240, 1300))
+        start += ''.join(f',{frame}:A:6' for frame in (1420, 1600, 1780, 1960, 2140))
         return start + ''.join(f',{frame}:A:{min(119, last_frame + 10 - frame)}'
                                for frame in range(2400, last_frame + 10, 120))
     if mode != 'time-trial':
