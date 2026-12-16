@@ -403,6 +403,10 @@ mod tests {
             (Friendroom(Some(2)), Worldwide(Some(2))),
             (Worldwide(None), Worldwide(Some(2))),
             (Worldwide(Some(2)), Racing(race)),
+            (Racing(race), Friendroom(Some(3))),
+            (Racing(race), Worldwide(Some(5))),
+            (Racing(race), Friendroom(None)),
+            (Friendroom(None), Friendroom(Some(3))),
             (
                 Racing(race),
                 Racing(Race {
