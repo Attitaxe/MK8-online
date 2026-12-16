@@ -4,6 +4,8 @@
 
 ## F1 and installed mods
 
+The native layout uses six white gradients and one movable gold gradient. The fades extend 440 and 380 units from the center respectively. Regenerate the private settings layout with the host to see the fills. Windows captures at 1280 × 720 covered Home, Online, Quick settings, empty Mods, Quit and its confirmation. The two-player assignment screen used scripted input. Its row chevrons keep their original bounds, with less space between the slants. Physical controllers remain unverified.
+
 The native and fallback menus share five main actions and eight settings groups. The option IDs and saved values are unchanged. The fallback uses a grid that adapts to label width. The automated menu trigger opens the fallback directly. Test the native selector with F1 or with `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` after reaching the main menu. On Windows, scripted F1 input opened the native menu at 1280 × 720. All eight settings groups appeared in sequence. The Portuguese run returned from Online, Settings and Mods, then closed and saved with Resume.
 
 Both menus use the launcher's last-file-wins order. Tests cover overlapping files, failed staging and replacement, order rollback, soft restart, more than 32 categories and navigation with Nextendo disabled. Deletion stays in the launcher. The Windows event loop fixture counts DSU polling with the other input sources. In-game validation remains pending.

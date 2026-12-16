@@ -193,6 +193,7 @@ void guest_call(Cpu *c,uint64_t address) {
         else if(!strcmp(name,"L_SettingsCursor")) c->x[0]=HEAP_BASE+14800;
         else if(!strcmp(name,"L_SettingsNo")) c->x[0]=HEAP_BASE+14600;
         else if(sscanf(name,"L_SettingsRow%u",&row)==1) c->x[0]=HEAP_BASE+12400+row*128;
+        else if(!strcmp(name,"W_Line_B")) c->x[0]=HEAP_BASE+26900+(c->x[0]-HEAP_BASE-4000-0x30)/512*96;
         else if(!strcmp(name,"L_Btn_LR")) c->x[0]=HEAP_BASE+13200+(c->x[0]-HEAP_BASE-4000-0x30)/512*128;
         else assert(0);
     } else if(address==0x70008ade74ull) {
@@ -949,7 +950,7 @@ static void check_controller_footer(uint64_t manager) {
     popup_names[1][0]=0x5de6;
     mk8_settings_page_frame(manager);
     assert(text_calls==before_names+1 && !memcmp(last_name,popup_names[1],sizeof last_name));
-    assert(controller_visible && cursor_x==0 && cursor_y==145 && cursor_width==1700 && cursor_height==158 && *(const float *)(memory+14800+0x48)==.5f);
+    assert(controller_visible && cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f && cursor_height==79.f/.54f && *(const float *)(memory+14800+0x48)==.54f);
     const float *cancel=(const float *)(memory+14500+0x30), *apply=(const float *)(memory+14600+0x30);
     popup_key(manager,1ull<<13); // Already at the first row.
     assert(open_sounds==opens+1 && select_sounds==moves);
@@ -979,7 +980,7 @@ static void check_controller_footer(uint64_t manager) {
     assert(mk8_controller_pointer(840,606,0)); mk8_settings_page_frame(manager);
     assert(controller_visible && cursor_x==200 && cursor_y==-246);
     assert(mk8_controller_pointer(640,606,0)); mk8_settings_page_frame(manager);
-    assert(cursor_x==0 && cursor_y==145 && cursor_width==1700 && cursor_height==158 && *(const float *)(memory+14800+0x48)==.5f);
+    assert(cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f && cursor_height==79.f/.54f && *(const float *)(memory+14800+0x48)==.54f);
     assert(mk8_controller_pointer(440,606,1));
     assert(mk8_controller_pointer(640,606,2)); mk8_settings_page_frame(manager);
     assert(controller_visible); // Releasing between buttons cancels the click.
@@ -1361,7 +1362,7 @@ int main(void) {
     ST8(HEAP_BASE+12064+0x58,1);
     panes->dialog_cursor=HEAP_BASE+16000; panes->cursor_animation=HEAP_BASE+15800;
     revision++; sample(0);
-    assert(panes->menu_cursor_active && cursor_x==0 && cursor_y==145 && cursor_width==1700);
+    assert(panes->menu_cursor_active && cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f);
     assert((LD8(HEAP_BASE+15100+0x58)&1) && !(LD8(HEAP_BASE+14200+0x58)&1));
     press(1); now+=80000000; sample(0);
     assert(LD8(HEAP_BASE+12200+0x59)==255);
@@ -1371,9 +1372,19 @@ int main(void) {
     assert(!strcmp(rendered_labels[1],"Resume") && !strcmp(rendered_labels[2],"Online"));
     assert(!strcmp(rendered_labels[4],"Mods") && !strcmp(rendered_labels[5],"Quit"));
     press(1ull<<15);
-    press(1); finish_play_pulse(); assert(play_count==1 && !rendered[5][0]);
+    panes->row_fills[4]=HEAP_BASE+27536;
+    panes->row_focus=HEAP_BASE+27664;
+    press(1); finish_play_pulse(); assert(play_count==1 && !strcmp(rendered[5],"CONNECTION OPTIONS"));
+    assert(!(LD8(HEAP_BASE+27536+0x58)&1) && (LD8(HEAP_BASE+27664+0x58)&1));
+    assert(pane_float(HEAP_BASE+14800,0x48)==.54f && cursor_width==850.f/.54f && cursor_height==79.f/.54f);
+    for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
+    assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
     assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
     press(2); finish_play_pulse();
+    assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
+    assert(pane_float(panes->row_fills[4],0x34)==-65);
+    panes->row_fills[4]=panes->row_focus=0;
+    assert(!(LD8(HEAP_BASE+26900+0x58)&1) && (LD8(HEAP_BASE+26900+4*96+0x58)&1) && (LD8(HEAP_BASE+26900+5*96+0x58)&1));
     press(1ull<<15); press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
     press(2); assert(menu_level==MENU_HOME && focus==3);
     press(1ull<<13); press(1); assert(category==SETTINGS_QUICK);
@@ -1401,7 +1412,8 @@ int main(void) {
     press(1ull<<15); assert(focus==HOME_EXIT);
     press(1); assert(quit_page() && rich_group==MENU_QUIT && focus==1);
     press(1ull<<7); assert(quit_page() && focus==1);
-    press(1ull<<13); assert(focus==2);
+    assert(!panes->menu_cursor_active);
+    press(1ull<<13); assert(focus==2 && panes->menu_cursor_active && cursor_y==75);
     sample(1); assert(rich_level==1 && !slide_direction && focus==1);
     sample(0); sample(2); assert(!rich_level && !slide_direction && focus==2);
     sample(0);

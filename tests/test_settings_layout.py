@@ -198,7 +198,8 @@ class SettingsLayoutTests(unittest.TestCase):
             if section[:4]==b'pae1': depth-=1
             self.assertGreaterEqual(depth,0)
             if section[:4]==b'pan1':
-                self.assertIn(section[12:36].split(b'\0')[0],(b'N_Settings',b'N_SettingsPopup'))
+                if section[12:17]!=b'N_Row':
+                    self.assertIn(section[12:36].split(b'\0')[0],(b'N_Settings',b'N_SettingsPopup'))
                 self.assertFalse(section[8]&1)
             if b'cm_L_Scroll_List_01\0' in section:
                 rows.append((section[12:36].split(b'\0',1)[0].decode(),
@@ -206,7 +207,18 @@ class SettingsLayoutTests(unittest.TestCase):
             if b'cm_L_Scroll_List_00\0' in section:
                 headings.append(struct.unpack_from('<f',section,48)[0])
             pos+=size
-        themed = [s for _,s in layout.sections(result) if s[:4]==b'pic1']
+        pictures = [s for _,s in layout.sections(result) if s[:4]==b'pic1']
+        themed, fills = pictures[:3], pictures[3:]
+        groups = [s for _,s in layout.sections(result) if s[:4]==b'pan1' and s[12:17]==b'N_Row']
+        self.assertEqual([s[12:36].rstrip(b'\0').decode() for s in groups],
+                         [f'N_RowFill{i}' for i in range(6)]+['N_RowFocus'])
+        self.assertTrue(all(not s[8]&1 for s in groups))
+        self.assertEqual(len(fills),14)
+        for i, panel in enumerate(fills):
+            width, alpha = (440,12) if i<12 else (380,46)
+            self.assertEqual(struct.unpack_from('<2f',panel,76),(width,58))
+            self.assertEqual(struct.unpack_from('<f',panel,44)[0],width/2 if i%2 else -width/2)
+            self.assertEqual(panel[87:100:4],bytes([alpha,0] if i%2 else [0,alpha])*2)
         self.assertEqual([s[12:36].rstrip(b'\0').decode() for s in themed], ['P_Neon','P_Glacier','P_Ember'])
         self.assertTrue(all(not s[8]&1 and len(s)==104 for s in themed))
         self.assertEqual(len({s[84:100] for s in themed}),3)

@@ -595,6 +595,20 @@ def theme_panes():
         quad.extend(struct.pack('<HBB', 0, 0, 0))
         struct.pack_into('<I', quad, 4, len(quad))
         panels.append(quad)
+    # Category and five actions share one moving gold highlight above their white fills.
+    for i in range(7):
+        name = f'RowFill{i}' if i < 6 else 'RowFocus'
+        width, color = (440, 'ffffff0c') if i < 6 else (380, 'ffad002e')
+        panels.extend([pane(b'pan1', 'N_'+name, visible=False), b'pas1\x08\0\0\0'])
+        center = bytes.fromhex(color)
+        edge = center[:3]+bytes(1)
+        for side in (-1, 1):
+            quad = bytearray(pane(b'pic1', f'P_{name}_{side+1}', x=side*width/2))
+            quad.extend((edge+center if side < 0 else center+edge)*2 + bytes(4))
+            struct.pack_into('<I', quad, 4, len(quad))
+            struct.pack_into('<2f', quad, 76, width, 58)
+            panels.append(quad)
+        panels.append(b'pae1\x08\0\0\0')
     return table, panels
 
 
@@ -631,7 +645,9 @@ def add_page(data, container=False):
            pane(b'prt1', 'L_SettingsTitle', y=270, reference='cm_L_Scroll_ListTitle_00'),
            pane(b'prt1', 'L_SettingsHint', y=-235, reference='cm_L_SetHints_00', scale=0.55)]
     own += [pane(b'prt1', 'L_SettingsRow0', y=150, reference='cm_L_Scroll_List_00')]
-    own += [pane(b'prt1', f'L_SettingsRow{i}', y=60-(i-1)*60, reference='cm_L_Scroll_List_01') for i in range(1,9)]
+    # F1 paints five rows (SETTINGS_VISIBLE). Only the controller roster reveals rows 6–8.
+    own += [pane(b'prt1', f'L_SettingsRow{i}', y=60-(i-1)*60, reference='cm_L_Scroll_List_01',
+                 visible=i<=5) for i in range(1,9)]
     own += [pane(b'prt1', 'L_SettingsScroll', x=470, y=-60, reference='cm_L_ScrollBar_00', scale=0.5)]
     own += [pane(b'prt1', 'L_SettingsBack', x=-460, y=-280, reference='cm_L_BackBtn_00'), b'pae1\x08\0\0\0']
     own += [pane(b'pan1','N_SettingsPopup',visible=False),b'pas1\x08\0\0\0',

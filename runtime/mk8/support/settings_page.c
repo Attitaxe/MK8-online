@@ -25,7 +25,7 @@ typedef struct {
     uint64_t join_buttons[4], join_plus[2], symbol_help, symbol_dialog, symbol_parts[5][SYMBOL_COUNT], shown_symbols[5];
     uint64_t title_label, scrollbar, dialog, dialog_buttons[2], dialog_animations[2], dialog_labels[3];
     uint64_t dialog_cursor, cursor_animation, back_animation, back_icon;
-    uint64_t held_pulse, theme_panels[3];
+    uint64_t held_pulse, theme_panels[3], row_fills[SETTINGS_VISIBLE+1], row_focus;
     int shown_theme;
     bool menu_cursor_active, play_layout, nextendo_layout, visible, reset_motion;
 } MenuPanes;
@@ -53,7 +53,7 @@ static Mk8PlaySession play_session;
 static enum MenuLevel menu_level;
 static _Atomic bool exit_menu;
 
-static void menu_cursor(Cpu *c,bool show);
+static void menu_cursor(Cpu *c,bool show,int y);
 static const enum Mk8MenuGroup category_groups[]={MENU_VIDEO,MENU_AUDIO,MENU_CONTROLS,MENU_QUICK,MENU_GRAPHICS,MENU_GAMEPLAY,MENU_INTERFACE,MENU_ADVANCED,MENU_ACCOUNT,MENU_MODS,MENU_QUIT};
 static bool settings_from_service;
 static int painted_depth=-1, slide_direction;
@@ -841,10 +841,14 @@ static void pulse_slot(Cpu *c,unsigned slot) {
     pane_scale(pulse_pane,1.025f);
 }
 
-static void row_ink(uint64_t pane,bool actionable) {
+static void row_opacity(uint64_t pane,uint8_t alpha) {
     heap(pane,0x60);
-    ST8(pane+0x59,actionable ? 255 : 155);
+    ST8(pane+0x59,alpha);
     ST8(pane+0x58,LD8(pane+0x58)|2);
+}
+
+static void row_ink(uint64_t pane,bool actionable) {
+    row_opacity(pane,actionable ? 255 : 155);
 }
 
 static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
@@ -855,25 +859,27 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
     visible(c,panes->root,"L_SettingsRow5",true);
     controller_place(c,find(c,panes->root,"L_SettingsRow5"),0,-155);
     call(c,0x700044ee50ull,panes->rows[5],1,0,0,0);
-    row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
     visible(c,panes->rows[5]+0x30,"L_Btn_LR",false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_content_label),mk8_menu_play_text(lang,&play_session,PLAY_CONTENT));
     text(c,panes->labels[5],line);
     if(!mk8_nextendo_enabled()) {
-        text(c,panes->values[5],"");
+        text(c,panes->values[5],mk8_menu_text(lang,"CONNECTION OPTIONS","OPÇÕES DE CONEXÃO","OPCIONES DE CONEXIÓN"));
         // Row four is outside the three possible actions. Keep it out of navigation.
         visible(c,panes->root,"L_SettingsRow4",true);
-        controller_place(c,find(c,panes->root,"L_SettingsRow4"),0,-86);
+        controller_place(c,find(c,panes->root,"L_SettingsRow4"),0,play_count==3 ? -114 : -70);
         controller_place(c,panes->labels[4],-200,0);
         controller_place(c,panes->values[4],0,0);
         call(c,0x700044ee50ull,panes->rows[4],1,0,0,0);
         visible(c,panes->rows[4]+0x30,"L_Btn_LR",false);
-        row_ink(panes->labels[4],false);
-        row_ink(panes->values[4],false);
+        row_opacity(panes->labels[4],215);
+        row_opacity(panes->values[4],215);
+        row_opacity(panes->labels[5],205);
+        row_opacity(panes->values[5],255);
         text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
         text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
         return;
     }
+    row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_account_label),mk8_menu_play_text(lang,&play_session,PLAY_ACCOUNT));
     // The status column has room for 30 units. Keep an ellipsis clear of UTF-16 surrogate pairs.
     uint16_t *label=(uint16_t *)(uintptr_t)(c->sp+128);
@@ -935,6 +941,12 @@ static void paint_theme(Cpu *c) {
     panes->shown_theme=selected;
 }
 
+static void row_fill(Cpu *c,uint64_t panel,bool show,int y) {
+    if(!panel) return; // Older prepared layouts have no gradients.
+    if(show) controller_place(c,panel,0,y);
+    call(c,0x70008ade74ull,panel,show,0,0,0);
+}
+
 static void paint(Cpu *c) {
     paint_theme(c);
     bool options=menu_level==MENU_OPTIONS,play=menu_level==MENU_PLAY_ACTIONS;
@@ -944,9 +956,13 @@ static void paint(Cpu *c) {
         controller_place(c,find(c,panes->root,"L_SettingsRow0"),0,play || rooms ? 174 : 150);
         visible(c,panes->rows[0]+0x30,"L_Btn_LR",!play && !rooms);
         pane_scale(panes->values[0],play || rooms ? .70f : 1.f);
+        bool online=play && !mk8_nextendo_enabled();
+        pane_scale(panes->labels[4],online ? .82f : 1.f);
+        pane_scale(panes->values[4],online ? .82f : 1.f);
         pane_scale(panes->labels[5],play ? .66f : 1.f);
-        pane_scale(panes->values[5],play ? .66f : 1.f);
-        controller_place(c,panes->values[5],play ? -418 : 0,0);
+        pane_scale(panes->values[5],online ? .76f : play ? .66f : 1.f);
+        if(online) controller_place(c,panes->values[5],-195,play_count==3 ? 77 : 130);
+        else controller_place(c,panes->values[5],play ? -418 : 0,0);
         if(play) controller_place(c,panes->labels[5],mk8_nextendo_enabled() ? 220 : 0,0);
         panes->play_layout=play; panes->nextendo_layout=rooms;
     }
@@ -969,17 +985,26 @@ static void paint(Cpu *c) {
     visible(c,panes->root,"L_SettingsHint",true);
     visible(c,panes->root,"L_SettingsRow0",category_name || play || rooms);
     if(category_name) text(c,panes->values[0],category_name);
+    bool enabled[SETTINGS_VISIBLE+1]={category_name || (rooms && menu_level!=MENU_ROOM_DETAILS)};
+    int y[SETTINGS_VISIBLE+1]={rooms ? 174 : 150};
+    bool arrows=false;
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
         if(!shown) continue;
-        controller_place(c,find(c,panes->root,name),0,options && !standalone ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70);
+        y[i]=category_name ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70;
+        controller_place(c,find(c,panes->root,name),0,y[i]);
         // The value pane sits 195 units right of center and holds up to 49 UTF-16 units.
         controller_place(c,panes->values[i],0,0);
-        if(rooms) { draw_nextendo_row(c,i,offset+i-1); continue; }
+        if(rooms) {
+            enabled[i]=menu_level!=MENU_ROOM_DETAILS && service_rows[offset+i-1].enabled;
+            draw_nextendo_row(c,i,offset+i-1);
+            continue;
+        }
         controller_place(c,panes->labels[i],options ? -245 : 0,0);
         if(!options) {
+            enabled[i]=true;
             unsigned index=offset+i-1;
             Mk8MenuLabel label;
             if(play) {
@@ -996,12 +1021,14 @@ static void paint(Cpu *c) {
         if(rich_category()) {
             Mk8NativeRow row={0};
             mk8_native_rows_get(offset+i-1,rich_revision,&row);
+            enabled[i]=row.enabled;
             bool paired=row.value[0]!=0;
             if(!paired) controller_place(c,panes->values[i],-195,0);
             list_text(c,panes->labels[i],paired ? row.label : "",24);
             list_text(c,panes->values[i],paired ? row.value : row.label,paired ? 26 : 49);
             call(c,offset+i==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
             row_ink(panes->labels[i],row.enabled); row_ink(panes->values[i],row.enabled);
+            if(offset+i==focus) arrows=row.adjustable;
             visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && row.adjustable);
             continue;
         }
@@ -1015,9 +1042,20 @@ static void paint(Cpu *c) {
         } else text(c,panes->values[i],reset_confirm && offset+i==focus ? mk8_menu_text(mk8_menu_language(),"Confirm reset?","Redefinir?","¿Restablecer?") : row.value);
         call(c,offset+i==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
         bool actionable=row.enabled && row.kind!=SETTING_INFO;
+        enabled[i]=actionable;
         row_ink(panes->labels[i],actionable); row_ink(panes->values[i],actionable);
         visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && (row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER));
     }
+    unsigned slot=rooms && service_header ? 0 : focus-offset+(options ? 0 : 1);
+    for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+        row_fill(c,panes->row_fills[i],enabled[i],y[i]);
+        uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+        row_opacity(line,105);
+        call(c,0x70008ade74ull,line,enabled[i],0,0,0);
+    }
+    bool highlight=slot<=SETTINGS_VISIBLE && enabled[slot];
+    int focus_y=slot<=SETTINGS_VISIBLE ? y[slot] : 0;
+    row_fill(c,panes->row_focus,highlight,focus_y);
     if(play) draw_play_info(c,mk8_menu_language());
     if(rooms) draw_nextendo_header(c);
     if(panes->scrollbar) {
@@ -1026,7 +1064,9 @@ static void paint(Cpu *c) {
         for(unsigned i=0;i<5;i++) memcpy(&c->v[i],&args[i],sizeof(float));
         call(c,0x7000451ff4ull,panes->scrollbar,0,0,0,0);
     }
-    menu_cursor(c,!options && menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header));
+    // Service lists allow scrolling through read-only friends with the cursor.
+    bool cursor=options ? standalone && highlight && !arrows : menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header);
+    menu_cursor(c,cursor,focus_y);
     settings_tips(c);
     last_revision=shown_revision;
     LOG("[mk8:settings] category=%s focus=%u offset=%u\n",category_name ? mk8_menu_groups[category_groups[category]].en : heading,focus,offset);
@@ -1347,17 +1387,17 @@ static void controller_cursor_scale(Cpu *c,float scale) {
 
 static void position_cursor(Cpu *c,float x,float y,bool row) {
     // Keep the four native corners apart; shrinking the cursor bounds alone makes them cross.
-    float scale=row ? .5f : 1.f;
+    float scale=row ? .54f : 1.f;
     controller_cursor_scale(c,scale);
     float position[3]={x,y,0};
-    float size[2]={row ? 1700 : 370,158};
+    float size[2]={row ? 850.f/scale : 370,row ? 79.f/scale : 158};
     memcpy((void *)(uintptr_t)(c->sp+320),size,sizeof size);
     call(c,0x7000443404ull,panes->dialog_cursor,c->sp+320,0,0,0);
     memcpy((void *)(uintptr_t)(c->sp+320),position,sizeof position);
     call(c,0x70008adff0ull,panes->dialog_cursor+0x30,c->sp+320,0,0,0);
 }
 
-static void menu_cursor(Cpu *c,bool show) {
+static void menu_cursor(Cpu *c,bool show,int y) {
     if(!panes->dialog_cursor) return;
     if(panes->menu_cursor_active!=show) {
         static const char *const dialog_parts[]={"L_SettingsDialog","L_SettingsQuestion","L_SettingsYes","L_SettingsNo"};
@@ -1371,7 +1411,7 @@ static void menu_cursor(Cpu *c,bool show) {
             call(c,0x70008ad300ull,panes->cursor_animation,1,0,0,0);
         } else position_cursor(c,0,-195,false);
     }
-    if(show) position_cursor(c,0,(menu_level==MENU_PLAY_ACTIONS || nextendo_page()) ? 100-(int)(focus-offset)*60 : 145-(int)(focus-offset)*70,true);
+    if(show) position_cursor(c,0,y,true);
 }
 
 static void controller_highlight(Cpu *c) {
@@ -1676,7 +1716,16 @@ static void controller_layout(Cpu *c,bool required) {
         if(show) controller_draw(c,state,listening,names,false);
         return;
     }
-    if(show) stock_cursors(c,SAVE_CURSORS);
+    if(show) {
+        stock_cursors(c,SAVE_CURSORS);
+        row_fill(c,panes->row_focus,false,0);
+        for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+            row_fill(c,panes->row_fills[i],false,0);
+            uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+            row_opacity(line,255);
+            call(c,0x70008ade74ull,line,1,0,0,0);
+        }
+    }
     stock_cursors(c,show ? HIDE_CURSORS : RESTORE_CURSORS);
     if(!show) text(c,panes->title_label,"Settings");
     visible(c,panes->root,"L_SettingsRow0",!show);
@@ -1746,7 +1795,7 @@ static void finish_return(Cpu *c,uint64_t page,uint64_t b) {
     (void)page;
     end_motion(c);
     mk8_native_rows_close();
-    menu_cursor(c,false);
+    menu_cursor(c,false,0);
     visible(c,panes->root,"N_Settings",false);
     panes->visible=false;
     if(panes->dialog) visible(c,panes->root,"N_SettingsPopup",false);
@@ -1815,7 +1864,7 @@ static void finish_play_action(Cpu *c) {
         if(launcher->available()) launcher->open();
     }
     // The Decide animation collapses the chevrons. Re-arm them even when staying on Play.
-    menu_cursor(c,false); appear(c,1); draw(c);
+    menu_cursor(c,false,0); appear(c,1); draw(c);
 }
 
 void mk8_settings_page_build(uint64_t page) { top=page; overlay_wrench=false; }
@@ -1827,6 +1876,12 @@ static void build_widgets(Cpu *c,uint64_t page) {
     static const char *const panel_names[]={"P_Neon","P_Glacier","P_Ember"};
     for (unsigned i=0; i<3; ++i)
         panes->theme_panels[i]=call(c,0x70008ad8e8ull,panes->root,string(c,panel_names[i]),0,0,0);
+    for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+        char name[24];
+        snprintf(name,sizeof name,"N_RowFill%u",i);
+        panes->row_fills[i]=call(c,0x70008ad8e8ull,panes->root,string(c,name),0,0,0);
+    }
+    panes->row_focus=call(c,0x70008ad8e8ull,panes->root,string(c,"N_RowFocus"),0,0,0);
     panes->shown_theme=-1;
     uint64_t title=attach(c,page,panes->root,"L_SettingsTitle");
     panes->title_label=find(c,title,"T_Title_00"); text(c,panes->title_label,"Settings");
@@ -2092,7 +2147,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
         else if(elapsed>=160000000ull || exit_from==0) {
             if(result==2) finish_return(c,page,b);
             else if(result==3) {
-                menu_cursor(c,false);
+                menu_cursor(c,false,0);
                 exiting=false; restart_prompt=true; restart_yes=false; back=false; restart_pressed=false; restart_fade_at=0;
                 reveal_pane(c,"N_SettingsPopup",1);
                 visible(c,panes->root,"N_SettingsPopup",true); dialog_draw(c,true);
@@ -2349,7 +2404,7 @@ static bool select_panes(MenuPanes *next,uint64_t fader,uint64_t mount,bool sele
             panes->held_pulse=0; panes->reset_motion=false;
         }
         if(panes->visible && (!active || panes!=next)) {
-            menu_cursor(c,false);
+            menu_cursor(c,false,0);
             visible(c,panes->root,"N_Settings",false);
             if(panes->dialog) visible(c,panes->root,"N_SettingsPopup",false);
             panes->visible=false;
@@ -2361,7 +2416,7 @@ static bool select_panes(MenuPanes *next,uint64_t fader,uint64_t mount,bool sele
         draw(c); appear(c,reveal);
         visible(c,panes->root,"N_Settings",true);
         if(restart_prompt) {
-            menu_cursor(c,false); reveal_pane(c,"N_SettingsPopup",1);
+            menu_cursor(c,false,0); reveal_pane(c,"N_SettingsPopup",1);
             visible(c,panes->root,"N_SettingsPopup",true); dialog_draw(c,true);
         }
         panes->visible=true;
