@@ -120,7 +120,9 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **Driving camera distance:** 75% to 150% (100% is the original). It moves the forward and rear driving cameras in those same races. The opening close-up keeps its original distance.
 
-**Split-screen 60 FPS:** off by default. Overrides the 30 FPS cap for three or four local players. A strong GPU is recommended.
+**5–8 player local split-screen** is off by default in development builds. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
+
+**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
 
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 
@@ -165,6 +167,8 @@ DualSense HD Rumble is off by default. The launcher downloads the library only a
 If you only feel standard rumble, check that the cable carries data, Windows exposes the controller's four-channel 48 kHz audio device and a remapper or Steam Input is not hiding the physical controller. Check **Rumble intensity** and look for `[RenHDrum] DualSense USB ready` in `game.log`. If the launcher option is disabled, update the Windows game build. Bluetooth uses standard rumble. This mode sends vibration to the grips only and leaves the controller speaker and adaptive triggers alone.
 
 **Motion steering:** connect a controller that exposes a gyroscope and accelerometer to SDL. In the race pause menu, press **Y** to enable **Tilt Controls**, then hold the controller like a steering wheel.
+
+For an XInput controller with a local Cemuhook/DSU server, keep your existing button mapping. Close the launcher, set `MK8_DSU=1:0` in its environment and reopen it. This pairs player 1 with server slot 0 at `127.0.0.1:26760`. The format is `player:slot[:port]` with one player from 1–4 and one slot from 0–3. Enable **Tilt Controls** as above. Native SDL sensors and Steam motion take priority. Remove the variable and restart to disable DSU.
 
 On Windows, the game can read motion from one Bluetooth Switch Pro Controller while Steam Input handles its buttons and sticks. The motion reader starts automatically. If the controller disconnects, reconnect it through Bluetooth to resume steering. If motion is unavailable with your setup, you can select **Disable Steam Input** in the game's **Properties → Controller** in Steam and restart to use the native controller. [Steam Input report #164](https://github.com/Vnnc1/MK8-online/issues/164)
 

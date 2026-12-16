@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Extra rows in F1 after eight-player support — 2026-12-15
+
+The shared Settings layout initially showed all eight rows. F1 updates only the first five, leaving row 6 at the same height as the help panel. Rows 6–8 now start hidden until controller setup requests them. Regenerate the settings layout for existing builds. Verified the packed MK8 4.0.1 layout used by both cursor and fader pages and the compiled eight-seat controller test. In-game appearance still needs confirmation.
+
 ## DualSense USB rumble on Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
 
 The [optional libraries menu in mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) informed the opt-in flow. MK8's game supervisor waits until the next game launch. On a supported Windows build with `dualsense_hd = 1`, it verifies `renhdrum/0.8.0/renhdrum.dll` in the launcher data folder and downloads the [pinned release](../THIRD_PARTY.md) only if needed. It keeps a read handle open while the game runs. The runtime receives the absolute path and checks the C ABI. A DLL beside the game executable is ignored.
@@ -11,6 +15,10 @@ The in-game reboot keeps the host process alive. Both Controls views distinguish
 The runtime matches the assigned controller to its WASAPI endpoint by device container. Each worker writes only the two actuator channels. A missing or incompatible endpoint falls back to SDL for that player. The Nintendo path stays independent.
 
 For an opt-in network check, run `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact` on Windows. Set `MK8_TEST_RENHDRUM_DLL` to the verified DLL path to include left/right rendering and speaker silence in `python -m unittest discover -s tests -p test_dualsense_usb.py`. Check first activation, offline reuse, 0% mute, cable reconnect and player assignment on hardware separately.
+
+## Mixed input (#368)
+
+Holding the left face button and pressing Enter reproduced the assertion in #368. The host build cancels the pending gamepad toggle when keyboard navigation takes over. The original snapshot stays intact. The regression also opens a modal during the switch, which clears the window target. The Windows menu regression and Ubuntu input probe pass. The SteamOS performance report remains open.
 
 ## Home/Guide (#351)
 
@@ -270,3 +278,7 @@ Four native tests passed: assignment with an invalid/failing first device, dupli
 **Limits:**
 - **Controllers:** player 1 is the keyboard + the first controller, and each extra controller is the next player. With **keyboard + 1 controller** there is no player 2: both command player 1, and the applet answers 1 player when the game asks for 2. Playing as two requires two physical controllers. A "keyboard is player 1" option is left as a next step.
 - **Not validated:** 3–4 players, Battle and split VS, physical controllers (the test used player 2 scripted through `LARECOMP_INPUT2`), full split GP and audio. `gameplay_verified` remains false.
+
+## Cemuhook / DSU (#377)
+
+The SDL event thread polls a nonblocking loopback socket only for an assigned pad without a native or Steam motion source. Samples expire after 250 ms. Windows and Ubuntu virtual controller tests cover packet validation, units, slot selection and reconnection. Physical steering has not been verified.

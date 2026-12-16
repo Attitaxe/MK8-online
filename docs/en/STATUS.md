@@ -1,8 +1,12 @@
 # Project status
 
-Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work.
+Development builds include experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
+
+Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
 Development builds translate more tool and game preparation messages, check for updates in the background and skip repeated reads of hidden logs after jobs finish.
+
+XInput users can add motion from one local DSU server. See the [controller guide](GUIDE.md#controllers).
 
 The Linux development packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
 
@@ -40,6 +44,8 @@ CTGP pack revision 4 uses each custom course's sound bank when available and sha
 CTGP pack revision 5 restores the seven soundtrack assignments that CTGP 1.1.1 reuses from Mario Kart 8 Deluxe. Existing packs pick up the assignments on reimport.
 
 Online opens on Steam; **Online → Infinity** signs in with Discord and lists the servers, and **Play → Start game** starts on the chosen one (without an account it opens the sign-in). **Start offline** needs no account. A server listing can't send the game to a private or local address unless the server itself is on this computer. Two game instances on one PC raced each other on a local server, directly and through its relay, saw each other under Friends and joined a friend's room from the list and by its code. InfinityMP's official server (South America) has been online since 2026-12-15; play between two homes through it is not yet tested on this branch.
+
+The 3D preview starts when you open the Mii editor. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for the rest of that window’s session. Unsaved edits may be lost.
 
 **Mii Profile** uses a dropdown for saved profiles and a confirmation dialog to delete the selected profile. **Settings** separates in-game controls from the launcher color scheme and corner style. First-run defaults are Original 16:9, 10% stick dead zone, 25% rumble intensity, and the original 30 FPS cap in three- and four-player split-screen. The Bloom setting previews N64 Rainbow Road in 16:9.
 

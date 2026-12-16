@@ -120,7 +120,9 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Distância da câmera de pilotagem:** de 75% a 150% (100% é a original). Afasta ou aproxima as câmeras frontal e traseira nessas mesmas corridas. O close-up inicial mantém a distância original.
 
-**60 FPS em tela dividida:** desligado por padrão. Substitui o limite de 30 FPS para três ou quatro jogadores locais. Recomenda-se uma GPU potente.
+**Tela dividida local para 5–8 jogadores** vem desativada nas builds de desenvolvimento. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
+
+**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
@@ -165,6 +167,8 @@ Nos estados **Pendente** e **Falha na instalação**, a vibração padrão conti
 Se sentir apenas a vibração padrão, confira se o cabo transmite dados, se o Windows reconhece o dispositivo de áudio de quatro canais a 48 kHz do controle e se o Steam Input ou outro remapeador está ocultando o controle físico. Confira a **intensidade da vibração** e procure `[RenHDrum] DualSense USB ready` em `game.log`. Se a opção estiver indisponível no launcher, atualize a build do jogo para Windows. Via Bluetooth, o DualSense usa a vibração padrão. O modo HD atua apenas nos motores das empunhaduras e mantém o alto-falante e os gatilhos adaptáveis inalterados.
 
 **Direção por movimento:** conecte um controle que forneça giroscópio e acelerômetro à SDL. No menu de pausa da corrida, pressione **Y** para ativar os **controles por movimento** e segure o controle como um volante.
+
+Para usar um controle XInput com um servidor Cemuhook/DSU local, mantenha o mapeamento dos botões. Feche o launcher, defina `MK8_DSU=1:0` no ambiente dele e abra-o novamente. Isso associa o jogador 1 à vaga 0 do servidor em `127.0.0.1:26760`. O formato é `jogador:vaga[:porta]`, com um jogador de 1 a 4 e uma vaga de 0 a 3. Ative os **controles por movimento** conforme indicado acima. Os sensores nativos da SDL e o movimento da Steam têm prioridade. Remova a variável e reinicie para desativar o DSU.
 
 No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller via Bluetooth enquanto a Entrada Steam cuida dos botões e analógicos. O leitor de movimento inicia automaticamente. Se o controle desconectar, reconecte-o por Bluetooth para retomar a direção. Se os controles por movimento estiverem indisponíveis na sua configuração, selecione **Desativar Entrada Steam** em **Propriedades → Controle** do jogo na Steam e reinicie para usar o controle nativo. [Relato sobre a Entrada Steam #164](https://github.com/Vnnc1/MK8-online/issues/164)
 

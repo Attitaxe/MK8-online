@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Linhas extras no F1 após o suporte a oito jogadores — 15/12/2026
+
+O layout compartilhado de configurações mostrava as oito linhas de início. O F1 só atualiza as cinco primeiras, deixando a sexta na altura do painel de ajuda. As linhas 6–8 agora começam ocultas até a configuração de controles solicitá-las. Nas builds existentes é preciso gerar novamente o layout de configurações. Foram verificados o layout empacotado do MK8 4.0.1 usado pelas páginas de cursor e transição e o teste compilado com oito vagas. Ainda falta confirmar a aparência no jogo.
+
 ## Vibração do DualSense via USB no Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
 
 O [menu de bibliotecas opcionais do mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) serviu de referência para a ativação. No MK8, o supervisor aguarda a próxima abertura do jogo. Em uma build compatível do Windows com `dualsense_hd = 1`, ele verifica `renhdrum/0.8.0/renhdrum.dll` na pasta de dados do launcher e baixa a [versão fixada](../THIRD_PARTY.md) apenas se necessário. Ele mantém o arquivo aberto para leitura enquanto o jogo roda. O runtime recebe o caminho absoluto e confere a ABI em C. Uma DLL ao lado do executável do jogo é ignorada.
@@ -11,6 +15,10 @@ Reiniciar pelo menu do jogo mantém o processo host. As duas telas de controles 
 O runtime associa o controle do jogador ao dispositivo WASAPI pelo identificador do contêiner. Cada thread envia sinais apenas aos dois canais dos atuadores. Se o dispositivo estiver ausente ou for incompatível, a SDL assume a vibração daquele jogador. O caminho dos controles Nintendo continua independente.
 
 Para testar o download no Windows, rode `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact`. Defina `MK8_TEST_RENHDRUM_DLL` com o caminho da DLL verificada para incluir a separação dos lados e o silêncio do alto-falante em `python -m unittest discover -s tests -p test_dualsense_usb.py`. Confira separadamente no controle físico a primeira ativação, o uso sem internet, a intensidade em 0%, a reconexão do cabo e a atribuição por jogador.
+
+## Entrada mista (#368)
+
+Segurar o botão frontal esquerdo e pressionar Enter reproduziu a asserção de #368. A preparação do host cancela a alternância pendente do controle quando o teclado assume a navegação. O snapshot original permanece intacto. O teste também abre uma janela modal durante a troca, o que limpa a janela de destino. A regressão de menu no Windows e o teste de entrada no Ubuntu passam. O relato de desempenho no SteamOS continua em aberto.
 
 ## Home/Guide (#351)
 
@@ -343,3 +351,6 @@ Quatro testes nativos aprovados: atribuição com primeiro dispositivo inválido
 - **Controles:** o jogador 1 é o teclado + o primeiro controle, e cada controle a mais é o próximo jogador. Com **teclado + 1 controle** não há jogador 2: os dois comandam o jogador 1, e o applet responde 1 jogador quando o jogo pede 2. Jogar a dois exige dois controles físicos. Uma opção "teclado é o jogador 1" fica como próximo passo.
 - **Não validado:** 3–4 jogadores, Batalha e VS dividido, controles físicos (o teste usou o jogador 2 roteirizado por `LARECOMP_INPUT2`), GP completo dividido e áudio. `gameplay_verified` continua falso.
 
+## Cemuhook / DSU (#377)
+
+A thread de eventos da SDL consulta um socket local sem bloqueio apenas para um controle atribuído sem sensores nativos ou movimento da Steam. As amostras expiram após 250 ms. Testes com controles virtuais no Windows e no Ubuntu cobrem validação de pacotes, unidades, seleção de vaga e reconexão. Falta verificar a direção com um controle físico.

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cc
 
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
 
@@ -44,6 +44,9 @@ static struct { VmaAllocator vma; } g_vk;
 static uint64_t stat_upload_bytes, pending_seq = 1, completed_seq = 0;
 static uint64_t vk_pending_seq(void) { return pending_seq; }
 static uint64_t vk_completed_seq(void) { return completed_seq; }
+/* No compute writes in this fixture. Track the completion passed to the ring's retirement hook. */
+static uint64_t retired_seq;
+static void mk8_cwg_retire(uint64_t done) { retired_seq = done; }
 static int buffers;
 VkResult vmaCreateBuffer(VmaAllocator a, const VkBufferCreateInfo *bi, const VmaAllocationCreateInfo *ai, VkBuffer *buf,
                          VmaAllocation *mem, VmaAllocationInfo *info) {
@@ -97,7 +100,7 @@ int main(void) {
     (void)big; (void)c;
     if (nchunks != before + 2) return 7;
     VkSpan d = vk_transient(32ull << 20, 16);  /* the active one is full: a done worker chunk is reused */
-    if (nchunks != before + 2 || d.buf == c.buf) return 8;
+    if (nchunks != before + 2 || d.buf == c.buf || retired_seq != completed_seq) return 8;
     return 0;
 }
 '''
@@ -120,7 +123,7 @@ class TransientThreadsTests(unittest.TestCase):
             exe = Path(folder)/'ring'
             c.write_text(HARNESS % {'ring': ring}, encoding='utf-8')
             flags = [f'-I{d}' for d in include_dirs()]
-            build = subprocess.run([str(DEFAULT_COMPILER), '-std=gnu11', '-O2', '-pthread', *flags, str(c), '-o', str(exe)],
+            build = subprocess.run([*cc(), '-std=gnu11', '-O2', '-pthread', *flags, str(c), '-o', str(exe)],
                                    capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
             run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=120)

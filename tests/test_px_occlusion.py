@@ -15,7 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 sys.path.insert(0, str(ROOT/'tests'))
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cc
 from test_transient_threads import include_dirs, has_headers
 
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
@@ -234,7 +234,7 @@ class PxOcclusionTests(unittest.TestCase):
             exe = Path(folder)/'occ'
             c.write_text(HARNESS % parts, encoding='utf-8')
             flags = [f'-I{d}' for d in include_dirs() if (d/'vulkan/vulkan.h').is_file()]
-            build = subprocess.run([str(DEFAULT_COMPILER), '-std=gnu11', '-O1', '-pthread', '-Wno-unused-function', *flags,
+            build = subprocess.run([*cc(), '-std=gnu11', '-O1', '-pthread', '-Wno-unused-function', *flags,
                                     str(c), '-o', str(exe)], capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-4000:])
             run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=120)
