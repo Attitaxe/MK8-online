@@ -6,13 +6,13 @@
 
 Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.
 
-Durante a corrida, o supervisor mostra “Modo | Pista.” acima de “Racing | 🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In the menu.”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
+Durante a corrida, o supervisor mostra “Modo | Pista.” acima de “🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In menu”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
 
-A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Sem contagem disponível, a segunda linha mostra apenas “Racing” nas corridas e fica oculta nas salas.
+A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Sem contagem disponível, a segunda linha fica oculta. A seleção de modo mantém “In menu” até detectar uma sala ou corrida.
 
 O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
 
-O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1572322889800351754`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; sem estado reconhecido a atividade mostra "Mario Kart 8 Deluxe" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
+O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1572322889800351754`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; sem estado reconhecido a atividade mostra "In menu" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
 
 O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
 

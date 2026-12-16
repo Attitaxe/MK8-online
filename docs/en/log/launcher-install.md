@@ -6,13 +6,13 @@
 
 Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.
 
-The supervisor displays “Mode | Course.” above “Racing | 🟢 2 Players.” during races. Active menu and WiFi pages select “In the menu.”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
+The supervisor displays “Mode | Course.” above “🟢 2 Players.” during races. Active menu and WiFi pages select “In menu”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
 
-The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. If the count is unavailable, races show only “Racing” on the second line and lobbies omit that line.
+The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. The second line stays hidden without a count. Mode selection keeps “In menu” until a lobby or race is detected.
 
 The launcher stores the opt-in separately in `discord-presence.json`. A missing or invalid preference disables sharing. For testing, set `MK8_DISCORD_APP_ID` to a public numeric Discord application ID before starting the launcher. No token or secret is required.
 
-The project's own Discord application, **MK8 Online** (ID `1572322889800351754`), is now the default, so the switch works without setup. Its icon is the launcher's figure-8 track logo, sent as the `mk8_online_logo` art asset with the text "MK8 Online"; without a recognized status the activity shows "Mario Kart 8 Deluxe" and elapsed time. `MK8_DISCORD_APP_ID` replaces the default, and `0` or an invalid value turns presence off. An application ID is public, not a secret. Checked live against Discord desktop on Windows with the same handshake and activity the launcher sends.
+The project's own Discord application, **MK8 Online** (ID `1572322889800351754`), is now the default, so the switch works without setup. Its icon is the launcher's figure-8 track logo, sent as the `mk8_online_logo` art asset with the text "MK8 Online"; without a recognized status the activity shows "In menu" and elapsed time. `MK8_DISCORD_APP_ID` replaces the default, and `0` or an invalid value turns presence off. An application ID is public, not a secret. Checked live against Discord desktop on Windows with the same handshake and activity the launcher sends.
 
 The game supervisor opens local Discord IPC after the game starts and retries every 15 seconds after disconnection. Closing the launcher window leaves the session running. Supervisor exit closes the connection. The activity includes the game process ID, a title and start time. It excludes player names, room codes and file paths.
 

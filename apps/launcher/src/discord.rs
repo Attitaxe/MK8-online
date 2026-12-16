@@ -43,15 +43,14 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
     let mut packet = json!({
         "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
         "args":{"pid":pid,"activity":{
-            "details":"Mario Kart 8 Deluxe",
+            "details":"In menu",
             "timestamps":{"start":start},
             "assets":{"large_image":LARGE_IMAGE,"large_text":"MK8 Online"}
         }}
     });
     let data = &mut packet["args"]["activity"];
     match presence {
-        None => {}
-        Some(Presence::Menu) => data["details"] = json!("In the menu."),
+        None | Some(Presence::Menu) => {}
         Some(Presence::Friendroom(n) | Presence::Worldwide(n)) => {
             data["details"] = if matches!(presence, Some(Presence::Friendroom(_))) {
                 json!("Waiting Friendroom.")
@@ -64,10 +63,9 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
         }
         Some(Presence::Racing(race)) => {
             data["details"] = json!(format!("{} | {}.", race.mode, race.course));
-            data["state"] = match player_count(race.humans) {
-                Some(count) => json!(format!("Racing | {count}")),
-                None => json!("Racing"),
-            };
+            if let Some(count) = player_count(race.humans) {
+                data["state"] = json!(count);
+            }
         }
     }
     packet
@@ -217,7 +215,9 @@ fn session<S: Read + Write>(
     let mut next = now();
     loop {
         if ready && now() >= next {
-            let race = current();
+            // Mode selection and loading have no active Top page. Keep the
+            // menu activity until a room or race is positively identified.
+            let race = current().or(Some(Presence::Menu));
             if published != Some(race) {
                 send(stream, 1, &serde_json::to_vec(&activity(pid, start, race))?)?;
                 published = Some(race);
@@ -337,7 +337,7 @@ mod tests {
             1,
             &serde_json::to_vec(&json!({
                 "cmd":"SET_ACTIVITY","nonce":"42","args":{"pid":42,"activity":{
-                    "details":"Mario Kart 8 Deluxe","timestamps":{"start":100},
+                    "details":"In menu","timestamps":{"start":100},
                     "assets":{"large_image":"mk8_online_logo","large_text":"MK8 Online"}
                 }}
             }))
@@ -349,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn changes_publish_without_a_ping_and_return_to_title() {
+    fn mode_selection_keeps_menu_until_lobby_or_race_without_a_ping() {
         let mut client = Client::default();
         send(client.input.get_mut(), 1, br#"{"evt":"READY"}"#).unwrap();
         send(client.input.get_mut(), 2, b"{}").unwrap();
@@ -359,7 +359,9 @@ mod tests {
             humans: Some(1),
         };
         let mut samples = [
+            Some(Presence::Menu),
             None,
+            Some(Presence::Friendroom(Some(2))),
             Some(Presence::Racing(race)),
             Some(Presence::Racing(race)),
             None,
@@ -378,7 +380,7 @@ mod tests {
             },
             |_| {
                 calls += 1;
-                Ok(calls == 1 || calls == 5)
+                Ok(calls == 1 || calls == 7)
             },
             || samples.next().unwrap(),
         )
@@ -390,7 +392,12 @@ mod tests {
             &serde_json::to_vec(&json!({"v":1,"client_id":"1"})).unwrap(),
         )
         .unwrap();
-        for sample in [None, Some(Presence::Racing(race)), None] {
+        for sample in [
+            Some(Presence::Menu),
+            Some(Presence::Friendroom(Some(2))),
+            Some(Presence::Racing(race)),
+            Some(Presence::Menu),
+        ] {
             send(
                 &mut expected,
                 1,
@@ -411,12 +418,12 @@ mod tests {
         let a = activity(42, 100, Some(Presence::Racing(race)));
         let data = &a["args"]["activity"];
         assert_eq!(data["details"], "VS Race | Water Park.");
-        assert_eq!(data["state"], "Racing | 🟢 5 Players.");
+        assert_eq!(data["state"], "🟢 5 Players.");
         for (count, expected) in [
-            (1, "Racing | 🟠 1 Player."),
-            (2, "Racing | 🟢 2 Players."),
-            (11, "Racing | 🟢 11 Players."),
-            (12, "Racing | 🔴 12 Players."),
+            (1, "🟠 1 Player."),
+            (2, "🟢 2 Players."),
+            (11, "🟢 11 Players."),
+            (12, "🔴 12 Players."),
         ] {
             race.humans = Some(count);
             assert_eq!(
@@ -430,9 +437,10 @@ mod tests {
             activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["details"],
             "VS Race | Water Park."
         );
-        assert_eq!(
-            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["state"],
-            "Racing"
+        assert!(
+            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]
+                .get("state")
+                .is_none()
         );
     }
 
@@ -465,7 +473,7 @@ mod tests {
     #[test]
     fn waiting_and_menu_clear_race_details() {
         for (status, label) in [
-            (Presence::Menu, "In the menu."),
+            (Presence::Menu, "In menu"),
             (Presence::Friendroom(None), "Waiting Friendroom."),
             (Presence::Worldwide(None), "Waiting Worldwide."),
         ] {
