@@ -12,7 +12,7 @@ In a browser regression, opening Play no longer requests a WebGL context for the
 
 ## Discord Rich Presence - 2026-12-16
 
-The runtime retains the last race through standings and loading until it detects a menu, lobby or another race. It samples once per second and logs changes plus an eight-second keep-alive before the launcher’s ten-second timeout.
+The runtime retains the last race through standings and loading until it detects a menu, lobby or another race. It samples once per second and logs changes plus a 30-second keep-alive before the launcher’s 45-second timeout.
 
 Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
 
@@ -28,7 +28,7 @@ The project's own Discord application, **MK8 Online** (ID `1572322889800351754`)
 
 The game supervisor opens local Discord IPC after the game starts and retries every 15 seconds after disconnection. Closing the launcher window leaves the session running. Supervisor exit closes the connection. The activity includes the game process ID, a title and start time. It excludes player names, room codes and file paths.
 
-With sharing enabled, the 4.0.1 settings tick emits numeric mode, course and human count to the session log every three seconds. The supervisor accepts only known labels. It clears race details on exit or after ten seconds without updates. Course names identify stock slots, including when mods replace them.
+With sharing enabled, the 4.0.1 settings tick emits numeric mode, course and human count to the session log. The supervisor accepts only known labels. It clears race details on exit or after 45 seconds without updates. Course names identify stock slots, including when mods replace them.
 
 The guest at main+0x86f074 groups types 0 and 2 at rules+0x184. The runtime checks this against the local and remote counters at +0x188 and +0x190 and the grid size at +0x180. Windows runs on Mario Kart Stadium reported Grand Prix and Time Trials with one human each. A synthetic 12-racer grid with two local and three remote players reported five. Live cross-PC verification is pending.
 

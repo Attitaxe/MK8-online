@@ -12,7 +12,7 @@ No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto
 
 ## Discord Rich Presence - 2026-12-16
 
-O runtime mantém a última corrida durante a classificação e o carregamento até detectar um menu, uma sala ou outra corrida. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada oito segundos, antes do limite de dez segundos do launcher.
+O runtime mantém a última corrida durante a classificação e o carregamento até detectar um menu, uma sala ou outra corrida. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada 30 segundos, antes do limite de 45 segundos do launcher.
 
 O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As duas consultas continuam mesmo se a próxima corrida começar. Cada consulta substitui a contagem exibida apenas quando há um número válido diferente. Entre as consultas, a contagem da corrida permanece fixa. Sem mudanças, não envia atualizações.
 
@@ -28,7 +28,7 @@ O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `157232288980035
 
 O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
 
-Com o compartilhamento ativo, o ciclo de configurações da versão 4.0.1 registra modo, pista e total de humanos como números no log da sessão a cada três segundos. O supervisor só usa nomes conhecidos. Os detalhes da corrida somem ao sair ou após dez segundos sem atualização. Os nomes identificam as pistas originais mesmo quando um mod as substitui.
+Com o compartilhamento ativo, o ciclo de configurações da versão 4.0.1 registra modo, pista e total de humanos como números no log da sessão. O supervisor só usa nomes conhecidos. Os detalhes da corrida somem ao sair ou após 45 segundos sem atualização. Os nomes identificam as pistas originais mesmo quando um mod as substitui.
 
 Em main+0x86f074, o guest agrupa os tipos 0 e 2 em rules+0x184. O runtime confere esse total com os contadores local e remoto em +0x188 e +0x190 e com o tamanho da grade em +0x180. No Windows, Mario Kart Stadium registrou Grand Prix e Time Trials com um humano em cada teste. Uma grade sintética de 12 pilotos com dois jogadores locais e três remotos indicou cinco humanos. Falta verificar uma partida entre PCs.
 

@@ -284,7 +284,7 @@ static bool presence_changed(RacePresence *last,uint64_t now,unsigned mode,unsig
     }
     if(mode==last->mode && course==last->course && humans==last->humans && now<last->heartbeat)
         return false;
-    *last=(RacePresence){mode,course,humans,now+8000000000ull};
+    *last=(RacePresence){mode,course,humans,now+30000000000ull};
     return true;
 }
 

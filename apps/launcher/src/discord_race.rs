@@ -211,7 +211,7 @@ impl Feed {
         }
         Ok(self
             .last
-            .filter(|(at, _)| now.duration_since(*at) < Duration::from_secs(10))
+            .filter(|(at, _)| now.duration_since(*at) < Duration::from_secs(45))
             .map(|(_, r)| r))
     }
 }
@@ -256,7 +256,11 @@ mod tests {
         log.get_mut().extend_from_slice(b"5\r\n");
         assert_eq!(feed.poll(&mut log, t).unwrap(), parse("1 27 5"));
         assert_eq!(
-            feed.poll(&mut log, t + Duration::from_secs(11)).unwrap(),
+            feed.poll(&mut log, t + Duration::from_secs(44)).unwrap(),
+            parse("1 27 5")
+        );
+        assert_eq!(
+            feed.poll(&mut log, t + Duration::from_secs(45)).unwrap(),
             None
         );
         log.get_mut()
