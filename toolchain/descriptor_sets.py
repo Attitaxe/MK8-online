@@ -61,6 +61,11 @@ static uint64_t mk8_zero_uniform_calls, mk8_zero_uniform_hits;''')
     start = text.index('static VkDescriptorSet stage_set(')
     end = text.index('\n}\n', start) + len('\n}\n')
     stage = text[start:end]
+    if 'scan_n2' in stage:
+        # MK8 merge adaptation: descriptor_scan.py already partitions the late
+        # bindings (scan2_idx), so the late[] collection would collect nothing;
+        # keep the zero-uniform sharing above and skip the stage_set edits.
+        return text
     stage = replace(stage, '    int n = 0;', '''    int n = 0, late_count = 0;
     const VkBindingInfo *late[MAX_BIND];''')
     stage = replace(stage, '''        } else {

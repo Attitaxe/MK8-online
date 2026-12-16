@@ -5,11 +5,13 @@ mod console;
 mod debug_options;
 #[cfg(debug_assertions)]
 mod debug_web;
+mod discord;
 mod fonts;
 mod fsr;
 mod game_session;
 mod game_settings;
 mod graphics;
+mod infinity;
 #[cfg(windows)]
 mod installer;
 #[cfg(target_os = "linux")]
@@ -22,14 +24,14 @@ mod managed;
 mod manual;
 mod mii_download;
 mod mod_diagnosis;
-mod nextendo_ping;
-mod nextendo_session;
 mod portable;
 #[cfg(windows)]
 mod python_setup;
 #[cfg(target_os = "linux")]
 mod python_standalone;
 mod relay;
+#[cfg(windows)]
+mod renhdrum;
 mod report;
 mod romfs_mods;
 mod server;
@@ -118,6 +120,30 @@ pub(crate) fn fatal(message: &str) {
         .show();
 }
 
+// WebGL can crash WebKit's entire page process before the editor can catch a JS error.
+// Only retry once per window. The fresh page uses the existing numbered Mii controls.
+#[cfg(target_os = "linux")]
+fn recover_webkit(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use webkit2gtk::{SettingsExt, WebProcessTerminationReason, WebViewExt};
+    window.with_webview(|webview| {
+        webview
+            .inner()
+            .connect_web_process_terminated(|view, reason| {
+                if reason != WebProcessTerminationReason::Crashed {
+                    return;
+                }
+                let Some(settings) = view.settings() else {
+                    return;
+                };
+                if settings.enables_webgl() {
+                    settings.set_enable_webgl(false);
+                    eprintln!("MK8-online: WebKit page crashed, reloading with WebGL disabled");
+                    view.reload();
+                }
+            });
+    })
+}
+
 #[cfg(target_os = "linux")]
 fn webview_shared_memory(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
     [
@@ -199,7 +225,7 @@ fn main() {
             .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
             .and_then(|root| python_setup::install(Path::new(root)));
         if let Err(error) = result {
-            eprintln!("{error}");
+            eprintln!("{}", mk8_build_manager::messages::tool(&error));
             std::process::exit(1);
         }
         return;
@@ -212,9 +238,15 @@ fn main() {
             .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
             .and_then(|root| python_standalone::install(Path::new(root)));
         match result {
-            Ok(python) => println!("Python 3.12 local: {}", python.display()),
+            Ok(python) => println!(
+                "{}",
+                mk8_build_manager::messages::tool(&format!(
+                    "Python 3.12 local: {}",
+                    python.display()
+                ))
+            ),
             Err(error) => {
-                eprintln!("{error}");
+                eprintln!("{}", mk8_build_manager::messages::tool(&error));
                 std::process::exit(1);
             }
         }
@@ -248,7 +280,7 @@ fn main() {
         let code = match fsr::install::run_from_stdin() {
             Ok(code) => code,
             Err(error) => {
-                eprintln!("{error}");
+                eprintln!("{}", mk8_build_manager::messages::tool(&error));
                 1
             }
         };
@@ -595,6 +627,8 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
                 .on_navigation(move |url| url.origin() == origin)
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;
+            #[cfg(target_os = "linux")]
+            recover_webkit(&window)?;
             let _ = parent.set(window);
             Ok(())
         })

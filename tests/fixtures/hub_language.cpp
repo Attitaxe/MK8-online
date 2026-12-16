@@ -75,6 +75,9 @@ void nextendo_status(NxStatus *out) { *out=state; }
 uint64_t nextendo_pid() { return 0; }
 bool nextendo_username(char *,size_t) { return false; }
 NetBackend net_backend() { return online ? NET_BACKEND_NEXTENDO : NET_BACKEND_OURS; }
+static bool nextendo_switch=true;
+extern "C" bool mk8_nextendo_enabled(void) { return nextendo_switch; }
+extern "C" const char *mk8_infinity_name(void) { return nullptr; }
 static int refreshes;
 void mk8_social_refresh() { ++refreshes; }
 void mk8_social_snapshot(Mk8Social *out) { *out=social; }
@@ -90,7 +93,33 @@ int main(int argc,char **) {
     g_font=g_font_big=io.Fonts->AddFontDefault();
     unsigned char *pixels; int width,height;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
-    if (argc>1) { check_native_pages(); check_quit_back(); ImGui::DestroyContext(); return 0; }
+    if (argc>1) {
+        check_native_pages(); check_quit_back();
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
+        io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+        auto frame = [](bool modal=false) {
+            ImGui::NewFrame();
+            ImGui::Begin("Menu"); ImGui::Button("Play");
+            if (modal) ImGui::OpenPopup("Confirm");
+            if (ImGui::BeginPopupModal("Confirm")) ImGui::EndPopup();
+            ImGui::End();
+            ImGui::Render();
+        };
+        frame(); frame();
+        io.AddKeyEvent(ImGuiKey_GamepadFaceLeft, true);
+        frame();
+        io.AddKeyEvent(ImGuiKey_Enter, true);
+        frame();
+        io.AddKeyEvent(ImGuiKey_Enter, false);
+        io.AddKeyEvent(ImGuiKey_GamepadFaceLeft, false);
+        frame();
+        io.AddKeyEvent(ImGuiKey_GamepadFaceLeft, true);
+        frame(true);
+        io.AddKeyEvent(ImGuiKey_Enter, true);
+        frame();
+        ImGui::DestroyContext();
+        return 0;
+    }
     ImGui::NewFrame();
     const char *aspect="ASPECT RATIO", *wide="Ultrawide (experimental)";
     const float fs=ImGui::GetFontSize();

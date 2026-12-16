@@ -14,14 +14,29 @@ import shader_budget
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+def unwrap_profile(text):
+    """The text with each MK8_DP_CALL(kind, call) replaced by its call."""
+    out, at, mark = [], 0, 'MK8_DP_CALL('
+    while (i := text.find(mark, at)) >= 0:
+        comma = text.index(', ', i)
+        depth, j = 1, comma + 2
+        while depth:
+            depth += {'(': 1, ')': -1}.get(text[j], 0)
+            j += 1
+        out.append(text[at:i] + unwrap_profile(text[comma + 2:j - 1]))
+        at = j
+    return ''.join(out) + text[at:]
+
+
 class ShaderBudgetTests(unittest.TestCase):
     def test_budget_bounds_waits_per_frame(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out)
             execute = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
+            plain = unwrap_profile(execute)  # (draw_packets.py wraps calls in MK8_DP_CALL(kind, call))
             for _, new in shader_budget.SITES:
-                self.assertIn(new, execute)
+                self.assertIn(new, plain)
             budget = execute[execute.index('// MK8 (toolchain/shader_budget.py): MK8_SHADER_WAIT_MS'):
                              execute.index('static bool prog_ready(Prog *p) {')]
             source = out/'budget.c'
@@ -40,8 +55,9 @@ class ShaderBudgetTests(unittest.TestCase):
 #include "nvn/nvn.h"
 #include "nvn/vulkan/vk.h"
 void rt_log(const char *fmt, ...) { (void)fmt; }
+#define MK8PX_SHARED() ((void)0)  /* (px_thread_state.py: the shared-state lock of a parallel phase; one thread here) */
 /* the draw's targets: a screen-sized one (redrawn each frame) or a 32x32 probe cube (drawn once) */
-static TexBackend screen_b = {.scalable = true}, probe_b = {.scalable = false};
+static TexBackend screen_b = {.scalable = true, .mk8_begun = true}, probe_b = {.scalable = false, .mk8_begun = true};
 static NvnTexture screen_t, probe_t;
 static struct { struct { int ncolor; NvnTexture *color[8]; NvnTexture *depth; } rt; } st;
 static void target(NvnTexture *t) { st.rt.ncolor = 1; st.rt.color[0] = t; }
@@ -62,6 +78,8 @@ int main(int argc, char **argv) {
     if (!mk8_targets_redrawn()) return 40;
     screen_t.target = 4; if (mk8_targets_redrawn()) return 41; screen_t.target = 1;
     screen_t.flags = 0; if (mk8_targets_redrawn()) return 42; screen_t.flags = 8;
+    // A target no pass has begun on (not cleared yet) has no contents: its draws are never skipped.
+    screen_b.mk8_begun = false; if (mk8_targets_redrawn()) return 43; screen_b.mk8_begun = true;
     if (argc > 1 && !strcmp(argv[1], "timing")) {
         JobQueue *q = jobq_create(1);
         BuildJob a = {0};
@@ -102,6 +120,7 @@ int main(int argc, char **argv) {
         depth.width--; if (mk8_targets_redrawn()) return 27; depth.width++;
         st.rt.depth = NULL; if (mk8_targets_redrawn()) return 28; st.rt.depth = &depth;
         depth.backend = NULL; if (mk8_targets_redrawn()) return 29; depth.backend = &probe_b;
+        probe_b.mk8_begun = false; if (mk8_targets_redrawn()) return 34; probe_b.mk8_begun = true;
         color.width = depth.width = 128; color.height = depth.height = 144;
         if (mk8_targets_redrawn()) return 30;
         color.width = depth.width = 960; color.height = depth.height = 960;
@@ -151,6 +170,12 @@ int main(int argc, char **argv) {
     screen_t.backend = NULL; target(&screen_t);
     frame_no++;
     if (!mk8_job_ready(q, &d) || atomic_load(&d.state) != JOB_DONE) return 9;
+    /* nor one whose screen-sized target no pass has begun on yet (not cleared: no contents) */
+    BuildJob e = {0};
+    jobq_submit(q, &e, slow, (void *)(uintptr_t)60);
+    screen_t.backend = &screen_b; screen_b.mk8_begun = false; target(&screen_t);
+    frame_no++;
+    if (!mk8_job_ready(q, &e) || atomic_load(&e.state) != JOB_DONE) return 11;
     return mk8_sb_skips == 2 ? 0 : 10;
 }
 ''', encoding='utf-8')

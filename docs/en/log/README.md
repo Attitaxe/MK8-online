@@ -9,7 +9,6 @@ New entries: add them at the top of the topic's file, one section per subject ra
 | Topic | Sections |
 | --- | ---: |
 | [Releases and distribution](releases.md) | 14 |
-| [Nextendo](nextendo.md) | 7 |
 | [Steam and multiplayer](steam-multiplayer.md) | 12 |
 | [Mii](mii.md) | 19 |
 | [Controllers](controllers.md) | 13 |

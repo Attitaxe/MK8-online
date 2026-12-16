@@ -4,7 +4,7 @@ import {OrbitControls} from './vendor/three/OrbitControls.js';
 import {inspectGlb} from './mii-glb.js';
 
 const $=id=>document.getElementById(id),browser=navigator.language.toLowerCase();
-const lang=document.documentElement.lang||(browser.startsWith('pt')?'pt-BR':browser.startsWith('en')?'en':'es'),pt=lang.startsWith('pt'),es=lang.startsWith('es');
+const lang=document.documentElement.lang||(browser.startsWith('pt')?'pt-BR':browser.startsWith('es')?'es':'en'),pt=lang.startsWith('pt'),es=lang.startsWith('es');
 const say=(a,b,c)=>pt?a:es?c:b;
 document.querySelectorAll('[data-pt]').forEach(e=>e.textContent=pt?e.dataset.pt:es?e.dataset.es:e.dataset.en);
 let renderer,controls,model,bones,embedded=null,sequence=0;

@@ -54,7 +54,7 @@ class RaceScriptTests(unittest.TestCase):
             args = SimpleNamespace(candidate=None, mode='time-trial', cache_from=None,
                 mii_profile=None, mii_resources=None, course='stadium', cup='mushroom',
                 track=None, character='mario', last_frame=3400, shots=2, shot_step=400,
-                env=[], input=None, interactive=True, nextendo=False, timeout=15)
+                env=[], input=None, interactive=True, timeout=15)
             with patch.dict(script['run'].__globals__, LOCAL=root):
                 script['run'](args)
             session, = root.glob('race-time-trial-*')
@@ -109,19 +109,19 @@ class RaceScriptTests(unittest.TestCase):
             self.assertEqual([int(s[0]) for s in steps], sorted(int(s[0]) for s in steps))
             rights = [s for s in steps if s[1] == 'RIGHT']
             self.assertEqual(len(rights), turns)
-            # (between the cup's confirm at 1820 and the track's at 2000)
-            self.assertTrue(all(1820 < int(s[0]) < 2000 for s in rights))
-            self.assertIn(['1820', 'A', '6'], steps)
-            self.assertIn(['2000', 'A', '6'], steps)
-            self.assertEqual(steps[-1], ['2700', 'A', '3810'])
+            # (between the cup's confirm at 1880 and the track's at 2060)
+            self.assertTrue(all(1880 < int(s[0]) < 2060 for s in rights))
+            self.assertIn(['1880', 'A', '6'], steps)
+            self.assertIn(['2060', 'A', '6'], steps)
+            self.assertEqual(steps[-1], ['2760', 'A', '3750'])
 
     def test_cup_moves_come_before_the_cup_is_confirmed(self):
         # Bell Cup: five columns right and one row down, then the fourth track.
         steps = [entry.split(':') for entry in race_input('time-trial', 4400, cup=11, track=3).split(',')]
         self.assertEqual([int(s[0]) for s in steps], sorted(int(s[0]) for s in steps))
-        cup = [s[1] for s in steps if 1600 < int(s[0]) < 1820 and s[1] != 'A']
+        cup = [s[1] for s in steps if 1660 < int(s[0]) < 1880 and s[1] != 'A']
         self.assertEqual(cup, ['RIGHT'] * 5 + ['DOWN'])
-        track = [s[1] for s in steps if 1820 < int(s[0]) < 2000]
+        track = [s[1] for s in steps if 1880 < int(s[0]) < 2060]
         self.assertEqual(track, ['RIGHT'] * 3)
 
     def test_both_modes_start_in_single_player(self):
@@ -131,7 +131,11 @@ class RaceScriptTests(unittest.TestCase):
             self.assertEqual(steps[:2], [['400', 'A', '6'], ['580', 'A', '6']])
             self.assertFalse([s for s in steps if s[1] == 'DOWN' and int(s[0]) < 700], mode)
         self.assertIn('760:A:6', race_input('grand-prix', 4400))
-        self.assertNotIn('760:A:6', race_input('time-trial', 4400))  # (Time Trials is chosen with the DOWN at 880)
+        # (13/12/2026 on: the A at 580 closes the test profile's "Select a Mii" picker; the one at 760 enters Single
+        # Player and Time Trials is chosen with the DOWN at 940)
+        time_trial = race_input('time-trial', 4400)
+        self.assertIn('760:A:6', time_trial)
+        self.assertIn('940:DOWN:6', time_trial)
 
     def test_grand_prix_keeps_existing_navigation(self):
         script = race_input('grand-prix', 5200)
@@ -144,6 +148,22 @@ class RaceScriptTests(unittest.TestCase):
         # one released frame between presses, so the standings advance; the last press reaches the capture
         self.assertTrue(all(b[0] == a[0] + 120 and a[1] == 119 for a, b in zip(held, held[1:])))
         self.assertGreaterEqual(held[-1][0] + held[-1][1], 5200)
+
+    def test_full_cup_selects_200cc_before_character(self):
+        script = race_input('grand-prix', 46000, full_cup=True)
+        # user's verified flow: title, Mii picker (13/12/2026 on), 1P, GP, 4xDOWN
+        # (50/100/150/mirror/200), class, character, kart parts, cup 1, then A-hold to the end
+        self.assertIn('400:A:6,580:A:6,760:A:6,940:A:6', script)
+        downs = [e for e in script.split(',') if e.endswith(':DOWN:6')]
+        self.assertEqual([e.split(':')[0] for e in downs], ['1120', '1180', '1240', '1300'])
+        for frame in ('1420:A:6', '1600:A:6', '1780:A:6', '1960:A:6', '2140:A:6'):
+            self.assertIn(frame, script)
+        self.assertNotIn('1240:A:6', script)  # (a confirm there chose 50cc before the DOWNs were done)
+        steps = [entry.split(':') for entry in script.split(',')]
+        held = [(int(frame), int(length)) for frame, button, length in steps if int(frame) >= 2400]
+        self.assertTrue(all(button == 'A' for frame, button, _ in steps if int(frame) >= 2400))
+        self.assertEqual(held[0], (2400, 119))
+        self.assertGreaterEqual(held[-1][0] + held[-1][1], 46000)
 
     def test_capture_monitor_preserves_exit_status(self):
         with subprocess.Popen([sys.executable, '-c', 'raise SystemExit(7)']) as child:

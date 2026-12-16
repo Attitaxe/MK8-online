@@ -2,6 +2,33 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Iniciar jogo entra no Infinity (beta); Rustendo em breve — 16/12/2026
+
+- **Iniciar jogo** agora entra no online do Infinity: sem conta, abre o login; sem servidor, a lista de servidores; e, na fila, o mesmo botão mostra **Sair da fila**. O botão separado **Jogar no Infinity** saiu. **Iniciar offline**, pela seta, continua iniciando sem o Infinity; CTGP e salas Steam mantêm o próprio início. A página Jogar e o painel do Infinity avisam que o modo é um beta em testes.
+- O Nextendo saiu do launcher: aba Online, login, consentimento, pergunta sobre mods, ping e as rotas `/api/nextendo/*`, o caminho de início no instalador e as flags `nextendo_*` do manifesto (arquivos `installation.json` antigos continuam abrindo). A aba dele virou **Rustendo**, marcada como em breve e desativada.
+- O runtime mantém a base de rede sobre a qual o Infinity é construído (`toolchain/nextendo.py`, `runtime/mk8/net`). As páginas do Nextendo dentro do jogo continuam ocultas enquanto `MK8_NEXTENDO_TEST` não for `1`, e o launcher não define mais essa variável.
+
+Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo test --workspace --locked`, os testes de catálogos, patches de modo, script de corrida, runtime do Infinity, importação de pacotes e menus nativos (`test_settings_page`, `test_settings_controls`, `test_menu_content`) passaram; o launcher de release mostrou as novas páginas Online e Jogar em português e inglês. Os testes de navegador (Playwright) foram atualizados, mas não rodaram aqui.
+
+## Infinity em teste (beta) na fix-chore — 15/12/2026
+
+O #376 (que contém o #375) foi integrado em `feat/infinity-beta`, a partir da `fix-chore`. O único conflito foi em `toolchain/native.py`: o patch da lista de amigos do Infinity roda antes do patch de 5-8 jogadores, que continua por último porque confere seus pontos contra as mudanças dos outros adaptadores. Nenhum dos 335 pontos de `runtime/mk8/eight_players/sites.json` fica em `main_178.c`, a unidade que o Infinity altera, e o `main_178.c` gerado de uma build local tem o SHA-256 que o patch exige.
+
+O servidor oficial do InfinityMP, "Infinity Official" (América do Sul, 50 lugares), aparece na lista do Infinity desde 15/12/2026, e a conexão TLS com ele abriu em cerca de 0,23 s a partir do Brasil. A aba e o guia agora tratam o Infinity como teste e indicam onde relatar problemas.
+
+Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings` e `cargo test --workspace --locked` passaram; `test_infinity_runtime` (3), as regressões Python do CI e os testes de 5-8 jogadores, patches de modo e amigos nativos (56) passaram. Ainda não testado: uma corrida pelo servidor oficial entre duas casas, nosso build com o do fork 0.8.0-infinity.1 na mesma sala, e o Linux.
+
+## Infinity: correções sobre o PR #375
+
+- `infinity_supported` agora exige que o módulo principal importe `mk8_infinity_friend_mii` (`guest_has_infinity_friends`), como já fazem a tela dividida e a LAN direta. Uma atualização só do runtime mantém um módulo principal antigo sem o patch da lista de amigos, e os amigos do Infinity ficavam vazios. Essa build agora fica desatualizada e pede uma build completa.
+- **Iniciar jogo** voltou a ser offline. **Jogar no Infinity**, abaixo dele, reserva o lugar (ou a fila), e a aba Online abre na Steam, então o launcher não consulta os serviços do Infinity até o jogador escolhê-lo ou ter uma conta.
+- Enquanto o jogo roda, o acompanhamento de amigos mantém o único login do jogador. Um novo lugar depois que o servidor reinicia agora é pedido com esse login (`Seat::join_signed_in`), e não com um segundo, que o Identity Provider recusa com `NAME_TAKEN`. O servidor falso dos testes recusa um segundo login da mesma forma.
+- O `lobbyEndpoint` de um servidor da lista precisa ser um endereço IPv4 público, a menos que o próprio servidor de lugares esteja em `127.0.0.1`. Endereços privados, de loopback, link-local, de NAT de operadora, multicast e não especificados são recusados.
+
+## scripts/test-multiplayer.py (#353)
+
+O teste multijogador inicia dois launchers com cópias separadas da candidata e dos saves. Somente as cópias omitem os registros de DLC. Para executar sem Cargo, defina `MK8_TEST_BINARIES` como a pasta de Launcher e mk8-relay. `MK8_TEST_LAUNCHER` e `MK8_TEST_RELAY` têm prioridade para cada executável. No Linux, a limpeza alcança o grupo de processos de cada sessão de teste mesmo se o launcher já tiver encerrado.
+
 ## Modo Solo no Linux iniciado por um atalho da Steam (#232)
 
 O AppImage da v0.6.3 substituía os valores de `SteamAppId` e `SteamGameId` herdados do atalho pelo ID das salas Steam (480 por padrão). Um jogo SDL de teste registrou a troca tanto com `--play` quanto pelo botão Solo do launcher, no Ubuntu 24.04 e via Distrobox. A candidata passa os IDs originais do launcher ao supervisor do jogo no modo Solo. As salas Steam continuam usando o ID de multijogador configurado. Se `SteamAppId` estava ausente, continua ausente.

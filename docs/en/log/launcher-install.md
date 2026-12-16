@@ -2,9 +2,73 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Linux launcher recovery after a WebKit page crash
+
+On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.
+
+The editor waits for its first visible visit before creating the preview and loading the parts library. Both the main Linux window and the setup window that hands off to the launcher handle a WebKit crash. The handler disables WebGL on that view before reloading. A second crash with WebGL already off does not trigger another reload. Restarting the launcher allows a new attempt at 3D. This leaves the Vulkan runtime unchanged.
+
+In a browser regression, opening Play no longer requests a WebGL context for the hidden preview. In an isolated Ubuntu test under Xvfb, terminating the test page process once produced a replacement in the same launcher. Terminating the replacement caused no further reload. The user confirmed that both the WebGL-off workaround and the updated launcher worked on the affected Ubuntu machine. The hardware retest did not establish whether the fallback was triggered.
+
+## Discord Rich Presence - 2026-12-16
+
+The launcher stores the opt-in separately in `discord-presence.json`. A missing or invalid preference disables sharing. For testing, set `MK8_DISCORD_APP_ID` to a public numeric Discord application ID before starting the launcher. No token or secret is required.
+
+The project's own Discord application, **MK8 Online** (ID `1582500193318863001`), is now the default, so the switch works without setup. Its icon is the launcher's figure-8 track logo, sent as the `mk8_online_logo` art asset with the text "MK8 Online"; the activity still shows "Mario Kart 8 Deluxe" and the elapsed time. `MK8_DISCORD_APP_ID` replaces the default, and `0` or an invalid value turns presence off. An application ID is public, not a secret. Checked live against Discord desktop on Windows with the same handshake and activity the launcher sends.
+
+The game supervisor opens local Discord IPC after the game starts and retries every 15 seconds after disconnection. Closing the launcher window leaves the session running. Supervisor exit closes the connection. The activity includes the game process ID, a fixed title and start time. It excludes player names, room codes and file paths.
+
+## Launcher reports, language and background checks — 2026-12-14
+
+Reports select only rotated game logs, skip linked inputs and redact JSON string values before serialization. Cleanup keeps the latest 20 numbered launcher reports and leaves unrelated ZIP files alone. In Ubuntu 24.04 under WSL, the launcher created a readable ZIP with Python 3 while `bsdtar` was absent. Status requests completed while a simulated update check was waiting.
+
+Preparation tools write messages in the selected language. Switching languages translates existing log lines on screen without rewriting the files. The Windows mod importer uses Python UTF-8 mode because isolated mode ignores the encoding environment variables. The DLL checker uses the same catalogs as the build. Spanish module linking retains the prefix used to track progress. The local guide uses the game language. A failed catalog load opens the installer in Portuguese with a warning and a working language selector. Chromium tests covered English and Spanish setup, a catalog retry and all three guide languages. In 12 simulated redraws of 100 Steam friends, only the last 100 presence labels remained after garbage collection.
+
+## Linux DLC importer receipt — 2026-12-14
+
+Payload `481a9c52abcee69d` contained CRLF in Program.cs and compile-import-tool.ps1. The bundled DLL matched its receipt, but the source hash differed. DLC setup tried to rebuild the tool and required the .NET 10 SDK. Both files now use LF on checkout. The package test runs setup with an empty PATH before launching the importer. On Ubuntu 24.04 under WSL, the previous payload reproduced the SDK error and `e8db78e95102d9d8` imported and reinstalled the same Booster Course Pass in a disposable profile.
+
+## Ubuntu desktop preparation — 2026-12-14
+
+On Ubuntu 24.04 the player installed libarchive-tools, then installed the missing build dependencies manually and reached a race. The candidate uses pkexec for apt-get install with package removal disabled when sudo needs authentication. It checks ensurepip before creating a virtual environment. Tests simulate authorization, cancellation, APT failure and retry. The desktop dialog remains unverified.
+
+## Linux launcher installer retry — 2026-12-10
+
+In the released 0.7.1 launcher on Ubuntu 24.04, an extractor failure followed by another click on Install in the same window reached Prepare folders and reported `File exists (os error 17)`. The failed attempt had left a staging directory named with the installer process ID. Each attempt now gets a unique staging directory and removes that directory on extraction failure. Folder errors include the path involved.
+
+The patched tarball and AppImage passed fresh setup, retry after an injected extraction failure and setup with an older same-PID staging directory present. The regression also confirmed that a file occupying the program folder path is preserved and identified in the error. The original Ubuntu computer still needs a retest.
+
+The original Ubuntu computer also returned `No such file or directory (os error 2)` during Prepare folders. A test with `bsdtar` absent reproduced that error. Installing `libarchive-tools` fixed it on the original computer. The installer now unpacks its embedded Linux tar.gz with the launcher's existing Rust archive code. The installer package tests block `bsdtar` during first startup.
+
+## Private Python extraction (#367) — 2026-12-14
+
+On Ubuntu 24.04 x86-64, the 0.7.1 launcher rejected libpython3.12.so in the verified standalone archive. The CachyOS report named a terminfo alias. The same archive contains 1,049 symbolic links. The installer now skips these aliases before validating the tree. Size, SHA-256 and managed path checks remain in place. With the same archive the candidate installed Python 3.12.16, created a virtual environment with pip and reused the interpreter. CachyOS and ARM64 still need direct testing.
+
+## AppImage destination conflict (#344) — 2026-12-14
+
+On Ubuntu 24.04, a different file at the destination triggered Linux error 17. The installer now reports the path before copying and also handles a conflict during publication. The Bazzite report does not identify the failing path. This change covers AppImage installation only.
+
+## Experimental: eight-player performance options for any player count — 2026-12-08
+
+The Experimental tab gains five switches that force on, for 1–4 players too, work that is otherwise on only with 5–8 player split screen (details in the graphics log). Off leaves the runtime's default. They apply the next time the game opens, as environment variables set by the launcher:
+
+| Setting | Variable |
+|---|---|
+| Multithreaded command recording (also builds descriptor sets on the helper threads; off with DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Shader prefetch on its own thread | `MK8_PREFETCH_THREAD=1` |
+| Send the frame to the GPU in chunks | `MK8_SUBMIT_DRAWS=300` |
+| Draw pending occlusion without waiting | `MK8_OCCL_VISIBLE=1` |
+| Decide known occlusion without waiting | `MK8_OCCL_KNOWN=1` |
+
+They were measured only in eight-player races; with fewer players, check images and frame pacing before relying on them.
+
 ## Quit on the main F1 menu (#313) — 2026-12-06
 
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
+
+## First launch on Bazzite (#330) — 2026-12-14
+
+With all shared libraries present and no existing box, the 0.7.1 AppRun launched directly. The regression reproduced the missing prompt with stand-in commands. AppRun now checks `/run/ostree-booted` and asks before creating the box. Declining, direct launch, opt-out and running inside the container passed. A real Bazzite test remains open. The reported error 2 does not identify the missing file.
 
 ## Linux on ARM64 (#309) — 2026-12-06
 
@@ -97,7 +161,13 @@ The GitHub and Discord icons sit below the launcher navigation. Each opens in th
 
 ## Language of launcher log panels and warnings
 
-The build, tool setup, DLC and CTGP log panels and warnings use the selected launcher language for messages recognized by the translation catalog. Warnings also translate the step name and known failure reason. Changing languages updates the open panels and warnings. Traceback paths, exit codes and raw output from tools stay available for diagnosis in the original log files.
+The build, tool setup, DLC, CTGP, mod, Mii and FSR jobs receive the selected launcher language through `MK8_TOOL_LANGUAGE`: `en`, `es` or `pt-BR`. Unsupported choices fall back to English. Each operation captures its language at startup, including later setup/build/DLC stages; switching the interface or rejecting a duplicate request does not change the running operation. Python entry points also accept `--language CODE` or `--language=CODE` and pass the normalized choice to child tools.
+
+Project diagnostics use the launcher's shared English/Spanish catalogs, with Portuguese source keys. Open log panels and warnings can render previously localized output in the current interface language. Build and FSR progress parsing recognizes each supported language. Paths, filenames, hashes, command arguments, protocol fields, source excerpts and unknown third-party output are not translated; the game's own language remains separate. Portable tool payloads include both catalogs.
+
+Linux checks exercise the compiled launcher through its local server in Chromium, language persistence, successful and rejected synthetic mod imports, the task supervisor, CLI overrides, unsupported-language fallback and live log switching. Desktop and mobile screenshots were inspected. Rust workspace tests, formatting, Clippy and focused Python catalog/import/Mii/setup/provider/payload regressions pass. Windows execution, real game preparation and GPU-dependent FSR installation were not exercised; no gameplay qualification is claimed.
+
+Windows CI on `3880d61` exposed an encoding mismatch in `failed_step_shows_the_python_error_message`: its `cmd.exe echo` fixture wrote an OEM-encoded accented diagnostic into a UTF-8 log, preventing an exact catalog match. The fixture now raises a real Python exception through the production UTF-8 environment, checks the original log bytes and retains the English assertion. This regression also runs on Linux; the corrected Windows run remains pending.
 
 ## Native menu themes in the Windows 0.6.4 candidate
 
@@ -349,6 +419,12 @@ Limits: Windows qualified with fixtures; this is not a new qualification of comm
 Validation in temporary folders: 6 repair tests passed, including an ancestor junction pointing to an external file and a read-only file; 1 test with two real processes confirmed mutual exclusion, release after an abrupt interpreter exit (`os._exit`) and after an exception, preserving configuration; 7 pipeline tests passed. Rust: 36 workspace tests passed, including a real cancellation-command failure with the process still alive, a successful retry, interruption of the setup sequence and release of the locks. Formatting, Clippy, development release build and 16 browser tests (including a real relay) passed. The test initially terminated only the Windows venv redirector, leaving the interpreter active; it was fixed to cause the exit of the interpreter that actually holds the lock.
 
 Limits of this initial step: the launcher and CLI locks were distinct layers; supervision and coordination with games were expanded in the section above. Tool scripts called directly and Python functions used outside `build.py` do not acquire the launcher's locks. The path checks are not a defense against another malicious process swapping junctions during removal. No cleanup of builds or personal data was run in this round; tests use their own fixtures. No new version, installer or publication.
+
+## Ordinary Linux launcher compilation (2026-12-06)
+
+The Linux Python installer calls `publish_payload`, but that helper was gated to Windows, portable builds or tests. Ordinary Linux builds failed with E0425 while Rust test builds could hide the missing target. Its cfg now includes Linux without changing publication or Windows retry behavior. A regression compiles the actual helper and its cfg with ordinary `rustc`, without `cfg(test)` or `mk8_portable`, then checks new and already-existing destinations in temporary folders. It failed before the cfg correction and passes afterward.
+
+Four Linux setup tests and Cargo formatting pass; the real-venv test is skipped with this environment's Python 3.11. Full launcher `cargo check` and workspace Clippy stop at missing `dbus-1` development metadata, so neither full check is qualified here. No UI, download, installation or user-data change is involved.
 
 ## Private Python and automatic repair (2026-11-09)
 

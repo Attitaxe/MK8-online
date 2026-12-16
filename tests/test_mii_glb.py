@@ -77,7 +77,13 @@ class MiiGlbTests(unittest.TestCase):
                             page.locator('#model-file').set_input_files({
                                 'name': 'authored.glb', 'mimeType': 'model/gltf-binary', 'buffer': data})
                         upload(encode(doc, binary))
-                        page.wait_for_function("document.querySelector('#model-canvas').dataset.rendered === 'true' || document.querySelector('#model-status').textContent.length > 0")
+                        # (polled from here: wait_for_function evaluates a string in the page, which the launcher's
+                        # CSP forbids without 'unsafe-eval')
+                        shown = time.monotonic() + 30
+                        while not page.evaluate("() => document.querySelector('#model-canvas').dataset.rendered === 'true' || "
+                                                "document.querySelector('#model-status').textContent.length > 0"):
+                            self.assertLess(time.monotonic(), shown)
+                            time.sleep(.1)
                         self.assertFalse(errors, errors)
                         expect(page.locator('#model-canvas')).to_have_attribute('data-rendered', 'true')
                         expect(page.locator('#model-info')).to_contain_text('"triangles": 1')

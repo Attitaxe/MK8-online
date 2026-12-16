@@ -261,7 +261,12 @@ pub struct Job {
 impl Job {
     /// Spawns the installer in its own process, so a long download/build does
     /// not block the single-threaded launcher server.
-    pub fn start(root: &Path, local: &Path, settings: &crate::fsr::Settings) -> Result<Self> {
+    pub fn start(
+        root: &Path,
+        local: &Path,
+        settings: &crate::fsr::Settings,
+        language: &str,
+    ) -> Result<Self> {
         let dir = crate::fsr::data_dir();
         fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
         let request = Request {
@@ -280,6 +285,10 @@ impl Job {
         let mut command = Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
         command
             .arg("--fsr-install")
+            .env(
+                "MK8_TOOL_LANGUAGE",
+                mk8_build_manager::messages::language(language),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -359,7 +368,7 @@ pub fn run_from_stdin() -> Result<i32> {
     let _lock = match cache_lock(&request.fsr_dir) {
         Ok(lock) => lock,
         Err(error) => {
-            println!("{error}");
+            println!("{}", mk8_build_manager::messages::tool(&error));
             return Ok(1);
         }
     };
@@ -1055,7 +1064,8 @@ fn build_upscaler(request: &Request, dir: &Path, dxc: &DxcInput) -> Result<()> {
 
 #[cfg(target_os = "linux")]
 fn upscaler_progress_marker(line: &str, current: u8) -> Option<(u8, String)> {
-    let line = line.trim();
+    let canonical = mk8_build_manager::messages::translate("en", line);
+    let line = canonical.trim();
     if line.starts_with("sdk archive ok") {
         Some((74, "SDK da AMD verificado; compilando o upscaler…".into()))
     } else if line.starts_with("sdk tree:") {
@@ -1285,7 +1295,8 @@ fn build_fsr4(request: &Request, dir: &Path) -> Result<()> {
 
 #[cfg(target_os = "linux")]
 fn fsr4_progress_marker(line: &str, current: u8) -> Option<(u8, String)> {
-    let line = line.trim();
+    let canonical = mk8_build_manager::messages::translate("en", line);
+    let line = canonical.trim();
     if line.starts_with("sdk tree:") {
         Some((
             74,
@@ -1799,7 +1810,7 @@ fn append_log(dir: &Path, line: &str) -> Result<()> {
         .append(true)
         .open(dir.join(BUILD_LOG))
         .map_err(|error| error.to_string())?;
-    writeln!(file, "{line}").map_err(|error| error.to_string())
+    writeln!(file, "{}", mk8_build_manager::messages::tool(line)).map_err(|error| error.to_string())
 }
 
 pub fn log_tail(dir: &Path, lines: usize) -> String {
@@ -1812,7 +1823,8 @@ pub fn log_tail(dir: &Path, lines: usize) -> String {
 
 #[cfg(target_os = "linux")]
 fn progress_marker(line: &str, current: u8) -> Option<(u8, String)> {
-    let line = line.trim();
+    let canonical = mk8_build_manager::messages::translate("en", line);
+    let line = canonical.trim();
     if line.starts_with("sdk archive ok") {
         Some((20, "SDK da AMD verificado; aplicando ajustes Linux…".into()))
     } else if line.starts_with("sdk tree:") {
@@ -2423,6 +2435,31 @@ mod tests {
             95
         );
         assert!(progress_marker("unrelated", 0).is_none());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn localized_progress_markers_preserve_percentages() {
+        for language in ["en", "es", "pt-BR", "unsupported"] {
+            for line in [
+                "sdk archive ok: 1 bytes sha256=abc",
+                "sdk tree: /tmp/Instalar",
+                "installed /tmp/Instalar (1 bytes)",
+                "[10/100] Building CXX object",
+                "done",
+            ] {
+                let translated = mk8_build_manager::messages::translate(language, line);
+                assert_eq!(progress_marker(&translated, 0), progress_marker(line, 0));
+                assert_eq!(
+                    upscaler_progress_marker(&translated, 0),
+                    upscaler_progress_marker(line, 0)
+                );
+                assert_eq!(
+                    fsr4_progress_marker(&translated, 0),
+                    fsr4_progress_marker(line, 0)
+                );
+            }
+        }
     }
 
     #[test]

@@ -25,8 +25,7 @@ class SettingsControlsTests(unittest.TestCase):
             (root/'fixture_quit.inc').write_text(
                 menu[menu.index('static int mk8_quit_choice;'):menu.index('static void tab_about(void) {')],encoding='utf-8')
             subprocess.run([str(DEFAULT_COMPILER),'c++','-std=c++17','-O1','-UNDEBUG','-I'+str(root),'-I'+str(runtime),'-I'+str(imgui),
-                            ROOT/'tests/fixtures/hub_language.cpp',*(imgui/name for name in (
-                                'imgui.cpp','imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp')),'-o',exe],
+                            ROOT/'tests/fixtures/hub_language.cpp',runtime.parent/'imgui.cpp', *(imgui/name for name in ('imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp')),'-o',exe],
                            env=compiler_env(),check=True)
             subprocess.run([exe,'native-content'],cwd=root,env=dict(os.environ,MK8_SETTINGS_LANGUAGE='en',
                            MK8_ROMFS_OVERLAY='fixture-mod'),check=True,timeout=15)
@@ -171,7 +170,7 @@ int main() {
 static std::atomic<bool> g_open,g_last_pad,g_text_busy,g_want_fullscreen_apply;
 static std::atomic<int> g_kbd;
 static float g_pixel_density=1;
-static struct { bool fullscreen; } g_settings;
+static struct { bool fullscreen; bool home_opens_menu=true; } g_settings;
 static int native_requests;
 static bool mk8_collecting_rows() {return false;}
 static bool shared_race;
@@ -379,8 +378,13 @@ int main() {
         CHECK(g_open && !native_requests); key(); CHECK(!g_open); page_available=true;
         g_open=false;native_requests=0;key(SDL_KMOD_SHIFT);CHECK(g_open && !native_requests);
         g_open=false;native_requests=0;
+        g_settings.home_opens_menu=false;
+        CHECK(!button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_GUIDE));
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_GUIDE);
+        CHECK(!g_open && !native_requests);
         button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_BACK);
         CHECK(button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_START));
+        g_settings.home_opens_menu=true;
         CHECK(g_open==!intercept && native_requests==(int)intercept);
         button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_BACK);
         button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_START);
@@ -388,6 +392,18 @@ int main() {
         CHECK(button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_GUIDE));
         CHECK(g_open==!intercept && native_requests==(int)intercept);
         button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_GUIDE);
+        // Home opens settings off (Steam's own menu takes Home/Guide): Guide is left alone, Back+Start still opens.
+        g_settings.home_opens_menu=false;
+        g_open=false;native_requests=0;
+        CHECK(!button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_GUIDE));
+        CHECK(!g_open && !native_requests);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_GUIDE);
+        button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_BACK);
+        CHECK(button(SDL_EVENT_GAMEPAD_BUTTON_DOWN,SDL_GAMEPAD_BUTTON_START));
+        CHECK(g_open==!intercept && native_requests==(int)intercept);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_BACK);
+        button(SDL_EVENT_GAMEPAD_BUTTON_UP,SDL_GAMEPAD_BUTTON_START);
+        g_settings.home_opens_menu=true;
     }
 }
 ''',encoding='utf-8')

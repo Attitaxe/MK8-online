@@ -152,7 +152,7 @@ static bool friends_summary(Mk8MenuLanguage lang,char summary[80]) {
 static const char *nextendo_tip(Mk8MenuLanguage lang) {
     if(menu_level==MENU_ROOM_DETAILS) return mk8_menu_label(lang,mk8_nx_online_play);
     if(!service_connected) return account_available ? mk8_menu_label(lang,mk8_nx_check_account) :
-        mk8_menu_text(lang,"Then sign in through your browser.","Depois, entre pelo navegador.","Después, entra desde tu navegador.");
+        mk8_menu_label(lang,mk8_nx_launcher_signin);
     if(menu_level==MENU_FRIENDS) {
         if(service_state.busy) return mk8_menu_label(lang,mk8_nx_loading);
         if(!service_state.friends_ok) return service_state.friends_error;
@@ -300,7 +300,7 @@ static void nextendo_input(Cpu *c,uint64_t edge,bool close,bool confirm,bool cli
         if(index<service_count) { service_header=false; focus=index; confirm=true; }
     }
     if(close) {
-        focus=service_parent==MENU_HOME ? HOME_NEXTENDO : 1; service_header=false;
+        focus=service_parent==MENU_HOME ? mk8_home_slot(HOME_NEXTENDO) : 1; service_header=false;
         menu_level=service_parent; offset=0;
         menu_back_feedback(c);
     } else if(confirm) {

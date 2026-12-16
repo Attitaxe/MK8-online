@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -27,7 +28,9 @@ class LauncherPayloadTests(unittest.TestCase):
             add(str(manifest.relative_to(root)), b'{"files": {}}')
             sources = {
                 "runtime/mk8/graphics/fsr.cpp", "runtime/mk8/graphics/ffx/LICENSE",
+                "runtime/mk8/eight_players/lib.hpp", "runtime/mk8/eight_players/LICENSE-mk8dx-8p",
                 "tools/fsr4-linux/src/provider/ffx_provider.cpp", "tools/fg-linux/CMakeLists.txt",
+                "toolchain/messages.py", "apps/launcher/web/en.json", "apps/launcher/web/es.json",
             }
             for name in (*sources, "LICENSE", "toolchain/mii_assembly.html",
                          "runtime/mk8/windows.manifest", "runtime/mk8/windows.rc"):
@@ -44,12 +47,19 @@ class LauncherPayloadTests(unittest.TestCase):
             add(dirty)
             with patch.multiple(payload, ROOT=root, MANIFEST=manifest):
                 for windows in (False, True):
-                    archive = root / f"{windows}.zip"
+                    archive = root / (payload.WINDOWS_PAYLOAD if windows else payload.LINUX_PAYLOAD)
                     payload.write_payload(archive, windows)
-                    with ZipFile(archive) as zipped:
-                        names = set(zipped.namelist())
-                        self.assertTrue(sources <= names)
-                        self.assertNotIn(dirty, names)
+                    if windows:
+                        with ZipFile(archive) as zipped:
+                            names = set(zipped.namelist())
+                    else:
+                        with tarfile.open(archive) as tar:
+                            names = set(tar.getnames())
+                            self.assertEqual(tar.getmember("tools/mk8-import/dotnet/dotnet").mode, 0o755)
+                            self.assertEqual(tar.getmember("LICENSE").mode, 0o644)
+                            self.assertTrue(all(member.isfile() for member in tar.getmembers()))
+                    self.assertTrue(sources <= names)
+                    self.assertNotIn(dirty, names)
                 subprocess.run(["git", "add", dirty], cwd=root, check=True)
                 with self.assertRaisesRegex(ForbiddenArtifact, "generated model"):
                     payload.write_payload(root / "rejected.zip", True)

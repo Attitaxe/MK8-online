@@ -23,13 +23,9 @@ pub struct Request {
     #[serde(default)]
     pub two_player_guest: bool,
     #[serde(default)]
-    pub nextendo: bool,
-    #[serde(default)]
-    pub nextendo_romfs_mods: bool,
-    #[serde(default)]
     pub skip_romfs_mods: bool,
     #[serde(default)]
-    pub nextendo_session: Option<String>,
+    pub infinity: Option<crate::infinity::Seat>,
 }
 
 #[cfg(windows)]
@@ -118,10 +114,17 @@ pub fn spawn(request: &Request) -> Result<(Child, u32)> {
 }
 
 pub fn run() -> Result<i32> {
-    let request: Request = supervisor::read_request()?;
+    let mut request: Request = supervisor::read_request()?;
+    // Before the checks below, which take a while. Given back however this ends.
+    let seat = match request.infinity.take() {
+        Some(seat) => {
+            Some(crate::infinity::Infinity::new(&request.local).keep(seat, &request.local)?)
+        }
+        None => None,
+    };
     #[cfg(target_os = "linux")]
     if let Some(shortcut) = &request.steam_shortcut {
-        shortcut.configure_game(request.network.is_none() && !request.nextendo);
+        shortcut.configure_game(request.network.is_none());
     }
     let _guards = acquire_game(&request.root, &request.local)
         .map_err(|e| format!("acquire game locks: {e}"))?;
@@ -144,6 +147,8 @@ pub fn run() -> Result<i32> {
     let wrench_layout =
         crate::game_settings::configure_menu(&request.local, (&request.install).into())
             .map_err(|e| format!("configure settings menu: {e}"))?;
+    crate::game_settings::configure_eight_players(&request.local, (&request.install).into())
+        .map_err(|e| format!("configure eight-player mode: {e}"))?;
     #[cfg(target_os = "linux")]
     crate::fsr::configure(&request.local).map_err(|e| format!("configure FSR: {e}"))?;
     #[cfg(target_os = "linux")]
@@ -154,18 +159,11 @@ pub fn run() -> Result<i32> {
     }
     crate::debug_options::configure(&request.local)
         .map_err(|e| format!("configure debug options: {e}"))?;
-    let saved = crate::language::read(&request.local);
-    let overlay_language = if !saved.is_empty() {
-        saved
-    } else if crate::language::valid(&request.browser_language) {
-        request.browser_language.clone()
-    } else {
-        crate::language::effective(&request.local)
-    };
+    let overlay_language = crate::language::selected(&request.local, &request.browser_language);
     std::env::set_var("MK8_UI_LANGUAGE", &overlay_language);
     std::env::set_var("MK8_SETTINGS_LANGUAGE", overlay_language);
     std::env::remove_var("MK8_SETTINGS_ROMFS");
-    if !request.nextendo && wrench_layout {
+    if wrench_layout {
         if let Some(pack) = mk8_installer::ctgp::launch_overlay(&request.local, &request.install)
             .map_err(|e| format!("locate CTGP overlay: {e}"))?
         {
@@ -207,17 +205,6 @@ pub fn run() -> Result<i32> {
     } else {
         mk8_installer::launch
     };
-    if request.nextendo && (request.network.is_some() || request.auto_lan.is_some()) {
-        return Err("validate game mode: Nextendo não pode usar uma sala LAN/Steam.".into());
-    }
-    std::env::remove_var("MK8_NEXTENDO_CREDENTIAL");
-    std::env::remove_var("MK8_NEXTENDO_ROMFS_MODS");
-    if request.nextendo && request.nextendo_romfs_mods {
-        if !request.install.nextendo_romfs_mods_supported {
-            return Err("Atualize a build do jogo para usar mods no Nextendo.".into());
-        }
-        std::env::set_var("MK8_NEXTENDO_ROMFS_MODS", "1");
-    }
     if request.skip_romfs_mods {
         // The runtime supports an explicit RomFS folder in place of the managed mods.
         let empty = request.local.join(".offline-no-romfs");
@@ -240,36 +227,30 @@ pub fn run() -> Result<i32> {
         }
         std::env::set_var("RECOMP_MOD_DIR", empty);
     }
-    let mut game = if request.nextendo {
-        if let Some(name) = request.nextendo_session.as_ref() {
-            std::env::set_var("MK8_NEXTENDO_SESSION", name);
-            if !mk8_installer::nextendo_test_configured() {
-                std::env::set_var(
-                    "MK8_NEXTENDO_CREDENTIAL",
-                    crate::nextendo_session::credential_target(&request.local),
-                );
-            }
-        } else {
-            std::env::remove_var("MK8_NEXTENDO_SESSION");
+    #[cfg(windows)]
+    let _renhdrum = crate::renhdrum::configure(&request.local, &request.install);
+    if let Some(seat) = &seat {
+        for key in [
+            "RECOMP_NET_HOSTS",
+            "RECOMP_NET_TLS_TRUST",
+            "RECOMP_NET_NEX_TOKEN_FILE",
+        ] {
+            std::env::remove_var(key);
         }
-        mk8_installer::launch_nextendo(
-            &request.install,
-            &request.local,
-            &request.username,
-            request.candidate,
-        )
-    } else {
-        std::env::remove_var("MK8_NEXTENDO_SESSION");
-        launch(
-            &request.install,
-            &request.local,
-            request.network,
-            &request.username,
-        )
+        for (key, value) in seat.environment() {
+            std::env::set_var(key, value);
+        }
     }
+    let mut game = launch(
+        &request.install,
+        &request.local,
+        request.network,
+        &request.username,
+    )
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
+    crate::discord::start(game.id(), &request.local);
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }
@@ -382,71 +363,6 @@ fn steam_needs_x11(steam: bool, set: impl Fn(&str) -> bool) -> bool {
     steam && set("WAYLAND_DISPLAY") && set("DISPLAY") && !set("SDL_VIDEODRIVER")
 }
 
-/// What to do when Nextendo refused online play for the account; the reason is the one the
-/// runtime logs (`[nextendo] online status: refused: <reason>`, runtime net/nextendo.c).
-pub fn nextendo_refusal_code(log: &str) -> Option<&str> {
-    let status = log
-        .lines()
-        .rev()
-        .find_map(|line| line.strip_prefix("[nextendo] online status: "))?;
-    if status == "refused" {
-        return Some("");
-    }
-    let code = status.strip_prefix("refused: ")?.trim();
-    (code.len() <= 64
-        && code
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
-    .then_some(code)
-}
-
-pub fn nextendo_startup_timeout(log: &str) -> bool {
-    log.lines()
-        .any(|line| line == "OAuth accepted; NEX token unavailable.")
-        && log.lines().any(|line| {
-            line.strip_prefix("[nextendo] refresh: no answer (")
-                .is_some_and(|reason| reason.contains("timed out") || reason.contains("timeout"))
-                || line == "[nextendo] game token: no answer 0"
-        })
-}
-
-pub fn nextendo_message(reason: &str, language: &str) -> String {
-    let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
-    match reason {
-        "discord_unlinked" => pick(
-            "Vincule o Discord em Online → Nextendo → Gerenciar conta e tente novamente.",
-            "Link Discord under Online → Nextendo → Manage account, then try again.",
-            "Vincula Discord en En línea → Nextendo → Gestionar cuenta y vuelve a intentarlo.",
-        ),
-        "unverified" => pick(
-            "O Nextendo recusou o jogo online desta conta: confirme o e-mail pela mensagem do Nextendo ou em nextendo.network.",
-            "Nextendo refused online play for this account: verify its e-mail address (Nextendo's message or nextendo.network).",
-            "Nextendo rechazó el juego en línea de esta cuenta: verifica el correo electrónico (mensaje de Nextendo o nextendo.network).",
-        ),
-        "elsewhere" => pick(
-            "O Nextendo recusou o jogo online desta conta: ela está jogando em outro dispositivo agora.",
-            "Nextendo refused online play for this account: it is playing on another device right now.",
-            "Nextendo rechazó el juego en línea de esta cuenta: está jugando en otro dispositivo ahora.",
-        ),
-        "disabled" => pick(
-            "O Nextendo recusou o jogo online: a conta está desativada.",
-            "Nextendo refused online play: the account is disabled.",
-            "Nextendo rechazó el juego en línea: la cuenta está desactivada.",
-        ),
-        "unknown" => pick(
-            "O Nextendo não reconhece esta conta: entre novamente pelo navegador.",
-            "Nextendo does not know this account: sign in again through the browser.",
-            "Nextendo no reconoce esta cuenta: vuelve a iniciar sesión en el navegador.",
-        ),
-        "" => pick(
-            "O Nextendo recusou o jogo online desta conta.",
-            "Nextendo refused online play for this account.",
-            "Nextendo rechazó el juego en línea de esta cuenta.",
-        ),
-        code => return format!("{} {code}", pick("O Nextendo recusou o acesso online:", "Nextendo refused online access:", "Nextendo rechazó el acceso en línea:")),
-    }.to_owned()
-}
-
 /// (#326, #126) The renderer needs Vulkan 1.3 (dynamic rendering, maintenance4) and has no path for older
 /// GPUs. The runtime only says "no Vulkan 1.3 device"; this names the GPUs it saw (`[vk] gpu N: name (api
 /// x.y.z)`) and what the player can do, so the exit code alone does not send them hunting for "fixes".
@@ -505,6 +421,28 @@ fn vulkan_requirement(log: &str, fatal: &str, language: &str) -> Option<String> 
     ))
 }
 
+// #340: the process can exit with 0xc0000409 after logging the original access violation.
+// Only the faulting instruction identifies the module, not a driver name in the backtrace.
+fn intel_vulkan_fault(log: &str) -> bool {
+    let Some((_, exception)) = log.rsplit_once("*** exception ") else {
+        return false;
+    };
+    let mut lines = exception.lines();
+    if !lines
+        .next()
+        .is_some_and(|s| s.starts_with("c0000005 accessing "))
+    {
+        return false;
+    }
+    lines.next().is_some_and(|line| {
+        line.trim_start()
+            .strip_prefix("host pc ")
+            .and_then(|pc| pc.split_once(" ("))
+            .and_then(|(_, location)| location.split_once('+'))
+            .is_some_and(|(module, _)| module.eq_ignore_ascii_case("igvk64.dll"))
+    })
+}
+
 pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<String> {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     if let Some(fatal) = log.lines().rev().find_map(|line| {
@@ -539,23 +477,6 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             )
         ));
     }
-    if nextendo_startup_timeout(log)
-        && log.contains("[nextendo] game token: not requested (the sign-in refresh failed)")
-    {
-        return Some(pick(
-            "O Nextendo não respondeu a tempo ao renovar a sessão salva. Tente novamente ou inicie offline.",
-            "Nextendo did not respond in time to refresh the saved sign-in. Try again or start offline.",
-            "Nextendo no respondió a tiempo para renovar la sesión guardada. Inténtalo de nuevo o inicia sin conexión.",
-        ).to_owned());
-    }
-    // (runtime/mk8/net/nextendo_probe.c: signed in, but Nextendo gave no game token in time, #125)
-    if log.contains("OAuth accepted; NEX token unavailable.") {
-        return Some(pick(
-            "O Nextendo aceitou o login, mas não entregou o token do jogo a tempo. Confira a conexão e tente de novo; se continuar, o servidor do Nextendo pode estar indisponível.",
-            "Nextendo accepted the sign-in but did not hand over the game token in time. Check the connection and try again; if it keeps happening, the Nextendo server may be unavailable.",
-            "Nextendo aceptó el inicio de sesión, pero no entregó el token del juego a tiempo. Revisa la conexión e inténtalo de nuevo; si sigue pasando, el servidor de Nextendo puede no estar disponible.",
-        ).to_owned());
-    }
     let reason = match code.map(|n| n as u32) {
         Some(0xc0000135) => pick(
             "O Windows não encontrou uma DLL necessária para iniciar o jogo.",
@@ -566,6 +487,11 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             "O Windows recusou o formato de um executável ou de uma DLL do jogo.",
             "Windows rejected the format of a game executable or DLL.",
             "Windows rechazó el formato de un ejecutable o una DLL del juego.",
+        ),
+        Some(0xc0000409 | 0xc0000005) if intel_vulkan_fault(log) => pick(
+            "O registro mostra uma violação de acesso no driver Vulkan da Intel (igvk64.dll). Confira se há uma atualização do driver. Se a falha persistir, crie um relatório em Suporte.",
+            "The log shows an access violation in the Intel Vulkan driver (igvk64.dll). Check for a graphics driver update. If the crash persists, create a report in Support.",
+            "El registro muestra una infracción de acceso en el controlador Vulkan de Intel (igvk64.dll). Comprueba si hay una actualización del controlador. Si el fallo persiste, crea un informe en Soporte.",
         ),
         Some(0xc0000005)
             if log.lines().any(|line| {
@@ -586,7 +512,7 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_reason, nextendo_message, nextendo_refusal_code, nextendo_startup_timeout};
+    use super::exit_reason;
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -624,33 +550,10 @@ mod tests {
     }
 
     #[test]
-    fn detects_startup_timeouts_before_or_during_the_game_token_request() {
-        let ended = "OAuth accepted; NEX token unavailable.\n";
-        let refresh = "[nextendo] refresh: no answer (read timed out)";
-        let log = format!(
-            "{refresh}\n[nextendo] game token: not requested (the sign-in refresh failed)\n{ended}"
-        );
-        assert!(nextendo_startup_timeout(&log));
-        assert!(exit_reason(&log, Some(2), "en")
-            .unwrap()
-            .contains("refresh the saved sign-in"));
-        assert!(nextendo_startup_timeout(&format!(
-            "[nextendo] game token: no answer 0\n{ended}"
-        )));
-        assert!(!nextendo_startup_timeout(refresh));
-        assert!(!nextendo_startup_timeout(&format!(
-            "[nextendo] refresh: server answered 401 (session ended)\n{ended}"
-        )));
-        assert!(!nextendo_startup_timeout(&format!(
-            "[nextendo] game token: server answered 403\n{ended}"
-        )));
-    }
-
-    #[test]
     fn reports_the_last_fatal_or_windows_loader_status_without_guessing() {
-        let refusal = "[nextendo] online status: refused: discord_unlinked\n";
         let log = format!(
-            "{refusal}FATAL: older error\nFATAL: SDL_Vulkan_CreateSurface: VK_KHR_win32_surface\n"
+            "{}FATAL: older error\nFATAL: SDL_Vulkan_CreateSurface: VK_KHR_win32_surface\n",
+            "[net] backend infinity: 216.238.102.237\n"
         );
         assert_eq!(
             exit_reason(&log, Some(1), "en").unwrap(),
@@ -662,22 +565,6 @@ mod tests {
         assert!(exit_reason("", Some(0xc000007bu32 as i32), "es")
             .unwrap()
             .contains("formato"));
-        assert_eq!(exit_reason(refusal, Some(1), "en"), None);
-        let token = "[nextendo] refresh ok (access 188 chars, refresh 43 chars, 3600s)\nOAuth accepted; NEX token unavailable.\n";
-        assert!(exit_reason(token, Some(2), "en")
-            .unwrap()
-            .contains("game token"));
-        assert!(exit_reason(token, Some(2), "pt-BR")
-            .unwrap()
-            .contains("token do jogo"));
-        assert_eq!(
-            exit_reason(
-                &format!("{refusal}[nextendo] online status: allowed"),
-                Some(1),
-                "en"
-            ),
-            None
-        );
         assert_eq!(exit_reason("[vk] loader initialized", Some(1), "en"), None);
     }
 
@@ -706,6 +593,45 @@ mod tests {
         assert_eq!(
             exit_reason("FATAL: no graphics+present queue\n", crash, "en").unwrap(),
             "no graphics+present queue"
+        );
+    }
+
+    #[test]
+    fn identifies_intel_vulkan_only_at_the_faulting_instruction() {
+        let fault =
+            "*** exception c0000005 accessing 0x68\r\n    host pc 1234 (igvk64.dll+123)\r\n";
+        let code = Some(0xc0000409u32 as i32);
+        for language in ["en", "pt-BR", "es"] {
+            for exit in [code, Some(0xc0000005u32 as i32)] {
+                assert!(exit_reason(fault, exit, language)
+                    .unwrap()
+                    .contains("igvk64.dll"));
+            }
+        }
+        let uppercase = fault.replace("igvk64.dll", "IGVK64.DLL");
+        assert_eq!(
+            exit_reason(&uppercase, code, "en"),
+            exit_reason(fault, code, "en")
+        );
+        assert_eq!(exit_reason(fault, Some(1), "en"), None);
+        assert_eq!(
+            exit_reason(&fault.replace("c0000005", "c000001d"), code, "en"),
+            None
+        );
+        assert_eq!(
+            exit_reason(
+                &format!("{fault}*** exception c0000005 accessing 0x00"),
+                code,
+                "en"
+            ),
+            None
+        );
+        let other = fault.replace("igvk64.dll", "other.dll");
+        let trace = format!("{fault}{other}  #3  1234 igvk64.dll+123");
+        assert_eq!(exit_reason(&trace, code, "en"), None);
+        assert_eq!(
+            exit_reason(&format!("{fault}FATAL: device lost"), code, "en").as_deref(),
+            Some("device lost")
         );
     }
 
@@ -789,37 +715,5 @@ mod tests {
             true,
             session(&["WAYLAND_DISPLAY", "DISPLAY", "SDL_VIDEODRIVER"])
         ));
-    }
-
-    #[test]
-    fn explains_nextendo_refusal_from_the_game_log() {
-        let nextendo_refusal =
-            |log, lang| nextendo_refusal_code(log).map(|code| nextendo_message(code, lang));
-        let log = "[nextendo] game token ok (87 chars, 86400s)\n\
-                   [nextendo] online status: refused: discord_unlinked\n\
-                   BAAS adapter unavailable or online access refused.\n";
-        assert!(nextendo_refusal(log, "en")
-            .unwrap()
-            .contains("Online → Nextendo → Manage account"));
-        assert!(nextendo_refusal(log, "pt-BR")
-            .unwrap()
-            .contains("Online → Nextendo → Gerenciar conta"));
-        assert!(nextendo_refusal(log, "es")
-            .unwrap()
-            .contains("En línea → Nextendo → Gestionar cuenta"));
-        let unverified = "[nextendo] online status: refused: unverified\n";
-        assert!(nextendo_refusal(unverified, "en")
-            .unwrap()
-            .contains("e-mail"));
-        let bare = "[nextendo] online status: refused\n";
-        assert_eq!(
-            nextendo_refusal(bare, "en"),
-            Some("Nextendo refused online play for this account.".to_owned())
-        );
-        assert_eq!(
-            nextendo_refusal("[nextendo] online status: allowed\n", "en"),
-            None
-        );
-        assert_eq!(nextendo_refusal("", "en"), None);
     }
 }

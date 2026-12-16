@@ -412,3 +412,197 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ### Compiladores em paralelo no Linux (Steam Deck)
 
 `native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.
+
+## Guest compilado em -O2 — 2026-12
+
+Módulos guest gerados agora compilam em `-O2` (antes `-O1`; ainda limitados ao alvo portátil `x86-64-v2`, sem AVX). Corridas curtas de GP com PROF (segmento de corrida, envs do wrapper) vs baseline `-O1`: exec 6,88 → 6,40–7,42 ms/quadro em três corridas, medianas de janela de corrida 55,7–56,5 vs 54,7 fps, 0 FATAL — dentro do ruído entre corridas, sem dano observado; tempo de compilação do guest cresce ~18%. Mantido pela direção consistentemente não-negativa, que tende a valer mais sob carga de split-screen.
+
+## Harness de corrida: copa 200cc completa automatizada — 2026-12
+
+`scripts/test-race.py grand-prix --full-cup` reproduz o fluxo de menus do Grand Prix 200cc verificado pelo usuário (título → 1P → Grand Prix → 4xDOWN por 50/100/150/espelho até 200cc → confirmar classe/personagem/kart/copa) e segura A para acelerar e avançar os resultados, cobrindo as quatro corridas (janela de 46.000 frames, replays rp00–rp03 salvos por sessão). A mesma mudança remove o DOWN pré-menu que selecionava 2P por engano em boots rápidos e adiciona a captura de input ao vivo (`toolchain/input_capture.py` + `scripts/input-capture.py`, formato de replay `LARECOMP_INPUT`) para derivar novas receitas de sessões jogadas.
+
+O conversor aceita tanto `0` quanto `0x0` ao soltar um botão. Use `python scripts/input-capture.py game.log --chunk 119` para separar os blocos de um botão mantido pressionado por um quadro de pausa. O conversor rejeita blocos de tamanho não positivo e sequências maiores que o limite do runtime. Os limites explícitos de quadros e tempo têm prioridade sobre os padrões da copa completa.
+
+| Build | p50 | p10 | min | >33ms | >50ms | FATAL | modo 30fps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| +copa 200cc completa, receita verificada pelo usuário (388 janelas) | 60,0 | 56,6 | 37,4 | — | — (pico dentro do ruído) | 0 | 0 (4 corridas, replays rp00-rp03 salvos na sessão; paridade por captura) |
+
+## Primeiro PC fraco de teste: notebook com Intel UHD 620 — 2026-12-13
+
+Primeiros testes num notebook de 2 núcleos: Core i3-10110U (2 núcleos, 4 threads), Intel UHD Graphics 620 (driver Intel 31.0.101.2145, Vulkan 1.3.215; o driver antigo do fabricante foi trocado), 12 GB de RAM, 6051 MB compartilhados com a GPU, janela de 1280x720. Cache de shaders frio em todas as execuções, `scripts/test-race.py`.
+
+A revisão das mudanças de desempenho integradas encontrou e corrigiu estes problemas, cada um com um teste que falha sem a correção:
+- `shader_budget.py`: um draw pulado por causa do programa é pulado antes do `begin_pass`, então um alvo novo cujos primeiros draws esperavam programas nunca era limpo, e a memória que sobrou do driver aparecia na tela. Neste PC o primeiro quadro do sobrevoo da pista mostrou listras azuis e magenta em 2 de 5 entradas no Mario Kart Stadium. Agora um alvo precisa ter tido um passo (`TexBackend.mk8_begun`) antes que seus draws possam ser pulados. Depois da correção: 0 de 11 entradas corrompidas, e o pior quadro da entrada ficou entre 0,8 e 1,3 s.
+- `tex_dynamic.py`: o backstop de 600 quadros nunca chegava a vencer. Cada amostra igual zerava a referência, então uma textura cujos bytes amostrados não mudavam nunca mais recebia hash completo. Agora o pulo só adia a próxima checagem periódica.
+- `present_barrier.py`: a transição de layout da imagem adquirida tinha estágio de origem `NONE`, então não ficava ordenada depois da espera do semáforo do acquire (`COLOR_ATTACHMENT_OUTPUT`). Agora usa esse estágio. A checagem sem lock de `dp.pending` é uma leitura com acquire.
+- `prog_memo.py`: o memo devolvia o programa anterior quando `nvnProgramSetShaders` reaproveitava o objeto de programa. Agora compara os endereços de código dos estágios.
+- `rgba_upload.py`: a cópia do quadro de vídeo rodava dentro do `pending_lock`, que a thread de render usa. Agora roda fora dele.
+
+Copa do Cogumelo completa em 200cc (`--full-cup`; o limite de 850 s acabou uma vez neste PC, no Sweet Sweet Canyon, e o padrão agora é 1500 s): 4 corridas em 818 s, todas as pistas desenhadas corretamente, 0 FATAL.
+
+| Execução | p50 | p10 | mín | >33 ms | >50 ms | pior | FATAL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Copa completa, resolução dinâmica (378 janelas) | 59,9 | 50,6 | 10,3 | 46 | 24 | 4.661 ms (entrada de pista, cache frio) | 0 |
+
+Por pista (`[mk8:perf]`): Mario Kart Stadium 56,0 fps de média (velocidade do jogo 93%), Water Park 57,3 (96%), Sweet Sweet Canyon 58,1 (97%). Primeiras visitas com cache frio travam 4 a 6 s na entrada da pista.
+
+Resolução, Mario Kart Stadium, quadros 3000 a 9000:
+
+| Resolução | Média | p10 | Espera da thread de render pela GPU a cada 2 s |
+| --- | --- | --- | --- |
+| 100% (720p) | 31,8 | 27,8 | 1.400 ms |
+| Dinâmica (termina em 50%) | 56,0 | 47,9 | 665 ms |
+| 50% | 56,1 | 49,0 | 628 ms |
+
+Quem limita este PC é a GPU. A resolução dinâmica, padrão nas GPUs integradas, faz o certo aqui. Ela só enxerga o tempo de quadro: o caminho Vulkan não passa tempo de GPU para o `output_scale`.
+
+Testado e descartado: importar o heap do jogo aqui. O heap compartilhado fica 200 MB abaixo do limite de 6,25 GB, mesmo com a importação limitada a 1 GB. Com 1 GB importado, a tela de título rodou a 22 fps (60 sem). O driver Intel do Windows lida mal com memória importada, então GPUs Intel integradas com 16 GB de RAM ou mais, que passam do limite, podem ficar mais lentas com a importação.
+
+Pendente para esta classe de PC:
+1. Sem a importação, um draw que lê vértices escritos por um dispatch de compute espera a GPU na CPU: cerca de 60.000 esperas por corrida e 550 a 660 ms de espera a cada 2 s. Isso limita as execuções em 50% a cerca de 56 fps. Um buffer no lado da GPU para saída de compute lida como vértice eliminaria essas esperas.
+2. Testar a importação do heap em outra iGPU Intel com 16 GB ou mais, e deixá-la desligada na Intel no Windows se for igualmente lenta lá.
+3. Entradas de pista com cache frio (4 a 6 s): pré-aquecer pipelines (`MK8_PIPELINE_WARM`) ou distribuir um cache para CPUs de 2 núcleos.
+4. Timestamps de GPU para a resolução dinâmica no Vulkan, para ela não baixar a resolução quando o limite é a CPU.
+5. 0,8 a 1,3 GB enviados a cada 2 s pelas cópias por draw dos storage buffers.
+
+## Resultados de compute na GPU sem importar o heap — 2026-12-13
+
+GPUs integradas com pouca memória compartilhada não importam o heap do jogo (`toolchain/shared_vram.py`). Nesses PCs um dispatch de compute não tinha caminho até a memória do jogo: o `gfast_prepare` retornava antes de preencher a tabela de endereços, leituras e escritas iam para o buffer de zeros de 4 KB ligado no lugar do heap, e os resultados se perdiam. Mesmo assim, todo draw cujo intervalo de vértices ou índices dividia uma página de 64 KB com os storage buffers do dispatch esperava esse dispatch na CPU. No notebook com Intel UHD 620 (i3-10110U) isso dava uma espera por dispatch, cerca de 225.000 esperas por copa 200cc.
+
+`toolchain/compute_gpu.py` (ligado por padrão sem a importação, `MK8_CW_GPU=0` volta ao caminho antigo):
+- O dispatch recebe a mesma tabela de endereços que teria com a importação, sobre uma cópia dos seus storage buffers na memória transitória. Os trechos que dispatches anteriores ainda detêm são copiados na GPU, então uma cadeia de dispatches vê os resultados uns dos outros. Depois de um dispatch que escreve, cada intervalo vira um resultado vivo (intervalo do jogo, buffer e offset, submissão).
+- Um stream de vértices ou um intervalo de índices de 16/32 bits contido no resultado vivo mais novo que o sobrepõe liga esse buffer direto. Uma leitura que não sobrepõe nenhum resultado vivo não espera (intervalos de bytes em vez de páginas de 64 KB). Uma sobreposição parcial espera como antes.
+- O resultado volta para a memória do jogo quando sua submissão termina: depois de cada espera pela GPU (SyncWait, flushes e report values usam `vk_wait_seq`), depois de cada submit e antes de o anel transitório reutilizar o chunk. Um resultado ligado segura o chunk até os draws que o leem terminarem.
+- Storage buffers fora do heap ou acima de 8 MB, ou mais de 16 intervalos, ficam no caminho antigo e fazem toda leitura esperar até o próximo flush. Com o heap importado nada muda.
+
+Imagem: as capturas do sobrevoo e da contagem (quadros 1500 a 3000) batem pixel a pixel com o caminho antigo até o quadro 2100. Depois, só diferem onde a própria corrida diverge entre execuções (posições, itens), como acontece entre duas execuções do caminho antigo. O clarão branco na largada aparece nos dois modos, no quadro 2400 ou 2430 conforme a execução. As quatro pistas da copa aparecem corretas.
+
+Medido no mesmo notebook **na bateria** (CPU a 2,1 de 2,6 GHz), por isso mais lento que as execuções na tomada da seção do PC fraco. Só linhas da mesma sessão são comparáveis. A copa do caminho antigo rodou depois, com menos bateria.
+
+| Execução | Média | p10 | Espera da thread de render pela GPU a cada 2 s | Esperas de compute |
+| --- | --- | --- | --- | --- |
+| Mario Kart Stadium, 50%, quadros 3000–9000, `MK8_CW_GPU=1` | 36,9 | 28,7 | 420 ms | 182 |
+| Igual, `MK8_CW_GPU=0` | 31,3 | 24,3 | 623 ms | 29.999 |
+| Copa completa, resolução dinâmica, `MK8_CW_GPU=1` (653 janelas) | 32,7 | 25,2 | 572 ms | 1.876 |
+| Copa completa, resolução dinâmica, `MK8_CW_GPU=0` (685 janelas) | 31,1 | 22,9 | 654 ms | 224.999 |
+
+As esperas por resultados de compute caem 99%. No profiler, as checagens de compute antes dos draws levam 25 a 56 ms a cada 2 s em vez de 300 a 450 ms. As duas copas tiveram 0 FATAL. O 0,1% low foi 8 fps com o caminho novo e 11 com o antigo, e os quadros acima de 50 ms foram 1.076 contra 1.026. Quem limita este PC continua sendo a GPU. Repetir a copa na tomada para medir o ganho em regime.
+
+Contadores (`[mk8] compute results on the GPU:` a cada 3000 dispatches), copa completa: 216.000 dispatches, 1,5 GB copiados na entrada, 771.754 cópias na GPU a partir de resultados anteriores, 657.163 ligações de vértice/índice, 1,4 GB devolvidos, 0 dispatches no caminho antigo.
+
+Os storage buffers dos estágios de draw continuam copiados por draw da memória do jogo (`gfx_gmap`): um resultado vivo ali só é visto depois de devolvido. O contador dessas leituras ficou em 0 nestas execuções.
+
+## Entrada de pista no notebook com Intel UHD 620: cache de pipelines frio vs quente — 2026-12-14
+
+Cinco copas 200cc completas (`scripts/test-race.py grand-prix --full-cup`, na tomada, resolução dinâmica, com os resultados de compute na GPU). O harness de corrida começa cada execução com `data/cache` vazio, então as entradas de pista de 4–6 s medidas em 2026-12-13 eram todas primeiras visitas. `--cache-from` reaproveitou o cache da execução fria nas quentes. `MK8_PIPELINE_WARM=1` acrescenta o replay dos pipelines gravados.
+
+| Execução | Cache | Replay | Pior quadro por pista (Estádio / Water Park / Sweet Sweet Canyon / Thwomp Ruins) | p10 | Draws pulados |
+|---|---|---|---|---|---|
+| `2zxgcv61` | frio | gravando | 1077 / 902 / 597 / 591 ms | 53,5 | 129.123 |
+| `zdic6reg` | quente | — | 440 / 208 / 393 / — ms | 43,5 | 5.891 |
+| `5bcffl50` | quente | ligado | 434 / 202 / 240 / 323 ms | 48,3 | 7.180 |
+| `dj6flszd` | quente | ligado, prioridade mínima | 348 / 447 / 432 / 277 ms | 45,8 | 4.802 |
+| `5von3kmv` | quente | — | 520 / 226 / 219 / 330 ms | 46,0 | 6.127 |
+
+`zdic6reg` registrou só três pistas no log. Todas as execuções tiveram 0 FATAL.
+
+- **O cache em disco já tira a maior parte da travada de entrada.** O pior quadro de cada pista cai de 600–1080 ms para 200–520 ms, e a primeira janela do Estádio sobe de 26 para 42–47 FPS. O jogador encontra o caso frio uma vez por pista, e de novo depois de atualizar o driver.
+- **O replay não traz ganho mensurável sobre um cache quente**, mesmo com a thread em prioridade mínima, então continua opcional. No Windows essa thread rodava em prioridade normal ao lado das threads do jogo (só o Linux a reduzia). `toolchain/pipeline_warm.py` agora usa `THREAD_PRIORITY_LOWEST` ali.
+- **A execução fria tem o melhor p10 porque desenha menos.** Enquanto faltam pipelines, o orçamento de shaders pula esses draws: 129.123 pulados contra cerca de 6.000 com cache quente. Todas as execuções ficam no piso da resolução dinâmica (0,50) durante as corridas, então esta GPU continua sendo o limite com a cena completa.
+- **O que sobra na entrada com cache quente** (200–520 ms, 2–3 quadros por pista durante o sobrevoo de abertura): criação de pipelines para alvos não escaláveis (mapas de sombra, cube maps), que espera inteira de propósito (`toolchain/prefetch_nowait.py`), mais 175–290 MB de uploads nos mesmos 2 s.
+
+## Onde o quadro gasta tempo no notebook com Intel UHD 620, e o cache de vértices sem importação — 2026-12-14
+
+**A resolução não é a alavanca principal aqui.** A janela de teste é 1280x720, e `output_scale.c` arredonda a escala para baixo em múltiplos de 0,2 (o menor passo que mantém todos os alvos de renderização em pixels inteiros). Nessa janela, Match display renderiza a 0,6 (1152x648), e a Dinâmica no piso de 0,50 renderiza a 0,2 (384x216, muito borrado). Em tela cheia 1920x1080, o piso é 0,4. Mario Kart Stadium, cache quente, `LARECOMP_SCALE` fixo, quadros 3000–9000:
+
+| Escala | Tamanho | Média | p10 |
+|---|---|---|---|
+| 0,2 | 384x216 | 57,3 | 51,3 |
+| 0,4 | 768x432 | 51,6 | 44,8 |
+| 0,6 | 1152x648 | 40,0 | 34,8 |
+
+**A GPU fica ocupada menos da metade do tempo.** `LARECOMP_VK_PROF=1` em 0,4, a cada 2 s: trabalho de GPU ~900 ms, thread de renderização ~1100–1200 ms (cópias de vértices/índices ~240 ms disso), `SyncWait` 430–540 ms, 1,1–1,2 GB enviados. Um quadro perfilado (`LARECOMP_GPUPROF_AT`) levou 13,7 ms de GPU, 40% num único draw de tela cheia num passo com 5 alvos. CPU e GPU dividem o limite de 15 W e a mesma memória, então cópias na CPU também custam clock e banda da GPU. `MK8_ASYNC_AHEAD=2` e `MK8_OCCL_STALE=1` não mudaram nada além do ruído (49,7 / 50,5 / 50,4 FPS).
+
+**Cache de vértices sem importar o heap** (`toolchain/vcache_staged.py`, ligado por padrão, `MK8_VCACHE_STAGED=0` volta às cópias por draw). Sem a importação, cada draw copiava seus vértices e índices para o anel de upload. O cache de vértices na GPU, que atualiza só as páginas que a CPU escreveu (rastreamento de escrita do sistema), precisava da importação apenas como origem da cópia. Agora ele copia as páginas escritas da memória do jogo pelo anel de upload. As proteções continuam as mesmas: marcação de páginas lidas pela GPU, páginas escritas por shaders de armazenamento nunca entram no cache, resultados de compute na GPU são verificados antes.
+
+| Stadium, 0,4, a cada 2 s | Cópias por draw | Cache de vértices |
+|---|---|---|
+| Média / p10 | 51,0 / 44,1 | 54,7 / 46,8 |
+| Enviado | 1.167 MB | 63 MB |
+| Tempo de CPU em vértices/índices | 240 ms | 68 ms |
+
+O cache guarda 23 MB e atualiza 3–10 MB a cada 2 s. Copa 200cc completa, cache quente, resolução dinâmica (`x9wwmvfg` contra as copas quentes `5von3kmv` e `zdic6reg` do mesmo dia):
+
+| | Antes | Cache de vértices |
+|---|---|---|
+| p50 / p10 | 57,7 / 46,0 e 57,1 / 43,5 | 60,0 / 50,4 |
+| Enviado a cada 2 s | 979–1.059 MB | 84 MB |
+| Quadros acima de 50 ms (4 pistas) | 134 e 180 | 31 |
+| Velocidade do jogo por pista | 88–93% | 92–98% |
+
+0 FATAL, e as capturas das quatro pistas estão corretas. Um teste nativo (`tests/test_vcache_staged.py`) verifica que o primeiro uso copia a faixa inteira, uma página reescrita copia só ela com os bytes novos, nada escrito não copia nada, e páginas escritas pela GPU ficam fora do cache.
+
+**Continuação: o "draw de 40%" era GPU ociosa** (`toolchain/gpuprof_idle.py`). As linhas do perfil iam até a próxima marca, e nenhuma marca fechava um envio, então o último passo de cada envio absorvia a espera pelo seguinte. Com uma marca no fim de cada envio, os quadros 6000 e 7500 em 0,4 mostram 8,3 ms de trabalho de GPU cada (3,4 ms ociosos num deles); o passo mais caro é o de geometria principal, com 1,4–1,7 ms, e nenhum draw isolado se destaca.
+
+Escalas fixas de novo, com o cache de vértices (Estádio, quadros 3000–9000):
+
+| Escala | Tamanho | Antes do cache | Com o cache |
+|---|---|---|---|
+| 0,2 | 384x216 | 57,3 / p10 51,3 | 59,5 / p10 57,9 |
+| 0,3 | 576x324 | — | 57,4 / p10 52,2 |
+| 0,4 | 768x432 | 51,6 / 44,8 | 56,1 / 51,7 |
+| 0,6 | 1152x648 | 40,0 / 34,8 | 45,2 / 41,0 |
+
+0,3 não é múltiplo de 0,2 (forçado com `LARECOMP_SCALE`); as capturas do Estádio não mostram emendas transparentes em volta dos karts, mas só uma pista foi verificada.
+
+**Barreiras e threads (mesmo dia).** Pular a barreira completa no início de cada passo (build descartável, sem commit) deixou o FPS igual em 0,4 (56,1 contra 56,0), enquanto a espera pela GPU caiu de 594 para 404 ms a cada 2 s: as barreiras não são o limite. CPU por thread durante a corrida (amostra de 10 s): as quatro threads mais ocupadas usam 56%, 49%, 30% e 19% de um núcleo (165% no total, em 2 núcleos / 4 threads). Nenhuma thread está saturada: o quadro é limitado por latência. O jogo espera a cerca do quadro anterior (`SyncWait`), e esse quadro ainda precisa passar pela thread de tradução (~8–9 ms de CPU) e depois pela GPU (~8 ms). A alavanca que sobra é o tempo de CPU da thread de renderização por draw (`draw` ~900 ms a cada 2 s, ~300 ms disso fora das categorias medidas, provavelmente na gravação de comandos do driver) e enviar mais cedo o trabalho de cada quadro.
+
+**CPU por draw na thread de renderização (mesmo dia).** Um build descartável mediu as partes de `draw_()` que o perfil não nomeava: viewport e checagens de composição ~20 ms, ligação de descritores ~33 ms e as chamadas de draw ~58 ms a cada 2 s (de ~730 ms de `draw`). Um profiler por amostragem nas duas threads mais ocupadas (20 s no meio da corrida, com símbolos PDB) não achou ponto quente. A thread de renderização passa ~52% do tempo esperando trabalho, ~28% no nosso código espalhado por muitas funções (nenhuma acima de 5%: `draw_` 4,7%, `pipe_key_cached` 2,6%, `stage_set` 2,2%) e ~13% no driver da Intel. A thread do jogo roda código do jogo 28% do tempo e espera 55%: metade na cerca da GPU (`SyncWait`), metade nas próprias threads auxiliares. Acelerar a tradução encurtaria a cadeia em poucos milissegundos no máximo, e nenhuma mudança isolada chega lá. A alavanca que sobra é qual cerca o jogo espera e quão cedo esse envio chega à GPU.
+
+**O que o jogo espera, e o orçamento de energia (mesmo dia).** Medir o `nvnSyncWait` (build descartável) mostrou o jogo esperando, uma vez por quadro, a cerca enfileirada junto com o present anterior. Nos trechos lentos essa espera começa ~10 ms depois do present e dura ~10 ms: ~3 ms até a tradução chegar à cerca e ~6,5 ms de GPU. Cada quadro sai em dois envios grandes de ~440 draws, mais alguns pequenos. Enviar no início de um passo quando havia 100 draws pendentes (`MK8_SUBMIT_DRAWS`, sem commit) reduziu a espera de ~600 para ~450 ms a cada 2 s, mas não o FPS: 54,4 em três corridas contra 54,3 sem a mudança. A CPU explica por quê. O i3 roda a ~3,1 GHz com o jogo fechado, mas a ~1,75 GHz durante a corrida (83% do clock base de 2,1 GHz), porque os 15 W são divididos com a GPU. Tirar trabalho do caminho crítico só muda a energia de lugar, e por isso uma resolução menor ajuda mesmo onde a GPU não é o limite. Nesta máquina, os ganhos que restam vêm de fazer menos trabalho no total (CPU e GPU), não de sobrepô-lo melhor. Num desktop com orçamentos de energia separados, a mesma sobreposição pode compensar.
+
+**Plano de energia do Windows (mesmo dia).** Com o plano Desempenho Máximo no lugar do plano personalizado da máquina, a CPU rodou a ~2,2 GHz no meio da corrida em vez de ~1,75 GHz, mas o FPS quase não mudou: 55,2 / p10 49,3 e 55,2 / 49,5, contra 54,9 / 47,8 na média de quatro corridas com o plano personalizado (53,5–56,7). A GPU toma a energia de volta. O plano personalizado foi restaurado em seguida.
+
+## 1080p nativo no notebook com Intel UHD 620 — 2026-12-14
+
+Copa Grand Prix completa com a janela e a renderização nos tamanhos do próprio jogo (`LARECOMP_WINDOW=1920x1080`, `LARECOMP_SCALE=1`; o 3D é desenhado em 1440x810 e composto em 1920x1080, como no console), com cache de pipelines aquecido em corridas na escala 0,4. Imagens corretas nas quatro pistas, 0 erros.
+
+| Pista | FPS médio (velocidade do jogo) | 1% low | quadros acima de 50 ms |
+|---|---|---|---|
+| Menus | 28,6 (48%) | 14 | 129 |
+| Mario Kart Stadium | 30,5 (51%) | 15 | 755 |
+| Water Park | 36,3 (60%) | 27 | 14 |
+| Sweet Sweet Canyon | 34,6 (58%) | 27 | 12 |
+
+A lógica do jogo avança uma vez por quadro, então a corrida roda a cerca de metade da velocidade. Nesse tamanho, a GPU é o limite: 21,7 ms de trabalho de GPU por quadro (quadro 7000, Stadium). O passo de geometria principal leva 4,6 ms, o G-buffer 2,4 ms e dois passos de pós-processamento em tela cheia a 1440x810 2,1 e 1,4 ms. A composição final em 1080p leva 2,6 ms e as cópias de feedback (um alvo lido enquanto é desenhado) 2,0 ms. A GPU fica ociosa 4,1 ms entre envios. As quedas do Stadium vieram de pipelines ausentes do cache da escala 0,4: 5–19 compilações a cada 2 s, com draws pulados e quadros de 80–160 ms.
+
+- Tirar a barreira completa do início de cada passo (build descartável) corrompeu a imagem em blocos pretos neste driver: essas barreiras são obrigatórias.
+- Enviar no início de um passo quando há 100 draws pendentes (`toolchain/early_submit.py`, `MK8_SUBMIT_DRAWS=100`; removido no merge do #314, cujo `chunk_submit` agora é dono do `MK8_SUBMIT_DRAWS`) deu 32,4 e 32,8 FPS no Stadium contra 30,2 e 31,1 em corridas curtas, mas a copa inteira ficou em 33,3 contra 33,9 FPS ponderados (Stadium 32,9, Water Park 33,9, Sweet Sweet Canyon 33,2). Fica como opção, para máquinas cuja GPU não divide energia com a CPU.
+
+**Custos dos shaders traduzidos em 1080p (mesmo dia).** Builds descartáveis, Stadium nos quadros 3000–9000, corridas-base entre 30,2 e 34,1 FPS. Desligar o `robustBufferAccess` deu 34,7 contra 34,1: sem custo mensurável, então continua ligado (o `robustImageAccess` já vinha desligado por padrão). Ler a profundidade presa ao passo direto na imagem, sem copiá-la, quando o draw não escreve profundidade: 38,2 e 39,4 FPS contra 33,0, com ~35% menos cópias de feedback. Mas uma captura saiu com faixas de cor errada na tela inteira. O Vulkan só define essa leitura com a extensão `VK_EXT_attachment_feedback_loop_layout`, que o driver da Intel deste notebook (Vulkan 1.3.215) não oferece. Não foi mantido. As cópias de profundidade valem ~4–5 ms por quadro aqui, então um driver com a extensão, ou um jeito válido de evitar a cópia, é a maior alavanca encontrada em 1080p.
+
+**Cópias de feedback mantidas em limpezas e dispatches que não as tocam (mesmo dia).** Um rastreio de quadro em 1080p mostrou a profundidade principal de 1440x810 sendo copiada de novo depois de um compute dispatch, de uma limpeza de profundidade de outro alvo e de uma limpeza de cor: cada um desses eventos invalidava todas as cópias. `toolchain/snapshot_precise.py` invalida só a cópia da textura limpa, e mantém as cópias de profundidade durante dispatches (formatos de profundidade não podem ser imagens de armazenamento). Cópias e uploads para texturas continuam invalidando todas; `MK8_SNAP_PRECISE=0` volta ao comportamento antigo. Stadium nos quadros 3000–9000: 38,7 e 38,0 FPS contra 35,1 e 34,6 sem a mudança, p10 34,5 / 32,8 contra 31,4 / 30,9, ~40% menos cópias de feedback, imagens idênticas. Copa inteira em 1080p contra a corrida anterior: Stadium 38,3 FPS (1% low 31, 12 quadros acima de 50 ms) contra 30,5 (15, 755); Water Park 37,7 contra 36,3; Sweet Sweet Canyon 37,9 contra 34,6. Velocidade do jogo 63–64% contra 51–60%, 0 erros, todas as capturas corretas.
+
+**Próximas alavancas em 1080p medidas, sem ganho (mesmo dia).** Com a mudança das cópias, um quadro perfilado do Stadium (`local/race-grand-prix-_1v4c20m`, quadro 7000) levou 17,2 ms de trabalho de GPU e 17,3 ms de GPU ociosa: a GPU deixou de ser o limite. A cada 2 s a thread de renderização gasta ~1000 ms e `SyncWait` ~850 ms (cerca de 12 ms por quadro), e a renderização condicional espera ~270 ms. Ler os contadores de oclusão com uma submissão de atraso (`MK8_OCCL_STALE=1`): 38,8 FPS contra 37,7, um par, dentro do ruído. `spirv-opt` só nos fragment shaders (experimento temporário, cache aquecido antes): 37,4 / 37,6 contra 38,8 / 37,9, sem ganho. Nenhum dos dois foi mantido. O custo que resta é a CPU e a GPU se alternando dentro do quadro.
+
+**Sobreposição CPU/GPU em 1080p (mesmo dia).** Uma linha do tempo temporária (marcas `[tl]` na thread do jogo, na de tradução e na conclusão da GPU; não commitada) mostrou cada quadro chegando à thread de tradução como um único item no present. Passavam ~12,5 ms de gravação antes da primeira submissão, com a GPU parada, e depois o jogo esperava o fence do quadro que tinha acabado de apresentar. Submeter no início dos passes (`MK8_SUBMIT_DRAWS`) fez a GPU começar ~5 ms antes. Na bateria deu 20,8 / 20,9 FPS contra 19,2 / 19,6. Na tomada, corridas intercaladas no Stadium, quadros 3000–9000: base 40,5 / 40,0, 100 desenhos 41,1 / 40,2, 150 desenhos 41,9 / 39,6, 300 desenhos 39,8 / 40,0. A espera pela GPU caiu ~10%, mas o FPS ficou dentro do ruído, então a opção continua desligada. Começar a GPU mais cedo só redistribui a energia dentro dos 15 W compartilhados, então traduzir os comandos enquanto o jogo os grava também não deve compensar neste notebook.
+
+**Última cópia de profundidade: teto do ganho (mesmo dia).** Depois do `snapshot_precise` sobra uma cópia da profundidade de 1440x810 por quadro (~0,7 ms de GPU, porque a profundidade é limpa uma vez por quadro). Pular essa cópia de vez (o experimento antigo de leitura direta, que corrompe e serve só de teto) deu 41,0 / 41,2 FPS contra 40,8 / 40,0. No máximo ~1 FPS, dentro do ruído, então um caminho correto de profundidade só leitura (anexo e amostrador ambos em layout só leitura) não compensa a complexidade neste notebook. Os alvos de render mantêm os formatos do jogo (R11G11B10F, RGBA8, RGB10A2) e o ASTC continua nativo, então nenhuma troca de formato economiza banda.
+
+## Memoização das consultas de pipeline (#354)
+
+O renderizador guarda consultas de programas e pipelines, compartilha layouts de descritores e separa os bindings por conjunto. A consulta de programa confere os endereços dos shaders ativos além do ponteiro e das chaves. Reutilizar o objeto com shaders diferentes exige nova consulta.
+
+A regressão compilada falhou antes da verificação dos endereços. Os 15 testes passaram no Windows e no Ubuntu, inclusive a reabertura do catálogo com a gravação desativada em outro processo. As duas corridas curtas de GP no Windows mantiveram 60 FPS entre capturas. O ganho de FPS relatado pelo autor ainda não foi confirmado.
+
+## Verificação de texturas (#355)
+
+Mantidos o escalonamento de oito quadros e a verificação completa periódica de 120 quadros, sujeita ao orçamento existente. Reiniciar o prazo quando a amostra coincidia podia esconder escritas fora da amostra indefinidamente sem rastreamento pelo sistema. Após um hash completo sem mudança, reutiliza-se a amostra anterior. O perfil conta essas reutilizações e informa os bytes enviados por caminho.
+
+## Tradução e submissão (#356)
+
+Acertos no cache dispensam a trava do tradutor. Os limites do heap são definidos na inicialização e as leituras do arquivo continuam sob trava. A barreira de aquisição usa o mesmo estágio da espera pelo semáforo. A apresentação ainda verifica trabalho pendente sob mutex. Por padrão há uma submissão por despacho. `MK8_CW_SUBMIT_EVERY=2` envia no segundo despacho adiado.
+
+## Custos de desenho e envio (#357)
+
+O renderizador pula buscas de sombras irrelevantes e descarta intervalos sem interseção antes de consultar as páginas marcadas. O envio de vídeo reutiliza o buffer pendente e preserva o quadro anterior se o aumento falhar. Vértices acima do limite continuam usando cópias temporárias. A segunda importação proposta misturava deslocamentos e endereços absolutos e não conferia o retorno da vinculação. O catálogo opcional de pipelines agora aceita 8192 receitas.

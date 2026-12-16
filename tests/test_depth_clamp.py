@@ -32,6 +32,9 @@ PREFIX = r'''
 #include "nvn/nvn.h"
 #include "nvn/maxwell/shader.h"
 #include "nvn/buildsync.h"
+#include "nvn/castle_blur.h"  /* (Mk8BlurSequence: the blur state apply_state carries) */
+#define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py off) */
+static bool mk8px_in_phase;  /* (par_exec_run.py: no parallel phase here) */
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); exit(1); } } while(0)
 static jmp_buf fatal_return;
 static bool expect_fatal;
@@ -78,6 +81,13 @@ void build_finish(_Atomic int *state,int result) { async_finishes++; atomic_stor
 static VkFormat vertex_format(uint32_t value) { (void)value; CHECK(false); return VK_FORMAT_UNDEFINED; }
 static VkFormat vertex_format_supported(VkFormat value) { CHECK(false); return value; }
 static NvnCmdBuf command_buffer;
+/* The prefetch scan skips list addresses below 1 MiB (never guest memory) and malloc may place a small buffer
+   there, so the records live in the image's own data, which the loader maps well above it. */
+static uint8_t command_storage[1u<<16] __attribute__((aligned(16)));
+static void command_buffer_high(void) {
+    command_buffer.buf=command_storage; command_buffer.buf_cap=sizeof command_storage;
+    CHECK((uintptr_t)command_buffer.buf>=0x100000);
+}
 static NvnCmdBuf *cb_of(uint64_t address) { (void)address; return &command_buffer; }
 /*RECORDERS*/
 /*STATE*/
@@ -87,6 +97,10 @@ NvnDescPool *mk8_descriptor_retain(NvnDescPool *pool) { CHECK(!pool); return NUL
 void mk8_descriptor_release(NvnDescPool *pool) { CHECK(!pool); }
 static void mk8_executor_owners_reset(void) {} /* No descriptor pools are owned by the fixture. */
 static void vk_end_pass(void) {}
+static bool mk8_cr_live; /* toolchain/conditional_gpu.py: GPU render enables are outside this test. */
+static uint64_t mk8_oq_pending_pair(const uint64_t *a,const uint64_t *b) { (void)a; (void)b; return 0; } /* occlusion_visible.py */
+static uint64_t mk8_cw_bind_rev[7]; /* translator_memo.py: buffer binds, counted for the compute-write check */
+/*MEMO*/
 /*DEFAULTS*/
 /*LAYOUT*/
 /*PIPE_TYPES*/
@@ -145,6 +159,7 @@ CHECKS = r'''
 int main(int argc,char **argv) {
     CHECK(argc==2);
     Cpu *cpu=calloc(1,sizeof *cpu); CHECK(cpu);
+    command_buffer_high();
     set_clamp_capability(VK_TRUE);
     st_defaults();
     PipeKey off=key_for(&st);
@@ -250,7 +265,7 @@ int main(int argc,char **argv) {
         expect_fatal=false;
         CHECK(creations==before && strstr(fatal_message,"depth"));
     } else CHECK(false);
-    free(command_buffer.buf); free(cpu);
+    free(cpu); /* (command_buffer.buf is the static command_storage) */
     return 0;
 }
 '''
@@ -274,6 +289,7 @@ class DepthClampTests(unittest.TestCase):
                     +between(commands,'typedef struct { uint64_t x[8]; float f[4]; } Snap;','#define PLAIN')
                     +between(commands,'NVN(nvnCommandBufferSetDepthClamp)','NVN(nvnCommandBufferSetRasterizerDiscard)'),
                 'STATE': between(text,'typedef struct {\n    NvnTexture *color[8];','uint32_t nvn_window_origin(void);'),
+                'MEMO': between(text,'static inline bool mk8_memeq(','\n}\n')+'\n}\n',
                 'DEFAULTS': between(text,'static void st_defaults(void)','void vk_exec_init(void)'),
                 'LAYOUT': between(text,'typedef struct { VkFormat color[8], depth, stencil;', '\n'),
                 'PIPE_TYPES': between(text,'#define ZERO_BINDING 16','// 8 bytes a step'),
@@ -287,7 +303,10 @@ class DepthClampTests(unittest.TestCase):
                     .replace('    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n', ''),
                 'KEY': between(text,'static float fixed_point_key(','static void pipe_key(')
                     +between(text,'static void pipe_key(','\n}\n')+'\n}\n',
-                'APPLY': between(text,'static bool apply_state(','static void exec_list('),
+                # (px_thread_state.py's phase seeding sits ahead of exec_list: not part of the state applied)
+                'APPLY': between(text,'static bool apply_state(',
+                                 "// MK8 (toolchain/px_thread_state.py): the per-thread state at a phase's start"
+                                 if 'toolchain/px_thread_state.py' in text else 'static void exec_list('),
                 'PREFETCH': between(text,'static void scan_list(','// LARECOMP_PREFETCH_VERIFY=1:'),
             }
             source=PREFIX

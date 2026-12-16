@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import tempfile
 from time import monotonic, sleep
-import webbrowser
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +23,7 @@ CUPS = ('mushroom', 'flower', 'star', 'special', 'egg', 'crossing',
 COURSES = ('stadium', 'water-park', 'sweet-sweet-canyon')
 
 
-def race_input(mode, last_frame, course='stadium', cup=0, track=None, character='mario'):
+def race_input(mode, last_frame, course='stadium', cup=0, track=None, character='mario', full_cup=False):
     if character == 'mii':
         if mode != 'time-trial' or cup or track not in (None, 0) or course != 'stadium':
             raise ValueError('Mii diagnostic currently supports Time Trial / Mushroom / Stadium only')
@@ -38,31 +37,46 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
     # then ran two players and Time Trials, absent from the Multiplayer list, became VS Race (05/12/2026 timeline:
     # the Single Player mode list takes input from ~700).
     start = '400:A:6,580:A:6'
+    if full_cup:
+        # User-verified 200cc cup recipe: title, 1P, GP mode, 4xDOWN through 50/100/150/mirror
+        # to 200cc, confirm class/character/kart parts/cup 1, then hold A (accelerate in-race,
+        # advance results) to the end. Since 13/12/2026 the A at 580 closes the test profile's
+        # "Select a Mii" picker: Single Player is entered at 760 and Grand Prix at 940. (Before,
+        # the DOWNs landed on the mode list, wrapped back to Grand Prix and the cup ran at 50cc.)
+        start += ',760:A:6,940:A:6'
+        start += ''.join(f',{frame}:DOWN:6' for frame in (1120, 1180, 1240, 1300))
+        start += ''.join(f',{frame}:A:6' for frame in (1420, 1600, 1780, 1960, 2140))
+        return start + ''.join(f',{frame}:A:{min(119, last_frame + 10 - frame)}'
+                               for frame in range(2400, last_frame + 10, 120))
     if mode != 'time-trial':
         start += ',760:A:6'  # (Grand Prix, first in the list)
     if mode == 'time-trial':
+        # The A at 580 now closes the "Select a Mii" picker the test profile brings up (every run since 13/12/2026),
+        # leaving the main menu on Single Player: enter it at 760, then the old sequence 60 frames later. Without it
+        # the DOWN chose Multiplayer and the run went back and forth between Grand Prix classes and characters.
+        start += ',760:A:6'
         track = COURSES.index(course) if track is None else track
-        start += ',880:DOWN:6'
+        start += ',940:DOWN:6'
         for frame in range(940, 2401, 160):
             if frame == 1740:  # the cup screen: column, then row (the cursor starts on Mushroom Cup)
                 # (the screen takes input from ~1680 on, a few frames later in some runs: a press there was lost and the
                 # Egg Cup run raced Cloudtop Cruise; the moves start later and the confirm waits for them)
                 moves = ['RIGHT'] * (cup % 6) + ['DOWN'] * (cup // 6)
                 for step, button in enumerate(moves):
-                    start += f',{1700 + step * 16}:{button}:6'
+                    start += f',{1760 + step * 16}:{button}:6'
                 frame = 1820
             elif frame == 1900:
                 for step in range(track):
-                    start += f',{1890 + step * 28}:RIGHT:6'
+                    start += f',{1950 + step * 28}:RIGHT:6'
                 frame = 2000
-            start += f',{frame}:A:6'
+            start += f',{frame + 60}:A:6'
     else:
         start += ''.join(f',{frame}:A:6' for frame in range(920, 2401, 160))
         # A held without a release never leaves the first race's standings (14/11/2026: frames 20000-52000 there).
         # Release it one frame in 120 so the results and the next race start; still accelerating while racing.
         return start + ''.join(f',{frame}:A:{min(119, last_frame + 10 - frame)}'
                                for frame in range(2700, last_frame + 10, 120))
-    return start + f',2700:A:{max(last_frame - 2690, 10)}'
+    return start + f',2760:A:{max(last_frame - 2750, 10)}'
 
 
 def profile_environment(profile):
@@ -104,28 +118,11 @@ def profile_environment(profile):
     return env
 
 
-def wait_capture(child, timeout, log, nextendo=False):
+def wait_capture(child, timeout, log):
     """Monitor only this test's process; the runtime parent waits for its ASLR child."""
     started = monotonic()
-    opened_oauth = False
-    signed_in = False
     try:
         while child.poll() is None:
-            if nextendo and log.is_file():
-                text = log.read_text(encoding='utf-8', errors='replace')
-                if not opened_oauth:
-                    for line in text.splitlines():
-                        if line.startswith('https://nextendo.network/oauth/authorize?'):
-                            opened_oauth = True
-                            print(f'Nextendo OAuth URL: {line}', flush=True)
-                            try:
-                                webbrowser.open(line)
-                            except Exception:
-                                pass
-                            break
-                if not signed_in and '[nextendo] sign-in ok' in text:
-                    signed_in = True
-                    print('Nextendo sign-in ok! Booting MK8 Online Play...', flush=True)
             if shutil.disk_usage(LOCAL).free < 4 * 1024**3:
                 raise SystemExit(f'Capture stopped to preserve the 4 GiB disk reserve. See {log}')
             if monotonic() - started > timeout:
@@ -165,8 +162,9 @@ def run(args):
     profile = session / 'mii-profile.json'
     shutil.copyfile(args.mii_profile or LOCAL / 'mii-profile.json', profile)
 
+    full_cup = getattr(args, 'full_cup', False)
     script = race_input(args.mode, args.last_frame, args.course, CUPS.index(args.cup), args.track,
-                        args.character)
+                        args.character, full_cup=full_cup)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(('MK8_', 'LARECOMP_', 'RECOMP_', 'NX_LAN_'))}
     env.update(profile_environment(profile))
@@ -207,12 +205,11 @@ def run(args):
     log = session / 'game.log'
     with log.open('wb') as stream:
         child = subprocess.Popen(
-            [candidate['executable']['path'], *(['--nextendo-login-play'] if args.nextendo else []),
-             str(Path(candidate['data_root']) / 'extracted')],
+            [candidate['executable']['path'], str(Path(candidate['data_root']) / 'extracted')],
             cwd=data, env=env, stdin=subprocess.DEVNULL, stdout=stream,
             stderr=subprocess.STDOUT,
         )
-        wait_capture(child, args.timeout, log, args.nextendo)
+        wait_capture(child, args.timeout, log)
     rows = PERF.findall(log.read_text(encoding='utf-8', errors='replace'))
     print(f'Exit {child.returncode}, {monotonic() - started:.1f}s', flush=True)
     for elapsed, frame, fps, peak in rows[-8:]:
@@ -224,10 +221,11 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
-    parser.add_argument('--last-frame', type=int, default=3400)
+    parser.add_argument('--last-frame', type=int)
     parser.add_argument('--shots', type=int, default=2)
     parser.add_argument('--shot-step', type=int, default=400)
-    parser.add_argument('--timeout', type=int, default=180)
+    parser.add_argument('--timeout', type=int)
+    parser.add_argument('--full-cup', action='store_true', help='200cc full-cup recipe (user-verified menu flow); implies a long window unless --last-frame/--timeout are given')
     parser.add_argument('--input', help='Override frame:button:duration input sequence')
     parser.add_argument('--character', choices=['mario', 'mii'], default='mario',
                         help='Mii selects the first profile and Normal Suit; does not enable model rendering')
@@ -241,9 +239,14 @@ if __name__ == '__main__':
     parser.add_argument('--track', type=int, choices=range(4), help='Track 0-3 of --cup (overrides --course)')
     parser.add_argument('--env', action='append', default=[], type=lambda x: x.split('=', 1))
     parser.add_argument('--candidate', type=Path, help='candidate.json of another data folder (e.g. a fresh build)')
-    parser.add_argument('--nextendo', action='store_true', help='Authenticate in this process before boot; requires MK8_NEXTENDO_TEST=1')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()
+    if args.full_cup and (args.mode != 'grand-prix' or args.character != 'mario'):
+        parser.error('--full-cup requires grand-prix with Mario')
+    if args.last_frame is None:
+        args.last_frame = 46000 if args.full_cup else 3400
+    if args.timeout is None:
+        args.timeout = 1500 if args.full_cup else 180  # (an Intel UHD 620 laptop needed 818 s for the cup; 850 ran out once)
     if args.mode != 'time-trial' and (args.course != 'stadium' or args.cup != 'mushroom' or args.track is not None):
         parser.error('--course, --cup and --track require time-trial')
     if (args.shots < 1 or args.shot_step < 1 or args.last_frame <= args.shot_step * (args.shots - 1)

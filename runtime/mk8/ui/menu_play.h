@@ -3,7 +3,7 @@
 #include "menu_language.h"
 
 typedef struct {
-    bool connected, signed_in, modded;
+    bool connected, signed_in, modded, infinity;
     char username[64];
 } Mk8PlaySession;
 
@@ -24,17 +24,18 @@ enum Mk8PlayField { PLAY_SESSION, PLAY_ACCOUNT, PLAY_CONTENT, PLAY_INSTRUCTION, 
 static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8PlaySession *session, enum Mk8PlayField field) {
     switch (field) {
     case PLAY_SESSION:
-        return session->connected ? mk8_menu_text(lang,"Nextendo active","Nextendo ativo","Nextendo activo")
-                                  : mk8_menu_text(lang,"Local session","Sessão local","Sesión local");
+        if (!session->connected) return mk8_menu_text(lang,"Local session","Sessão local","Sesión local");
+        return session->infinity ? mk8_menu_text(lang,"Infinity active","Infinity ativo","Infinity activo")
+                                 : mk8_menu_text(lang,"Nextendo active","Nextendo ativo","Nextendo activo");
     case PLAY_ACCOUNT:
-        return session->signed_in ? session->username : mk8_menu_text(lang,"signed out of Nextendo","sem login Nextendo","sin sesión en Nextendo");
+        return session->signed_in ? session->username : mk8_menu_text(lang,"offline","offline","sin conexión");
     case PLAY_CONTENT:
         return session->modded ? mk8_menu_text(lang,"CTGP / local mod","CTGP / mod local","CTGP / mod local")
                                : mk8_menu_text(lang,"base game","jogo original","juego base");
     case PLAY_INSTRUCTION:
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
-            : mk8_menu_text(lang,"Use Play on Nextendo in the launcher.","No launcher, escolha Jogar no Nextendo.","Elige Jugar en Nextendo en el lanzador.");
+            : mk8_menu_text(lang,"Online: use Start game.","Online: use Iniciar jogo.","En línea: usa Iniciar juego.");
     case PLAY_VERSION:
         return "MK8 Deluxe 4.0.1";
     }

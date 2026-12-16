@@ -1,5 +1,8 @@
 * text=auto
 *.py text eol=lf
+# The bundled importer receipt hashes these two files and setup-import-tool.py byte for byte.
+scripts/compile-import-tool.ps1 text eol=lf
+toolchain/import-native/Program.cs text eol=lf
 *.rs text eol=lf
 *.patch -text
 LICENSE.upstream -text

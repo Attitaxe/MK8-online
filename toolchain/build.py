@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import itertools
 import json
 import os
 import shutil
@@ -145,6 +146,19 @@ def game_data_root(config, local, identity):
     return local / 'game-data' / identity[:16]
 
 
+def guest_input_files():
+    """Files besides the game's own whose change makes the game library different (its key: build()).
+
+    The guest compiler invokes patch helpers throughout the toolchain: fingerprint them conservatively,
+    along with the shared runtime headers, the guest diagnostics unit and the 5-8 player site list that
+    toolchain/eight_players.py generates main's sites from (the runtime installs its hooks from the same
+    list, so a launcher runtime-only update must not keep a game library built from another one)."""
+    return [*(ROOT / "toolchain").rglob("*.py"),
+            *(ROOT / "runtime/mk8").rglob("*.h"),
+            ROOT / "runtime/mk8/support/ubsan_report.c",
+            ROOT / "runtime/mk8/eight_players/sites.json"]
+
+
 def build(config, local, prefer_runtime_update=False):
     require_space(local)
     started = time.perf_counter()
@@ -168,12 +182,7 @@ def build(config, local, prefer_runtime_update=False):
             inputs[str(p.relative_to(ROOT))] = sha(p)
     from native import TARGET
     inputs["target"] = TARGET
-    # The guest compiler invokes patch helpers throughout the toolchain. Fingerprint them
-    # conservatively, along with the shared runtime headers and the guest diagnostics unit.
-    guest_sources = [*(ROOT / "toolchain").rglob("*.py"),
-                     *(ROOT / "runtime/mk8").rglob("*.h"),
-                     ROOT / "runtime/mk8/support/ubsan_report.c"]
-    inputs.update({p.relative_to(ROOT).as_posix(): sha(p) for p in guest_sources})
+    inputs.update({p.relative_to(ROOT).as_posix(): sha(p) for p in guest_input_files()})
     identity = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     if prefer_runtime_update and try_runtime_update(config, local, identity, profile_path, upstream, profile["modules"]):
         return
@@ -207,6 +216,8 @@ def build(config, local, prefer_runtime_update=False):
         dll_link = pool.submit(prepare_dll_link, job / "linker-check")
         print("Etapa: traduzir AArch64 para C e preparar runtime em paralelo.", flush=True)
         subprocess.run([python_tool(), ROOT / "toolchain/recompiler/generate.py", "--source", prepared, "--exefs", imported, "--output", job / "generated", "--profile", profile_path], check=True)
+        from eight_players import generate_variant  # (5-8 player sites; toolchain/eight_players.py)
+        generate_variant(prepared, imported, job / "generated", profile, python_tool())
         receipt = {"identity": identity, "guest_key": identity, "inputs": inputs, "source": str(prepared), "generated": str(job / "generated"), "state": "generated", "gameplay_verified": False,
                    "remaining": ["link native graphics and game code", "boot and complete a race"]}
         atomic_json(job / "generation-receipt.json", receipt)
@@ -216,7 +227,7 @@ def build(config, local, prefer_runtime_update=False):
         if host.done():
             host.result()
         result = compile_modules(prepared, job / "generated", job / "native-optimized", profile["modules"],
-                                 optimization='-O1', cache=local / "native-tools/objects")
+                                 optimization='-O2', cache=local / "native-tools/objects")
         result["identity"] = identity
         atomic_json(local / "native.json", result)
         native_at = time.perf_counter()
@@ -249,10 +260,18 @@ def validate_romfs_paths(source, destination):
         # also creates a temporary sibling before publishing each hard link.
         longest = max((len(name.encode('utf-16-le')) // 2 for name in dirs + files), default=0)
         if files:
-            longest = max(longest, len(f'.mk8-{os.getpid()}-{time.time_ns()}.pending'))
+            longest = max(longest, len(pending_name()))
         if len(str(parent).encode('utf-16-le')) // 2 + 1 + longest >= 32767:
             raise ValueError(f'Caminho do RomFS excede o limite de caminho estendido do Windows em {parent}. '
                              'Escolha uma pasta de dados mais curta.')
+
+
+_pending_ids = itertools.count()
+
+
+def pending_name():
+    """A temporary sibling name, unique within this process even when the clock has not moved since the last one."""
+    return f'.mk8-{os.getpid()}-{time.time_ns()}-{next(_pending_ids)}.pending'
 
 
 def mirror(path, target, copy_ok=False):
@@ -293,7 +312,7 @@ def mirror(path, target, copy_ok=False):
                 continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         # Appending to a valid game filename can exceed Windows' component limit.
-        pending = dst.with_name(f'.mk8-{os.getpid()}-{time.time_ns()}.pending')
+        pending = dst.with_name(pending_name())
         try:
             os.link(src, pending)
         except OSError as error:
@@ -308,7 +327,11 @@ def mirror(path, target, copy_ok=False):
                                      f'precisa estar num disco NTFS: {error}') from error
                 raise ValueError(f'{target} precisa estar no mesmo disco da pasta de dados ({path.anchor}): {error}') from error
             shutil.copy2(src, pending)
-        os.replace(pending, dst)
+        try:
+            os.replace(pending, dst)
+        except OSError:
+            pending.unlink(missing_ok=True)  # (a locked destination keeps its file; no stray sibling either)
+            raise
     target.stat()  # A disconnected source is not evidence that old destination files are stale.
     # Files from an older import are links/copies owned by this folder only.
     for dst in path.rglob('*') if path.is_dir() else ():
@@ -372,6 +395,13 @@ def guest_has_direct_lan(files):
     imports = guest_host_imports(files)
     required = {b'mk8_guest_lan_start', b'mk8_guest_lan_hide_boot_logo', b'mk8_guest_lan_hold_boot'}
     return bool(imports) and required <= imports
+
+
+def guest_has_infinity_friends(files):
+    # The friend list keeps friends without a Mii only in a main module built with toolchain/infinity.py's patch; a
+    # runtime-only build can reuse one from before it, and Infinity's friends would then be empty.
+    imports = guest_host_imports(files)
+    return bool(imports) and b'mk8_infinity_friend_mii' in imports
 
 
 def finish(config, local, executable=None):
@@ -448,11 +478,10 @@ def finish(config, local, executable=None):
                  'files': files, 'data_root': str(data), 'shader_root': str(local/'user/shaders'), 'gameplay_verified': False, 'dlc_supported': True,
                  'split_screen_60fps_supported': guest_has_split_screen_hook(files),
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
-                 'nextendo_supported': True, 'cups_supported': True, 'temporal_upscaling_supported': True,
-                 'nextendo_romfs_mods_supported': True,
-                 'romfs_long_paths_supported': True, 'nextendo_session_supported': True, 'nextendo_launcher_supported': True, 'live_settings_supported': True,
+                 'cups_supported': True, 'temporal_upscaling_supported': True,
+                 'romfs_long_paths_supported': True, 'infinity_supported': guest_has_infinity_friends(files), 'live_settings_supported': True,
                  'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True,
-                 'controller_vibration_supported': True, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
+                 'controller_vibration_supported': True, 'dualsense_hd_supported': WINDOWS, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
                  'menu_themes_supported': True, 'menu_light_themes_supported': False, 'native_menu_palettes': True}
     if generated.get('guest_key') == generated['identity']:
         candidate['guest_build'] = {'key': generated['guest_key'], 'romfs': str(romfs.resolve())}
@@ -501,12 +530,9 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['identity'] = hashlib.sha256(json.dumps({'generation': identity, 'files': candidate['files'], 'exe': candidate['executable']}, sort_keys=True).encode()).hexdigest()
     candidate['dlc_supported'] = True
     candidate['pack_supported'] = True
-    candidate['nextendo_supported'] = True
     candidate['temporal_upscaling_supported'] = True
     candidate['romfs_long_paths_supported'] = True
-    candidate['nextendo_session_supported'] = True
-    candidate['nextendo_launcher_supported'] = True
-    candidate['nextendo_romfs_mods_supported'] = True
+    candidate['infinity_supported'] = guest_has_infinity_friends(candidate['files'])
     candidate['live_settings_supported'] = True
     candidate['menu_themes_supported'] = True
     candidate['menu_light_themes_supported'] = False
@@ -514,6 +540,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['split_screen_60fps_supported'] = guest_has_split_screen_hook(candidate['files'])
     candidate['bloom_supported'] = True
     candidate['controller_vibration_supported'] = True
+    candidate['dualsense_hd_supported'] = WINDOWS
     candidate['rumble_intensity_supported'] = True
     candidate['stick_deadzone_supported'] = True
     candidate['course_music_supported'] = True  # runtime/mk8/support/course_music.c (#236)
@@ -634,6 +661,8 @@ def try_runtime_update(config, local, identity, profile, upstream, modules):
 
 
 if __name__ == "__main__":
+    from messages import configure, translate
+    language = configure()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--local", required=True, type=Path)
@@ -645,7 +674,7 @@ if __name__ == "__main__":
     try:
         config = json.loads(args.config.read_text(encoding="utf-8-sig"))
         if args.check:
-            errors = preflight(config)
+            errors = [translate(error, language) for error in preflight(config)]
             print(json.dumps({"ok": not errors, "errors": errors}, ensure_ascii=False))
             sys.exit(bool(errors))
         with exclusive_build(args.local.resolve()):

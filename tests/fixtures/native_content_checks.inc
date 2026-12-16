@@ -40,7 +40,7 @@ static void check_native_pages() {
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags|=ImGuiBackendFlags_HasGamepad;
     click("Open Nextendo");
-    visible("Choose Play on Nextendo");
+    visible("Nextendo is unavailable.");
     online=true; visible("Check your account connection.");
     state.state=NX_SIGNED_IN; strcpy(state.username,"Test racer");
     social.busy=true; visible("Updating Nextendo data");
@@ -85,7 +85,7 @@ static void check_native_pages() {
     visible("Back in the game, select Online Play."); visible("Account: Test racer"); visible("Nextendo active");
     click("Back to game"); assert(closed);
     online=false;
-    visible("Local session"); visible("Account: Test racer"); visible("Use Play on Nextendo in the launcher.");
+    visible("Local session"); visible("Account: Test racer"); visible("Online: use Start game.");
     memset(state.username,'W',sizeof state.username-1);
     state.username[sizeof state.username-1]=0;
     Mk8PlaySession session;
@@ -104,9 +104,13 @@ static void check_native_pages() {
         }
     }
     state.state=NX_SIGNED_OUT;
-    visible("Account: signed out of Nextendo"); visible("MK8 Deluxe 4.0.1");
-    click("Open Nextendo"); visible("Choose Play on Nextendo");
+    visible("Account: offline"); visible("MK8 Deluxe 4.0.1");
+    click("Open Nextendo"); visible("Nextendo is unavailable.");
     press(ImGuiKey_Q); // Return to Play for the next fixture.
+    nextendo_switch=false; // The default: no Nextendo row or button.
+    std::string off=native_frame();
+    assert(off.find("Nextendo")==std::string::npos && off.find("Online: use Start game.")!=std::string::npos);
+    nextendo_switch=true;
 }
 
 static void check_quit_back() {

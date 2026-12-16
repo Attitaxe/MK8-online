@@ -11,6 +11,9 @@ import unittest
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Infinity points at a closed local port, so a test
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
 WEB = ROOT / "apps/launcher/web"
 
 
@@ -45,9 +48,20 @@ class LanguageTests(unittest.TestCase):
         page.route("http://mk8.test/**", route)
         page.goto("http://mk8.test/")
         raw = (
+            "ValueError: Ferramentas Linux ausentes: clang, lld Instale com: sudo apt install clang lld\n"
+            "== Etapa 1/1: Ferramentas Linux ==\n"
+            "Instalando os pacotes do Ubuntu que faltam: clang lld\n"
+            "Importação: reaproveitando arquivos extraídos.\n"
+            "MK8: verificando entradas e runtime.\n"
+            "Ligando módulo sdk...\n"
+            "Dependências verificadas: 109 executáveis/DLLs.\n"
             "== Etapa 1/1: Importação do Booster Course Pass ==\n"
             "  File \"C:\\Example\\import_dlc.py\", line 119\n"
             "ValueError: DLC: dados do jogo fora da pasta selecionada.\n"
+            "ValueError: DLC: contents.dat tem 10 bytes. Esperado: 4096 bytes. "
+            "O Booster Course Pass do pacote não corresponde à edição v65536 verificada; "
+            "extraia uma nova cópia do seu console.\n"
+            "ValueError: DLC: o SHA-256 de contents.dat não corresponde ao perfil.\n"
             "Etapa 1/1 (Importação do Booster Course Pass) falhou (exit code: 1). "
             "DLC: dados do jogo fora da pasta selecionada. Consulte o log, corrija e tente de novo.\n"
         )
@@ -64,7 +78,15 @@ class LanguageTests(unittest.TestCase):
         }""", [raw, warning])
         log = page.locator("#log")
         notice = page.locator("#warning")
+        expect(log).to_contain_text("ValueError: Missing Linux tools: clang, lld Install with: sudo apt install clang lld")
+        expect(log).to_contain_text("Step 1/1: Linux tools")
+        expect(log).to_contain_text("Installing missing Ubuntu packages: clang lld")
+        expect(log).to_contain_text("Import: reusing extracted files.")
+        expect(log).to_contain_text("MK8: checking inputs and runtime.")
+        expect(log).to_contain_text("Dependencies verified: 109 executables/DLLs.")
         expect(log).to_contain_text("Step 1/1: Booster Course Pass import")
+        expect(log).to_contain_text("DLC: contents.dat is 10 bytes. Expected 4096 bytes. The package's Booster Course Pass")
+        expect(log).to_contain_text("DLC: the SHA-256 checksum of contents.dat does not match the profile.")
         expect(log).to_contain_text("ValueError: DLC: game data is outside the selected folder.")
         expect(log).to_contain_text("Step 1/1 (Booster Course Pass import) failed (exit code: 1). DLC: game data is outside")
         self.assertIn('  File "C:\\Example\\import_dlc.py", line 119\n', log.text_content())
@@ -74,13 +96,102 @@ class LanguageTests(unittest.TestCase):
             "or its .ncz variant. Check the log, fix the error, and try again."
         )
         page.select_option("#language", "es")
+        expect(log).to_contain_text("MK8: comprobando los archivos de entrada y el entorno de ejecución.")
+        expect(log).to_contain_text("Dependencias verificadas: 109 ejecutables/DLL.")
+        expect(log).to_contain_text("Enlazando módulo sdk...")
         expect(log).to_contain_text("Paso 1/1:")
+        expect(log).to_contain_text("Paso 1/1: Herramientas de Linux")
+        expect(log).to_contain_text("Instalando los paquetes de Ubuntu que faltan: clang lld")
         expect(log).to_contain_text("ValueError: DLC: los datos del juego están fuera de la carpeta seleccionada.")
+        expect(log).to_contain_text("DLC: contents.dat tiene 10 bytes. Se esperaban 4096 bytes. El Booster Course Pass")
+        expect(log).to_contain_text("DLC: la suma SHA-256 de contents.dat no coincide con el perfil.")
         expect(notice).to_contain_text(f"en el NSP/NSZ del Booster Course Pass 0100152000023001 v65536 falta {member}")
         page.select_option("#language", "pt-BR")
         expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
         self.assertEqual(raw, log.text_content())
         self.assertEqual(warning, notice.text_content())
+        import sys
+        sys.path.insert(0, str(ROOT / "toolchain"))
+        from messages import translate
+        for origin in ("en", "es"):
+            localized = translate(raw, origin)
+            page.evaluate("raw => i18n.log(document.getElementById('log'), raw)", localized)
+            for target in ("en", "es", "pt-BR"):
+                page.select_option("#language", target)
+                expect(page.locator("html")).to_have_attribute("lang", target)
+                expect(log).to_have_text(translate(raw, target))
+        filename = "ValueError: DLC: arquivo não corresponde ao perfil: Instalar"
+        page.evaluate("raw => i18n.log(document.getElementById('log'), raw)", translate(filename, "es"))
+        page.select_option("#language", "en")
+        expect(log).to_have_text("ValueError: DLC: file does not match the profile: Instalar")
+
+    def test_unsupported_saved_locale_and_catalog_failures(self):
+        for saved, failed, language, text in (("fr", "", "en", "Installation"),
+                                              ("en", "es.json", "en", "Installation"),
+                                              ("en", "en.json", "pt-BR", "Language files unavailable."),
+                                              ("es", "es.json", "pt-BR", "No se pudo cargar el idioma."),
+                                              ("pt-BR", "en.json", "pt-BR", "Não foi possível carregar o idioma.")):
+            with self.subTest(saved=saved, failed=failed):
+                page = self.browser.new_page(locale="es-MX")
+                def route(request):
+                    path = request.request.url.removeprefix("http://mk8.test/")
+                    if not path:
+                        request.fulfill(content_type="text/html", body=(
+                            f'<meta charset="utf-8"><meta name="mk8-language" content="{saved}"><meta name="mk8-token" content="test">'
+                            '<body><p>Instalação</p><script src="/i18n.js"></script>'
+                            '<script>i18n.ready.catch(() => {});</script></body>'))
+                    elif path == failed:
+                        request.fulfill(status=503, body="unavailable")
+                    else:
+                        request.fulfill(path=WEB / path)
+                page.route("http://mk8.test/**", route)
+                try:
+                    page.goto("http://mk8.test/")
+                    expect(page.locator("html")).to_have_attribute("lang", language)
+                    expect(page.locator("body")).to_contain_text(text)
+                finally:
+                    page.close()
+
+    def test_missing_catalog_keeps_installer_usable_and_allows_retry(self):
+        page = self.browser.new_page(locale="en-US")
+        self.addCleanup(page.close)
+
+        def route(req):
+            path = req.request.url.removeprefix("http://mk8.test/")
+            if path.startswith("api/"):
+                req.fulfill(json={"ok": True, "data": {"platform": "linux", "version": "test",
+                    "app": "/app", "data": "/data", "free_gib": None}})
+            else:
+                req.fulfill(path=WEB / (path or "setup.html"))
+
+        page.route("http://mk8.test/**", route)
+        page.route("**/en.json", lambda req: req.fulfill(status=503), times=1)
+        page.goto("http://mk8.test/")
+        expect(page.locator("#language")).to_have_value("pt-BR")
+        expect(page.locator("#data")).to_have_value("/data")
+        page.select_option("#language", "en")
+        page.click("#go-paths")
+        page.fill("#data", "relative")
+        expect(page.locator("#space")).to_have_text("Choose folders using absolute paths.")
+        page.select_option("#language", "es")
+        expect(page.locator("#space")).to_have_text("Elige carpetas con rutas absolutas.")
+
+    def test_guide_uses_game_language(self):
+        page = self.browser.new_page(locale="de-DE")
+        self.addCleanup(page.close)
+        for lang, title in [("", "How to Play"), ("pt-BR", "Como jogar"), ("es", "Cómo jugar")]:
+            def route(req):
+                path = req.request.url.removeprefix("http://mk8.test/")
+                if path:
+                    req.fulfill(path=WEB / path)
+                else:
+                    html = (WEB / "how-to-play.html").read_text(encoding="utf-8")
+                    req.fulfill(content_type="text/html", body=html.replace("__LANGUAGE__", lang))
+
+            page.route("http://mk8.test/**", route)
+            page.goto("http://mk8.test/")
+            expect(page.locator("h1")).to_have_text(title)
+            page.unroute("http://mk8.test/**", route)
 
     def start_launcher(self, folder):
         state_file = folder / "launcher.json"
@@ -139,19 +250,21 @@ class LanguageTests(unittest.TestCase):
                 saved = page.request.post(url + "/api/username", headers={"X-MK8-Token": token}, data=json.dumps({"name": "Instalar"}))
                 self.assertTrue(saved.json()["ok"])
                 page.get_by_role("button", name="Online", exact=True).click()
-                expect(page.locator("#nextendo-login")).to_have_text("Sign in to Nextendo")
+                expect(page.locator("#rustendo-soon")).to_have_text("Rustendo is coming soon. For now, play online on Infinity or in Steam rooms.")
+                expect(page.locator("#infinity-login")).to_have_text("Sign in with Discord")
                 page.locator("#online-steam").click()
                 page.locator("#steam-invite-friends summary").click()
                 page.locator("#friend-filter").fill("literal-private-value")
                 page.get_by_label("Language", exact=True).select_option("pt-BR")
                 expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
-                expect(page.locator("#nextendo-login")).to_have_text("Entrar no Nextendo")
+                expect(page.locator("#rustendo-soon")).to_have_text("O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.")
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")
                 with page.expect_request(lambda req: req.url.endswith("/api/status") and
                                           req.headers.get("x-mk8-language") == "es"):
                     page.get_by_label("Idioma", exact=True).select_option("es")
                 expect(page.locator("html")).to_have_attribute("lang", "es")
-                expect(page.locator("#nextendo-login")).to_have_text("Iniciar sesión en Nextendo")
+                expect(page.locator("#rustendo-soon")).to_have_text("Rustendo llega pronto. Por ahora, juega en línea en Infinity o en las salas de Steam.")
+                expect(page.locator("#infinity-login")).to_have_text("Iniciar sesión con Discord")
                 expect(page.get_by_role("button", name="Crear sala", exact=True)).to_be_visible()
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")
                 page.get_by_label("Idioma", exact=True).select_option("en")
@@ -243,6 +356,57 @@ class LanguageTests(unittest.TestCase):
                     process.terminate()
                 process.wait(timeout=10)
 
+    def test_mod_import_runs_in_selected_language(self):
+        from zipfile import ZipFile
+        from test_tool_language import messages
+        with tempfile.TemporaryDirectory(prefix="mk8-mod-language-") as temporary:
+            folder = Path(temporary)
+            archive = folder / "Instalar.zip"
+            process, url = self.start_launcher(folder)
+            page = self.browser.new_page(locale="es-MX")
+            try:
+                page.goto(url)
+                token = page.locator('meta[name="mk8-token"]').get_attribute("content")
+                for code in ("en", "es", "pt-BR", "unsupported"):
+                    if code == "unsupported":
+                        (folder / "language.json").write_text(json.dumps(code), encoding="utf-8")
+                        page.reload()
+                        expect(page.locator("html")).to_have_attribute("lang", "en")
+                    else:
+                        page.locator("#language").select_option(code)
+                        expect(page.locator("html")).to_have_attribute("lang", code)
+                    for entry, state, name in (("empty.txt", "failed", "Instalar"),
+                                               ("Course/Instalar.txt", "done", f"Instalar-{code}")):
+                        with ZipFile(archive, "w") as package:
+                            package.writestr(entry, "synthetic fixture")
+                        response = page.request.post(url + "/api/mods/import", headers={"X-MK8-Token": token},
+                                                     data=json.dumps({"name": name, "path": str(archive)}))
+                        self.assertTrue(response.json()["ok"], response.text())
+                        self.assertEqual(response.json()["data"]["state"], "running", response.text())
+                        deadline = time.monotonic() + 10
+                        while True:
+                            current = page.request.get(url + "/api/status", headers={"X-MK8-Token": token}).json()["data"]["mod_import"]
+                            if current["state"] != "running" or time.monotonic() >= deadline:
+                                break
+                            time.sleep(0.05)
+                        self.assertEqual(current["state"], state, current)
+                        log = (folder / "mods-import.log").read_text(encoding="utf-8")
+                        self.assertIn(messages.translate("Instalação de mod RomFS", code), log)
+                        target = folder / "user-no-mii/mods" / name / "romfs"
+                        if state == "failed":
+                            expected = messages.translate("Não encontrei arquivos RomFS no ZIP.", code)
+                            self.assertIn("ValueError: " + expected, log, current)
+                            self.assertFalse(target.exists())
+                        else:
+                            self.assertIn(messages.translate("== Concluído ==", code), log)
+                            self.assertEqual((target / entry).read_text(), "synthetic fixture")
+                page.goto(url + "/mii-model.html")
+                expect(page.get_by_text("GLB model (up to 8 MiB)", exact=True)).to_be_visible()
+            finally:
+                page.close()
+                process.terminate()
+                process.wait(timeout=10)
+
     def test_rebuild_control_uses_existing_preparation(self):
         """Recompilação visível, bilíngue e bloqueada durante operações, sem arquivos comerciais."""
         page = self.browser.new_page(locale="en-US", viewport={"width": 1365, "height": 1024})
@@ -303,10 +467,14 @@ class LanguageTests(unittest.TestCase):
                     request.fulfill(body=file.read_bytes(), content_type=binary[file.suffix])
 
         page.route("http://mk8.test/**", route)
-        page.goto("http://mk8.test/")
+        page.goto("http://mk8.test/#install")
         page.get_by_role("button", name="Install", exact=True).click()
         rebuild = page.locator("#build")
         expect(rebuild).to_have_text("Rebuild game")
+        page.evaluate("refresh()")
+        requests.clear()
+        page.evaluate("Promise.all([refresh(), refresh()])")
+        self.assertFalse({"/api/game/log", "/api/log"} & {path for path, _ in requests})
         expect(rebuild).to_be_visible()
         expect(rebuild).to_be_enabled()
         expect(page.locator("#build-done")).to_be_visible()
@@ -328,6 +496,9 @@ class LanguageTests(unittest.TestCase):
         page.get_by_label("Language", exact=True).select_option("pt-BR")
         expect(rebuild).to_have_text("Recompilar jogo")
         page.get_by_label("Idioma", exact=True).select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        page.get_by_role("button", name="Install", exact=True).click()
+        page.locator("#flow-step-1").click()
         rebuild.click()
         expect(page.locator("#build-done")).to_be_visible()
         page.wait_for_function("!busy")
@@ -339,6 +510,10 @@ class LanguageTests(unittest.TestCase):
         page.reload()
         page.get_by_role("button", name="Install", exact=True).click()
         expect(rebuild).to_have_text("Rebuild game")
+        page.evaluate("refresh()")
+        requests.clear()
+        page.evaluate("Promise.all([refresh(), refresh()])")
+        self.assertFalse({"/api/game/log", "/api/log"} & {path for path, _ in requests})
         expect(rebuild).to_be_visible()
         for field, value in (("game_pid", 123), ("setup", {"state": "running", "steps": [], "total": 0})):
             previous = status[field]

@@ -39,11 +39,18 @@ class ShaderStorageTests(unittest.TestCase):
             tables += text[text.index('// MK8 shader storage: pipe_tab'):text.index('// 8 bytes a step')]
             return r'''
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #define FATAL(...) exit(77)
 typedef struct { int id; } Prog;
 typedef struct { int id; } Pipe;
+// (types of the program/pipeline memos declared next to the tables: toolchain/prog_memo.py, pipe_memo.py)
+typedef struct { uint64_t code_addr; uint32_t const_offset; } NvnShaderStage;
+typedef struct { NvnShaderStage stages[6]; uint32_t stage_mask; } NvnProgram;
+typedef struct { int id; } ShaderKey;
+typedef struct { int id; } PipeKey;
 ''' + tables + r'''
 int main(void) {
     enum { N = 20000 };

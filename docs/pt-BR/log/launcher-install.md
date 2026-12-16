@@ -2,9 +2,73 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Recuperação do launcher no Linux após falha da página do WebKit
+
+No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.
+
+O editor aguarda a primeira visita à aba para criar a prévia e carregar a biblioteca de peças. Tanto a janela principal do Linux quanto a janela de instalação que passa para o launcher tratam a falha do WebKit. O launcher desativa o WebGL naquela janela antes de recarregar a página. Uma segunda falha com o WebGL já desativado não provoca outra recarga. Ao reiniciar o launcher, a prévia 3D pode ser usada novamente. O runtime Vulkan permanece inalterado.
+
+No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto WebGL para a prévia oculta. Em teste isolado no Ubuntu com Xvfb, encerrar o processo da página gerou outro no mesmo launcher. Encerrar o segundo processo não gerou outra recarga. O usuário confirmou que tanto a solução com WebGL desativado quanto o launcher atualizado funcionaram na máquina Ubuntu afetada. O teste nessa máquina não confirmou se a recuperação chegou a ser acionada.
+
+## Discord Rich Presence - 2026-12-16
+
+O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
+
+O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1582500193318863001`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; a atividade continua mostrando "Mario Kart 8 Deluxe" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
+
+O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título fixo e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
+
+## Relatórios, idioma e verificações em segundo plano — 14/12/2026
+
+O relatório seleciona apenas os logs antigos do jogo com os nomes previstos, ignora caminhos com links e oculta dados pessoais nos valores de texto do JSON antes da serialização. A limpeza mantém os 20 relatórios numerados mais recentes do launcher e preserva outros ZIPs. No Ubuntu 24.04 via WSL, o launcher criou um ZIP legível com Python 3 na ausência do `bsdtar`. Consultas de estado terminaram durante uma verificação simulada de atualização.
+
+As ferramentas de preparação gravam as mensagens no idioma escolhido. Ao trocar o idioma, o launcher traduz as linhas existentes na tela sem regravar os arquivos. No Windows, o importador de mods usa o modo UTF-8 do Python porque o modo isolado ignora as variáveis de ambiente de codificação. A verificação das DLLs usa os mesmos catálogos da compilação. A ligação de módulos em espanhol mantém o prefixo usado para acompanhar o progresso. O guia local usa o idioma do jogo. Se o catálogo falhar, o instalador abre em português com um aviso e permite escolher o idioma novamente. Os testes no Chromium cobriram a instalação em inglês e espanhol, a nova tentativa de carregar o catálogo e os três idiomas do guia. Após 12 atualizações simuladas de uma lista de 100 amigos da Steam e a coleta de lixo, restaram apenas os últimos 100 indicadores de presença.
+
+## Verificação do importador de DLC no Linux — 14/12/2026
+
+O pacote `481a9c52abcee69d` usava CRLF em Program.cs e compile-import-tool.ps1. O hash da DLL conferia, mas o das fontes divergia. A preparação do DLC tentava recompilar a ferramenta e exigia o SDK .NET 10. O Git agora mantém LF nos dois arquivos. O teste do pacote executa a preparação com PATH vazio antes de iniciar o importador. No Ubuntu 24.04 via WSL, o pacote anterior reproduziu o erro do SDK e `e8db78e95102d9d8` importou e reinstalou o mesmo Booster Course Pass em um perfil temporário.
+
+## Preparação no desktop Ubuntu — 14/12/2026
+
+No Ubuntu 24.04 o jogador instalou libarchive-tools, depois instalou manualmente as dependências de compilação e chegou a uma corrida. Quando o sudo exige autenticação, a candidata usa pkexec para executar apt-get install sem permitir remoções. Verifica ensurepip antes de criar o ambiente virtual. Os testes simulam autorização, cancelamento, falha do APT e nova tentativa. Falta validar o diálogo no desktop.
+
+## Nova tentativa no instalador do launcher Linux — 10/12/2026
+
+No launcher 0.7.1 publicado, em Ubuntu 24.04, uma falha de extração seguida de outro clique em Instalar na mesma janela chegou a Preparar as pastas e mostrou `File exists (os error 17)`. A tentativa anterior havia deixado uma pasta temporária nomeada com o PID do instalador. Cada tentativa agora usa uma pasta única e remove essa pasta quando a extração falha. Erros de pasta indicam o caminho envolvido.
+
+O tarball e o AppImage corrigidos passaram pela instalação inicial, pela nova tentativa após falha de extração induzida e pela instalação com uma pasta temporária anterior do mesmo PID. O teste também confirmou que um arquivo ocupando o caminho da pasta do programa é preservado e identificado no erro. Falta o reteste no computador Ubuntu original.
+
+O computador Ubuntu original também mostrou `No such file or directory (os error 2)` em Preparar as pastas. Um teste sem `bsdtar` reproduziu a falha. Instalar `libarchive-tools` resolveu o problema nesse computador. O instalador agora extrai o tar.gz Linux incorporado com o código Rust de arquivos compactados já usado pelo launcher. Os testes dos pacotes bloqueiam `bsdtar` na primeira abertura.
+
+## Extração do Python privado (#367) — 14/12/2026
+
+No Ubuntu 24.04 x86-64, o launcher 0.7.1 recusou libpython3.12.so no arquivo standalone verificado. O relato do CachyOS indicava um link de terminfo. O mesmo arquivo contém 1.049 links simbólicos. A extração agora ignora esses links antes de validar a árvore. As verificações de tamanho, SHA-256 e caminhos gerenciados continuam ativas. Com o mesmo arquivo, a candidata instalou o Python 3.12.16, criou um ambiente virtual com pip e reutilizou o interpretador. Faltam ensaios diretos no CachyOS e ARM64.
+
+## Conflito no destino do AppImage (#344) — 14/12/2026
+
+No Ubuntu 24.04, um arquivo diferente no destino provocou o erro 17 do Linux. O instalador agora informa o caminho antes da cópia e também trata um conflito ao publicar o arquivo. O relato do Bazzite não identifica o caminho da falha. Esta mudança cobre apenas a instalação do AppImage.
+
+## Experimental: opções de desempenho de oito jogadores para qualquer número de jogadores — 08/12/2026
+
+A aba Experimental ganha cinco chaves que ativam, também para 1 a 4 jogadores, trabalho que de outro modo só fica ativo com tela dividida para 5 a 8 jogadores (detalhes no registro de gráficos). Desligada, vale o padrão do runtime. Valem na próxima abertura do jogo, como variáveis de ambiente definidas pelo launcher:
+
+| Ajuste | Variável |
+|---|---|
+| Gravação de comandos em várias threads (também cria os descriptor sets nas threads auxiliares; desligada com DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Pré-carregamento de shaders em thread própria | `MK8_PREFETCH_THREAD=1` |
+| Envio do quadro à GPU em partes | `MK8_SUBMIT_DRAWS=300` |
+| Oclusão pendente desenha sem esperar | `MK8_OCCL_VISIBLE=1` |
+| Oclusão já conhecida decidida sem esperar | `MK8_OCCL_KNOWN=1` |
+
+Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a imagem e o ritmo dos quadros antes de contar com elas.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
+
+## Primeira abertura no Bazzite (#330) — 14/12/2026
+
+Com as bibliotecas disponíveis e sem contêiner existente, o AppRun da 0.7.1 abria o launcher diretamente. O teste reproduziu a falta da pergunta com comandos simulados. O AppRun agora verifica `/run/ostree-booted` e pede confirmação antes de criar o ambiente. Passaram os casos de recusa, execução direta, opção de desativar e execução dentro do contêiner. Falta testar no Bazzite real. O erro 2 do relato não identifica qual arquivo faltou.
 
 ## Linux em ARM64 (#309) — 06/12/2026
 
@@ -97,7 +161,13 @@ Os ícones do GitHub e do Discord ficam no rodapé da navegação do launcher. C
 
 ## Idioma dos painéis de log e avisos do launcher
 
-Os painéis de log e avisos da compilação, das ferramentas, do DLC e do CTGP usam o idioma selecionado no launcher para as mensagens reconhecidas no catálogo. Os avisos traduzem também o nome da etapa e o motivo conhecido da falha. A troca de idioma atualiza os painéis e avisos abertos. Os caminhos das exceções, códigos de saída e saídas brutas das ferramentas continuam disponíveis nos arquivos originais para diagnóstico.
+Os processos de compilação, instalação de ferramentas, DLC, CTGP, mods, Mii e FSR recebem o idioma selecionado no launcher por `MK8_TOOL_LANGUAGE`: `en`, `es` ou `pt-BR`. Opções não suportadas usam inglês. Cada operação captura o idioma ao iniciar, incluindo as etapas posteriores de ferramentas/compilação/DLC; trocar a interface ou recusar um pedido duplicado não muda a operação em andamento. As entradas Python também aceitam `--language CODE` ou `--language=CODE` e passam a escolha normalizada às ferramentas filhas.
+
+Os diagnósticos do projeto usam os catálogos compartilhados de inglês/espanhol do launcher, com as chaves de origem em português. Painéis de log e avisos abertos podem exibir uma saída já localizada no idioma atual da interface. A leitura do progresso da compilação e do FSR reconhece os três idiomas. Caminhos, nomes de arquivos, hashes, argumentos de comandos, campos de protocolo, trechos de código e saídas desconhecidas de terceiros não são traduzidos; o idioma do próprio jogo continua separado. Os pacotes portáteis das ferramentas incluem os dois catálogos.
+
+As verificações Linux exercitam o launcher compilado pelo servidor local no Chromium, persistência do idioma, importações de mods sintéticos bem-sucedidas e recusadas, supervisor de tarefas, opção de CLI, fallback para inglês e troca do idioma de logs abertos. Capturas de desktop e celular foram inspecionadas. Passam os testes do workspace Rust, formatação, Clippy e regressões Python de catálogos/importação/Mii/ferramentas/providers/pacote. A execução no Windows, preparação real do jogo e instalação do FSR dependente de GPU não foram exercitadas; não há qualificação de gameplay.
+
+A CI Windows de `3880d61` expôs uma diferença de codificação em `failed_step_shows_the_python_error_message`: a simulação com `cmd.exe echo` gravava um diagnóstico acentuado em codificação OEM num log UTF-8, impedindo a correspondência exata no catálogo. O teste agora lança uma exceção Python real pelo ambiente UTF-8 de produção, confere os bytes originais do log e mantém a asserção em inglês. Essa regressão também roda no Linux; a execução Windows corrigida continua pendente.
 
 ## Temas nativos da candidata Windows 0.6.4
 
@@ -359,6 +429,12 @@ Limites: Windows qualificado com fixtures; não é uma nova qualificação de ga
 Validação em pastas temporárias: 6 testes de reparo passaram, incluindo junction ancestral apontando para arquivo externo e arquivo somente leitura; 1 teste com dois processos reais confirmou exclusão mútua, liberação após saída abrupta do interpretador (`os._exit`) e após exceção, preservando configuração; 7 testes do pipeline passaram. Rust: 36 testes do workspace passaram, incluindo falha real de comando de cancelamento com processo ainda vivo, nova tentativa bem-sucedida, interrupção da sequência do setup e liberação dos locks. Formatação, Clippy, build release de desenvolvimento e 16 testes de navegador (incluindo relay real) passaram. O teste inicialmente encerrava apenas o redirecionador do venv Windows, deixando o interpretador ativo; foi corrigido para provocar a saída do interpretador que realmente mantém o lock.
 
 Limites desta etapa inicial: os locks do launcher e do CLI eram camadas distintas; a supervisão e a coordenação com jogos foram ampliadas na seção acima. Scripts de ferramentas chamados diretamente e funções Python usadas fora de `build.py` não adquirem os locks do launcher. As verificações de caminhos não são uma defesa contra outro processo malicioso trocando junctions durante a remoção. Nenhuma limpeza de builds ou dados pessoais foi executada nesta rodada; testes usam fixtures próprias. Sem nova versão, instalador ou publicação.
+
+## Compilação comum do launcher no Linux (06/12/2026)
+
+O instalador Python do Linux chama `publish_payload`, mas o helper estava limitado por cfg ao Windows, às builds portáteis ou aos testes. Builds comuns do Linux falhavam com E0425, enquanto os testes Rust podiam ocultar a ausência do alvo. O cfg agora inclui Linux, sem mudar a publicação nem as tentativas no Windows. Uma regressão compila o helper real e seu cfg com `rustc` comum, sem `cfg(test)` ou `mk8_portable`, e verifica destinos novos e já existentes em pastas temporárias. Ela falhava antes da correção do cfg e passa depois.
+
+Passam quatro testes de preparação Linux e a formatação Cargo; o teste com venv real é pulado porque este ambiente usa Python 3.11. O `cargo check` completo do launcher e o Clippy do workspace param pela ausência dos metadados de desenvolvimento de `dbus-1`; nenhuma dessas verificações completas está qualificada aqui. Não há mudança de interface, download, instalação ou dados pessoais.
 
 ## Python privado e reparo automático (09/11/2026)
 

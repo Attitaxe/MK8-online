@@ -10,14 +10,18 @@ extern "C" {
 #include "net/mk8_social.h"
 }
 
+extern "C" const char *mk8_infinity_name(void);
+
 extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
     NxStatus account;
     nextendo_status(&account);
-    out->signed_in = account.state == NX_SIGNED_IN;
-    out->connected = out->signed_in && net_backend() == NET_BACKEND_NEXTENDO;
+    const char *infinity = mk8_infinity_name();
+    out->infinity = infinity != NULL;
+    out->signed_in = out->infinity || account.state == NX_SIGNED_IN;
+    out->connected = out->infinity || (out->signed_in && net_backend() == NET_BACKEND_NEXTENDO);
     const char *overlay = getenv("MK8_ROMFS_OVERLAY");
     out->modded = overlay && *overlay;
-    snprintf(out->username, sizeof out->username, "%s", out->signed_in ? account.username : "");
+    snprintf(out->username, sizeof out->username, "%s", out->infinity ? infinity : out->signed_in ? account.username : "");
 }
 
 static void mk8_read_social(Mk8Social *out,bool connected) {
@@ -137,22 +141,25 @@ static void mk8_hub_draw(float scale) {
     ImGui::TextUnformatted("MK8 online");
     ImGui::Separator();
     if (!popup && !typing) {
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1,false) || ImGui::IsKeyPressed(ImGuiKey_E,false)) open_home_page(mk8_home_pages[(mk8_home_row(page)+1)%HOME_COUNT]);
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1,false) || ImGui::IsKeyPressed(ImGuiKey_Q,false)) open_home_page(mk8_home_pages[(mk8_home_row(page)+HOME_COUNT-1)%HOME_COUNT]);
+        const unsigned rows=mk8_home_count(), row=mk8_home_slot(mk8_home_row(page));
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1,false) || ImGui::IsKeyPressed(ImGuiKey_E,false)) open_home_page(mk8_home_pages[mk8_home_item((row+1)%rows)]);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1,false) || ImGui::IsKeyPressed(ImGuiKey_Q,false)) open_home_page(mk8_home_pages[mk8_home_item((row+rows-1)%rows)]);
     }
     body_h=ImGui::GetContentRegionAvail().y - 72*scale;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(10*scale,8*scale));
     float navigation_width=fminf(280*scale,w*.24f);
     if (nes_theme()) {
         float needed=ImGui::CalcTextSize(play_text(PLAY_SESSION)).x+22*scale;
-        for (int i: mk8_home_pages)
+        for (unsigned row=0; row<mk8_home_count(); ++row) {
+            const int i=mk8_home_pages[mk8_home_item(row)];
             needed=fmaxf(needed,ImGui::CalcTextSize(mk8_menu_label(language,mk8_menu_pages[i])).x+92*scale);
+        }
         navigation_width=fminf(w*.34f,fmaxf(navigation_width,needed));
     }
     ImGui::BeginChild("hub-navigation", ImVec2(navigation_width,body_h),ImGuiChildFlags_AlwaysUseWindowPadding);
-    for (unsigned row=0; row<HOME_COUNT; ++row) {
-        const int i=mk8_home_pages[row];
-        const bool current=row==mk8_home_row(page);
+    for (unsigned row=0; row<mk8_home_count(); ++row) {
+        const int i=mk8_home_pages[mk8_home_item(row)];
+        const bool current=mk8_home_item(row)==mk8_home_row(page);
         ImGui::PushID(i);
         ImGui::PushStyleColor(ImGuiCol_Button,current ? style.Colors[ImGuiCol_Header] : ImVec4(0,0,0,0));
         if (ImGui::Button("##section", ImVec2(ImGui::GetContentRegionAvail().x,66 * scale))) open_home_page(i);
@@ -200,7 +207,7 @@ static void mk8_hub_draw(float scale) {
         ImGui::PopStyleColor();
         if (ImGui::GetContentRegionAvail().x > 630*scale) ImGui::SameLine();
         if(focus_play) { ImGui::SetKeyboardFocusHere(); focus_play=false; }
-        if (ImGui::Button(mk8_menu_label(language,mk8_play_open_nextendo), ImVec2(300*scale,64*scale))) {
+        if (mk8_nextendo_enabled() && ImGui::Button(mk8_menu_label(language,mk8_play_open_nextendo), ImVec2(300*scale,64*scale))) {
             open_home_page(MENU_NEXTENDO); nextendo_from_play=true;
         }
         ImGui::Spacing(); ImGui::Separator();
@@ -342,7 +349,7 @@ static void mk8_hub_draw(float scale) {
         else if (settings_page == MENU_CONTROLS) tab_about();
         else if (settings_page == MENU_MODS) tab_mods();
         else if (online_rows_available()) tab_online();
-        else ImGui::TextWrapped("%s",tr("Choose Play on Nextendo in the launcher, then sign in through your browser.", "No launcher, selecione Jogar no Nextendo e faça login pelo navegador.", "Selecciona Jugar en Nextendo en el lanzador e inicia sesión en el navegador."));
+        else ImGui::TextWrapped("%s",mk8_menu_label(language,mk8_nx_launcher_signin));
     }
     ImGui::PopStyleVar();
     ImGui::EndChild();

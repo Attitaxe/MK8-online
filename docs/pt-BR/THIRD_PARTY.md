@@ -2,13 +2,19 @@
 
 [English](../en/THIRD_PARTY.md) · **Português**
 
+## Vibração do DualSense via USB (Windows, opcional)
+
+O [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0), de Three-Dola, converte a vibração em sinais para os atuadores esquerdo e direito pela [API em C](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). O launcher do Windows baixa a `renhdrum.dll` oficial somente após a ativação. O launcher inclui a [licença MIT, os avisos do projeto e a licença BSD do Opus](../licenses/RenHDrum-0.8.0.txt) e grava o conteúdo em `NOTICES.txt` ao lado da biblioteca em cache.
+
+A versão fixada para Windows x64 tem 1.053.696 bytes e SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. Consulte o [guia de configuração USB](GUIDE.md#controles).
+
 ## Ícones da comunidade
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)
 
 ## Ícones dos serviços online
 
-O launcher usa as marcas fornecidas da Steam e do Nextendo para identificar os dois seletores da página Online.
+O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seletor "em breve".
 
 ## Criador de Miis
 
@@ -33,6 +39,10 @@ O banner em Jogar é decodificado da arte da tela de título do Mario Kart 8 Del
 Referências para o serviço nativo de amigos e o formato da presença: [emulador de referência Nextendo](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo/src/commit/95b8be0b486f0321e3667d39a0317f456c37e5af/src/Ryujinx.Horizon/Sdk/Friends/Detail/Ipc/FriendService.cs) e [permissões Nextendo](https://wiki.nextendo.network/developers). Os campos da requisição e dos registros do MK8 4.0.1 foram conferidos de forma independente no SDK local.
 
 O [formato usado pelo cliente de referência](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo/src/commit/95b8be0b486f0321e3667d39a0317f456c37e5af/src/Ryujinx.HLE/HOS/Services/Account/Acc/AccountService/CachedAccountInfo.cs) documenta o registro da conta Nintendo de 0x68 bytes e o país no deslocamento 0x20. O MK8-online implementa a resposta em seu próprio serviço de contas e lê o país do jogador pela sessão OAuth existente.
+
+## Tela dividida com 5–8 jogadores (experimental)
+
+`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Os arquivos do próprio mod são licenciados sob a [GPL-2.0-or-later](https://github.com/LorenzoMorelli/mk8dx-8p/commit/ac56b4789a) em todos os commits, inclusive o adaptado aqui ([texto da licença](../licenses/mk8dx-8p-GPL-2.0.txt)). Só o `src/program/main.cpp` foi incluído. Os arquivos derivados do exlaunch, que continuam GPL-2.0-only, ficaram de fora, e `lib.hpp`, `shim.cpp` e `lib/nx/kernel/svc.h` são substitutos escritos pelo MK8-online. O autor também autorizou incluir a adaptação nas versões públicas do MK8-online. [Notas do port](../../runtime/mk8/eight_players/README.md)
 
 ## Códigos de idioma do jogo
 
@@ -354,3 +364,7 @@ SDL/Vulkan preflight diagnosis (2026-11-18): consulted [SDL Windows thread namin
 ### Ampliação temporal no Vulkan
 
 A integração Windows de Super Resolution deriva do trabalho de DieMitchell na [PR #83](https://github.com/Vnnc1/MK8-online/pull/83), revisão `93b817d`. Os cabeçalhos da API AMD em `runtime/mk8/graphics/ffx` acompanham o aviso e a licença do [FidelityFX SDK 2.4.0](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v2.4.0). A interface NGX usada pelo runtime está em `runtime/mk8/graphics/ngx`. O launcher obtém os componentes opcionais dos repositórios dos fabricantes mediante aceite dos termos. [Licença do componente AMD](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/v2.4.0/docs/license.md) · [Licença do componente NVIDIA](https://github.com/NVIDIA/DLSS/blob/v310.9.16/LICENSE.txt)
+
+## Cemuhook / DSU (#377)
+
+O cliente opcional de movimento segue a [descrição do protocolo Cemuhook](https://v1993.github.io/cemuhook-protocol/).

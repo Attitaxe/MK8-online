@@ -39,6 +39,18 @@ def linux_libraries():
 
 
 def prepare_host_sources(source, output):
+    # A gamepad layer toggle has no Alt key. Cancel it if keyboard navigation takes over (#368).
+    imgui = (source/'third_party/imgui/imgui.cpp').read_text(encoding='utf-8')
+    start = 'g.NavWindowingToggleLayer = start_windowing_with_gamepad ? true : false;'
+    keyboard = '    if (g.NavWindowingToggleLayer && g.NavInputSource == ImGuiInputSource_Keyboard)'
+    if imgui.count(start) != 1 or imgui.count(keyboard) != 1:
+        raise ValueError('ImGui window navigation boundary changed')
+    imgui = imgui.replace(start, start + '\n            g.NavWindowingToggleKey = ImGuiKey_None;')
+    imgui = imgui.replace(keyboard, '''    if (g.NavInputSource == ImGuiInputSource_Keyboard && g.NavWindowingToggleKey == ImGuiKey_None)
+        g.NavWindowingToggleLayer = false;
+''' + keyboard)
+    output.mkdir(parents=True, exist_ok=True)
+    (output/'imgui.cpp').write_text(imgui, encoding='utf-8')
     runtime = output/'runtime'
     shutil.copytree(source/'runtime', runtime, dirs_exist_ok=True)
     from texture_copy import prepare as prepare_texture_copy
@@ -47,6 +59,8 @@ def prepare_host_sources(source, output):
     from scene_scale import prepare as prepare_scene_scale
     prepare_packed_color(runtime)
     prepare_scene_scale(runtime)
+    from eight_players import prepare as prepare_eight_players
+    prepare_eight_players(runtime)
     for dependency in ('zstd', 'bcdec'):
         shutil.copytree(source/'third_party'/dependency, output/'third_party'/dependency, dirs_exist_ok=True)
     settings = runtime/'settings.c'
@@ -209,7 +223,7 @@ def prepare_host_sources(source, output):
     other = '    SDL_Gamepad *g = extra_pad[i];'
     if text.count(refresh) != 1 or text.count(other) != 1:
         raise ValueError('Camera controller assignment boundary changed upstream')
-    text = text.replace(refresh, '''static _Atomic bool camera_sideways[4];
+    text = text.replace(refresh, '''static _Atomic bool camera_sideways[1 + EXTRA_PADS];
 static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
     if (!device || partner) return false;
     SDL_GamepadType type = SDL_GetGamepadType(device);
@@ -219,7 +233,7 @@ static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
            (SDL_GetGamepadVendor(device) == 0x057e && (product == 0x2006 || product == 0x2007));
 }
 bool mk8_camera_sideways(unsigned seat) {
-    return seat < 4 && atomic_load(&camera_sideways[seat]);
+    return seat < SDL_arraysize(camera_sideways) && atomic_load(&camera_sideways[seat]);
 }
 ''' + refresh + '\n    camera_sideways[0] = camera_is_half(pad, mk8_partner[0]);')
     text = text.replace(other, other + '\n    camera_sideways[i+1] = camera_is_half(g, mk8_partner[i+1]);')
@@ -393,16 +407,27 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_udp_icmp_reset(runtime)
     from compute_flush import prepare as prepare_compute_flush
     prepare_compute_flush(runtime)
+    from pending_box import prepare as prepare_pending_box
+
+    prepare_pending_box(runtime)
+    from predraw_profile import prepare as prepare_predraw_profile
+
+    prepare_predraw_profile(runtime)
     from hot_paths import prepare as prepare_hot_paths
     prepare_hot_paths(runtime)
     from occlusion import prepare as prepare_occlusion
     prepare_occlusion(runtime)
     from shader_ahead import prepare as prepare_shader_ahead
     prepare_shader_ahead(runtime)
+    from ahead_cached import prepare as prepare_ahead_cached
+
+    prepare_ahead_cached(runtime)
     from texture_init import prepare as prepare_texture_init
     prepare_texture_init(runtime)
     from texture_pool import prepare as prepare_texture_pool
     prepare_texture_pool(runtime)
+    from tex_dynamic import prepare as prepare_tex_dynamic
+    prepare_tex_dynamic(runtime)
     from shadow_fallback import prepare as prepare_shadow_fallback
     prepare_shadow_fallback(runtime)
     from bc_render import prepare as prepare_bc_render
@@ -422,6 +447,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_online_notice(runtime)
     from nextendo import prepare as prepare_nextendo
     prepare_nextendo(runtime)
+    from infinity import prepare as prepare_infinity
+    prepare_infinity(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline
@@ -448,6 +475,18 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_point_size(runtime)
     from pipeline_warm import prepare as prepare_pipeline_warm
     prepare_pipeline_warm(runtime)
+    from descriptor_cache import prepare as prepare_descriptor_cache
+
+    prepare_descriptor_cache(runtime)
+    from descriptor_scan import prepare as prepare_descriptor_scan
+
+    prepare_descriptor_scan(runtime)
+    from prog_memo import prepare as prepare_prog_memo
+
+    prepare_prog_memo(runtime)
+    from shadow_skip import prepare as prepare_shadow_skip
+
+    prepare_shadow_skip(runtime)
     from ipc_core_release import prepare as prepare_ipc_core_release
     prepare_ipc_core_release(runtime)
     from save_file_close import prepare as prepare_save_file_close
@@ -462,6 +501,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dlc(runtime)
     from shared_vram import prepare as prepare_shared_vram
     prepare_shared_vram(runtime)
+    from device_bda import prepare as prepare_device_bda  # (RADV global buffer list)
+    prepare_device_bda(runtime)
     from present_mode import prepare as prepare_present_mode
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache
@@ -484,6 +525,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_depth_clamp(runtime)
     from pipeline_key_cache import prepare as prepare_pipeline_key_cache
     prepare_pipeline_key_cache(runtime)
+    from pipe_memo import prepare as prepare_pipe_memo  # (after pipeline_key_cache: its LOOKUP anchor is the post-cache text)
+
+    prepare_pipe_memo(runtime)
     # Local Vulkan-path experiments run after the upstream runtime patches above.
     # toolchain/view_batch.py (parallel attachment views, Linux branch) is not applied: it predates the
     # view-table and attachment changes of toolchain/shadow_fallback.py (#105) and bc_render.py (#104),
@@ -494,6 +538,12 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_gmem_map(runtime)
     from vcache_above import prepare as prepare_vcache_above
     prepare_vcache_above(runtime)
+    from vcache_staged import prepare as prepare_vcache_staged  # (after vcache_above: its guest_direct and vc_flush)
+    prepare_vcache_staged(runtime)
+    from gpuprof_idle import prepare as prepare_gpuprof_idle
+    prepare_gpuprof_idle(runtime)
+    from snapshot_precise import prepare as prepare_snapshot_precise  # (after texture_lifetime: its mk8_snap_sources)
+    prepare_snapshot_precise(runtime)
     from submit_profile import prepare as prepare_submit_profile
     prepare_submit_profile(runtime)
     from acquire_bound import prepare as prepare_acquire_bound
@@ -510,6 +560,9 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_controller_sensors(runtime)
     from controller_motion import prepare as prepare_controller_motion
     prepare_controller_motion(runtime)
+    from input_capture import prepare as prepare_input_capture
+
+    prepare_input_capture(runtime)
     from texture_readback import prepare as prepare_texture_readback
     prepare_texture_readback(runtime)
     from entry_trace import prepare as prepare_entry_trace  # (read-only tracing for reverse engineering)
@@ -517,6 +570,12 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     # Runs last: it wraps the acquire/present calls that the WSI profiling patches above instrument.
     from fsr_fg import prepare as prepare_fsr_fg
     prepare_fsr_fg(runtime)
+    from present_barrier import prepare as prepare_present_barrier
+
+    prepare_present_barrier(runtime)
+    from rgba_upload import prepare as prepare_rgba_upload
+
+    prepare_rgba_upload(runtime)
     # DLSS SR/FG: enable the NGX instance/device extensions before vkCreateDevice. Inert
     # when MK8_DLSS and MK8_DLSS_FG are unset/0; runs before the DLSS-G low-latency step so
     # the FSR FG/MLFI extension list is already in place and is not reordered.
@@ -684,6 +743,24 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_descriptor_sets(runtime)
     from anisotropy import prepare as prepare_anisotropy  # (#311; after castle_blur.py's vk_sampler)
     prepare_anisotropy(runtime)
+    from draw_packets import prepare as prepare_draw_packets
+    prepare_draw_packets(runtime)
+    from conditional_gpu import prepare as prepare_conditional_gpu
+    prepare_conditional_gpu(runtime)
+    from chunk_submit import prepare as prepare_chunk_submit  # (eight-player GPU overlap)
+    prepare_chunk_submit(runtime)
+    from prefetch_thread import prepare as prepare_prefetch_thread  # (eight-player scan alongside execution)
+    prepare_prefetch_thread(runtime)
+    from parallel_record import prepare as prepare_parallel_record  # (eight-player command recording threads)
+    prepare_parallel_record(runtime)
+    from occlusion_visible import prepare as prepare_occlusion_visible  # (eight-player pending conditions draw)
+    prepare_occlusion_visible(runtime)
+    from snapshot_slots import prepare as prepare_snapshot_slots  # (64 feedback snapshot images)
+    prepare_snapshot_slots(runtime)
+    from translator_memo import prepare as prepare_translator_memo  # (exact caches: pipeline key, shader hash)
+    prepare_translator_memo(runtime)
+    from leaf_lists import prepare as prepare_leaf_lists  # (submission fence scan skips called leaf lists)
+    prepare_leaf_lists(runtime)
     from perf_summary import prepare as prepare_perf_summary
     prepare_perf_summary(runtime)
     from auto_resolution import prepare as prepare_auto_resolution
@@ -692,6 +769,40 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dynres_median(runtime)
     from build_priority import prepare as prepare_build_priority
     prepare_build_priority(runtime)
+    from compute_gpu import prepare as prepare_compute_gpu  # (before the parallel-translation chain, which patches its text)
+    prepare_compute_gpu(runtime)
+    from script_players import prepare as prepare_script_players
+    prepare_script_players(runtime)
+    from game_wait_profile import prepare as prepare_game_wait_profile  # (MK8_GAME_WAITS=1)
+    prepare_game_wait_profile(runtime)
+    from cb_scan import prepare as prepare_cb_scan  # (MK8_CB_SCAN=1)
+    prepare_cb_scan(runtime)
+    from par_exec import prepare as prepare_par_exec  # (MK8_PAR_EXEC=K)
+    prepare_par_exec(runtime)
+    from oq_chunk_stats import prepare as prepare_oq_chunk_stats  # (MK8_OQ_CHUNK_STATS=1)
+    prepare_oq_chunk_stats(runtime)
+    from flush_causes import prepare as prepare_flush_causes  # (MK8_FLUSH_CAUSES=1)
+    prepare_flush_causes(runtime)
+    from par_exec_check import prepare as prepare_par_exec_check  # (MK8_PX_CHECK=1)
+    prepare_par_exec_check(runtime)
+    from px_hazards import prepare as prepare_px_hazards  # (MK8_PX_HAZARDS=1)
+    prepare_px_hazards(runtime)
+    from px_premark import prepare as prepare_px_premark  # (MK8_PX_PREMARK=1)
+    prepare_px_premark(runtime)
+    from px_occlusion import prepare as prepare_px_occlusion  # (occlusion and counters per parallel chunk)
+    prepare_px_occlusion(runtime)
+    from transient_threads import prepare as prepare_transient_threads  # (per-thread transient chunks)
+    prepare_transient_threads(runtime)
+    from thread_local_statics import prepare as prepare_thread_local_statics  # (draw-path scratch and caches per thread)
+    prepare_thread_local_statics(runtime)
+    from par_exec_run import prepare as prepare_par_exec_run  # (MK8_PX_RUN=1)
+    prepare_par_exec_run(runtime)
+    from px_thread_state import prepare as prepare_px_thread_state  # (per-thread chunk state, shared state guarded)
+    prepare_px_thread_state(runtime)
+    from texture_threads import prepare as prepare_texture_threads  # (last: guards the final entry points)
+    prepare_texture_threads(runtime)
+    from px_tex_fast import prepare as prepare_px_tex_fast  # (after texture_threads: lock-free repeat lookups)
+    prepare_px_tex_fast(runtime)
     return runtime
 
 
@@ -717,7 +828,7 @@ def build_host(source, output, workers=None, game_library=None):
     if WINDOWS:
         for header in ['SDL3/SDL.h', 'vulkan/vulkan.h', 'shaderc/shaderc.h', 'libavcodec/avcodec.h']:
             if not (DEPS/'include'/header).is_file():
-                raise ValueError('DependÃªncias do runtime ausentes: execute scripts/setup-runtime-deps.py')
+                raise ValueError('Dependências do runtime ausentes: execute scripts/setup-runtime-deps.py')
     env = dict(compiler_env(), PYTHONUTF8='1')
     inc = output/'inc'; inc.mkdir(exist_ok=True)
     # The upstream Makefile replaces non-ASCII bytes in this legacy shader comment text.
@@ -731,9 +842,11 @@ def build_host(source, output, workers=None, game_library=None):
         run([sys.executable, source/'tools/gen_vk_shim.py', DEPS/'include', source/'runtime/platform/vulkan-1.exports', shim], output/'vk-shim.log', env)
         patch_vk_shim(shim)
         # Export only the shared runtime ABI used by the generated game code.
-        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
+        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
         exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
+        from eight_players import EXPORTS as eight_player_exports
+        exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',
                          'mk8_settings_navigation', 'mk8_settings_shared_build', 'mk8_settings_fader_build', 'mk8_settings_page_frame',
                          'mk8_guest_lan_start', 'mk8_guest_lan_hide_boot_logo', 'mk8_guest_lan_hold_boot'])
@@ -743,11 +856,13 @@ def build_host(source, output, workers=None, game_library=None):
         export_source.write_text('__asm__(".section .drectve\\n.ascii \\"'+directives+'\\"\\n.text\\n");\n', encoding='utf-8')
     malloc_sites = os.environ.get('MK8_MALLOC_SITES') == '1'
     common = [*TARGET_FLAGS, '-O2', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
-              *(['-D_POSIX_THREAD_SAFE_FUNCTIONS', '-D_CRT_RAND_S', '-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX']
+              *(['-D_POSIX_THREAD_SAFE_FUNCTIONS', '-D_CRT_RAND_S', '-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX', '-DMK8_DUALSENSE_USB']
                 if WINDOWS else ['-Wno-format', '-pthread', '-DGAMELIB_ID="'+GAME_ABI_ID+'"', *linux_pkg_config('--cflags')]),
               '-DGAME_ID="mk8d"',
               # MK8_MALLOC_SITES=1: diagnostic build counting heap bytes by allocation site (malloc_sites.c, #206)
               *(['-DMK8_MALLOC_SITES=1'] if malloc_sites else []),
+              # MK8_HOST_LINE_TABLES=1: line tables only (same code), so perf annotate and call graphs name source lines
+              *(['-gline-tables-only'] if os.environ.get('MK8_HOST_LINE_TABLES') == '1' else []),
               '-DGAME_TITLE="Mario Kart 8 Deluxe - MK8-online"', '-DGAME_TITLE_ID=0x0100152000022000ull',
               '-DGAME_DISPLAY_VERSION="4.0.1"', '-DGAME_BUNDLE_ID="org.mk8online.mk8d"',
               '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',
@@ -775,7 +890,8 @@ def build_host(source, output, workers=None, game_library=None):
     else:
         sources = [p for p in sources if p.name != 'sampler.c']
         sources += [source/'runtime/platform/linux.c']
-    sources += [source/'third_party/imgui'/name for name in ['imgui.cpp', 'imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends/imgui_impl_sdl3.cpp', 'backends/imgui_impl_vulkan.cpp']]
+    sources.append(output/'imgui.cpp')
+    sources += [source/'third_party/imgui'/name for name in ['imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends/imgui_impl_sdl3.cpp', 'backends/imgui_impl_vulkan.cpp']]
     sources = [runtime/p.relative_to(source/'runtime') if p.is_relative_to(source/'runtime') else p for p in sources]
     headers = {str(p.relative_to(source)): digest(p) for folder in ['runtime', 'third_party', 'games/mk8d'] for p in (source/folder).rglob('*.h')}
     headers.update(prepared_headers(runtime))
@@ -799,7 +915,7 @@ def build_host(source, output, workers=None, game_library=None):
     prebuilt = use_prebuilt(key, output) if WINDOWS else None
     if prebuilt:
         copy_runtime_dlls(output)
-        print('Runtime Windows prÃ©-compilado do pacote: chave e hashes conferidos, sem recompilar.', flush=True)
+        print('Runtime Windows pré-compilado do pacote: chave e hashes conferidos, sem recompilar.', flush=True)
         return prebuilt
 
     def compile_one(src):
@@ -845,11 +961,11 @@ def build_host(source, output, workers=None, game_library=None):
          '-o', exe,
          '-L'+str(DEPS/'lib'), '-Wl,--stack,268435456', '-Wl,--export-all-symbols',
          *(DEPS/'lib'/('lib'+lib+'.dll.a') for lib in ['SDL3', 'avformat', 'avcodec', 'avutil', 'swscale', 'shaderc_shared']),
-         *('-l'+lib for lib in ['winmm', 'ole32', 'oleaut32', 'shell32', 'comdlg32', 'uuid', 'ws2_32', 'bcrypt', 'advapi32'])], output/'host-link.log', env)
+         *('-l'+lib for lib in ['winmm', 'cfgmgr32', 'ole32', 'oleaut32', 'shell32', 'comdlg32', 'uuid', 'ws2_32', 'bcrypt', 'advapi32'])], output/'host-link.log', env)
     run([DEFAULT_COMPILER, 'dlltool', '-m', 'i386:x86-64', '-d', exports, '-l', output/'mk8drecomp.dll.a'], output/'exports.log', env)
     copy_runtime_dlls(output)
     (output/'host-key.json').write_text(json.dumps({'key': key, 'files': {name: digest(output/name) for name in HOST_FILES}}, indent=2), encoding='utf-8')
-    print('ExecutÃ¡vel do runtime ligado; gameplay ainda nÃ£o verificado.', flush=True)
+    print('Executável do runtime ligado; gameplay ainda não verificado.', flush=True)
     return exe
 
 
@@ -945,7 +1061,7 @@ def use_prebuilt(key, output):
         pending = output/(name+'.pending')
         shutil.copyfile(PREBUILT/name, pending)
         if digest(pending) != recorded['files'][name]:
-            raise ValueError('Runtime prÃ©-compilado alterado durante a cÃ³pia: '+name)
+            raise ValueError('Runtime pré-compilado alterado durante a cópia: '+name)
         os.replace(pending, output/name)
     (output/'host-key.json').write_text(json.dumps(recorded, indent=2), encoding='utf-8')
     return output/'mk8drecomp.exe'
@@ -981,7 +1097,7 @@ def prepare_dll_link(output):
     source.write_text('int mk8_link_probe(void) { return 0; }\n', encoding='utf-8')
     run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-shared', '-s',
          '-o', output/'probe.dll', source], output/'probe.log', compiler_env())
-    print('LigaÃ§Ã£o de DLL do Zig pronta.', flush=True)
+    print('Ligação de DLL do Zig pronta.', flush=True)
 
 
 def link_game(archive, output, source=None, modules=None):
@@ -1047,7 +1163,7 @@ def link_game(archive, output, source=None, modules=None):
             files = [objects/module/(module+'_table.o')]
         rsp = output/(name+'.rsp')
         rsp.write_text('\n'.join('"'+str(p).replace('\\','/')+'"' for p in files), encoding='utf-8')
-        print('Ligando mÃ³dulo '+module+'...', flush=True)
+        print('Ligando módulo '+module+'...', flush=True)
         run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-shared', '-s', '-o', output/(name+'.dll'),
              '@'+str(rsp), export_obj, diagnostics, output/'mk8drecomp.dll.a', *extra_imports], output/(name+'-link.log'), env)
         definition = output/(name+'.def')

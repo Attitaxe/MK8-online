@@ -3,6 +3,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,6 +88,21 @@ exit 0
             run = lambda *args, **extra: subprocess.run([entry, *args], env=dict(env, **extra), stdin=subprocess.DEVNULL,
                                                          capture_output=True, text=True, timeout=30)
             (root / "answer").write_text("1")
+            # Bazzite can load the launcher on the host but needs the box to build the game (#330).
+            marker = root / "ostree-booted"
+            entry.write_text(entry.read_text().replace("/run/ostree-booted", str(marker)))
+            (root / "ldd").write_text("#!/bin/sh\nexit 0\n")
+            self.assertEqual(run("--play").returncode, 0)
+            marker.touch()
+            self.assertEqual(run("--play", MK8_NO_DISTROBOX="1").returncode, 0)
+            self.assertEqual(run("--play", CONTAINER_ID="mk8-ubuntu").returncode, 0)
+            self.assertNotIn("kdialog", log.read_text())
+            self.assertEqual(run("--play").returncode, 1)
+            self.assertIn("kdialog --title MK8-online --yesno", log.read_text())
+            self.assertNotIn("distrobox create", log.read_text())
+            marker.unlink()
+            (root / "ldd").write_text("#!/bin/sh\n" + fakes["ldd"])
+            log.write_text("")
             declined = run("--play")
             self.assertEqual(declined.returncode, 1)
             self.assertNotIn("distrobox create", log.read_text())
@@ -145,6 +162,15 @@ exit 0
 
 
 class LinuxPackagesTests(unittest.TestCase):
+    def test_missing_ensurepip_only_blocks_a_new_environment(self):
+        with (patch.object(SETUP.shutil, "which", return_value="/usr/bin/tool"),
+              patch.object(SETUP, "pkg_config_env", return_value={}),
+              patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0)),
+              patch.object(importlib.util, "find_spec", return_value=None),
+              patch.object(SETUP, "venv_works", side_effect=[False, True])):
+            self.assertIn("ensurepip", SETUP.dependency_problem())
+            self.assertIsNone(SETUP.dependency_problem())
+
     def test_tools_install_only_the_missing_packages_where_sudo_needs_no_password(self):
         packages = SETUP.linux_packages
         problems = iter(["Bibliotecas de desenvolvimento ausentes (pkg-config).", None])
@@ -155,9 +181,10 @@ class LinuxPackagesTests(unittest.TestCase):
                              passwordless_sudo=Mock(return_value=True), install=install)):
             SETUP.check_dependencies(install=True)
         install.assert_called_once_with(["libdecor-0-dev"])
-        # Without passwordless sudo the error names the exact command with only the missing packages.
+        # Headless sessions retain the manual command.
         install = Mock()
-        with (patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
+        with (patch.dict(os.environ, DISPLAY="", WAYLAND_DISPLAY=""),
+              patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
               patch.multiple(packages, ubuntu_like=Mock(return_value=True),
                              missing=Mock(return_value=["clang", "lld"]),
                              passwordless_sudo=Mock(return_value=False), install=install)):
@@ -166,6 +193,38 @@ class LinuxPackagesTests(unittest.TestCase):
         self.assertIn("sudo apt install clang lld", str(raised.exception))
         install.assert_not_called()
 
+    def test_desktop_authorization_and_recheck(self):
+        packages = SETUP.linux_packages
+        with (patch.dict(os.environ, WAYLAND_DISPLAY="wayland-0"),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["clang", "lld"]),
+                             passwordless_sudo=Mock(return_value=False)),
+              patch.object(SETUP, "dependency_problem", return_value="missing clang") as probe,
+              patch.object(subprocess, "run") as run):
+            with self.assertRaisesRegex(ValueError, "sudo apt install clang lld"):
+                SETUP.check_dependencies()
+            run.assert_not_called()
+            run.return_value.returncode = 126
+            with self.assertRaisesRegex(ValueError, "cancelada"):
+                SETUP.check_dependencies(install=True)
+            run.assert_called_once_with(
+                ["/usr/bin/pkexec", "--disable-internal-agent", "/usr/bin/apt-get",
+                 "install", "-y", "--no-remove", "clang", "lld"], stdin=subprocess.DEVNULL)
+            for code in (127, 100):
+                run.return_value.returncode = code
+                with self.assertRaisesRegex(ValueError, "sudo apt update && sudo apt install clang lld"):
+                    SETUP.check_dependencies(install=True)
+            run.side_effect = FileNotFoundError
+            with self.assertRaisesRegex(ValueError, "sudo apt install clang lld"):
+                SETUP.check_dependencies(install=True)
+            run.side_effect = None
+            run.return_value.returncode = 0
+            probe.side_effect = ["missing clang", "still missing", "missing clang", None]
+            with self.assertRaisesRegex(ValueError, "still missing"):
+                SETUP.check_dependencies(install=True)
+            SETUP.check_dependencies(install=True)
+            self.assertEqual(run.call_count, 6)
+
     def test_the_guides_list_is_the_package_list(self):
         for guide in ("docs/en/LINUX.md", "docs/pt-BR/LINUX.md"):
             text = (SCRIPTS.parent / guide).read_text(encoding="utf-8")
@@ -173,6 +232,63 @@ class LinuxPackagesTests(unittest.TestCase):
             block = block[:block.index("```")].replace("\\\n", " ")
             listed = block.split()[3:]
             self.assertEqual(sorted(listed), sorted(SETUP.linux_packages.UBUNTU), guide)
+
+
+@unittest.skipUnless(sys.platform == "linux", "Requires an ordinary Linux Rust build")
+class LinuxPayloadPublicationTests(unittest.TestCase):
+    def test_publish_payload_without_portable_or_test_cfg(self):
+        rustc = shutil.which("rustc")
+        if rustc is None:
+            self.skipTest("rustc is unavailable")
+        launcher = (SCRIPTS.parent / "apps/launcher/src/main.rs").read_text(encoding="utf-8")
+        # Keep the real cfg: a Rust test harness would mask a missing Linux target.
+        helper = re.search(
+            r"^#\[cfg\([^\n]+\)\]\nfn publish_payload\([\s\S]*?^\}",
+            launcher, re.MULTILINE,
+        )
+        self.assertIsNotNone(helper, "publish_payload and its preceding cfg were not found")
+        fixture = """
+use std::{fs, path::Path};
+type Error = Box<dyn std::error::Error + Send + Sync>;
+""" + helper.group(0) + """
+fn main() -> Result<(), Error> {
+    assert!(cfg!(target_os = "linux"));
+    assert!(!cfg!(any(test, mk8_portable)));
+    let mut args = std::env::args_os().skip(1);
+    let stage = args.next().expect("staging directory");
+    let root = args.next().expect("destination directory");
+    crate::publish_payload(Path::new(&stage), Path::new(&root), std::time::Duration::ZERO)
+}
+"""
+        with tempfile.TemporaryDirectory(prefix="mk8-linux-payload-") as folder:
+            base = Path(folder)
+            source = base / "fixture.rs"
+            binary = base / "fixture"
+            source.write_text(fixture, encoding="utf-8")
+            compiled = subprocess.run(
+                [rustc, "--edition=2021", str(source), "-o", str(binary)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+            for existing in (False, True):
+                with self.subTest(existing_destination=existing):
+                    stage = base / f"stage-{existing}"
+                    root = base / f"destination-{existing}"
+                    stage.mkdir()
+                    (stage / "payload.txt").write_bytes(b"prepared payload")
+                    if existing:
+                        root.mkdir()
+                        (root / "payload.txt").write_bytes(b"existing payload")
+                    published = subprocess.run(
+                        [str(binary), str(stage), str(root)],
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(published.returncode, 0, published.stdout + published.stderr)
+                    self.assertEqual(
+                        (root / "payload.txt").read_bytes(),
+                        b"existing payload" if existing else b"prepared payload",
+                    )
+                    self.assertFalse(stage.exists())
 
 
 class LinuxSetupTests(unittest.TestCase):

@@ -26,6 +26,8 @@ Data defaults to `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-online`. Kee
 
 ### Ubuntu 24.04 packages
 
+In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. If you cancel, retry when ready. If desktop authorization is unavailable or APT fails, run the command shown in the setup error and retry. The full list for manual setup follows.
+
 ```sh
 sudo apt update
 sudo apt install build-essential clang lld llvm cmake pkg-config python3.12-venv curl ca-certificates \
@@ -56,10 +58,6 @@ sudo pacman -S --needed base-devel clang lld llvm cmake ninja pkgconf curl vulka
 
 The game uses the libraries (FFmpeg, SDL) of the environment it was built in. On immutable systems (SteamOS, Bazzite, Fedora Atomic), build **and start** the launcher inside the same Distrobox; starting it outside fails with `error while loading shared libraries`. Without DejaVu Sans, the game uses a TrueType font that fontconfig points to.
 
-### Nextendo sign-in
-
-The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret Service keyring. It uses `libsecret-1.so.0` from the environment that runs the game, with a Secret Service provider such as GNOME Keyring or KWallet configured for Secret Service. If the keyring is unavailable, sign-in lasts for the current launcher session. **Online → Nextendo → Sign out** removes the saved sign-in.
-
 ### Steam Deck: Ubuntu via Distrobox
 
 > [!NOTE]
@@ -70,10 +68,12 @@ The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret 
 3. In the launcher, choose the game files, **Prepare game** and **Start game**.
 4. For Game Mode, in Steam: *Add a Game → Add a Non-Steam Game → MK8-online — Play*.
 
+On Bazzite and other OSTree systems with Distrobox, the development package offers the Ubuntu environment even when the launcher can already open on the host. WebKitGTK lets the launcher open, but preparing the game also requires compilers.
+
 Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
 - creates the `mk8-ubuntu` box from `docker.io/library/ubuntu:24.04` on the first open, after asking, with the launcher's libraries, the compilers and the Mesa Vulkan drivers (the same packages as the Ubuntu list above);
-- installs any package added in a later version during **Tools** (sudo needs no password in the box; on other Ubuntu systems Tools names the exact `sudo apt install` with only the missing packages);
+- installs missing packages during **Tools** using passwordless sudo inside the container;
 - runs the launcher inside it on every open, including from the menu and Steam (`MK8_DISTROBOX` picks another box name, `MK8_NO_DISTROBOX=1` turns this off);
 - adds two menu entries when the launcher is installed: **MK8-online** and **MK8-online — Play**, which starts Solo directly.
 

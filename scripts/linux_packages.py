@@ -1,7 +1,6 @@
 """The Ubuntu 24.04 packages the Linux launcher and the game's preparation need, in one place.
 
-Used by the package's AppRun (the Steam Deck's Distrobox) and by setup-linux.py (the Tools step installs the
-missing ones itself where sudo needs no password, as in a Distrobox). docs/*/LINUX.md lists the same set.
+Used by AppRun (Steam Deck Distrobox) and setup-linux.py. docs/*/LINUX.md lists the same set.
 """
 import os
 from pathlib import Path
@@ -54,3 +53,18 @@ def install(packages):
     subprocess.run(["sudo", "-n", "apt-get", "update"], check=True, env=env, stdin=subprocess.DEVNULL)
     subprocess.run(["sudo", "-n", "apt-get", "install", "-y", *packages], check=True, env=env,
                    stdin=subprocess.DEVNULL)
+
+
+def desktop_install(packages):
+    """Ask the desktop agent to authorize apt only. Never prompt on the launcher's stdin."""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return False
+    try:
+        result = subprocess.run(
+            ["/usr/bin/pkexec", "--disable-internal-agent", "/usr/bin/apt-get",
+             "install", "-y", "--no-remove", *packages], stdin=subprocess.DEVNULL)
+    except OSError:
+        return False
+    if result.returncode == 126:
+        raise ValueError("Instalação de pacotes cancelada. Tente preparar o jogo novamente.")
+    return result.returncode == 0

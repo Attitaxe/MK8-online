@@ -14,6 +14,7 @@ static unsigned steam_polls, rumble_polls;
 void mk8_poll_steam_gamepads(void) { ++steam_polls; }
 bool mk8_steam_gamepad_event(const SDL_Event *) { return false; }
 void mk8_rumble_pump(void) { ++rumble_polls; }
+void mk8_poll_dsu(void) {}  // (#377) the opt-in DSU motion source: none in this test
 static uint64_t previous;
 static SDL_JoystickID id;
 static SDL_Joystick *stick;
@@ -101,7 +102,7 @@ static void menu_apply_window_requests(void *) {
 }
 
 // The actual prepared Vulkan UI loop, supplied by the Python test.
-static struct { bool auto_hide_cursor=true; } g_settings;
+static struct { bool auto_hide_cursor=true, home_opens_menu=true; } g_settings;
 static Uint64 clock_ms;
 static bool cursor_visible=true;
 static bool test_hide_cursor() { cursor_visible=false; return true; }

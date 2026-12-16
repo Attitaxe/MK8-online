@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Infinity points at a closed local port: no test reaches the real services.
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
+
 
 @unittest.skipUnless(os.environ.get('MK8_TEST_DESIGN') == '1', 'Requires the debug launcher')
 class MiiDesignFlowTests(unittest.TestCase):
@@ -56,14 +59,14 @@ class MiiDesignFlowTests(unittest.TestCase):
 
     def test_play_modes_wait_for_customization_and_resume_default_start(self):
         page = self.page
-        for route, body in [('play', {}), ('play', {'online':True}), ('play', {'nextendo':True}),
+        for route, body in [('play', {}), ('play', {'online':True}),
                             ('steam/host', {}), ('steam/join', {'lobby':'123'})]:
             response = page.request.post(self.url+'/api/'+route, headers={'X-MK8-Token':self.token},
                                          data=json.dumps(body)).json()
             self.assertFalse(response['ok'])
             self.assertIn('Mii', response['error'])
         status = page.evaluate("api('status')")
-        status.update(candidate=True, nextendo_supported=True, nextendo_trusted=False)
+        status.update(candidate=True)
         page.route('**/api/status', lambda route: route.fulfill(json={'ok':True, 'data':status}))
         calls = []
         def play(route):
@@ -71,7 +74,8 @@ class MiiDesignFlowTests(unittest.TestCase):
             route.fulfill(json={'ok':True,'data':{}})
         page.route('**/api/play', play)
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-main').click()
+        page.locator('#play-options').click()
+        page.locator('#play-offline').click()
         expect(page.locator('#mii-play-prompt')).to_be_visible()
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#play')).to_be_visible()
@@ -82,18 +86,16 @@ class MiiDesignFlowTests(unittest.TestCase):
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#session')).to_be_visible()
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-main').click()
-        expect(page.locator('#nextendo-consent')).to_be_hidden()
+        page.locator('#play-options').click()
+        page.locator('#play-offline').click()
         page.locator('#mii-name').fill('Piloto')
         page.locator('#mii-continue').click()
         expect(page.locator('#mii-workshop')).to_be_visible()
         expect(page.locator('#mii-save')).to_have_text('Salvar e continuar')
         self.assertFalse(calls)
         page.locator('#mii-save').click()
-        expect(page.locator('#nextendo-consent')).to_be_visible()
-        page.locator('#nextendo-accept').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls, [{'startup':'auto'}])
+        self.assertEqual(calls, [{'startup':'offline'}])
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
         page.locator('#play-offline').click()
@@ -349,6 +351,33 @@ class MiiDesignFlowTests(unittest.TestCase):
         page.unroute('**/api/mii/create')
         page.locator('#mii-continue').click()
         expect(page.locator('#mii-workshop-title')).to_have_text('Personalize Teste')
+
+    def test_preview_waits_for_first_mii_visit_and_initializes_once(self):
+        page = self.page
+        page.add_init_script('''(() => {
+            window.stageContexts = 0;
+            const original = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+                if (this.id === 'mii-stage' && kind.includes('webgl')) {
+                    window.stageContexts++;
+                    return null;
+                }
+                return original.call(this, kind, ...args);
+            };
+        })();''')
+        page.goto('about:blank')
+        page.goto(self.url + '/#play')
+        expect(page.locator('#play')).to_be_visible()
+        expect(page.locator('#mii-continue')).to_be_enabled()
+        self.assertEqual(page.evaluate('window.stageContexts'), 0)
+        page.locator('[data-tab="miis"]').click()
+        expect(page.locator('#mii-status')).to_contain_text('WebGL')
+        attempts = page.evaluate('window.stageContexts')
+        self.assertGreater(attempts, 0)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[data-tab="miis"]').click()
+        expect(page.locator('#miis')).to_be_visible()
+        self.assertEqual(page.evaluate('window.stageContexts'), attempts)
 
     def test_creation_works_without_webgl(self):
         # Issue #149: with no WebGL (GPU blocked / acceleration off in WebView2) the 3D stage threw before the profiles

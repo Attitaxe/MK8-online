@@ -38,13 +38,10 @@ pub struct HeadlessPrepare {
 
 /// One progress line for RecompLauncher: the launcher's own English text when it has one.
 pub(crate) fn headless_text(text: &str) -> String {
-    static ENGLISH: OnceLock<Value> = OnceLock::new();
-    let english = ENGLISH.get_or_init(|| {
-        serde_json::from_str(include_str!("../web/en.json")).unwrap_or(Value::Null)
-    });
-    let text = text.trim();
-    let text = english[text].as_str().unwrap_or(text);
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    mk8_build_manager::messages::translate("en", text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[derive(Clone, Copy)]
@@ -79,16 +76,12 @@ pub struct App {
     game_runtime_pid: Option<u32>,
     game_started: Option<SystemTime>,
     offline_play: bool,
-    nextendo_session: crate::nextendo_session::Session,
     game_exit: Option<String>,
-    nextendo_log: Option<fs::File>,
-    nextendo_refusal: Option<String>,
-    nextendo_auto_mods: Option<bool>,
-    nextendo_fell_back: bool,
     username: String,
     browser_language: String,
     // The pending preparation's preference for a runtime update.
     prepare_after_setup: Option<bool>,
+    prepare_language: String,
     prepare_dlc: Option<PathBuf>,
     prepare_dlc_running: bool,
     room_menu: u64,
@@ -104,7 +97,9 @@ pub struct App {
     resources_state: &'static str,
     resources_detail: String,
     mii_download: crate::mii_download::Download,
-    nextendo_ping: crate::nextendo_ping::Ping,
+    infinity: crate::infinity::Infinity,
+    /// The Infinity server the last game started on.
+    infinity_server: Option<String>,
     mod_import: setup::Setup,
     mod_diagnosis: Option<mod_diagnosis::Job>,
     mod_crash_notice: Option<mod_diagnosis::Notice>,
@@ -224,6 +219,7 @@ impl App {
             .filter(|name: &String| valid_username(name))
             .unwrap_or_else(|| "Jogador".into());
         Self {
+            infinity: crate::infinity::Infinity::new(&local),
             root,
             local,
             portable_home: None,
@@ -242,15 +238,11 @@ impl App {
             game_runtime_pid: None,
             game_started: None,
             offline_play: false,
-            nextendo_session: Default::default(),
             game_exit: None,
-            nextendo_log: None,
-            nextendo_refusal: None,
-            nextendo_auto_mods: None,
-            nextendo_fell_back: false,
             username,
             browser_language: String::new(),
             prepare_after_setup: None,
+            prepare_language: "en".into(),
             prepare_dlc: None,
             prepare_dlc_running: false,
             room_menu: 0,
@@ -265,7 +257,7 @@ impl App {
             resources_state: "idle",
             resources_detail: String::new(),
             mii_download: Default::default(),
-            nextendo_ping: Default::default(),
+            infinity_server: None,
             mod_import: Default::default(),
             mod_diagnosis: None,
             mod_crash_notice: None,
@@ -482,7 +474,7 @@ impl App {
                 self.pending_play = None;
             } else if self.gateway.as_ref().is_some_and(|g| g.connected()) {
                 self.pending_play = None;
-                if let Err(error) = self.start_game(true, Some(play), false, false, false) {
+                if let Err(error) = self.start_game(true, Some(play), false, None) {
                     self.steam_error = Some(error);
                 }
             }
@@ -491,7 +483,7 @@ impl App {
 
     /// Starts the game (in the connected room when `online`); `auto_lan` makes it enter the LAN room by itself.
     pub fn play_direct(&mut self) -> Result<()> {
-        self.start_game(false, None, false, false, false)?;
+        self.start_game(false, None, false, None)?;
         let mut child = self.game.take().ok_or("O jogo não iniciou")?;
         let status = child.wait().map_err(|e| e.to_string())?;
         let shown = self.finish_game(status);
@@ -614,25 +606,18 @@ impl App {
         &mut self,
         online: bool,
         play: Option<PendingPlay>,
-        nextendo: bool,
-        nextendo_romfs_mods: bool,
         skip_romfs_mods: bool,
+        infinity: Option<crate::infinity::Seat>,
     ) -> Result<u32> {
         if self.mod_diagnosis.is_some() {
             return Err("Aguarde o diagnóstico de mods RomFS.".into());
         }
-        if (online || nextendo) && mk8_installer::ctgp::enabled(&self.local)? {
+        if (online || infinity.is_some()) && mk8_installer::ctgp::enabled(&self.local)? {
             return Err(
                 "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
             );
         }
         let pilot = self.mii_name()?;
-        if nextendo && (!mk8_installer::nextendo_trusted(&self.local) || online || play.is_some()) {
-            return Err("Nextendo indisponível nesta sessão.".into());
-        }
-        if nextendo && self.nextendo_session.busy() {
-            return Err("Aguarde a consulta ao Nextendo.".into());
-        }
         self.dlc_import.poll();
         self.ctgp_import.poll();
         self.mod_import.poll();
@@ -674,6 +659,7 @@ impl App {
             Some(install) => install,
             None => load(&self.local.join("candidate.json"))?,
         };
+        let infinity_server = infinity.as_ref().map(|seat| seat.server.clone());
         let started = SystemTime::now();
         let (child, runtime_pid) = crate::game_session::spawn(&crate::game_session::Request {
             root: self.root.clone(),
@@ -687,30 +673,50 @@ impl App {
             browser_language: self.browser_language.clone(),
             auto_lan: play.and_then(PendingPlay::auto_lan).map(str::to_owned),
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
-            nextendo,
-            nextendo_romfs_mods,
             skip_romfs_mods,
-            nextendo_session: if nextendo {
-                self.nextendo_session.name(&self.local)?
-            } else {
-                None
-            },
+            infinity,
         })?;
         let pid = child.id();
         self.game_exit = None;
-        self.nextendo_refusal = None;
-        self.nextendo_fell_back = false;
-        // Keep this session's log even if another launcher later rotates game.log.
-        self.nextendo_log = if nextendo {
-            fs::File::open(self.local.join("game.log")).ok()
-        } else {
-            None
-        };
         self.game = Some(child);
+        self.infinity_server = infinity_server;
         self.game_runtime_pid = Some(runtime_pid);
         self.game_started = Some(started);
         self.mod_crash_notice = None;
         Ok(pid)
+    }
+
+    /// Why the game can't go online with Infinity now.
+    fn check_infinity(&mut self) -> Result<()> {
+        self.poll_game();
+        if self.session_busy() {
+            return Err("Encerre o jogo e a sessão atual antes de entrar em um servidor.".into());
+        }
+        let install = self.installation().or_else(|| self.candidate());
+        if !install.is_some_and(|game| game.infinity_supported) {
+            return Err("Atualize a build do jogo para usar o Infinity.".into());
+        }
+        if mk8_installer::ctgp::enabled(&self.local)? {
+            return Err(
+                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em um servidor.".into(),
+            );
+        }
+        mk8_installer::mii_native::launch_directory(&self.local, true)?;
+        self.mii_name().map(|_| ())
+    }
+
+    /// Starts the game once the server gave a seat.
+    fn poll_infinity(&mut self) {
+        let Some(seat) = self.infinity.seated() else {
+            return;
+        };
+        let started = self.check_infinity().and_then(|()| {
+            self.start_game(false, None, false, Some(seat.clone()))
+                .map(|_| ())
+        });
+        if let Err(error) = started {
+            self.infinity.give_back(seat, error);
+        }
     }
 
     pub fn auto_join_steam_lobby(&mut self, lobby_id: &str) {
@@ -894,6 +900,7 @@ impl App {
             )
             .filter(|p| p.is_file())
             .ok_or("Selecione as chaves do seu console para importar o DLC.")?;
+            self.dlc_import.language = self.prepare_language.clone();
             self.dlc_import
                 .start_dlc(&self.root, &self.local, &package, &keys, false)
         })();
@@ -901,6 +908,10 @@ impl App {
             Ok(()) => self.prepare_dlc_running = true,
             Err(error) => self.build.record_start(Err(error)),
         }
+    }
+
+    fn tool_language(&self) -> String {
+        crate::language::selected(&self.local, &self.browser_language)
     }
 
     fn start_build(&mut self, prefer_runtime_update: bool) -> Result<()> {
@@ -920,6 +931,7 @@ impl App {
             &self.local.join("config.json"),
             &self.local,
             prefer_runtime_update,
+            &self.prepare_language,
         )
     }
 
@@ -977,6 +989,14 @@ impl App {
             .is_none_or(|game| game.rumble_intensity_supported)
     }
 
+    fn dualsense_hd_supported(&self) -> bool {
+        cfg!(windows)
+            && self
+                .installation()
+                .or_else(|| self.candidate())
+                .is_some_and(|game| game.dualsense_hd_supported)
+    }
+
     fn stick_deadzone_supported(&self) -> bool {
         self.installation()
             .or_else(|| self.candidate())
@@ -1024,18 +1044,17 @@ impl App {
             self.game = None;
             self.game_runtime_pid = None;
             let started = self.game_started.take();
-            let nextendo = self.nextendo_log.is_some();
             self.finish_game(exit);
             if let Some(started) = started.filter(|_| !exit.success() && self.game.is_none()) {
                 let mods = mod_diagnosis::crashed_since(&self.local, started);
                 if !mods.is_empty() {
-                    self.start_mod_diagnosis(mods, nextendo);
+                    self.start_mod_diagnosis(mods);
                 }
             }
         }
     }
 
-    fn start_mod_diagnosis(&mut self, mods: Vec<String>, nextendo: bool) {
+    fn start_mod_diagnosis(&mut self, mods: Vec<String>) {
         let install = self.installation();
         let candidate = install.is_none();
         let Some(install) = install.or_else(|| self.candidate()) else {
@@ -1043,11 +1062,11 @@ impl App {
             return;
         };
         let request = mod_diagnosis::Request {
+            browser_language: self.browser_language.clone(),
             local: self.local.clone(),
             install,
             candidate,
             username: self.username.clone(),
-            nextendo,
             mods,
         };
         match mod_diagnosis::Job::start(&self.root, &request) {
@@ -1066,43 +1085,17 @@ impl App {
     }
 
     fn finish_game(&mut self, exit: std::process::ExitStatus) -> String {
-        let automatic_mods = self.nextendo_auto_mods.take();
-        self.nextendo_fell_back = false;
         if std::mem::take(&mut self.offline_play) {
             steam::take_events();
         }
         if self.steam_room.is_some() {
             self.clear_steam_session();
         }
-        let session_log = self.nextendo_log.take();
-        self.nextendo_refusal = None;
         let mut shown = exit.to_string();
-        let mut retry_offline = None;
         if !exit.success() {
-            let nextendo = session_log.is_some();
-            let log = match session_log {
-                Some(file) => Self::read_log_tail(file),
-                None => self.log_tail("game.log"),
-            }
-            .unwrap_or_default();
-            if nextendo
-                && exit.code() == Some(2)
-                && crate::game_session::nextendo_startup_timeout(&log)
-            {
-                retry_offline = automatic_mods;
-            }
-            let language = crate::language::effective(&self.local);
-            let detail =
-                crate::game_session::exit_reason(&log, exit.code(), &language).or_else(|| {
-                    if !nextendo {
-                        return None;
-                    }
-                    let code = crate::game_session::nextendo_refusal_code(&log)?;
-                    if exit.code() == Some(2) {
-                        self.nextendo_refusal = Some(code.to_owned());
-                    }
-                    Some(crate::game_session::nextendo_message(code, &language))
-                });
+            let log = self.log_tail("game.log").unwrap_or_default();
+            let language = crate::language::selected(&self.local, &self.browser_language);
+            let detail = crate::game_session::exit_reason(&log, exit.code(), &language);
             if let Some(reason) = &detail {
                 shown = format!("{shown}. {reason}");
             }
@@ -1114,20 +1107,6 @@ impl App {
                 .map(|p| p.display().to_string());
         }
         self.game_exit = Some(shown.clone());
-        if let Some(allow_mods) = retry_offline {
-            // This launch has no online mode, so there is no second refresh request.
-            let skip_mods = !allow_mods && crate::romfs_mods::any_enabled(&self.local);
-            match self.start_game(false, None, false, false, skip_mods) {
-                Ok(_) => {
-                    self.offline_play = true;
-                    self.nextendo_fell_back = true;
-                }
-                Err(error) => {
-                    shown = format!("{shown} {error}");
-                    self.game_exit = Some(shown.clone());
-                }
-            }
-        }
         shown
     }
 
@@ -1194,10 +1173,6 @@ impl App {
             .and_then(|v| v["version"].as_str().map(str::to_owned));
         let install = self.installation();
         let candidate = self.candidate();
-        let nextendo_supported = install
-            .as_ref()
-            .or(candidate.as_ref())
-            .is_some_and(|game| game.nextendo_supported);
         let runtime_upgrade = candidate.as_ref().is_some_and(|game| {
             if !game.native_menu_palettes {
                 return true;
@@ -1207,11 +1182,11 @@ impl App {
             !game.split_screen_60fps_supported
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
+                || (cfg!(windows) && !game.dualsense_hd_supported)
                 || !game.stick_deadzone_supported
                 || !game.course_music_supported
                 || (!game.temporal_upscaling_supported
                     || !game.romfs_long_paths_supported
-                    || !game.nextendo_session_supported
                     || !game.live_settings_supported)
                     && !load::<Value>(&self.root.join("prebuilt/host/manifest.json")).is_ok_and(
                         |host| {
@@ -1222,10 +1197,9 @@ impl App {
         });
         let candidate_stale = candidate_exists
             && (candidate_version.as_deref() != Some(update::CURRENT)
-                || !nextendo_supported
-                || candidate
-                    .as_ref()
-                    .is_some_and(|game| !game.direct_lan_guest_supported)
+                || candidate.as_ref().is_some_and(|game| {
+                    !game.direct_lan_guest_supported || !game.infinity_supported
+                })
                 || runtime_upgrade);
         let dlc =
             mk8_installer::dlc::status(&self.local, install.as_ref().or(self.candidate().as_ref()));
@@ -1276,18 +1250,9 @@ impl App {
             .or(candidate.as_ref())
             .is_some_and(|game| game.direct_lan_guest_supported));
         status["offline_play"] = json!(self.offline_play);
-        status["nextendo_fell_back"] = json!(self.nextendo_fell_back);
         status["gpu_check"] = json!(self.gpu_check.get().cloned().flatten());
-        status["nextendo_trusted"] = json!(mk8_installer::nextendo_trusted(&self.local));
-        status["nextendo_mod_choice_saved"] = json!(nextendo_mod_choice(&self.local).is_some());
-        status["nextendo_refusal_message"] = json!(self.nextendo_refusal.as_deref().map(|code| {
-            crate::game_session::nextendo_message(code, &crate::language::effective(&self.local))
-        }));
         status["steam_join_after_mii"] =
             json!(!self.offline_play && self.steam_join_after_mii.is_some());
-        status["nextendo_supported"] =
-            json!(nextendo_supported || mk8_installer::nextendo_test_configured());
-        status["nextendo_game_key"] = json!(mk8_installer::NEXTENDO_GAME_KEY);
         status["mods_crash"] = json!(crate::romfs_mods::recovery_pending(&self.local));
         status["mod_diagnosing"] = json!(self.mod_diagnosis.is_some());
         status["mod_crash_notice"] = json!(self.mod_crash_notice);
@@ -1331,6 +1296,7 @@ impl App {
                 settings["split_screen_60fps_supported"] =
                     json!(self.split_screen_60fps_supported());
                 settings["bloom_supported"] = json!(self.bloom_supported());
+                settings["dualsense_hd_supported"] = json!(self.dualsense_hd_supported());
                 settings["rumble_intensity_supported"] = json!(self.rumble_intensity_supported());
                 settings["stick_deadzone_supported"] = json!(self.stick_deadzone_supported());
                 settings["course_music_supported"] = json!(self.course_music_supported());
@@ -1421,6 +1387,7 @@ impl App {
                     let build_options = [
                         ("bloom", Self::bloom_supported as fn(&Self) -> bool, "Atualize o runtime do jogo para ajustar o bloom."),
                         ("split_screen_60fps", Self::split_screen_60fps_supported, "Atualize a build usada para jogar para ajustar os 60 FPS em tela dividida."),
+                        ("dualsense_hd", Self::dualsense_hd_supported, "Atualize a build do jogo no Windows para usar a vibração HD do DualSense."),
                         ("rumble_intensity", Self::rumble_intensity_supported, "Atualize a build do jogo para ajustar a intensidade da vibração."),
                         ("course_music", Self::course_music_supported, "Atualize a build do jogo para desligar a música das pistas."),
                         ("stick_deadzone", Self::stick_deadzone_supported, "Atualize a build do jogo para ajustar a zona morta dos analógicos."),
@@ -1502,6 +1469,7 @@ impl App {
                     }
                     drop(guards);
                     drop(pipeline);
+                    self.ctgp_import.language = self.tool_language();
                     self.ctgp_import.start_ctgp(
                         &self.root,
                         &self.local,
@@ -1544,6 +1512,7 @@ impl App {
                     .unwrap_or(false);
                 drop(guards);
                 drop(pipeline);
+                self.dlc_import.language = self.tool_language();
                 self.dlc_import
                     .start_dlc(&self.root, &self.local, package, &keys, reinstall)?;
                 Ok(json!({"message": "Importação do DLC iniciada."}))
@@ -1607,6 +1576,7 @@ impl App {
                     &self.root,
                     &self.local,
                     &settings,
+                    &self.tool_language(),
                 )?);
                 self.fsr_page()
             }
@@ -1620,38 +1590,58 @@ impl App {
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
             ("GET", "/api/status") => Ok(self.status()),
-            ("GET", "/api/nextendo/ping") => Ok(self.nextendo_ping.status()),
-            ("GET", "/api/nextendo/state") => {
+            // `brief` is the Play page: it does not ask for servers without an account.
+            ("GET", "/api/infinity/state" | "/api/infinity/brief") => {
                 self.poll_game();
-                let install = self.installation().or_else(|| self.candidate());
-                let idle = self.game.is_none()
-                    && !self.setup.running()
-                    && !self.imports_running()
-                    && self.build.poll().state != "running";
-                Ok(self
-                    .nextendo_session
-                    .snapshot(install.as_ref(), &self.root, &self.local, idle))
+                self.poll_infinity();
+                let mut status = self.infinity.status(path.ends_with("state"));
+                status["game"] = json!(self.game.is_some());
+                let connected = self
+                    .infinity_server
+                    .as_ref()
+                    .filter(|_| self.game.is_some());
+                status["connected"] = json!(connected);
+                Ok(status)
             }
-            ("POST", "/api/nextendo/login" | "/api/nextendo/logout") => {
-                self.poll_game();
-                if self.game.is_some() {
-                    return Err("Feche o jogo para trocar a conta Nextendo.".into());
+            ("POST", "/api/infinity/server") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.infinity
+                    .choose_server(value["endpoint"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/play") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.check_infinity()?;
+                self.infinity
+                    .play(value["endpoint"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/leave") => {
+                self.infinity.leave();
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/login") => {
+                self.infinity.login(self.window.is_some())?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/reopen") => {
+                if self.window.is_none() {
+                    return Err("Na prévia web, use o link diretamente.".into());
                 }
-                if path == "/api/nextendo/logout" {
-                    let install = self.installation().or_else(|| self.candidate());
-                    self.nextendo_session
-                        .sign_out(install.as_ref(), &self.root, &self.local)?;
-                    return Ok(json!({}));
-                }
-                if self.setup.running() || self.build.poll().state == "running" {
-                    return Err("Aguarde a preparação.".into());
-                }
-                let install = self
-                    .installation()
-                    .or_else(|| self.candidate())
-                    .ok_or("Prepare o jogo para entrar no Nextendo.")?;
-                self.nextendo_session
-                    .start(&install, &self.root, &self.local, true)?;
+                self.infinity.reopen()?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/cancel") => {
+                self.infinity.cancel();
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/name") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.infinity.choose(value["name"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/infinity/logout") => {
+                self.infinity.logout()?;
                 Ok(json!({}))
             }
             ("GET", "/api/config") => Ok(serde_json::to_value(&self.config).unwrap()),
@@ -1680,8 +1670,9 @@ impl App {
                         "Feche o jogo e aguarde a operação atual antes de preparar o Mii.".into(),
                     );
                 }
-                let (command, pending) =
+                let (mut command, pending) =
                     mk8_installer::mii_native::prepare(&self.root, &self.local)?;
+                command.env("MK8_TOOL_LANGUAGE", self.tool_language());
                 let child = mk8_build_manager::supervisor::spawn(
                     &command,
                     &self.root,
@@ -1757,8 +1748,9 @@ impl App {
                             .into(),
                     );
                 }
-                let (command, generation) =
+                let (mut command, generation) =
                     mk8_installer::mii_resources::generate(&self.root, &self.local)?;
+                command.env("MK8_TOOL_LANGUAGE", self.tool_language());
                 let child = mk8_build_manager::supervisor::spawn(
                     &command,
                     &self.root,
@@ -1923,12 +1915,14 @@ impl App {
                         .ok_or("Selecione as chaves do seu console para importar o DLC.")?;
                     Some(PathBuf::from(package))
                 };
+                self.prepare_language = self.tool_language();
                 self.tools = setup::tool_checks(&self.root);
                 if self.tools.iter().all(|tool| tool["ok"] == true) {
                     self.start_build(prefer_runtime_update)?;
                     self.prepare_dlc = dlc;
                     Ok(json!({"message":"Preparando o jogo."}))
                 } else {
+                    self.setup.language = self.prepare_language.clone();
                     self.setup.start_guarded(&self.root, &self.local)?;
                     self.prepare_dlc = dlc;
                     self.prepare_after_setup = Some(prefer_runtime_update);
@@ -1945,6 +1939,10 @@ impl App {
                         "Aguarde ou cancele a preparação antes de instalar ferramentas.".into(),
                     );
                 }
+                if self.setup.running() {
+                    return Err("A instalação de ferramentas já está em andamento.".into());
+                }
+                self.setup.language = self.tool_language();
                 self.setup.start_guarded(&self.root, &self.local)?;
                 Ok(json!({"message":"Instalação de ferramentas iniciada. Acompanhe o progresso."}))
             }
@@ -1972,9 +1970,13 @@ impl App {
                 if self.game.is_some() {
                     return Err("Feche o jogo antes de preparar uma instalação.".into());
                 }
-                if self.setup.running() || self.imports_running() {
+                if self.setup.running()
+                    || self.imports_running()
+                    || self.build.poll().state == "running"
+                {
                     return Err("Aguarde a operação atual terminar.".into());
                 }
+                self.prepare_language = self.tool_language();
                 self.start_build(false)?;
                 Ok(json!({"message":"Preparação iniciada. Acompanhe o diagnóstico."}))
             }
@@ -2233,11 +2235,6 @@ impl App {
                 }
                 Ok(json!({"message":"Sessão encerrada."}))
             }
-            ("POST", "/api/nextendo/trust") => {
-                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
-                mk8_installer::trust_nextendo(&self.local, value["key"].as_str().unwrap_or(""))?;
-                Ok(json!({}))
-            }
             ("GET", "/api/mods") => Ok(json!(
                 crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
             )),
@@ -2266,6 +2263,7 @@ impl App {
                         .ok_or("Selecione um arquivo ZIP do mod.")?;
                     let target = romfs_mods::prepare_import(&self.local, name()?)?;
                     drop(guards);
+                    self.mod_import.language = self.tool_language();
                     self.mod_import
                         .start_mod_import(&self.root, &self.local, &archive, &target)?;
                     return Ok(self.mod_import.status());
@@ -2290,10 +2288,6 @@ impl App {
                     romfs_mods::list(&self.local).map_err(|error| error.to_string())?
                 ))
             }
-            ("POST", "/api/nextendo/mods/reset") => {
-                save(&self.local.join("nextendo-romfs-mods.json"), &None::<bool>)?;
-                Ok(json!({}))
-            }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let color = value["color"]
@@ -2301,6 +2295,18 @@ impl App {
                     .filter(|color| valid_launcher_color(color))
                     .ok_or("Esquema de cores inválido.")?;
                 mk8_manifest::save(&self.local.join("launcher-color.json"), &color)?;
+                Ok(json!({}))
+            }
+            ("GET", "/api/discord-presence") => Ok(json!({
+                "enabled": crate::discord::enabled(&self.local),
+                "available": crate::discord::configured_id().is_some(),
+            })),
+            ("POST", "/api/discord-presence") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let enabled = value["enabled"]
+                    .as_bool()
+                    .ok_or("Discord Rich Presence: valor inválido.")?;
+                crate::discord::save(&self.local, enabled)?;
                 Ok(json!({}))
             }
             ("POST", "/api/launcher-corners") => {
@@ -2334,54 +2340,15 @@ impl App {
                 if offline && self.session_busy() {
                     return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
                 }
-                let (online, nextendo) = match startup {
-                    Some("auto" | "offline") if offline => (false, false),
-                    Some("auto") => {
-                        let supports_nextendo = self
-                            .installation()
-                            .or_else(|| self.candidate())
-                            .is_some_and(|game| game.nextendo_supported);
-                        (
-                            false,
-                            (supports_nextendo || mk8_installer::nextendo_test_configured())
-                                && mk8_installer::nextendo_trusted(&self.local),
-                        )
-                    }
-                    None => (
-                        value["online"].as_bool().unwrap_or(false),
-                        value["nextendo"].as_bool().unwrap_or(false),
-                    ),
+                let dlc = self.dlc_active()?;
+                // Infinity starts through /api/infinity/play; here the game is local or a Steam/LAN room.
+                let online = match startup {
+                    Some("auto" | "offline") => false,
+                    None => value["online"].as_bool().unwrap_or(false),
                     Some(_) => return Err("Modo de início inválido.".into()),
                 };
-                let mut nextendo_romfs_mods = false;
-                if nextendo && startup == Some("auto") {
-                    let supported = self
-                        .installation()
-                        .or_else(|| self.candidate())
-                        .is_some_and(|game| game.nextendo_romfs_mods_supported);
-                    let requested = value["load_romfs_mods"].as_bool();
-                    let saved = nextendo_mod_choice(&self.local).filter(|load| !load || supported);
-                    if let Some(load) = requested.or(saved) {
-                        if load && !supported {
-                            return Err(
-                                "Atualize a build do jogo para usar mods no Nextendo.".into()
-                            );
-                        }
-                        if requested.is_some() && value["remember_mods"] == true {
-                            save(&self.local.join("nextendo-romfs-mods.json"), &requested)?;
-                        }
-                        nextendo_romfs_mods = load;
-                    } else if crate::romfs_mods::any_enabled(&self.local) {
-                        return Ok(
-                            json!({"nextendo_mod_prompt": true, "can_load_mods": supported}),
-                        );
-                    }
-                }
-                let dlc = self.dlc_active()?;
-                self.start_game(online, None, nextendo, nextendo_romfs_mods, false)?;
+                self.start_game(online, None, false, None)?;
                 self.offline_play = offline || ctgp;
-                self.nextendo_auto_mods =
-                    (nextendo && startup == Some("auto")).then_some(nextendo_romfs_mods);
                 if startup == Some("auto") && !offline {
                     self.steam_retry = Some(Instant::now());
                     if steam::connect_existing(&self.local) {
@@ -2446,7 +2413,7 @@ impl App {
                 .map_err(|e| e.to_string())?;
                 Ok(json!({"message":"Pasta aberta."}))
             }
-            ("POST", "/api/support/github" | "/api/nextendo/account" | "/api/community/link") => {
+            ("POST", "/api/support/github" | "/api/community/link") => {
                 if self.window.is_none() {
                     return Err("Na prévia web, use o link diretamente.".into());
                 }
@@ -2455,19 +2422,15 @@ impl App {
                     let link = value["url"].as_str().unwrap_or("");
                     if !matches!(
                         link,
-                        "https://github.com/Vnnc1/MK8-online" | "https://discord.gg/Ge6uuhhd7s"
+                        "https://github.com/Vnnc1/MK8-online"
+                            | "https://discord.gg/Ge6uuhhd7s"
+                            | crate::infinity::DISCORD
+                            | crate::infinity::PRIVACY
                     ) && !CREDIT_PROFILES.contains(&link)
                     {
                         return Err("Link da comunidade inválido.".into());
                     }
                     tauri::Url::parse(link).map_err(|e| e.to_string())?
-                } else if path == "/api/nextendo/account" {
-                    tauri::Url::parse(if value["register"] == true {
-                        "https://nextendo.network/register"
-                    } else {
-                        "https://nextendo.network/account"
-                    })
-                    .map_err(|e| e.to_string())?
                 } else if value["list"] == true {
                     tauri::Url::parse("https://github.com/Vnnc1/MK8-online/issues")
                         .map_err(|e| e.to_string())?
@@ -2477,34 +2440,12 @@ impl App {
                         value["body"].as_str().unwrap_or(""),
                     )?
                 };
-                #[cfg(target_os = "linux")]
-                let mut command = {
-                    let mut command = std::process::Command::new("xdg-open");
-                    command.arg(url.as_str());
-                    command
-                };
-                #[cfg(windows)]
-                let mut command = {
-                    let executable = std::env::var_os("SystemRoot")
-                        .map(|root| PathBuf::from(root).join("System32/rundll32.exe"))
-                        .filter(|path| path.is_file())
-                        .ok_or("Não foi possível localizar o abridor de links do Windows.")?;
-                    let mut command = std::process::Command::new(executable);
-                    command.args(["url.dll,FileProtocolHandler", url.as_str()]);
-                    #[cfg(windows)]
-                    {
-                        use std::os::windows::process::CommandExt;
-                        command.creation_flags(0x08000000);
-                    }
-                    command
-                };
-                command.spawn().map_err(|e| e.to_string())?;
+                open_url(url.as_str())?;
                 if path != "/api/support/github" {
                     return Ok(json!({}));
                 }
                 Ok(json!({"message":"Abrindo o GitHub no navegador. Revise antes de publicar."}))
             }
-            ("POST", "/api/update/check") => update::check(self.portable_home.is_some()),
             ("POST", "/api/update/install" | "/api/update/portable") => {
                 self.status();
                 if self.session_busy()
@@ -2534,6 +2475,44 @@ impl App {
             _ => Err("Rota não encontrada".into()),
         }
     }
+}
+
+fn api_response(req: Request, result: Result<Value>) {
+    let (code, data) = match result {
+        Ok(value) => (200, json!({"ok":true,"data":value})),
+        Err(error) => (400, json!({"ok":false,"error":error})),
+    };
+    response(
+        req,
+        code,
+        data.to_string(),
+        "application/json; charset=utf-8",
+    );
+}
+
+/// Opens a web page in the player's browser. The callers know the address.
+pub(crate) fn open_url(url: &str) -> Result<()> {
+    let url = tauri::Url::parse(url).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(url.as_str());
+        command
+    };
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let executable = std::env::var_os("SystemRoot")
+            .map(|root| PathBuf::from(root).join("System32/rundll32.exe"))
+            .filter(|path| path.is_file())
+            .ok_or("Não foi possível localizar o abridor de links do Windows.")?;
+        let mut command = std::process::Command::new(executable);
+        command.args(["url.dll,FileProtocolHandler", url.as_str()]);
+        command.creation_flags(0x08000000);
+        command
+    };
+    command.spawn().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 pub(crate) fn response(req: Request, code: u16, text: String, mime: &str) {
@@ -2692,10 +2671,6 @@ fn valid_launcher_color(color: &str) -> bool {
     matches!(color, "classic" | "blue" | "light" | "dark")
 }
 
-fn nextendo_mod_choice(local: &Path) -> Option<bool> {
-    load(&local.join("nextendo-romfs-mods.json")).unwrap_or(None)
-}
-
 fn launcher_color(local: &Path) -> String {
     mk8_manifest::load::<String>(&local.join("launcher-color.json"))
         .ok()
@@ -2723,6 +2698,7 @@ fn launcher_appearance(html: &str, local: &Path) -> String {
 pub fn serve(mut app: App, server: Server, authority: String, url: String, token: String) {
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
+    let mut update_check: Option<std::thread::JoinHandle<()>> = None;
     for mut req in server.incoming_requests() {
         let host = req
             .headers()
@@ -2857,8 +2833,12 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
         }
         if method == Method::Get {
             let asset: Option<(&[u8], &str)> = match path.as_str() {
-                "/service-icons/nextendo.png" => Some((
-                    include_bytes!("../web/service-icons/nextendo.png"),
+                "/service-icons/rustendo.png" => Some((
+                    include_bytes!("../web/service-icons/rustendo.png"),
+                    "image/png",
+                )),
+                "/service-icons/infinity.png" => Some((
+                    include_bytes!("../web/service-icons/infinity.png"),
                     "image/png",
                 )),
                 "/service-icons/steam.svg" => Some((
@@ -3046,9 +3026,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             .find(|h| h.field.equiv("X-MK8-Language"))
         {
             let language = language.value.as_str();
-            if crate::language::valid(language) {
-                language.clone_into(&mut app.browser_language);
-            }
+            mk8_build_manager::messages::language(language).clone_into(&mut app.browser_language);
         }
         if method == Method::Get && path == "/api/report/download" {
             match report::download(&app.local, app.last_report.as_deref()) {
@@ -3147,16 +3125,21 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             }
             continue;
         }
-        let (code, data) = match app.handle(&method, &path, &body) {
-            Ok(value) => (200, json!({"ok":true,"data":value})),
-            Err(error) => (400, json!({"ok":false,"error":error})),
-        };
-        response(
-            req,
-            code,
-            data.to_string(),
-            "application/json; charset=utf-8",
-        );
+        if method == Method::Post && path == "/api/update/check" {
+            // GitHub can take up to 20 seconds. Keep serving status and cancellation requests.
+            if app.imports_running() {
+                api_response(req, Err("Aguarde a importação do DLC ou do CTGP.".into()));
+            } else if update_check.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(req, Err("Verificação de atualizações em andamento.".into()));
+            } else {
+                let portable = app.portable_home.is_some();
+                update_check = Some(std::thread::spawn(move || {
+                    api_response(req, update::check(portable))
+                }));
+            }
+            continue;
+        }
+        api_response(req, app.handle(&method, &path, &body));
         if app.exit_requested {
             // (the installer waits for this process; give the answer time to reach the page)
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -3343,39 +3326,25 @@ mod tests {
         assert_eq!(state["keys_ok"], false);
         fs::remove_dir_all(root).unwrap();
     }
-    #[cfg(windows)]
     #[test]
-    fn nextendo_exit_reports_only_the_current_login_refusal() {
-        let root = std::env::temp_dir().join(format!("mk8-nextendo-exit-{}", std::process::id()));
+    fn discord_presence_requires_opt_in_and_survives_restart() {
+        let root = std::env::temp_dir().join(format!("mk8-discord-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
-        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
-        let path = root.join("game.log");
-        let denied = "[nextendo] online status: refused: discord_unlinked\r\n";
-        for (nextendo, exit, log, expected) in [
-            (true, "2", denied, Some("discord_unlinked")),
-            (true, "2", "[nextendo] online status: refused: maintenance\n", Some("maintenance")),
-            (true, "2", "[nextendo] online status: refused: discord_unlinked\n[nextendo] online status: ok\n", None),
-            (true, "2", "BAAS adapter unavailable or online access refused.\n", None),
-            (true, "2", "[nextendo] online status: refused: discord_unlinked\nFATAL: runtime failed\n", None),
-            (true, "2", "[nextendo] online status: refused: invalid text", None),
-            (true, "1", denied, None),
-            (false, "2", denied, None),
-        ] {
-            fs::write(&path, log).unwrap();
-            app.nextendo_log = nextendo.then(|| fs::File::open(&path).unwrap());
-            if nextendo {
-                // Another launcher can rotate the file after this game releases its lock.
-                mk8_installer::rotate_game_log(&root).unwrap();
-                fs::write(&path, "[nextendo] online status: refused: unrelated\n").unwrap();
-            }
-            let mut child = std::process::Command::new("cmd")
-                .args(["/d", "/c", "exit", exit]).spawn().unwrap();
-            child.wait().unwrap();
-            app.game = Some(child);
-            app.poll_game();
-            assert_eq!(app.nextendo_refusal.as_deref(), expected);
-            assert!(app.nextendo_log.is_none());
+        let app = || App::new(root.clone(), root.clone(), Config::default(), None);
+        let endpoint = "/api/discord-presence";
+        let read = || app().handle(&Method::Get, endpoint, "").unwrap()["enabled"].clone();
+        assert_eq!(read(), false);
+        assert!(app()
+            .handle(&Method::Post, endpoint, r#"{"enabled":"yes"}"#)
+            .is_err());
+        for flag in [true, false] {
+            let body = format!(r#"{{"enabled":{flag}}}"#);
+            app().handle(&Method::Post, endpoint, &body).unwrap();
+            assert_eq!(read(), flag);
+            assert_eq!(crate::discord::enabled(&root), flag);
         }
+        fs::write(root.join("discord-presence.json"), "broken").unwrap();
+        assert!(!crate::discord::enabled(&root));
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -3671,10 +3640,10 @@ mod tests {
         .unwrap();
         let mut candidate = json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
             "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
-            "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
+            "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
-            "course_music_supported":true,"direct_lan_guest_supported":true});
+            "dualsense_hd_supported":true,"course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3682,6 +3651,14 @@ mod tests {
         candidate["split_screen_60fps_supported"] = json!(true);
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert_eq!(app.status()["candidate_stale"], false);
+        candidate
+            .as_object_mut()
+            .unwrap()
+            .remove("dualsense_hd_supported");
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert_eq!(app.status()["candidate_stale"], cfg!(windows));
+        assert!(!app.dualsense_hd_supported());
+        candidate["dualsense_hd_supported"] = json!(true);
         candidate
             .as_object_mut()
             .unwrap()
@@ -3700,6 +3677,33 @@ mod tests {
         assert!(!app.stick_deadzone_supported());
         drop(app);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn duplicate_setup_keeps_the_running_operations_language() {
+        let root = std::env::temp_dir().join(format!("mk8-language-job-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        crate::language::write(&root, &json!({"language":"en"})).unwrap();
+        app.setup.language = "es".into();
+        app.setup
+            .start(
+                vec![setup::Step {
+                    name: "Ferramentas".into(),
+                    program: "sleep".into(),
+                    args: vec!["30".into()],
+                }],
+                &root.join("setup.log"),
+            )
+            .unwrap();
+        let result = app.handle(&Method::Post, "/api/setup", "{}");
+        let language = app.setup.language.clone();
+        app.setup.cancel().unwrap();
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+        assert!(result.is_err());
+        assert_eq!(language, "es");
     }
 
     #[test]
@@ -3732,10 +3736,10 @@ mod tests {
         .unwrap();
         save(&root.join("candidate.json"), &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
             "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
-            "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
+            "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,
-            "split_screen_60fps_supported":true,"direct_lan_guest_supported":true})).unwrap();
+            "dualsense_hd_supported":true,"split_screen_60fps_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true})).unwrap();
         let mut out = Vec::new();
         app.prepare_headless(
             HeadlessPrepare {
@@ -3781,12 +3785,9 @@ mod tests {
             dlc_supported: false,
             pack_supported: false,
             cups_supported: false,
-            nextendo_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
-            nextendo_session_supported: false,
-            nextendo_launcher_supported: false,
-            nextendo_romfs_mods_supported: false,
+            infinity_supported: false,
             live_settings_supported: false,
             menu_themes_supported: false,
             menu_light_themes_supported: false,
@@ -3795,6 +3796,7 @@ mod tests {
             bloom_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
+            dualsense_hd_supported: false,
             stick_deadzone_supported: false,
             course_music_supported: false,
             direct_lan_guest_supported: false,
