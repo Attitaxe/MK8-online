@@ -825,11 +825,15 @@ static void settings_tips(Cpu *c) {
 }
 
 static void controller_place(Cpu *c,uint64_t pane,float x,float y);
-static void pane_scale(uint64_t pane,float scale) {
+static void pane_scale_xy(uint64_t pane,float scale,float height_scale) {
     heap(pane,0x60);
     memcpy((void *)(uintptr_t)(pane+0x48),&scale,sizeof scale);
-    memcpy((void *)(uintptr_t)(pane+0x4c),&scale,sizeof scale);
+    memcpy((void *)(uintptr_t)(pane+0x4c),&height_scale,sizeof height_scale);
     ST8(pane+0x58,LD8(pane+0x58)|0x10);
+}
+
+static void pane_scale(uint64_t pane,float scale) {
+    pane_scale_xy(pane,scale,scale);
 }
 
 static void pulse_slot(Cpu *c,unsigned slot) {
@@ -940,9 +944,13 @@ static void paint_theme(Cpu *c) {
     panes->shown_theme=selected;
 }
 
-static void row_fill(Cpu *c,uint64_t panel,bool show,int y) {
+static void row_fill(Cpu *c,uint64_t panel,bool show,int y,int pitch) {
     if(!panel) return; // Older prepared layouts have no gradients.
-    if(show) controller_place(c,panel,0,y);
+    if(show) {
+        // The private layout supplies a 58-unit gradient. Reserve two units for the divider.
+        pane_scale_xy(panel,1.f,(pitch-2)/58.f);
+        controller_place(c,panel,0,y);
+    }
     call(c,0x70008ade74ull,panel,show,0,0,0);
 }
 
@@ -986,13 +994,14 @@ static void paint(Cpu *c) {
     if(category_name) text(c,panes->values[0],category_name);
     bool enabled[SETTINGS_VISIBLE+1]={category_name || (rooms && menu_level!=MENU_ROOM_DETAILS)};
     int y[SETTINGS_VISIBLE+1]={rooms ? 174 : 150};
+    int pitch=category_name || play || rooms ? 60 : 70;
     bool arrows=false;
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
         if(!shown) continue;
-        y[i]=category_name ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70;
+        y[i]=(category_name ? 60 : play || rooms ? 100 : 145)-(int)(i-1)*pitch;
         controller_place(c,find(c,panes->root,name),0,y[i]);
         // The value pane sits 195 units right of center and holds up to 49 UTF-16 units.
         controller_place(c,panes->values[i],0,0);
@@ -1048,14 +1057,15 @@ static void paint(Cpu *c) {
     bool heading_selected=(rooms && service_header) || (options && focus==0);
     unsigned slot=heading_selected ? 0 : focus-offset+(options ? 0 : 1);
     for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
-        row_fill(c,panes->row_fills[i],enabled[i],y[i]);
+        row_fill(c,panes->row_fills[i],enabled[i],y[i],pitch);
         uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+        if(i) controller_place(c,line,0,-pitch/2);
         row_opacity(line,105);
         call(c,0x70008ade74ull,line,enabled[i],0,0,0);
     }
     bool highlight=slot<=SETTINGS_VISIBLE && enabled[slot];
     int focus_y=slot<=SETTINGS_VISIBLE ? y[slot] : 0;
-    row_fill(c,panes->row_focus,highlight,focus_y);
+    row_fill(c,panes->row_focus,highlight,focus_y,pitch);
     if(play) draw_play_info(c,mk8_menu_language());
     if(rooms) draw_nextendo_header(c);
     if(panes->scrollbar) {
@@ -1718,10 +1728,11 @@ static void controller_layout(Cpu *c,bool required) {
     }
     if(show) {
         stock_cursors(c,SAVE_CURSORS);
-        row_fill(c,panes->row_focus,false,0);
+        row_fill(c,panes->row_focus,false,0,0);
         for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
-            row_fill(c,panes->row_fills[i],false,0);
+            row_fill(c,panes->row_fills[i],false,0,0);
             uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+            if(i) controller_place(c,line,0,-30);
             row_opacity(line,255);
             call(c,0x70008ade74ull,line,1,0,0,0);
         }

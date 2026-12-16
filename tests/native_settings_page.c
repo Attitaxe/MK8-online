@@ -1400,6 +1400,11 @@ int main(void) {
     press(2); finish_play_pulse();
     assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
     assert(pane_float(panes->row_fills[4],0x34)==-65);
+    assert(pane_float(panes->row_fills[4],0x4c)==68.f/58 && pane_float(panes->row_focus,0x4c)==68.f/58);
+    assert(pane_float(HEAP_BASE+26900+4*96,0x34)==-35);
+    press(1); finish_play_pulse();
+    assert(pane_float(panes->row_focus,0x4c)==1 && pane_float(HEAP_BASE+26900+96,0x34)==-30);
+    press(2); finish_play_pulse();
     panes->row_fills[4]=panes->row_focus=0;
     assert(!(LD8(HEAP_BASE+26900+0x58)&1) && (LD8(HEAP_BASE+26900+4*96+0x58)&1) && (LD8(HEAP_BASE+26900+5*96+0x58)&1));
     press(1ull<<15); press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
