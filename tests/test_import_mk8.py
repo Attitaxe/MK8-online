@@ -240,8 +240,12 @@ class PackageTests(unittest.TestCase):
         data = prefix + struct.pack("<QQII", 0, 4, 0, 0) + name + b"abcd"
         index = entries(BytesIO(data), len(data))
         self.assertEqual(Entry(BytesIO(data + b"secret"), *index[b"program.ncz"]).read(99), b"abcd")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^O pacote está incompleto"):
             entries(BytesIO(data[:-1]), len(data) - 1)
+        with self.assertRaisesRegex(ValueError, "^O pacote do jogo base está incompleto.*dividido em partes"):
+            entries(BytesIO(data[:-1]), len(data) - 1, "base")
+        with self.assertRaisesRegex(ValueError, "^O pacote da atualização 4.0.1 está incompleto"):
+            entries(BytesIO(data[:-1]), len(data) - 1, "update")
 
 
 if __name__ == "__main__":
