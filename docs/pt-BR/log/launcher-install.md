@@ -12,6 +12,8 @@ No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto
 
 ## Discord Rich Presence - 2026-12-16
 
+O runtime mantém a última corrida durante a classificação e o carregamento até detectar um menu, uma sala ou outra corrida. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada oito segundos, antes do limite de dez segundos do launcher.
+
 O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As duas consultas continuam mesmo se a próxima corrida começar. Cada consulta substitui a contagem exibida apenas quando há um número válido diferente. Entre as consultas, a contagem da corrida permanece fixa. Sem mudanças, não envia atualizações.
 
 Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.

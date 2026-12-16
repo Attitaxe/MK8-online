@@ -267,6 +267,27 @@ static unsigned lobby_humans(uint64_t end) {
 
 // The supervisor owns game.log. Publish only numeric IDs and expire stale
 // activity if this UI callback stops. Keep the disabled path cheap.
+typedef struct {
+    unsigned mode,course,humans;
+    uint64_t heartbeat;
+} RacePresence;
+
+static bool presence_changed(RacePresence *last,uint64_t now,unsigned mode,unsigned course,unsigned humans) {
+    // Standings, Next Round and loading gaps have no menu signal. Keep only
+    // the last race values, never a pointer into the previous scene.
+    if(!mode && !course) {
+        if(last->course) {
+            mode=last->mode;
+            course=last->course;
+            humans=last->humans;
+        } else if(!last->mode) return false;
+    }
+    if(mode==last->mode && course==last->course && humans==last->humans && now<last->heartbeat)
+        return false;
+    *last=(RacePresence){mode,course,humans,now+8000000000ull};
+    return true;
+}
+
 static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main_menu) {
     static int enabled=-1;
     if (enabled<0) {
@@ -275,16 +296,15 @@ static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main
     }
     if (!enabled) return;
     static uint64_t next;
-    static bool active;
+    static RacePresence last;
     uint64_t now=plat_now_ns();
     if(now<next) return;
-    next=now+3000000000ull;
+    next=now+1000000000ull;
     unsigned mode=rules ? LD32(rules+8) : menu_presence(manager,end,main_menu);
-    if(!rules && !mode && !active) return;
-    active=rules || mode;
     unsigned humans=rules ? race_humans(rules) : 0;
     if(!rules && (mode==RPC_FRIEND || mode==RPC_WORLD)) humans=lobby_humans(end);
-    LOG("[mk8:race:v1] %u %u %u\n",mode,rules ? LD32(rules+0x1a0) : 0u,humans);
+    if(presence_changed(&last,now,mode,rules ? LD32(rules+0x1a0) : 0u,humans))
+        LOG("[mk8:race:v1] %u %u %u\n",last.mode,last.course,last.humans);
 }
 
 static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {

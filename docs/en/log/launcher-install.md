@@ -12,6 +12,8 @@ In a browser regression, opening Play no longer requests a WebGL context for the
 
 ## Discord Rich Presence - 2026-12-16
 
+The runtime retains the last race through standings and loading until it detects a menu, lobby or another race. It samples once per second and logs changes plus an eight-second keep-alive before the launcher’s ten-second timeout.
+
 Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
 
 Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.

@@ -1319,6 +1319,21 @@ static void check_lobby_humans(void) {
 }
 
 static void check_presence_pages(void) {
+    RacePresence last={0};
+    const uint64_t sec=1000000000ull;
+    assert(!presence_changed(&last,0,0,0,0));
+    assert(presence_changed(&last,sec,0,27,2));
+    assert(!presence_changed(&last,4*sec,0,27,2));
+    assert(!presence_changed(&last,8*sec,0,0,0));
+    assert(presence_changed(&last,9*sec,0,0,0));
+    assert(last.mode==0 && last.course==27 && last.humans==2);
+    assert(presence_changed(&last,10*sec,0,28,2));
+    assert(presence_changed(&last,11*sec,RPC_WORLD,0,3));
+    assert(presence_changed(&last,12*sec,RPC_WORLD,0,4));
+    assert(presence_changed(&last,13*sec,1,28,4));
+    assert(presence_changed(&last,14*sec,RPC_MENU,0,0));
+    assert(!last.course && !last.humans);
+
     uint64_t m=HEAP_BASE, pages=m+3104, registry=m+3200, p=m+4096, end=m+32768;
     uint64_t services=m+4800, service=m+4904, state=m+5000;
     rpc_root=m+4704;
