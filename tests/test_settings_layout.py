@@ -121,7 +121,11 @@ class SettingsLayoutTests(unittest.TestCase):
         authored=[layout.pane(b'prt1', name, reference=name) for name in ('cm_Fade_00','cm_Fade_01','cm_LoadScreen_00')]
         fader=bytearray(page+b'pas1\x08\0\0\0'+b''.join(authored)+b'pae1\x08\0\0\0')
         struct.pack_into('<IH',fader,12,len(fader),6)
+        header = bytearray(page_layout() + layout.pane(b'wnd1', 'W_Line_B'))
+        struct.pack_into('<IH', header, 12, len(header), 2)
+        header_key = layout.name_hash('blyt/cm_L_Scroll_List_00.bflyt')
         common = archive([('cm_Page_Fader.szs', archive([(0xc1e2251e, fader)])),
+                          ('cm_L_Scroll_List_00.szs', archive([(header_key, header)])),
                           ('cm_Page_Dummy.szs', archive([(0xdd954d60, page_layout())])),
                           ('cm_Page_Cursor.szs', archive([(0xaa119e16, page_layout())])), ('other', b'common-keep'),
                           ('cm_L_NXBtnIconL_00.szs',b'left'),('cm_L_NXBtnIconR_00.szs',b'right'),
@@ -148,6 +152,13 @@ class SettingsLayoutTests(unittest.TestCase):
             self.assertFalse(controller.with_name('menu.sarc').exists())
             derived={k:v for k,_,v in layout.entries((output/layout.COMMON_RELATIVE).read_bytes())}
             self.assertEqual(derived['other'], b'common-keep')
+            [(key, _, data)] = layout.entries(layout.yaz0(derived['cm_L_Scroll_List_00.szs']))
+            self.assertEqual(key, header_key)
+            self.assertEqual(struct.unpack_from('<IH', data, 12), (len(data), 3))
+            lines = [part for _, part in layout.sections(data) if part[:4] == b'wnd1']
+            self.assertEqual(lines, [layout.pane(b'wnd1', 'W_Line_T', visible=False), layout.pane(b'wnd1', 'W_Line_B')])
+            with self.assertRaises(ValueError):
+                layout.category_divider(archive([(header_key, page_layout())]))
             self.assertEqual(derived['cm_L_WinBtn_00.szs'],b'base-button')
             self.assertEqual(derived['cm_L_SetBtn_00.szs'],b'private-dialog-button')
             self.assertEqual(derived['cm_L_SetHints_00.szs'],b'private-label')

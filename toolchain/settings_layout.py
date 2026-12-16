@@ -544,6 +544,26 @@ def pane(kind, name, x=0, y=0, reference=None, visible=True, scale=1):
     return bytes(out)
 
 
+def category_divider(source):
+    """Keep a second native divider hidden until F1 displays a category."""
+    parts = {key: data for key, _, data in entries(yaz0(source))}
+    key = name_hash('blyt/cm_L_Scroll_List_00.bflyt')
+    data = parts[key]
+    lines = [(at, section) for at, section in sections(data)
+             if section[:4] == b'wnd1' and section[12:36].split(b'\0')[0] == b'W_Line_B']
+    if len(lines) != 1 or len(lines[0][1]) < 84:
+        raise ValueError('Unexpected category divider')
+    at, original = lines[0]
+    line = bytearray(original)
+    line[12:20] = b'W_Line_T'
+    line[8] &= ~1
+    out = bytearray(data[:at]) + line + data[at:]
+    struct.pack_into('<IH', out, 12, len(out), struct.unpack_from('<H', data, 16)[0]+1)
+    parts[key] = out
+    packed = pack_entries(list(parts.items()))
+    return b'Yaz0'+struct.pack('>I',len(packed))+bytes(8)+b''.join(b'\xff'+packed[i:i+8] for i in range(0,len(packed),8))
+
+
 def dialog_button(source):
     """O rótulo legível acompanha a escala/animação do botão nativo, na cópia privada."""
     import re
@@ -720,6 +740,7 @@ def prepare(romfs, output):
         packed = b'Yaz0' + struct.pack('>I', len(nested)) + bytes(8)
         packed += b''.join(b'\xff'+nested[i:i+8] for i in range(0, len(nested), 8))
         common_parts[destination + '.szs'] = packed
+    common_parts['cm_L_Scroll_List_00.szs'] = category_divider(common_parts['cm_L_Scroll_List_00.szs'])
     symbols=menu_symbols(common_parts)
     common_parts['cm_L_SetLabel_00.szs'] = dialog_label(common_parts['cm_L_Scroll_ListTitle_00.szs'],symbols=symbols)
     common_parts['cm_L_SetHints_00.szs'] = dialog_label(common_parts['cm_L_Scroll_ListTitle_00.szs'], hints=True,symbols=symbols)

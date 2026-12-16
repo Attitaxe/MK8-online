@@ -194,6 +194,7 @@ void guest_call(Cpu *c,uint64_t address) {
         else if(!strcmp(name,"L_SettingsCursor")) c->x[0]=HEAP_BASE+14800;
         else if(!strcmp(name,"L_SettingsNo")) c->x[0]=HEAP_BASE+14600;
         else if(sscanf(name,"L_SettingsRow%u",&row)==1) c->x[0]=HEAP_BASE+12400+row*128;
+        else if(!strcmp(name,"W_Line_T")) c->x[0]=HEAP_BASE+27792;
         else if(!strcmp(name,"W_Line_B")) c->x[0]=HEAP_BASE+26900+(c->x[0]-HEAP_BASE-4000-0x30)/512*96;
         else if(!strcmp(name,"L_Btn_LR")) c->x[0]=HEAP_BASE+13200+(c->x[0]-HEAP_BASE-4000-0x30)/512*128;
         else assert(0);
@@ -1411,9 +1412,12 @@ int main(void) {
     press(1ull<<15); press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
     press(2); assert(menu_level==MENU_HOME && focus==3);
     press(1ull<<13); press(1); assert(category==SETTINGS_QUICK);
+    assert((LD8(HEAP_BASE+27792+0x58)&1) && pane_float(HEAP_BASE+27792,0x34)==-59);
+    assert(LD8(HEAP_BASE+27792+0x59)==105);
     press(1ull<<12); assert(category==7);
     press(1ull<<14); assert(category==SETTINGS_QUICK);
     press(2); press(1ull<<13);
+    assert(!(LD8(HEAP_BASE+27792+0x58)&1));
     nextendo_enabled=true; revision++; sample(0);
     check_native_rooms();
     check_native_friends(); press(1ull<<15);
@@ -1465,6 +1469,7 @@ int main(void) {
     panes->row_focus=HEAP_BASE+27664;
     focus=0; revision++; sample(0);
     assert(offset==4 && (LD8(panes->row_focus+0x58)&1) && pane_float(panes->row_focus,0x34)==150);
+    assert(pane_float(panes->row_focus,0x4c)==70.f/58 && (LD8(HEAP_BASE+27792+0x58)&1));
     panes->row_focus=0;
     focus=0; offset=0; finger=true; tx=1050; ty=420; sample(0); finger=false; sample(0);
     assert(focus==3 && catalogue[0][2].current==1);

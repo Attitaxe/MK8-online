@@ -997,9 +997,17 @@ static void paint(Cpu *c) {
     visible(c,panes->root,"L_SettingsHint",true);
     visible(c,panes->root,"L_SettingsRow0",category_name || play || rooms);
     if(category_name) text(c,panes->values[0],category_name);
+    // Older prepared layouts lack the divider above the first option.
+    uint64_t top_line=call(c,0x70008ad8e8ull,panes->rows[0]+0x30,string(c,"W_Line_T"),0,0,0);
+    if(top_line) {
+        controller_place(c,top_line,0,-59);
+        row_opacity(top_line,105);
+        call(c,0x70008ade74ull,top_line,category_name && count,0,0,0);
+    }
     bool enabled[SETTINGS_VISIBLE+1]={category_name || (rooms && menu_level!=MENU_ROOM_DETAILS)};
     int y[SETTINGS_VISIBLE+1]={rooms ? 174 : 150};
     int pitch=category_name || play || rooms ? 60 : 70;
+    int heading_pitch=category_name ? 72 : pitch; // 70 units plus the category divider.
     bool arrows=false;
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
@@ -1063,7 +1071,7 @@ static void paint(Cpu *c) {
     bool heading_selected=(rooms && service_header) || (options && focus==0);
     unsigned slot=heading_selected ? 0 : focus-offset+(options ? 0 : 1);
     for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
-        row_fill(c,panes->row_fills[i],enabled[i],y[i],pitch);
+        row_fill(c,panes->row_fills[i],enabled[i],y[i],i ? pitch : heading_pitch);
         uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
         if(i) controller_place(c,line,0,-pitch/2);
         row_opacity(line,105);
@@ -1071,7 +1079,7 @@ static void paint(Cpu *c) {
     }
     bool highlight=slot<=SETTINGS_VISIBLE && enabled[slot];
     int focus_y=slot<=SETTINGS_VISIBLE ? y[slot] : 0;
-    row_fill(c,panes->row_focus,highlight,focus_y,pitch);
+    row_fill(c,panes->row_focus,highlight,focus_y,slot ? pitch : heading_pitch);
     if(play) draw_play_info(c,mk8_menu_language());
     if(rooms) draw_nextendo_header(c);
     if(panes->scrollbar) {
