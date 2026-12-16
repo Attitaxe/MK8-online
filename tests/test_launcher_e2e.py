@@ -16,6 +16,9 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT=Path(__file__).resolve().parents[1]
 
+# Infinity points at a closed local port: no test reaches the real services.
+os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
+
 
 class LauncherTests(unittest.TestCase):
     def test_title_art_loading_fades_and_only_reserves_space_for_the_image(self):
@@ -436,6 +439,7 @@ class LauncherTests(unittest.TestCase):
         page = self.page()
         try:
             page.locator('[data-tab="session"]').click()
+            page.locator('#online-steam').click()
             login_button = page.locator('#nextendo-login')
             expect(page.locator('#online-nextendo')).to_be_disabled()
             expect(page.locator('#nextendo-unavailable')).to_be_visible()

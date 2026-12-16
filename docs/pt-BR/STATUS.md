@@ -29,7 +29,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Steam** e o modo LAN do jogo para jogar com amigos.
+O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Infinity**, ou **Online → Steam** e o modo LAN do jogo para jogar com amigos.
 
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
@@ -40,7 +40,7 @@ A revisão 4 do pacote CTGP usa o banco de sons de cada pista personalizada quan
 
 A revisão 5 restaura as sete músicas do jogo original selecionadas pelo CTGP 1.1.1. Para atualizar um pacote existente, importe-o novamente.
 
-A aba Online abre na Steam. O botão do Nextendo fica desativado. A integração continua no código.
+A aba Online abre na Steam; **Online → Infinity** faz o login com o Discord e lista os servidores, e **Jogar → Jogar no Infinity** abre o jogo no escolhido. **Iniciar jogo** continua offline e não precisa de conta. Um servidor da lista não pode mandar o jogo para um endereço privado ou local, a menos que ele próprio esteja neste computador. Duas instâncias do jogo no mesmo PC correram juntas em um servidor local, por conexão direta e pelo relay, apareceram uma para a outra em Amigos e entraram na sala de um amigo pela lista e pelo código. O servidor oficial do InfinityMP (América do Sul) está no ar desde 15/12/2026; o jogo entre duas casas por ele ainda não foi testado nesta branch. O botão do Nextendo fica desativado. A integração continua no código.
 
 A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página do WebKit falhar, o launcher recarrega a página uma vez e desativa o WebGL até fechar a janela. Alterações não salvas podem ser perdidas.
 

@@ -62,6 +62,9 @@ pub struct Installation {
     pub romfs_long_paths_supported: bool,
     #[serde(default)]
     pub nextendo_session_supported: bool,
+    /// The runtime has the Infinity online backend (toolchain/infinity.py).
+    #[serde(default)]
+    pub infinity_supported: bool,
     #[serde(default)]
     pub nextendo_launcher_supported: bool,
     #[serde(default)]

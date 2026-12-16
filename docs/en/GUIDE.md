@@ -14,6 +14,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [Graphics](#graphics)
 - [Controllers](#controllers)
 - [In-game menu and settings](#in-game-menu-and-settings)
+- [Infinity account](#infinity-account)
 - [Online play with Nextendo](#online-play-with-nextendo)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
@@ -181,9 +182,23 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 
 **Video → Auto-hide cursor** is on by default. In fullscreen, the pointer hides after two seconds of inactivity. Mouse activity, opening the F1 menu, or leaving fullscreen restores it.
 
+## Infinity account
+
+**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. Infinity is in **testing (beta)**: InfinityMP runs the official server, in South America. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
+
+1. Choose **Sign in with Discord** and finish in your browser. Check that the page shows the same code as the launcher.
+2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.
+3. Choose a gamertag if this is your first Infinity game.
+
+After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Play on Infinity** takes your place there, or puts you in line when it is full (**Leave the line** leaves it), and starts the game; then choose **Online Play** in the game. **Start game** works as before and needs no account.
+
+To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
+
+You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
+
 ## Online play with Nextendo
 
-Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Steam** and LAN Play in the game to race friends.
+Nextendo is unavailable on this branch. **Start game** skips Nextendo sign-in. Use **Online → Infinity**, or **Online → Steam** and LAN Play in the game to race friends.
 
 Under **Online**, select **Remove saved Nextendo sign-in** to clear the local credential for this profile without contacting the service. On Linux this requires a prepared game with keyring support.
 
