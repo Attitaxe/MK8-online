@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Linhas extras no F1 após o suporte a oito jogadores — 15/12/2026
+
+O layout compartilhado de configurações mostrava as oito linhas de início. O F1 só atualiza as cinco primeiras, deixando a sexta na altura do painel de ajuda. As linhas 6–8 agora começam ocultas até a configuração de controles solicitá-las. Nas builds existentes é preciso gerar novamente o layout de configurações. Foram verificados o layout empacotado do MK8 4.0.1 usado pelas páginas de cursor e transição e o teste compilado com oito vagas. Ainda falta confirmar a aparência no jogo.
+
 ## Vibração do DualSense via USB no Windows ([#365](https://github.com/Vnnc1/MK8-online/issues/365))
 
 O [menu de bibliotecas opcionais do mkw-recomp](https://github.com/adriadam10/mkw-recomp/blob/462e3d9413f8bbac40429b6c5bea4dc00b405e15/runtime/ui/menu/settings_tabs.cpp) serviu de referência para a ativação. No MK8, o supervisor aguarda a próxima abertura do jogo. Em uma build compatível do Windows com `dualsense_hd = 1`, ele verifica `renhdrum/0.8.0/renhdrum.dll` na pasta de dados do launcher e baixa a [versão fixada](../THIRD_PARTY.md) apenas se necessário. Ele mantém o arquivo aberto para leitura enquanto o jogo roda. O runtime recebe o caminho absoluto e confere a ABI em C. Uma DLL ao lado do executável do jogo é ignorada.
