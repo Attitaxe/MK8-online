@@ -18,7 +18,7 @@ O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A pr
 
 Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.
 
-Durante a corrida, o supervisor mostra “Modo | Pista.” acima de “🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In menu”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
+Durante a corrida, o supervisor mostra “Modo • Pista.” acima de “🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In menu”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
 
 A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Sem contagem disponível, a segunda linha fica oculta. A seleção de modo mantém “In menu” até detectar uma sala ou corrida.
 

@@ -62,7 +62,7 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
             }
         }
         Some(Presence::Racing(race)) => {
-            data["details"] = json!(format!("{} | {}.", race.mode, race.course));
+            data["details"] = json!(format!("{} • {}.", race.mode, race.course));
             if let Some(count) = player_count(race.humans) {
                 data["state"] = json!(count);
             }
@@ -570,7 +570,7 @@ mod tests {
         };
         let a = activity(42, 100, Some(Presence::Racing(race)));
         let data = &a["args"]["activity"];
-        assert_eq!(data["details"], "VS Race | Water Park.");
+        assert_eq!(data["details"], "VS Race • Water Park.");
         assert_eq!(data["state"], "🟢 5 Players.");
         for (count, expected) in [
             (1, "🟠 1 Player."),
@@ -588,7 +588,7 @@ mod tests {
         race.humans = None;
         assert_eq!(
             activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["details"],
-            "VS Race | Water Park."
+            "VS Race • Water Park."
         );
         assert!(
             activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]
