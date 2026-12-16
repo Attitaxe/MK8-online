@@ -1,5 +1,7 @@
 # Project status
 
+Optional Discord Rich Presence shows elapsed time, main menu or lobby status and, during a race, the mode, course and human players across all PCs. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
+
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work.
 
 Development builds translate more tool and game preparation messages, check for updates in the background and skip repeated reads of hidden logs after jobs finish.

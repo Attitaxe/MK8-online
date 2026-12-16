@@ -137,7 +137,9 @@ bool mk8_settings_values_main_menu(void) { return in_main; }
 void mk8_settings_values_context(bool value) { in_main=value; }
 uint64_t plat_now_ns(void) { return now; }
 Cpu *kernel_current_cpu(void) { return &cpu; }
+static uint64_t rpc_root;
 uint64_t test_read(uint64_t p) {
+    if(p==MAIN_BASE+0x135bb20) return rpc_root;
     if(p==MAIN_BASE+0x1358c70) return game_root;
     if(p==MAIN_BASE+0x133ebd0+0x20) return root_node;
     if(p==MAIN_BASE+0x133ebd0+0x28) return root_context;
@@ -700,6 +702,11 @@ static void check_shared_race(uint64_t manager) {
     // A lobby can advance while its settings page is open and the render queue is full.
     assert(mk8_settings_page_active());
     ST32(scene+0x184,4); ST32(rules+8,1); ST32(rules+0x188,2);
+    ST32(rules+0x180,12); ST32(rules+0x184,5); ST32(rules+0x190,3);
+    assert(race_humans(rules)==5); // split-screen + remote, seven CPUs
+    ST32(rules+0x190,0); assert(!race_humans(rules));
+    ST32(rules+0x184,2); assert(race_humans(rules)==2);
+    ST32(rules+0x180,1); assert(!race_humans(rules));
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
@@ -1288,7 +1295,33 @@ static void check_controller_footer(uint64_t manager) {
     assert(last_edit==MK8_EDIT_CANCEL);
     native_style=true;
 }
+static void check_presence_pages(void) {
+    uint64_t m=HEAP_BASE, pages=m+3104, registry=m+3200, p=m+4096, end=m+32768;
+    uint64_t services=m+4800, service=m+4904, state=m+5000;
+    rpc_root=m+4704;
+    ST64(rpc_root+8,services); ST64(rpc_root+0x10,m);
+    ST64(services+0x30,service); ST64(service,MAIN_BASE+0x1265cf0); ST64(service+0x30,state);
+    ST64(m+0x30,registry); ST64(m+0xb58,pages); ST32(m+0xb50,1); ST64(pages,p);
+    ST64(p+0x20,m); ST32(p+0x120,4);
+    assert(menu_presence(m,end,true)==RPC_MENU);
+    for(unsigned id=0x44;id<=0x50;id++) {
+        ST32(p+0xe8,id); ST64(registry+id*8,p);
+        bool friend_only=id>=0x4f, browser=id==0x4c || id==0x4d;
+        ST32(state+0x1fac,0); ST8(state+0x1f98,0);
+        assert(menu_presence(m,end,false)==(browser ? 0 : friend_only ? RPC_FRIEND : RPC_WORLD));
+        ST8(state+0x1f98,1);
+        assert(menu_presence(m,end,false)==(friend_only ? RPC_FRIEND : 0));
+        ST32(state+0x1fac,1);
+        assert(menu_presence(m,end,false)==(browser ? 0 : RPC_FRIEND));
+        ST64(registry+id*8,0);
+        assert(!menu_presence(m,end,false));
+    }
+    rpc_root=0;
+    memset(memory,0,sizeof memory);
+}
+
 int main(void) {
+    check_presence_pages();
     uint64_t title_manager=HEAP_BASE+20000,title_page=HEAP_BASE+25000;
     ST64(title_manager+0xc68,title_page);
     ST64(title_page,MAIN_BASE+0x127cb38);

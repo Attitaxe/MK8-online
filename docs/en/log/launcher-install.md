@@ -4,11 +4,19 @@
 
 ## Discord Rich Presence - 2026-12-16
 
+The supervisor displays “Mode | Course.” above “Racing | 🟢 2 Players.” during races. Active menu and WiFi pages select “In the menu.”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
+
+The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. Unknown counts show only “Racing”.
+
 The launcher stores the opt-in separately in `discord-presence.json`. A missing or invalid preference disables sharing. For testing, set `MK8_DISCORD_APP_ID` to a public numeric Discord application ID before starting the launcher. No token or secret is required.
 
-The project's own Discord application, **MK8 Online** (ID `1582500193318863001`), is now the default, so the switch works without setup. Its icon is the launcher's figure-8 track logo, sent as the `mk8_online_logo` art asset with the text "MK8 Online"; the activity still shows "Mario Kart 8 Deluxe" and the elapsed time. `MK8_DISCORD_APP_ID` replaces the default, and `0` or an invalid value turns presence off. An application ID is public, not a secret. Checked live against Discord desktop on Windows with the same handshake and activity the launcher sends.
+The project's own Discord application, **MK8 Online** (ID `1572322889800351754`), is now the default, so the switch works without setup. Its icon is the launcher's figure-8 track logo, sent as the `mk8_online_logo` art asset with the text "MK8 Online"; without a recognized status the activity shows "Mario Kart 8 Deluxe" and elapsed time. `MK8_DISCORD_APP_ID` replaces the default, and `0` or an invalid value turns presence off. An application ID is public, not a secret. Checked live against Discord desktop on Windows with the same handshake and activity the launcher sends.
 
-The game supervisor opens local Discord IPC after the game starts and retries every 15 seconds after disconnection. Closing the launcher window leaves the session running. Supervisor exit closes the connection. The activity includes the game process ID, a fixed title and start time. It excludes player names, room codes and file paths.
+The game supervisor opens local Discord IPC after the game starts and retries every 15 seconds after disconnection. Closing the launcher window leaves the session running. Supervisor exit closes the connection. The activity includes the game process ID, a title and start time. It excludes player names, room codes and file paths.
+
+With sharing enabled, the 4.0.1 settings tick emits numeric mode, course and human count to the session log every three seconds. The supervisor accepts only known labels. It clears race details on exit or after ten seconds without updates. Course names identify stock slots, including when mods replace them.
+
+The guest at main+0x86f074 groups types 0 and 2 at rules+0x184. The runtime checks this against the local and remote counters at +0x188 and +0x190 and the grid size at +0x180. Windows runs on Mario Kart Stadium reported Grand Prix and Time Trials with one human each. A synthetic 12-racer grid with two local and three remote players reported five. Live cross-PC verification is pending.
 
 ## Launcher reports, language and background checks — 2026-12-14
 

@@ -186,7 +186,78 @@ static bool registered_page(uint64_t manager,uint64_t page,uint64_t vtable,unsig
 }
 
 // Evaluated on the hash-checked 4.0.1 UI tick. Other threads see only the published decision.
-static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
+// 4.0.1 main+0x86f074 counts occupied slots at +180, types 0 and 2
+// together at +184 and each type separately from +188 (stride 4).
+static unsigned race_humans(uint64_t rules) {
+    unsigned grid=LD32(rules+0x180), humans=LD32(rules+0x184);
+    unsigned local=LD32(rules+0x188), remote=LD32(rules+0x190);
+    if (!local || local>8 || remote>12 || humans!=local+remote || humans>grid || grid>12)
+        return 0;
+    return humans;
+}
+
+// Values 0..3 are the native race modes. A zero course distinguishes
+// these status-only messages from races and 0 0 0 clears the activity.
+enum { RPC_MENU=4, RPC_FRIEND=5, RPC_WORLD=6 };
+
+// 4.0.1 main+0x8b3e90 and +0x8bdc8c share the root at the relocation
+// +0x1306e70 -> +0x135bb20. Service 3 is the same one used by auto_lan_menu.
+static unsigned online_presence(uint64_t manager,uint64_t end) {
+    uint64_t root=LD64(MAIN_BASE+0x135bb20);
+    if(!race_heap(root,0x18,end) || LD64(root+0x10)!=manager) return 0;
+    uint64_t services=LD64(root+8);
+    if(!race_heap(services,0x38,end)) return 0;
+    uint64_t service=LD64(services+0x30);
+    if(!race_heap(service,0x38,end) || LD64(service)!=MAIN_BASE+0x1265cf0) return 0;
+    uint64_t state=LD64(service+0x30);
+    if(!race_heap(state,0x1fb0,end) || LD8(state+0x1f99)) return 0;
+    // Native InternetMode labels at main+0x38671c..0x386978.
+    unsigned mode=LD32(state+0x1fac);
+    if(mode==1) return RPC_FRIEND;
+    return mode==0 && !LD8(state+0x1f98) ? RPC_WORLD : 0;
+}
+
+static unsigned menu_presence(uint64_t manager,uint64_t end,bool main_menu) {
+    if(!race_heap(manager,0xb60,end)) return 0;
+    uint64_t pages=LD64(manager+0xb58), registry=LD64(manager+0x30);
+    unsigned n=LD32(manager+0xb50);
+    if(n>32 || !race_heap(pages,n*8,end)) return 0;
+    bool waiting=false;
+    for(unsigned i=0;i<n;i++) {
+        uint64_t p=LD64(pages+i*8);
+        if(!race_heap(p,0x128,end) || LD32(p+0x120)!=4 || LD64(p+0x20)!=manager) continue;
+        unsigned id=LD32(p+0xe8);
+        if(id>0x50 || !race_heap(registry,(id+1)*8,end) || LD64(registry+id*8)!=p) continue;
+        // WiFi_FriendLobby / FriendRule. The friend list itself is not a room.
+        if(id==0x4f || id==0x50) return RPC_FRIEND;
+        // WiFi_Matching through Roulette, plus the lobby chat list.
+        if((id>=0x44 && id<=0x4b) || id==0x4e) waiting=true;
+    }
+    return waiting ? online_presence(manager,end) : main_menu ? RPC_MENU : 0;
+}
+
+// The supervisor owns game.log. Publish only numeric IDs and expire stale
+// activity if this UI callback stops. Keep the disabled path cheap.
+static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main_menu) {
+    static int enabled=-1;
+    if (enabled<0) {
+        const char *value=getenv("MK8_DISCORD_RACE");
+        enabled=value && !strcmp(value,"1");
+    }
+    if (!enabled) return;
+    static uint64_t next;
+    static bool active;
+    uint64_t now=plat_now_ns();
+    if(now<next) return;
+    next=now+3000000000ull;
+    unsigned mode=rules ? LD32(rules+8) : menu_presence(manager,end,main_menu);
+    if(!rules && !mode && !active) return;
+    active=rules || mode;
+    LOG("[mk8:race:v1] %u %u %u\n",mode,
+        rules ? LD32(rules+0x1a0) : 0u,rules ? race_humans(rules) : 0u);
+}
+
+static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {
     uint64_t app=LD64(MAIN_BASE+0x1358c70);
     if(app!=MAIN_BASE+0x133ebd0) return false;
     uint64_t end=HEAP_BASE+kernel_heap_size(), node=LD64(app+0x20);
@@ -202,7 +273,7 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
     // MK8's local-player accessor (MAIN+0x86f154), including its alternate count for kind 4.
     uint32_t kind=LD32(rules+8);
     uint32_t players=LD32(rules+(kind==4 ? 0x19c : 0x188));
-    if(players<1 || players>4) return false;
+    if(players<1 || players>8) return false;
     // The race scene stays loaded under the standings and the following Next Round menu.
     if(race_heap(manager,0xb60,end)) {
         unsigned n=LD32(manager+0xb50);
@@ -216,6 +287,8 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
                (id==0x72 && type==MAIN_BASE+0x1288038)) return false;
         }
     }
+    if(kind<=3 && race_heap(rules,0x1a4,end)) *presence=rules;
+    if(players>4) return false;
     *camera_supported=(kind==0 || (kind==1 && LD8(rules+0x27)<=1) || (kind==2 && players==1) ||
                        (kind==3 && LD32(rules+0xc)<=4 && LD8(rules+0x27)<=1));
     return players;
@@ -2358,7 +2431,8 @@ void mk8_settings_page_frame(uint64_t manager) {
     }
     mk8_title_input_phase(title_input);
     bool camera_supported=false;
-    unsigned players=race_scene_players(manager,&camera_supported);
+    uint64_t presence=0;
+    unsigned players=race_scene_players(manager,&camera_supported,&presence);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);
         camera_hide_pointers();
@@ -2374,7 +2448,11 @@ void mk8_settings_page_frame(uint64_t manager) {
     if(!layout && mk8_settings_layout_unavailable() && atomic_exchange(&requested,false))
         mk8_menu_request_overlay();
     unsigned joining=mk8_controller_join_players();
-    if(!layout && !owner && !top) { mk8_settings_values_context(false); return; }
+    if(!layout && !owner && !top) {
+        race_presence(presence,manager,end,false);
+        mk8_settings_values_context(false);
+        return;
+    }
     heap(manager,0xb60);
     unsigned count=LD32(manager+0xb50);
     if(count>32) FATAL("[mk8:settings] unexpected active page count\n");
@@ -2401,6 +2479,7 @@ void mk8_settings_page_frame(uint64_t manager) {
             if(type==MAIN_BASE+0x1278940 && id==0x2e) drivers=4;
         }
     }
+    race_presence(presence,manager,end,main_menu);
     mk8_settings_values_context(main_menu);
     if(!layout && (!owner || !mk8_controller_layout_available())) {
         controller_entry_players=0;

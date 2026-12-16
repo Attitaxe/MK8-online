@@ -1,7 +1,7 @@
 {
   "Discord Rich Presence": "Discord Rich Presence",
   "Indisponível nesta versão.": "Unavailable in this build.",
-  "Mostra o jogo e o tempo de partida no Discord a partir da próxima partida.": "Share the game and elapsed time on Discord starting next launch.",
+  "A partir da próxima partida, mostra no Discord o tempo de jogo, o menu ou a espera em sala e, nas corridas, o modo, a pista e o total de jogadores humanos locais e remotos.": "Starting next launch, show elapsed time and menu or lobby status on Discord. During races, show the mode, course and total number of local and remote human players.",
   "Discord Rich Presence: valor inválido.": "Discord Rich Presence: invalid value.",
   "Nextendo indisponível.": "Nextendo is unavailable.",
   "Remover login salvo do Nextendo": "Remove saved Nextendo sign-in",

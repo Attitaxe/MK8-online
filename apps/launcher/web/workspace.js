@@ -28,7 +28,7 @@
     presence.checked = enabled;
     presence.disabled = !available && !enabled;
     i18n.text(get('discord-hint'), available
-      ? 'Mostra o jogo e o tempo de partida no Discord a partir da próxima partida.'
+      ? 'A partir da próxima partida, mostra no Discord o tempo de jogo, o menu ou a espera em sala e, nas corridas, o modo, a pista e o total de jogadores humanos locais e remotos.'
       : 'Indisponível nesta versão.');
     presence.onchange = async () => {
       presence.disabled = true;

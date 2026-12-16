@@ -1,6 +1,10 @@
 //! Optional Discord desktop RPC. Only the per-game supervisor owns this connection.
+#[cfg(test)]
+use crate::discord_race::Race;
+use crate::discord_race::{Feed, Presence};
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};
+use std::time::Instant;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn application_id(value: Option<&str>) -> Option<u64> {
@@ -26,15 +30,32 @@ pub fn configured_id() -> Option<u64> {
     chosen_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
 }
 
-fn activity(pid: u32, start: u64) -> Value {
-    json!({
+fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
+    let mut packet = json!({
         "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
         "args":{"pid":pid,"activity":{
             "details":"Mario Kart 8 Deluxe",
             "timestamps":{"start":start},
             "assets":{"large_image":LARGE_IMAGE,"large_text":"MK8 Online"}
         }}
-    })
+    });
+    let data = &mut packet["args"]["activity"];
+    match presence {
+        None => {}
+        Some(Presence::Menu) => data["details"] = json!("In the menu."),
+        Some(Presence::Friendroom) => data["details"] = json!("Waiting Friendroom."),
+        Some(Presence::Worldwide) => data["details"] = json!("Waiting Worldwide."),
+        Some(Presence::Racing(race)) => {
+            data["details"] = json!(format!("{} | {}.", race.mode, race.course));
+            data["state"] = match race.humans {
+                Some(1) => json!("Racing | 🟠 1 Player."),
+                Some(n @ 2..=11) => json!(format!("Racing | 🟢 {n} Players.")),
+                Some(12) => json!("Racing | 🔴 12 Players."),
+                _ => json!("Racing"),
+            };
+        }
+    }
+    packet
 }
 
 pub fn enabled(local: &std::path::Path) -> bool {
@@ -53,10 +74,8 @@ pub fn save(local: &std::path::Path, enabled: bool) -> mk8_manifest::Result<()> 
     mk8_manifest::save(&path, &enabled)
 }
 
-pub fn start(pid: u32, local: &std::path::Path) {
-    let Some(id) = configured_id().filter(|_| enabled(local)) else {
-        return;
-    };
+pub fn start(pid: u32, local: &std::path::Path, id: u64) {
+    let path = local.join("game.log");
     let Ok(start) = SystemTime::now().duration_since(UNIX_EPOCH) else {
         return;
     };
@@ -66,7 +85,22 @@ pub fn start(pid: u32, local: &std::path::Path) {
         .name("discord-rpc".into())
         .spawn(move || loop {
             if let Some(mut stream) = (0..10).find_map(connect) {
-                let _ = session(&mut stream, id, pid, start.as_secs());
+                let mut log = std::fs::File::open(&path).ok();
+                let mut feed = Feed::default();
+                // Reconnects wait for a fresh heartbeat, never replay an old race.
+                if let Some(file) = &mut log {
+                    use std::io::{Seek, SeekFrom};
+                    feed = Feed::from_offset(file.seek(SeekFrom::End(0)).unwrap_or_default());
+                }
+                let _ = session(
+                    &mut stream,
+                    id,
+                    pid,
+                    start.as_secs(),
+                    Instant::now,
+                    readable,
+                    || feed.poll(log.as_mut()?, Instant::now()).ok().flatten(),
+                );
             }
             std::thread::sleep(Duration::from_secs(15));
         });
@@ -113,11 +147,74 @@ fn send(out: &mut impl Write, opcode: u32, data: &[u8]) -> io::Result<()> {
     out.write_all(&packet)
 }
 
-fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> io::Result<()> {
+// Discord can stay silent indefinitely after READY. Poll without consuming
+// partial frames so a change of course never depends on a Discord ping.
+#[cfg(windows)]
+fn readable(stream: &std::fs::File) -> io::Result<bool> {
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    let mut available = 0;
+    // SAFETY: stream owns the pipe and available is writable for this call.
+    let ok = unsafe {
+        windows_sys::Win32::System::Pipes::PeekNamedPipe(
+            stream.as_raw_handle(),
+            null_mut(),
+            0,
+            null_mut(),
+            &mut available,
+            null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(available >= 8)
+}
+
+#[cfg(unix)]
+fn readable(stream: &std::os::unix::net::UnixStream) -> io::Result<bool> {
+    use std::os::fd::AsRawFd;
+    let mut fd = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: one valid descriptor borrowed for the duration of poll.
+    match unsafe { libc::poll(&mut fd, 1, 0) } {
+        -1 => Err(io::Error::last_os_error()),
+        n => Ok(n > 0),
+    }
+}
+
+fn session<S: Read + Write>(
+    stream: &mut S,
+    id: u64,
+    pid: u32,
+    start: u64,
+    mut now: impl FnMut() -> Instant,
+    mut readable: impl FnMut(&S) -> io::Result<bool>,
+    mut current: impl FnMut() -> Option<Presence>,
+) -> io::Result<()> {
     let handshake = json!({"v":1, "client_id":id.to_string()});
     send(stream, 0, &serde_json::to_vec(&handshake)?)?;
-    let mut published = false;
+    let mut ready = false;
+    let mut published = None;
+    let mut next = now();
     loop {
+        if ready && now() >= next {
+            let race = current();
+            if published != Some(race) {
+                send(stream, 1, &serde_json::to_vec(&activity(pid, start, race))?)?;
+                published = Some(race);
+                next = now() + Duration::from_secs(4);
+            } else {
+                next = now() + Duration::from_secs(1);
+            }
+        }
+        if !readable(stream)? {
+            std::thread::sleep(Duration::from_millis(250));
+            continue;
+        }
         let mut header = [0; 8];
         stream.read_exact(&mut header)?;
         let opcode = u32::from_le_bytes(header[..4].try_into().unwrap());
@@ -133,10 +230,7 @@ fn session(stream: &mut (impl Read + Write), id: u64, pid: u32, start: u64) -> i
                 if reply["evt"] == "ERROR" {
                     return Ok(());
                 }
-                if !published && reply["evt"] == "READY" {
-                    send(stream, 1, &serde_json::to_vec(&activity(pid, start))?)?;
-                    published = true;
-                }
+                ready |= reply["evt"] == "READY";
             }
             2 => return Ok(()),
             3 => send(stream, 4, &body)?,
@@ -206,7 +300,16 @@ mod tests {
         }
         send(client.input.get_mut(), 3, b"ping").unwrap();
         send(client.input.get_mut(), 2, b"{}").unwrap();
-        session(&mut client, 123, 42, 100).unwrap();
+        session(
+            &mut client,
+            123,
+            42,
+            100,
+            Instant::now,
+            |_| Ok(true),
+            || None,
+        )
+        .unwrap();
         let mut expected = vec![];
         send(
             &mut expected,
@@ -231,6 +334,108 @@ mod tests {
     }
 
     #[test]
+    fn changes_publish_without_a_ping_and_return_to_title() {
+        let mut client = Client::default();
+        send(client.input.get_mut(), 1, br#"{"evt":"READY"}"#).unwrap();
+        send(client.input.get_mut(), 2, b"{}").unwrap();
+        let race = Race {
+            mode: "Grand Prix",
+            course: "Mario Kart Stadium",
+            humans: Some(1),
+        };
+        let mut samples = [
+            None,
+            Some(Presence::Racing(race)),
+            Some(Presence::Racing(race)),
+            None,
+        ]
+        .into_iter();
+        let mut tick = Instant::now();
+        let mut calls = 0;
+        session(
+            &mut client,
+            1,
+            42,
+            100,
+            || {
+                tick += Duration::from_secs(5);
+                tick
+            },
+            |_| {
+                calls += 1;
+                Ok(calls == 1 || calls == 5)
+            },
+            || samples.next().unwrap(),
+        )
+        .unwrap();
+        let mut expected = vec![];
+        send(
+            &mut expected,
+            0,
+            &serde_json::to_vec(&json!({"v":1,"client_id":"1"})).unwrap(),
+        )
+        .unwrap();
+        for sample in [None, Some(Presence::Racing(race)), None] {
+            send(
+                &mut expected,
+                1,
+                &serde_json::to_vec(&activity(42, 100, sample)).unwrap(),
+            )
+            .unwrap();
+        }
+        assert_eq!(client.output, expected);
+    }
+
+    #[test]
+    fn race_activity_preserves_time_and_omits_unknown_count() {
+        let mut race = Race {
+            mode: "VS Race",
+            course: "Water Park",
+            humans: Some(5),
+        };
+        let a = activity(42, 100, Some(Presence::Racing(race)));
+        let data = &a["args"]["activity"];
+        assert_eq!(data["details"], "VS Race | Water Park.");
+        assert_eq!(data["state"], "Racing | 🟢 5 Players.");
+        for (count, expected) in [
+            (1, "Racing | 🟠 1 Player."),
+            (2, "Racing | 🟢 2 Players."),
+            (11, "Racing | 🟢 11 Players."),
+            (12, "Racing | 🔴 12 Players."),
+        ] {
+            race.humans = Some(count);
+            assert_eq!(
+                activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["state"],
+                expected
+            );
+        }
+        assert_eq!(data["timestamps"]["start"], 100);
+        race.humans = None;
+        assert_eq!(
+            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["details"],
+            "VS Race | Water Park."
+        );
+        assert_eq!(
+            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["state"],
+            "Racing"
+        );
+    }
+
+    #[test]
+    fn waiting_and_menu_clear_race_details() {
+        for (status, label) in [
+            (Presence::Menu, "In the menu."),
+            (Presence::Friendroom, "Waiting Friendroom."),
+            (Presence::Worldwide, "Waiting Worldwide."),
+        ] {
+            let packet = activity(42, 100, Some(status));
+            let data = &packet["args"]["activity"];
+            assert_eq!(data["details"], label);
+            assert!(data.get("state").is_none());
+        }
+    }
+
+    #[test]
     fn rejects_oversized_frame_before_reading_payload() {
         let mut client = Client::default();
         client
@@ -238,7 +443,9 @@ mod tests {
             .get_mut()
             .extend_from_slice(b"\x01\0\0\0\xff\xff\xff\xff");
         assert_eq!(
-            session(&mut client, 1, 2, 3).unwrap_err().kind(),
+            session(&mut client, 1, 2, 3, Instant::now, |_| Ok(true), || None)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
     }

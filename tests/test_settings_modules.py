@@ -1003,6 +1003,7 @@ class SettingsModulesTests(unittest.TestCase):
         page = self.page
         toggle = page.locator('#launcher-discord')
         page.locator('#config-tab-launcher').click()
+        expect(page.locator('#discord-hint')).to_contain_text('jogadores humanos locais e remotos')
         expect(toggle).to_be_enabled()
         expect(toggle).not_to_be_checked()
         for enabled in (True, False):

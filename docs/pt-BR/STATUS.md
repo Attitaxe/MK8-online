@@ -1,5 +1,7 @@
 # Estado do projeto
 
+A presença opcional no Discord mostra o tempo de jogo, o menu principal ou a espera em sala e, durante a corrida, o modo, a pista e o total de jogadores humanos em todos os PCs. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
+
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando.
 
 As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
