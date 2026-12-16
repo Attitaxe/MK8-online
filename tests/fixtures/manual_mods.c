@@ -54,6 +54,29 @@ static void read_asset(const char *asset,const char *expected) {
 
 extern bool mk8_active_romfs_mods(void);
 int main(int argc, char **argv) {
+    if (argc==2 && !strcmp(argv[1],"preset")) {
+        char name[MK8_PRESET_NAME]="Rain and snow";
+        UserMod mod;
+        assert(!mk8_mod_preset(-1,MK8_PRESET_SAVE,name));
+        assert(!mk8_mod_preset(3,MK8_PRESET_SAVE,name));
+        assert(mk8_mod_preset(0,MK8_PRESET_SAVE,name));
+        assert(usermods_set_enabled(0,true,NULL,0) && usermods_move(0,1));
+        name[0]=0;
+        assert(mk8_mod_preset(0,MK8_PRESET_READ,name) && !strcmp(name,"Rain and snow"));
+        assert(mk8_mod_preset(0,MK8_PRESET_LOAD,name));
+        assert(usermods_get(0,&mod) && !strcmp(mod.id,"A") && !mod.enabled);
+        assert(usermods_get(1,&mod) && !strcmp(mod.id,"B") && mod.enabled);
+        assert(mk8_mod_preset(0,MK8_PRESET_SAVE,name));
+        return 0;
+    }
+    if (argc==2 && !strcmp(argv[1],"reject-preset")) {
+        char name[MK8_PRESET_NAME]="Test";
+        UserMod mod;
+        assert(!mk8_mod_preset(0,MK8_PRESET_LOAD,name));
+        assert(usermods_get(0,&mod) && !strcmp(mod.id,"A") && !mod.enabled);
+        assert(usermods_get(1,&mod) && !strcmp(mod.id,"B") && mod.enabled);
+        return 0;
+    }
     if (argc==2 && !strcmp(argv[1],"blocked")) {
         UserMod mod;
         assert(!usermods_set_enabled(0,true,NULL,0));

@@ -55,6 +55,16 @@ class InstalledMods(unittest.TestCase):
                 run('blocked')
             self.assertEqual(ini.read_text(), 'A=0\nB=1\n')
             self.assertFalse((cwd/'mods/mods.ini.tmp').exists())
+            run('preset')
+            preset = cwd/'mods/.mk8-preset-1'
+            for content in ('A=1\n', 'B=1\nB=1\n', 'A=1\nC=1\n', 'A=1\nB=2\n', 'A=1\nB=1\nC=1\n'):
+                preset.write_bytes(('Test\n'+content).encode())
+                run('reject-preset')
+            preset.write_bytes(b'Test\nB=0\nA=1\n')
+            (cwd/'mods/mods.ini.tmp').mkdir()
+            run('reject-preset')
+            (cwd/'mods/mods.ini.tmp').rmdir()
+            self.assertIn('A=0\nB=1\n', ini.read_text())
             run('priority')
             run('read',path,'first')
             (cwd/'mods/mods.ini').write_text('A=1\nB=1\n')

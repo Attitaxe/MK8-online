@@ -38,7 +38,10 @@ static char g_overlay'''),
     # Both the launcher and the game use the last enabled layer for each file.
     adapt('usermods.h', [
         ('void usermods_move(', 'bool usermods_move('),
-        ('int usermods_conflicts(', 'int mk8_shared_mods(int i, int *indices, int cap);\nint usermods_conflicts('),
+        ('int usermods_conflicts(', '''enum { MK8_PRESET_READ, MK8_PRESET_SAVE, MK8_PRESET_LOAD, MK8_PRESET_NAME=48 };
+bool mk8_mod_preset(int slot, int action, char name[MK8_PRESET_NAME]);
+int mk8_shared_mods(int i, int *indices, int cap);
+int usermods_conflicts('''),
         ('bool usermods_remove(int i);              // deletes its folder', ''),
         ('void usermods_set_enabled(', 'bool usermods_set_enabled('),
     ], omit=('// On / off. Turning one on', 'void usermods_set_enabled('))
@@ -53,7 +56,7 @@ static char g_overlay'''),
     return false;"""),
         ('    remove(USERMODS_DIR "/.crashed");\n    if (any) save_ini(), LOG(',
          '    if (!any || save_ini()) remove(USERMODS_DIR "/.crashed");\n    if (any) LOG('),
-        ('int usermods_conflicts(', """bool usermods_set_enabled(int i, bool on, char *turned_off, size_t cap) {
+        ('int usermods_conflicts(', (header.parent/'mod_presets.inc').read_text(encoding='utf-8') + """bool usermods_set_enabled(int i, bool on, char *turned_off, size_t cap) {
     if (turned_off && cap) turned_off[0] = 0;
     pthread_mutex_lock(&g_lock);
     ensure_scanned();

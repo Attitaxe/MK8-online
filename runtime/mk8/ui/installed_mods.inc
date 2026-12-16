@@ -2,6 +2,9 @@ static bool g_back_used;
 static int g_mod = -1;
 static bool confirm_restart, restart_failed, mod_write_failed;
 static char mod_search[96];
+static bool presets_open;
+static int preset_slot, preset_confirm, preset_status, preset_enabled;
+static char preset_names[3][MK8_PRESET_NAME], preset_edit[MK8_PRESET_NAME];
 
 bool mods_page_used_back(void) {
     bool used = g_back_used;
@@ -10,11 +13,13 @@ bool mods_page_used_back(void) {
 }
 
 extern "C" unsigned mk8_mods_depth(void) {
-    return confirm_restart || g_mod >= 0;
+    return presets_open ? (preset_confirm ? 2 : 1) : confirm_restart || g_mod >= 0;
 }
 
 extern "C" bool mk8_mods_detail_back(void) {
     if (!mk8_mods_depth()) return false;
+    if (preset_confirm) { preset_confirm=0; return true; }
+    presets_open=false;
     confirm_restart = restart_failed = mod_write_failed = false;
     g_mod = -1;
     return true;
@@ -93,12 +98,76 @@ static void mod_details(int i, int count, const UserMod &m) {
         g_back_used = mk8_mods_detail_back();
 }
 
+static void edit_preset() {
+    preset_status=0;
+    snprintf(preset_edit,sizeof preset_edit,"%s",preset_names[preset_slot]);
+}
+
+static void mod_presets() {
+    char *saved=preset_names[preset_slot];
+    if (preset_confirm) {
+        bool saving=preset_confirm==MK8_PRESET_SAVE;
+        const char *help=!saving ? mod_text("Replace current order and toggles?","Substituir ordem e seleção atuais?","¿Cambiar orden y selección actuales?") :
+            *saved ? mod_text("Replace this saved preset?","Substituir este perfil?","¿Reemplazar este perfil?") :
+            mod_text("Save order and enabled mods?","Salvar ordem e mods ativos?","¿Guardar orden y mods activos?");
+        if (opt_button(mod_text("Cancel","Cancelar","Cancelar"),help)) { preset_confirm=0; return; }
+        const char *action=saving ? mod_text("Save preset","Salvar perfil","Guardar perfil") :
+            mod_text("Load preset","Carregar perfil","Cargar perfil");
+        if (opt_action(action,saving ? preset_edit : saved,help,false)) {
+            bool ok=mk8_mod_preset(preset_slot,preset_confirm,saving ? preset_edit : saved);
+            if (ok) {
+                if (saving) strcpy(saved,preset_edit);
+                else edit_preset();
+                preset_enabled=0;
+                int count=usermods_count();
+                for (int i=0;i<count;i++) {
+                    UserMod mod;
+                    if (usermods_get(i,&mod) && mod.enabled) preset_enabled++;
+                }
+            }
+            preset_status=ok ? preset_confirm : -preset_confirm;
+            preset_confirm=0;
+        }
+        return;
+    }
+    const char *slots[]={"1 / 3","2 / 3","3 / 3"};
+    if (opt_choice(mod_text("Preset slot","Perfil","Perfil"),&preset_slot,slots,3,0,
+                   mod_text("Saves mod order and enabled mods.","Salva ordem e mods ativos.","Guarda orden y mods activos."))) {
+        edit_preset();
+        return;
+    }
+    if (!*saved) opt_disable_next();
+    if (opt_action(mod_text("Load preset","Carregar perfil","Cargar perfil"),
+                   *saved ? saved : mod_text("Empty","Vazio","Vacío"),
+                   mod_text("Requires the same installed mods.","Requer os mesmos mods instalados.","Requiere los mismos mods."),false))
+        preset_confirm=MK8_PRESET_LOAD;
+    opt_text(mod_text("Preset name","Nome do perfil","Nombre del perfil"),preset_edit,sizeof preset_edit,
+             mod_text("Name","Nome","Nombre"),mod_text("Optional name for this slot.","Nome opcional do perfil.","Nombre opcional del perfil."));
+    if (opt_button(mod_text("Save current setup","Salvar seleção atual","Guardar selección actual"),
+                   mod_text("Saves the full list, even in search.","Salva tudo, mesmo com busca ativa.","Guarda todo, incluso al buscar."))) {
+        if (!*preset_edit) snprintf(preset_edit,sizeof preset_edit,"%s %d",mod_text("Preset","Perfil","Perfil"),preset_slot+1);
+        preset_confirm=MK8_PRESET_SAVE;
+    }
+    if (preset_status>0) {
+        char summary[64];
+        snprintf(summary,sizeof summary,"%d / %d %s",preset_enabled,usermods_count(),
+                 mod_text("enabled","ativos","activos"));
+        const char *label=preset_status==MK8_PRESET_SAVE ? mod_text("Preset saved","Perfil salvo","Perfil guardado") :
+            mod_text("Preset loaded","Perfil carregado","Perfil cargado");
+        mod_info(label,summary,mod_text("Return to Mods to restart if needed.","Volte a Mods para reiniciar.","Vuelve a Mods para reiniciar."));
+    }
+    if (preset_status<0) mod_info(mod_text("Preset failed","Falha no perfil","Error de perfil"),
+        mod_text("No changes","Sem alterações","Sin cambios"),
+        mod_text("Check installed mods and folder access.","Confira mods e acesso à pasta.","Revisa los mods y los permisos."));
+}
+
 void mods_page(void) {
     if (!mk8_collecting_rows() && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape,false)) && mk8_mods_detail_back()) {
         g_back_used = true;
         return;
     }
+    if (presets_open) { mod_presets(); return; }
     if (confirm_restart) {
         const char *warning = mod_text("Unsaved progress will be lost.","O progresso não salvo será perdido.","Se perderá el progreso sin guardar.");
         if (opt_button(mod_text("Cancel","Cancelar","Cancelar"),warning)) { mk8_mods_detail_back(); return; }
@@ -127,6 +196,14 @@ void mods_page(void) {
     }
     const char *manage = mod_text("Use Additional Content in the launcher.","Use Conteúdo adicional no launcher.","Usa Contenido adicional en el launcher.");
     if (!count) { mod_info(mod_text("No mods installed","Nenhum mod instalado","No hay mods instalados"),"",manage); return; }
+    if (opt_button(mod_text("Mod presets","Perfis de mods","Perfiles de mods"),
+                   mod_text("Save or load a mod setup.","Salve ou carregue os mods.","Guarda o carga una selección."))) {
+        for (int i=0;i<3;i++)
+            if (!mk8_mod_preset(i,MK8_PRESET_READ,preset_names[i])) preset_names[i][0]=0;
+        presets_open=true;
+        edit_preset();
+        return;
+    }
     opt_text(mod_text("Search installed","Buscar instalados","Buscar instalados"),mod_search,sizeof mod_search,
              mod_text("Name, author, category","Nome, autor, categoria","Nombre, autor, categoría"),
              mod_text("Search by name, author or category.","Busque por nome, autor ou categoria.","Busca por nombre, autor o categoría."));

@@ -80,6 +80,10 @@ int mk8_shared_mods(int i,int *out,int cap) {
     *out=1-i; return 1;
 }
 static bool writable=true;
+bool mk8_mod_preset(int slot,int action,char *name) {
+    assert(slot>=0 && slot<3);
+    return writable && action!=MK8_PRESET_READ && *name;
+}
 bool usermods_set_enabled(int i,bool on,char *,size_t) {
     if(writable) entries.at(i).enabled=on;
     return writable;
@@ -181,6 +185,16 @@ static void stock_rows() {
     account.state=NX_ERROR; strcpy(account.message,"Fixture error"); mk8_native_rows_pump(1);
     assert(!strcmp(stock_row("Nextendo account").help,account.message));
     mk8_native_rows_open(MENU_MODS); mk8_native_rows_pump(1);
+    select_row("Mod presets"); read_only("Load preset");
+    select_row("Save current setup"); assert(mk8_mods_depth()==2);
+    select_row("Cancel"); read_only("Load preset");
+    typed="Test setup"; select_row("Preset name"); typed.clear();
+    select_row("Save current setup"); select_row("Save preset"); read_only("Preset saved");
+    assert(!strcmp(stock_row("Load preset").value,"Test setup"));
+    select_row("Load preset"); writable=false; select_row("Load preset"); read_only("Preset failed");
+    writable=true; select_row("Load preset"); select_row("Load preset"); read_only("Preset loaded");
+    select_row("Preset slot",1); read_only("Load preset");
+    assert(mk8_native_rows_back()); mk8_native_rows_pump(1);
     select_row("A mod");
     for (auto row : {"Category","Licence","Overrides","Code patches"}) read_only(row);
     assert(stock_row("A mod").enabled && stock_row("Load order").adjustable);
@@ -190,7 +204,7 @@ static void stock_rows() {
     changed=false;
     assert(mk8_native_rows_back()); mk8_native_rows_pump(1);
     i=find_row("A mod",rev,depth);
-    assert(i==1 && mk8_native_mod_return_row(rev)==i && mk8_native_mod_return_row(rev-1)<0);
+    assert(i==2 && mk8_native_mod_return_row(rev)==i && mk8_native_mod_return_row(rev-1)<0);
     select_row("A mod"); select_row("Load order",1);
     assert(find_row("Remove",rev,depth)<0);
     i=find_row("A mod",rev,depth);
