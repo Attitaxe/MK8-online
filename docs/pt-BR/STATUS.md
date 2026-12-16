@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando.
+Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
 
 As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
 

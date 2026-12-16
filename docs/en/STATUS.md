@@ -1,6 +1,6 @@
 # Project status
 
-Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work.
+Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
 Development builds translate more tool and game preparation messages, check for updates in the background and skip repeated reads of hidden logs after jobs finish.
 

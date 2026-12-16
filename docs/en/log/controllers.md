@@ -12,6 +12,10 @@ The runtime matches the assigned controller to its WASAPI endpoint by device con
 
 For an opt-in network check, run `cargo test --locked -p mk8-online renhdrum::tests::official_release_and_offline_reuse -- --ignored --exact` on Windows. Set `MK8_TEST_RENHDRUM_DLL` to the verified DLL path to include left/right rendering and speaker silence in `python -m unittest discover -s tests -p test_dualsense_usb.py`. Check first activation, offline reuse, 0% mute, cable reconnect and player assignment on hardware separately.
 
+## Mixed input (#368)
+
+Holding the left face button and pressing Enter reproduced the assertion in #368. The host build cancels the pending gamepad toggle when keyboard navigation takes over. The original snapshot stays intact. The regression also opens a modal during the switch, which clears the window target. The Windows menu regression and Ubuntu input probe pass. The SteamOS performance report remains open.
+
 ## Home/Guide (#351)
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Native tests cover both states and both menus. Chromium checked the three translations and verified that the disabled setting survives a reload.
