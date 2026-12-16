@@ -6,6 +6,14 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use.
 
+## 0.8.0 release
+
+- **[validation] Infinity between two homes.** **Start game** plays online on Infinity (beta). Two instances on one PC raced on a local server, directly and through its relay. Still needed: a race between two homes through the official server, Room ID and friends across homes, the relay over the internet and Linux.
+- **[validation] DualSense HD Rumble over USB and DSU motion** (#377). Confirm on physical controllers outside the authors' setups.
+- **[validation] 5–8 player split-screen.** Scripted inputs reached an eight-player race; physical controllers are still pending.
+- **[visible] Dolphin Shoals shader pauses.** The first build of the water shaders can pause the race for 2–5 s on a cold cache.
+- **[visible] Slow exit after the window closes.** The game can keep rendering for several seconds while it waits for the GPU and saves the pipeline cache.
+
 ## 0.7.1 release
 
 - **[validation] Steam Deck and immutable Linux.** The package prepares the Ubuntu 24.04 Distrobox by itself and adds the **MK8-online — Play** entry; tested on Linux with stand-ins for Distrobox. Still needed: real Distrobox and Podman, a physical Steam Deck (setup, a race, Game Mode) and the build time with 6 compilers on the Deck.

@@ -6,6 +6,14 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real.
 
+## Versão 0.8.0
+
+- **[validação] Infinity entre duas casas.** **Iniciar jogo** entra no online do Infinity (beta). Duas instâncias no mesmo PC correram num servidor local, por conexão direta e pelo relay. Falta: uma corrida entre duas casas pelo servidor oficial, Room ID e amigos entre casas, o relay pela internet e o Linux.
+- **[validação] Vibração HD do DualSense por USB e movimento via DSU** (#377). Confirmar em controles físicos fora dos testes dos autores.
+- **[validação] Tela dividida para 5 a 8 jogadores.** Entradas por script chegaram a uma corrida com oito jogadores; controles físicos ainda pendentes.
+- **[visível] Pausas de shader em Dolphin Shoals.** A primeira montagem dos shaders da água pode pausar a corrida por 2 a 5 s com o cache vazio.
+- **[visível] Encerramento lento depois de fechar a janela.** O jogo pode seguir renderizando por alguns segundos enquanto espera a GPU e salva o cache de pipelines.
+
 ## Versão 0.7.1
 
 - **[validação] Steam Deck e Linux imutável.** O pacote prepara sozinho o Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar**; testado no Linux com substitutos do Distrobox. Falta: Distrobox e Podman reais, um Steam Deck físico (preparação, corrida, modo de jogo) e o tempo de compilação com 6 compiladores no Deck.

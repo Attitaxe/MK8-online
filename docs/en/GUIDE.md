@@ -120,7 +120,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **Driving camera distance:** 75% to 150% (100% is the original). It moves the forward and rear driving cameras in those same races. The opening close-up keeps its original distance.
 
-**5–8 player local split-screen** is off by default in development builds. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
+**5–8 player local split-screen** is off by default. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
 
 **60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
 

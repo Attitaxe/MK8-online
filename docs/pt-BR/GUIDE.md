@@ -120,7 +120,7 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Distância da câmera de pilotagem:** de 75% a 150% (100% é a original). Afasta ou aproxima as câmeras frontal e traseira nessas mesmas corridas. O close-up inicial mantém a distância original.
 
-**Tela dividida local para 5–8 jogadores** vem desativada nas builds de desenvolvimento. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
+**Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
 
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 

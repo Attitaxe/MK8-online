@@ -1,24 +1,26 @@
 # Project status
 
-Development builds include experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
+0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
-Development builds translate more tool and game preparation messages, check for updates in the background and skip repeated reads of hidden logs after jobs finish.
+0.8.0 translates more tool and game preparation messages, checks for updates in the background and skips repeated reads of hidden logs after jobs finish.
 
 XInput users can add motion from one local DSU server. See the [controller guide](GUIDE.md#controllers).
 
 The Linux development packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-16 · Public release 0.8.0 · [0.8.0 release notes](../releases/0.8.0.md)
 
-In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. Desktop authorization still needs a live test.
+Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. Desktop authorization still needs a live test.
 
-On Linux without Python 3.12, the development launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1. [#367](https://github.com/Vnnc1/MK8-online/issues/367)
+On Linux without Python 3.12, the 0.8.0 launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1. [#367](https://github.com/Vnnc1/MK8-online/issues/367)
 
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
-0.7.1 is the current public release. It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
+0.8.0 is the current public release. **Start game** plays online on Infinity, in **beta**: the launcher signs in with Discord, takes a place on the chosen server (or in its line) and opens the game; **Start offline** stays under the arrow. Nextendo, whose service is offline, is removed; **Rustendo** appears under Online as coming soon. The release also brings optional Discord Rich Presence, DualSense HD Rumble over USB on Windows, DSU motion for XInput controllers (#377), a Home toggle for Steam, the F1 keyboard crash fix (#368), clearer Intel driver, Booster Course Pass and incomplete package errors (#340, #225), less CPU per frame and experimental 5–8 player split-screen. Play between two homes on Infinity is still being tested. The game remains experimental and is not 100% finished. [Full notes](../releases/0.8.0.md)
+
+0.7.1, the previous public release, It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
 The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 
@@ -63,7 +65,7 @@ On Bazzite and other OSTree systems with Distrobox, the development package offe
 | --- | --- | --- |
 | Launcher | Native window, guided preparation with a fallback Zig download on Windows, installer, updates, uninstall, reports, GitHub and community Discord links, direct use of newly imported game assets, deferred saves for rapid edits to game file paths; English, Brazilian Portuguese, Spanish, including tool-job diagnostics with English fallback for unsupported languages | Upgrades from earlier versions on more PCs |
 | In-game menu | Native, Neon, Glacier and Ember with matching notifications and gamepad navigation | Physical-controller retest |
-| Diagnostics | The development launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`. Support ZIPs capture launch failure context, recent Vulkan submissions on device loss, and guest thread snapshots from a running game | Reports from affected hardware |
+| Diagnostics | Since 0.8.0, the launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`. Support ZIPs capture launch failure context, recent Vulkan submissions on device loss, and guest thread snapshots from a running game | Reports from affected hardware |
 | Solo racing | Full Mushroom Cup with replays and cup progress persisting across a restart; battles, MKTV and Time Trial reached; all 160 courses (48 base, 48 DLC, 64 CTGP) loaded in Time Trial | Full image, audio, controller and restart/save qualification |
 | Mii | Creator with numbered options when the 3D preview is unavailable, automatic game-model preparation and retry when reopening a saved profile, transferable `.charinfo` profiles and the game's own Mii renderer (portraits, suits, driver, minimap) | Mii in LAN lobbies, comparison with console resources |
 | Multiplayer | Earlier builds only. An online Worldwide VS race completed. Camera distance and ultrawide follow the local driver in Worldwide VS. The account country flag was verified in the pre-race roster. Steam rooms support invites and local LAN tests have run. | A full Steam race between two PCs |
@@ -81,7 +83,7 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 
 - After 0.6.4: the DLC importer accepts repacked Booster Course Pass dumps (#250 #251 #225 #185), the setup window scrolls and resizes at large display scaling (#253), and the FSR 4 version query names the GPU so RDNA 4 can list 4.1.2 (#248). The Course music option silences tracks and Super Star music (#236). Reconverted base and update dumps are accepted after checking every extracted file (#144). Each release now carries RecompLauncher's `recomplauncher.json` (#207). [New issues after 0.6.4](log/integration.md#new-issues-after-064-248-250253)
 - The base-game credits player receives the embedded soundtrack and feeds audio and video to the decoders in timestamp order.
-- In 0.7.0, players can turn off damaged Booster Course Pass installations under **Play → Additional Content** so the base game can start while they repair the DLC. [DLC recovery test](log/ctgp-dlc.md#disabling-damaged-booster-course-pass-files) Development builds report the actual and expected DLC file sizes or flag a SHA-256 mismatch when the sizes agree.
+- In 0.7.0, players can turn off damaged Booster Course Pass installations under **Play → Additional Content** so the base game can start while they repair the DLC. [DLC recovery test](log/ctgp-dlc.md#disabling-damaged-booster-course-pass-files) Since 0.8.0, the launcher reports the actual and expected DLC file sizes or flag a SHA-256 mismatch when the sizes agree.
 - Fullscreen hides the idle mouse pointer by default. The preference is shared by the launcher and the in-game Video settings. [Fullscreen cursor auto-hide](log/graphics.md#fullscreen-cursor-auto-hide)
 
 ## 0.6.3 release

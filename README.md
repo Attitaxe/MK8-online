@@ -10,7 +10,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-![Release](https://img.shields.io/badge/Release-0.7.1-ef795d)
+![Release](https://img.shields.io/badge/Release-0.8.0-ef795d)
 ![Status](https://img.shields.io/badge/Status-Public_test-e6a23c)
 ![Platforms](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
 ![Graphics](https://img.shields.io/badge/Graphics-Vulkan-AC162C)
@@ -41,20 +41,20 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 - **Extra content:** optional Booster Course Pass DLC and an experimental CTGP Deluxe course pack, both from your own files, plus RomFS mods you install yourself (textures, models, music). The launcher defaults to 16 additional CTGP cups with localized course names and console labels.
 - **DSU:** XInput users can add motion from one local DSU server. See the [controller guide](docs/en/GUIDE.md#controllers).
 
-Development builds report the actual and expected DLC file sizes or flag a SHA-256 mismatch when the sizes agree.
+Since 0.8.0, the launcher reports the actual and expected DLC file sizes or flag a SHA-256 mismatch when the sizes agree.
 
 ## Download
 
 | Platform | Package |
 | --- | --- |
-| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
+| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-windows-x64-portable.zip) |
+| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
 
-[Public release 0.7.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.7.1) · [0.7.1 release notes](docs/releases/0.7.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+[Public release 0.8.0](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.0) · [0.8.0 release notes](docs/releases/0.8.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
-In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass.
+Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass.
 
-On Linux without Python 3.12, the development launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1.
+On Linux without Python 3.12, the 0.8.0 launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1.
 
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused.
 
@@ -81,7 +81,7 @@ The launcher saves your package and key paths automatically in **Game files**.
 If you select an already extracted game folder, use one with the 4.0.1 update applied. The launcher checks its `control.nacp` before preparing the build.
 
 Under **Settings → In-game settings → Controls**, adjust the stick dead zone and rumble intensity or select a binding and press the new input.
-Under **Image**, preview bloom on N64 Rainbow Road or enable 60 FPS for three to eight local players. Development builds also offer **Experimental → 5–8 player local split-screen**. Save the setting and restart the game. This mode enables parallel draw recording by default on compatible configurations. See the [graphics guide](docs/en/GUIDE.md#graphics).
+Under **Image**, preview bloom on N64 Rainbow Road or enable 60 FPS for three to eight local players. 0.8.0 also offers **Experimental → 5–8 player local split-screen**. Save the setting and restart the game. This mode enables parallel draw recording by default on compatible configurations. See the [graphics guide](docs/en/GUIDE.md#graphics).
 Launcher game settings include short descriptions, lock while the game runs, and refresh from the game when it closes. To delete a saved Mii, select it in **Mii Profile** and confirm using the trash button.
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
@@ -112,11 +112,11 @@ MK8-online is a **public test**. It reaches the menu and completes full cups, an
 
 The project credits are at the bottom of **Support**.
 
-Review the ZIP before sharing it. Development builds include CTGP and FSR installation logs when available. On Linux, Python 3 can create the report if `bsdtar` is missing.
+Review the ZIP before sharing it. Since 0.8.0, reports include CTGP and FSR installation logs when available. On Linux, Python 3 can create the report if `bsdtar` is missing.
 
 Attach a diagnostic ZIP from **Support → Create report** when reporting a bug. If the game freezes, leave it open while creating the ZIP so the launcher can request a thread snapshot ([how to report](docs/en/GUIDE.md#reporting-a-problem)). To build from source or send changes, read [CONTRIBUTING.md](CONTRIBUTING.md). AI agents should also follow [AGENTS.md](AGENTS.md).
 
-The development launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`.
+Since 0.8.0, the launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`.
 
 ## Credits and license
 
