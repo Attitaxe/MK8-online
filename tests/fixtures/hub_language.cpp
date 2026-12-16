@@ -17,7 +17,8 @@ extern "C" bool mk8_room_menu_available(void) { return rooms; }
 extern "C" bool mk8_mii_menu_available(void) { return mii; }
 extern "C" void mk8_open_room_menu(void) {}
 extern "C" void mk8_open_mii_menu(void) {}
-static auto tab_display=nothing, tab_audio=nothing, tab_about=nothing, tab_mods=nothing;
+static void tab_display(int) {}
+static auto tab_audio=nothing, tab_about=nothing, tab_mods=nothing;
 static void tab_online() { ++account_frames; }
 static ImFont *g_font, *g_font_big;
 static ImFont *menu_font() { return g_font; }

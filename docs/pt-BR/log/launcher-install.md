@@ -4,6 +4,8 @@
 
 ## F1 e mods instalados
 
+Os menus nativo e alternativo compartilham cinco ações principais e oito grupos de ajustes. Os identificadores e valores salvos foram preservados. A grade do menu alternativo se adapta à largura dos textos. O acionamento automático do menu abre diretamente a alternativa. Para testar o seletor nativo, use F1 ou `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` após chegar ao menu principal. No Windows, a entrada F1 programada abriu o menu nativo em 1280 × 720. Os oito grupos de ajustes apareceram em sequência. Em português, o teste voltou de Online, Ajustes e Mods e fechou o menu com salvamento ao escolher Continuar.
+
 Os dois menus seguem a ordem do launcher, com prioridade do último mod para cada arquivo. Os testes cobrem arquivos em comum, falhas de gravação e substituição, restauração da ordem, reinício do jogo, mais de 32 categorias e navegação com Nextendo desativado. A exclusão fica no launcher. O teste do laço de eventos no Windows conta as consultas ao DSU junto com as demais entradas. Falta validar dentro do jogo.
 
 ## Recuperação do launcher no Linux após falha da página do WebKit

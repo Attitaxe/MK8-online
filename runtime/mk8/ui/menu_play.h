@@ -37,7 +37,7 @@ static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8Play
     case PLAY_INSTRUCTION:
         if (session->infinity) return mk8_menu_text(lang,"Select Online Play in the game.","Selecione Jogo online no jogo.","Elige Juego en línea en el juego.");
         if (session->relay) return mk8_menu_text(lang,"Select LAN Play in the game.","Escolha o modo LAN no jogo.","Elige el modo LAN en el juego.");
-        if (!session->nextendo) return mk8_menu_text(lang,"Online options are in the launcher.","Opções online no launcher.","Opciones online en el launcher.");
+        if (!session->nextendo) return mk8_menu_text(lang,"Launcher: Online > Steam or Infinity.","Launcher: Online > Steam ou Infinity.","Launcher: En línea > Steam o Infinity.");
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
             : mk8_menu_text(lang,"Nextendo is unavailable.","Nextendo indisponível.","Nextendo no está disponible.");

@@ -112,7 +112,7 @@ Open **Settings → In-game settings → Image**. Original 16:9 is the default. 
 | FSR 4.1.2 | Optional component, compatible RDNA 4 GPUs |
 | DLSS Super Resolution | Optional component, compatible RTX GPUs |
 
-Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Video** lists the same methods; reopen the game through the launcher to load a different temporal provider.
+Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Graphics** lists the same methods; reopen the game through the launcher to load a different temporal provider.
 
 On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC from the vendor SDK on the launcher's **FSR** page after you accept the license. Open that page from the sidebar or the link below the upscaler in Video settings, then select **Upscaling → Version**. To test temporal upscaling by itself, turn **Frame generation** off and restart the game.
 
@@ -174,9 +174,9 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 Native is the default in-game menu theme. Neon pairs violet with teal, Glacier uses ice blue, and Ember pairs copper with burgundy. All three use the game’s panels and cursors. In-game notices follow the selected colors.
 
-Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
+Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Interface → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-In **F1 → Play**, resume the game or open the Mii profile or friend rooms when available. **Settings** contains video, audio and controls. **Quit** asks before restarting or leaving the game.
+**Resume** returns directly to the game. **Online** shows the current session and launcher shortcuts when available. **Settings** groups options under Quick settings, Display, Graphics, Audio, Controls, Gameplay, Interface and Advanced. Changes save automatically. Some settings take effect on restart. **Quit** asks before restarting or leaving the game.
 
 **F1 → Mods** lists installed mods in load order. Select a mod to enable it or move it earlier or later. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
 

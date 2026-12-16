@@ -75,9 +75,9 @@ int main(int argc, char **argv) {
             root=Path(folder)
             runtime=prepare_host_sources(ROOT/'upstream/smm2recomp/recomp',root/'host')
             menu=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
-            display=menu[menu.index('static void tab_display(void) {'):menu.index('static void tab_audio(void) {')]
+            display=menu[menu.index('static void tab_display(int section = -1) {'):menu.index('static void tab_audio(void) {')]
             start=display.index('    int distance = mk8_settings_camera_distance();')
-            draw=display[start:display.index('    bool fs = g_settings.fullscreen;',start)]
+            draw=display[start:display.index('    }\n    if (section < 0 || section == MENU_VIDEO)',start)]
             rows=(runtime/'ui/option_rows.mm').read_text(encoding='utf-8')
             editor=rows[rows.index('static ImGuiID g_text_editing;'):rows.index('void opt_end(void)')]
             settings=(runtime/'settings.c').read_text(encoding='utf-8')

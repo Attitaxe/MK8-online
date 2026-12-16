@@ -37,13 +37,18 @@ static void check_native_pages() {
         }
         assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,mk8_nx_refresh_interval),nullptr)<=40);
     }
+    assert(!strcmp(mk8_setting_title(MK8_MENU_PT,"Game language"),"Idioma do jogo"));
+    assert(!strcmp(mk8_setting_title(MK8_MENU_ES,"Show FPS"),"Mostrar FPS"));
+    assert(!strcmp(mk8_setting_title(MK8_MENU_ES,"Custom"),"Custom"));
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags|=ImGuiBackendFlags_HasGamepad;
     assert(native_frame().find("Nextendo")==std::string::npos);
-    press(ImGuiKey_E); visible("Mods");
-    press(ImGuiKey_E); visible("Quick settings");
+    press(ImGuiKey_E); visible("Launcher: Online > Steam or Infinity.");
+    press(ImGuiKey_E); visible("Quick settings"); visible("Display"); visible("Graphics");
+    visible("Gameplay"); visible("Interface"); visible("Advanced");
     assert(native_frame().find("Nextendo")==std::string::npos && native_frame().find("Account")==std::string::npos);
-    press(ImGuiKey_Q); press(ImGuiKey_Q);
+    press(ImGuiKey_E); visible("Mods");
+    press(ImGuiKey_Q); press(ImGuiKey_Q); press(ImGuiKey_Q);
     infinity_active=romfs_active=true;
     visible("Infinity"); visible("CTGP + RomFS");
     infinity_active=romfs_active=false;

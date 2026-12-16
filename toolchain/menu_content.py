@@ -11,7 +11,7 @@ def prepare_stock_rows(runtime):
     declarations.write_text(replace(declarations.read_text(encoding='utf-8'), signature,
                                     signature + '\nvoid opt_heading(const char *title);'), encoding='utf-8')
     rows = ui/'option_rows.mm'
-    text = '#include "native_rows_host.h"\n' + rows.read_text(encoding='utf-8')
+    text = '#include "menu_language.h"\n#include "native_rows_host.h"\n' + rows.read_text(encoding='utf-8')
     for signature, code in (
         ('void opt_begin(const char *id, float scale)', 'g_next_disabled=false; ImGui::PushID(id); return;'),
         ('void opt_end(void)', 'ImGui::PopID(); return;'),
@@ -30,10 +30,53 @@ def prepare_stock_rows(runtime):
         g_next_disabled=g_held=false;
         return mk8_collect_row(ImGui::GetID(label),label,value.c_str(),desc,enabled,arrows,upper);
     }''')
+    # Keep the original ID for focus and text entry, and never translate user mod names.
+    marker = '    ImGui::PushID(label);'
+    text = text.replace(marker,marker+'\n    if (upper) label=mk8_setting_title(mk8_menu_language(),label);',1)
     rows.write_text(text,encoding='utf-8')
 
     menu = ui/'menu.mm'
     text = '#include "native_rows_host.h"\n' + menu.read_text(encoding='utf-8')
+    marker = 'void opt_heading(const char *t) {'
+    text = replace(text,marker,marker+'\n    t=mk8_setting_title(mk8_menu_language(),t);')
+    # Keep the existing widgets, including provider choices and live shader progress.
+    start = text.index('    opt_heading("Display");')
+    end = text.index('    opt_end();', start)
+    video = text[start:end]
+    text = replace(text, 'static void tab_display(void) {', 'static void tab_display(int section = -1) {')
+    blocks = [
+        ('INTERFACE', '    opt_heading("Display");'),
+        ('VIDEO', '    mk8_video_choice(MK8_MENU_ASPECT,'),
+        ('GAMEPLAY', '    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)'),
+        ('ADVANCED', '    mk8_video_toggle(MK8_MENU_FRAME_SKIPPING,'),
+        ('GRAPHICS', '    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)'),
+        ('GAMEPLAY', '    int distance = mk8_settings_camera_distance();'),
+        ('VIDEO', '    bool fs = g_settings.fullscreen;'),
+        ('INTERFACE', '    mk8_video_toggle(MK8_MENU_SHOW_FPS,'),
+        ('VIDEO', '    mk8_video_toggle(MK8_MENU_AUTO_HIDE_CURSOR,'),
+        ('GRAPHICS', '    opt_heading("Rendering");'),
+        ('GAMEPLAY', '    opt_heading("Game");'),
+        ('ADVANCED', '    {   // the shader compile-ahead'),
+    ]
+    offsets = [video.index(marker) for _, marker in blocks] + [len(video)]
+    if offsets != sorted(offsets):
+        raise ValueError('Unexpected video control order')
+    grouped = []
+    for i, (group, _) in enumerate(blocks):
+        part = video[offsets[i]:offsets[i+1]]
+        grouped.append(f'    if (section < 0 || section == MENU_{group}) {{\n{part}    }}\n')
+    text = replace(text, video, ''.join(grouped))
+    for title in ('Display', 'Rendering', 'Game', 'Shaders'):
+        marker = f'opt_heading("{title}");'
+        text = replace(text, marker, 'if (section < 0) ' + marker)
+    start = text.index('    opt_heading("System language");')
+    end = text.index('    opt_heading("Controls");',start)
+    language = text[start:end].replace('choice(language.label,', 'choice(mk8_setting_title(mk8_menu_language(),language.label),')
+    text = replace(text,text[start:end],'')
+    marker = 'static void tab_display(int section = -1) {'
+    text = replace(text, marker, 'static void mk8_language_options() {\n' + language + '}\n' + marker)
+    marker = '    opt_begin("##video", scale);'
+    text = replace(text,marker,marker+'\n    if (section == MENU_INTERFACE || section < 0) mk8_language_options();')
     text = replace(text,'#include "mk8_hub.h"','#include "mk8_hub.h"\n#include "native_rows.inc"')
     text = replace(text,'if (!open && !kbd && !g_settings.show_fps','if (!open && !kbd && !mk8_native_rows_active() && !g_settings.show_fps')
     text = replace(text,'    ImGui::NewFrame();','    ImGui::NewFrame();\n    if (!kbd && mk8_native_rows_active()) mk8_native_rows_pump(scale);')

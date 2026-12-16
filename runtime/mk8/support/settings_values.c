@@ -213,8 +213,8 @@ void mk8_settings_values_sync(void) {
     capturing=bind_capture_active(&cd,&cs,&ms);
     Mk8Setting next[SETTINGS_CATEGORIES][MAX_ROWS]={0};
     Mk8Setting *fields[MK8_MENU_FIELD_COUNT];
-    // Native Video reserves its first row for the theme choice; the shared field IDs stay stable.
-    int sizes[SETTINGS_CATEGORIES]={[MK8_MENU_VIDEO]=1};
+    // Native Interface reserves its first row for the theme choice; the shared field IDs stay stable.
+    int sizes[SETTINGS_CATEGORIES]={[MK8_MENU_INTERFACE]=1};
     int binding_count=mapping_device==BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT;
     int family=mapping_device==BIND_DEV_PAD ? bind_label_family() : 0;
     static char device[41];
@@ -244,7 +244,7 @@ void mk8_settings_values_sync(void) {
                      bind_is_default_slot(mapping_device,slot) ? "Default" : "Custom");
             continue;
         }
-        snprintf(v->label,sizeof v->label,"%s",o->label); snprintf(v->help,sizeof v->help,"%s",o->help);
+        snprintf(v->label,sizeof v->label,"%s",mk8_setting_title(mk8_menu_language(),o->label)); snprintf(v->help,sizeof v->help,"%s",o->help);
         if (v->id==MK8_MENU_THEME) {
             Mk8MenuLanguage lang=mk8_menu_language();
             snprintf(v->label,sizeof v->label,"%s",mk8_menu_label(lang,mk8_theme_title));
@@ -280,7 +280,8 @@ void mk8_settings_values_sync(void) {
             v->kind=SETTING_RESET; snprintf(v->value,sizeof v->value,"Restore defaults");
         } else if(o->toggle) {
             v->maximum=1; v->current=__atomic_load_n(o->toggle,__ATOMIC_RELAXED);
-            snprintf(v->value,sizeof v->value,v->current ? "On" : "Off");
+            snprintf(v->value,sizeof v->value,"%s",v->current ? mk8_menu_text(mk8_menu_language(),"On","Sim","Sí") :
+                     mk8_menu_text(mk8_menu_language(),"Off","Não","No"));
 #ifdef _WIN32
             if (v->id==MK8_MENU_DUALSENSE_HD) {
                 bool verified=g_settings.dualsense_verified;
@@ -304,11 +305,11 @@ void mk8_settings_values_sync(void) {
             else snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f.",1920.f*sx,1080.f*sy);
         }
         if(!v->enabled && o->availability==MK8_MENU_ON_RESTART) {
-            snprintf(v->help,sizeof v->help,"Exit the race to modify.");
+            snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(mk8_menu_language(),"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
         }
     }
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++)
-        next[SETTINGS_QUICK][sizes[SETTINGS_QUICK]++]=*fields[mk8_menu_quick[i].id];
+        next[SETTINGS_QUICK][sizes[SETTINGS_QUICK]++]=*fields[mk8_menu_quick[i]];
     pthread_mutex_lock(&lock);
     if(memcmp(cached,next,sizeof cached) || memcmp(counts,sizes,sizeof counts)) { memcpy(cached,next,sizeof cached); memcpy(counts,sizes,sizeof counts); revision++; }
     pthread_mutex_unlock(&lock);

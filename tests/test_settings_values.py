@@ -118,13 +118,13 @@ int main(int argc,char **argv) {
 #endif
     if(argc==4 && !strncmp(argv[3],"theme:",6)) {
         const char *name=argv[3]+6;
-        assert(!strcmp(find(0,"Menu theme").value,name));
+        assert(!strcmp(find(MK8_MENU_INTERFACE,"Menu theme").value,name));
         assert(mk8_settings_style_active());
         return 0;
     }
     if(argc==4 && !strcmp(argv[3],"cross-platform")) {
         assert(g_settings.res_mode==4 && g_settings.frame_gen==FRAMEGEN_REPLAY);
-        Mk8Setting fg=find(0,"Frame generation");
+        Mk8Setting fg=find(MK8_MENU_GRAPHICS,"Frame generation");
         assert(fg.current==1 && !strcmp(fg.value,"120 FPS"));
         assert(mk8_menu_choice_index(fg.id)==1);
         request(SETTINGS_BEGIN,0,0);
@@ -136,7 +136,7 @@ int main(int argc,char **argv) {
     }
     assert(mk8_settings_values_count(SETTINGS_QUICK)==5);
     assert(find(SETTINGS_QUICK,"Master Volume").id==find(1,"Master Volume").id);
-    assert(find(SETTINGS_QUICK,"Show FPS").id==find(0,"Show FPS").id);
+    assert(find(SETTINGS_QUICK,"Show FPS").id==find(MK8_MENU_INTERFACE,"Show FPS").id);
     assert(g_bind_key[BIND_A]==SDL_SCANCODE_F10);
     if(argc==4) {
         assert(g_settings.aspect==ASPECT_ULTRAWIDE && g_settings.theme==THEME_NATIVE && mk8_settings_style_active());
@@ -157,16 +157,16 @@ int main(int argc,char **argv) {
 #else
     enum { EXTRA_USB_ROW=0 };
 #endif
-    assert(mk8_settings_values_count(0)==18 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==23+EXTRA_USB_ROW);
+    assert(mk8_settings_values_count(0)==3 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22+EXTRA_USB_ROW);
     Mk8Setting video_row;
-    assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_THEME);
-    assert(mk8_settings_values_row(MK8_MENU_VIDEO,1,&video_row) && video_row.id==MK8_MENU_ASPECT);
+    assert(mk8_settings_values_row(MK8_MENU_INTERFACE,0,&video_row) && video_row.id==MK8_MENU_THEME);
+    assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_ASPECT);
     for(int id=0;id<MK8_MENU_FIELD_COUNT;id++) {
         const Mk8MenuOption *o=mk8_menu_option(id);
         Mk8Setting row=find(o->group,o->label);
         assert(row.id==id && row.enabled==mk8_menu_option_enabled(id,true));
     }
-    Mk8Setting camera=find(0,"Driving camera distance");
+    Mk8Setting camera=find(MK8_MENU_GAMEPLAY,"Driving camera distance");
     assert(camera.kind==SETTING_NUMBER && camera.minimum==75 && camera.maximum==150);
     assert(camera.current==100 && mk8_settings_camera_distance()==100 && !strcmp(camera.value,"100%"));
     for(int i=0;i<mk8_settings_values_count(2);i++) {
@@ -198,22 +198,22 @@ int main(int argc,char **argv) {
     assert(family_queries==before);
     request(SETTINGS_BEGIN,0,0);
     assert(family_queries>before);
-    assert(!strcmp(find(0,"Internal resolution").help,"Rendering 1440x810."));
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
     assert(*find(2,"Mapping device").help);
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++) {
         Mk8Setting shortcut; assert(mk8_settings_values_row(SETTINGS_QUICK,i,&shortcut));
-        assert(shortcut.id==mk8_menu_quick[i].id);
+        assert(shortcut.id==mk8_menu_quick[i]);
         Mk8Setting full=find(mk8_menu_option(shortcut.id)->group,shortcut.label);
         assert(!memcmp(&shortcut,&full,sizeof full));
     }
-    int theme=find(0,"Menu theme").id;
+    int theme=find(MK8_MENU_INTERFACE,"Menu theme").id;
     const char *labels[]={"Native","Neon","Glacier","Ember"};
     const char *tokens[]={"Native","Neon","Glacier","Ember"};
     assert(g_settings.theme==THEME_NATIVE);
     request(SETTINGS_STEP,theme,1); request(SETTINGS_STEP,theme,-1);
     for(int i=0;i<4;i++) {
         if(i) request(SETTINGS_STEP,theme,1);
-        assert(!strcmp(find(0,"Menu theme").value,labels[i]));
+        assert(!strcmp(find(MK8_MENU_INTERFACE,"Menu theme").value,labels[i]));
         assert(!strcmp(g_theme_names[g_settings.theme],tokens[i]));
         assert(mk8_settings_style_active() && mk8_settings_variant()==i);
 
@@ -225,27 +225,27 @@ int main(int argc,char **argv) {
         request(SETTINGS_BEGIN,0,0);
     }
     for(int i=3;i>0;i--) request(SETTINGS_STEP,theme,-1);
-    Mk8Setting rate=find(0,"Split-screen 60 FPS");
+    Mk8Setting rate=find(MK8_MENU_GAMEPLAY,"Split-screen 60 FPS");
     assert(rate.id==MK8_MENU_SPLIT_SCREEN_60FPS && !mk8_split_screen_60fps_enabled() && !strcmp(rate.value,"Off"));
     request(SETTINGS_STEP,rate.id,1);
-    assert(mk8_split_screen_60fps_enabled() && !strcmp(find(0,"Split-screen 60 FPS").value,"On"));
-    Mk8Setting skip=find(0,"Frame skipping");
+    assert(mk8_split_screen_60fps_enabled() && !strcmp(find(MK8_MENU_GAMEPLAY,"Split-screen 60 FPS").value,"On"));
+    Mk8Setting skip=find(MK8_MENU_ADVANCED,"Frame skipping");
     assert(skip.id==MK8_MENU_FRAME_SKIPPING && !g_settings.frame_skipping && !strcmp(skip.value,"Off"));
     request(SETTINGS_STEP,skip.id,1);
-    assert(g_settings.frame_skipping && !strcmp(find(0,"Frame skipping").value,"On"));
-    Mk8Setting af=find(0,"Anisotropic filtering");  // (#311)
+    assert(g_settings.frame_skipping && !strcmp(find(MK8_MENU_ADVANCED,"Frame skipping").value,"On"));
+    Mk8Setting af=find(MK8_MENU_GRAPHICS,"Anisotropic filtering");  // (#311)
     assert(af.id==MK8_MENU_ANISOTROPY && g_settings.anisotropy==0 && !strcmp(af.value,"Game default") && af.enabled);
     request(SETTINGS_STEP,af.id,1);
     request(SETTINGS_STEP,af.id,1);
-    assert(g_settings.anisotropy==4 && !strcmp(find(0,"Anisotropic filtering").value,"4x"));
+    assert(g_settings.anisotropy==4 && !strcmp(find(MK8_MENU_GRAPHICS,"Anisotropic filtering").value,"4x"));
     // back to the running value, so the restart checks below concern the options they change
     request(SETTINGS_STEP,af.id,-1);
     request(SETTINGS_STEP,af.id,-1);
     assert(g_settings.anisotropy==0);
-    Mk8Setting bloom=find(0,"Bloom");
+    Mk8Setting bloom=find(MK8_MENU_GRAPHICS,"Bloom");
     assert(bloom.id==MK8_MENU_BLOOM && mk8_bloom_enabled() && !strcmp(bloom.value,"On"));
     request(SETTINGS_STEP,bloom.id,1);
-    assert(!mk8_bloom_enabled() && !strcmp(find(0,"Bloom").value,"Off"));
+    assert(!mk8_bloom_enabled() && !strcmp(find(MK8_MENU_GRAPHICS,"Bloom").value,"Off"));
     Mk8Setting cursor=find(0,"Auto-hide cursor");
     assert(cursor.id==MK8_MENU_AUTO_HIDE_CURSOR && cursor.current==1);
     request(SETTINGS_STEP,cursor.id,1);
@@ -288,11 +288,11 @@ int main(int argc,char **argv) {
     request(SETTINGS_SET,deadzone.id,17);
     assert(!strcmp(find(2,"Stick dead zone").value,"17%"));
     int aspect=find(0,"Aspect ratio").id;
-    int scaler=find(0,"Upscaler").id;
-    assert(find(0,"Upscaler").maximum==1);
+    int scaler=find(MK8_MENU_GRAPHICS,"Upscaler").id;
+    assert(find(MK8_MENU_GRAPHICS,"Upscaler").maximum==1);
     assert(!_putenv_s("MK8_READY_FSR3","1"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR3);
-    assert(!strcmp(find(0,"Upscaler").value,"AMD FSR 3.1.6"));
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Upscaler").value,"AMD FSR 3.1.6"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR3);
     assert(!_putenv_s("MK8_READY_DLSS","1"));
     mk8_publish_settings(true,1000);
@@ -304,7 +304,7 @@ int main(int argc,char **argv) {
     fclose(live); assert(strstr(live_text,"upscaler = dlss"));
     assert(!_putenv_s("MK8_READY_DLSS",""));
     mk8_settings_values_sync();
-    assert(!strcmp(find(0,"Upscaler").value,"NVIDIA DLSS SR"));
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Upscaler").value,"NVIDIA DLSS SR"));
     request(SETTINGS_STEP,scaler,-1); assert(g_settings.upscaler==UPSCALE_FSR3);
     assert(!_putenv_s("MK8_READY_FSR4","1"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR4);
@@ -313,13 +313,13 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,scaler,-1); assert(g_settings.upscaler==UPSCALE_FSR1);
     assert(!_putenv_s("MK8_READY_FSR3",""));
     request(SETTINGS_STEP,camera.id,1);
-    assert(find(0,"Driving camera distance").current==110);
+    assert(find(MK8_MENU_GAMEPLAY,"Driving camera distance").current==110);
     request(SETTINGS_SET,camera.id,78);
     request(SETTINGS_STEP,camera.id,-1);
-    assert(find(0,"Driving camera distance").current==75);
+    assert(find(MK8_MENU_GAMEPLAY,"Driving camera distance").current==75);
     request(SETTINGS_SET,camera.id,147);
     request(SETTINGS_STEP,camera.id,1);
-    assert(find(0,"Driving camera distance").current==150);
+    assert(find(MK8_MENU_GAMEPLAY,"Driving camera distance").current==150);
     assert(!mk8_settings_values_request(SETTINGS_SET,camera.id,74));
     assert(!mk8_settings_values_request(SETTINGS_SET,camera.id,151));
     request(SETTINGS_SET,camera.id,117);
@@ -330,24 +330,24 @@ int main(int argc,char **argv) {
     assert(find(0,"Aspect ratio").maximum==2 && !strcmp(find(0,"Aspect ratio").value,"Ultrawide (experimental)"));
     check_tips();
     mk8_settings_values_context(false); mk8_settings_values_sync();
-    assert(!find(0,"Skip intro").enabled && !find(0,"Full-speed shaders").enabled);
-    assert(!find(0,"Anisotropic filtering").enabled);  // (samplers are cached: next start, outside races)
-    assert(!find(2,"Game language").enabled);
-    assert(!strcmp(find(2,"Game language").help,"Exit the race to modify."));
+    assert(!find(MK8_MENU_GAMEPLAY,"Skip intro").enabled && !find(MK8_MENU_ADVANCED,"Full-speed shaders").enabled);
+    assert(!find(MK8_MENU_GRAPHICS,"Anisotropic filtering").enabled);  // (samplers are cached: next start, outside races)
+    assert(!find(MK8_MENU_INTERFACE,"Game language").enabled);
+    assert(!strcmp(find(MK8_MENU_INTERFACE,"Game language").help,"Exit the race to modify."));
     int language=g_settings.language;
-    request(SETTINGS_STEP,find(2,"Game language").id,1); assert(g_settings.language==language);
+    request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1); assert(g_settings.language==language);
     request(SETTINGS_RESTART,0,1); assert(!reboots);
     mk8_settings_values_context(true);
-    assert(mk8_settings_values_request(SETTINGS_STEP,find(2,"Game language").id,1));
+    assert(mk8_settings_values_request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1));
     mk8_settings_values_context(false); mk8_settings_values_sync(); assert(g_settings.language==language);
     mk8_settings_values_context(true); mk8_settings_values_sync();
-    request(SETTINGS_STEP,find(0,"Show FPS").id,1); assert(g_settings.show_fps);
+    request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Show FPS").id,1); assert(g_settings.show_fps);
     request(SETTINGS_STEP,find(0,"Fullscreen").id,1); assert(g_settings.fullscreen && windows==1);
-    request(SETTINGS_STEP,find(0,"Internal resolution").id,-1); assert(g_settings.res_mode==RES_Q75);
-    assert(find(0,"Upscaler").enabled);
-    request(SETTINGS_STEP,find(0,"Upscaler").id,-1); assert(g_settings.upscaler==UPSCALE_BILINEAR);
-    request(SETTINGS_STEP,find(0,"Anti-aliasing").id,1); assert(g_settings.antialias==AA_SMAA);
-    request(SETTINGS_STEP,find(0,"Frame generation").id,1); assert(g_settings.frame_gen==FRAMEGEN_120);
+    request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Internal resolution").id,-1); assert(g_settings.res_mode==RES_Q75);
+    assert(find(MK8_MENU_GRAPHICS,"Upscaler").enabled);
+    request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Upscaler").id,-1); assert(g_settings.upscaler==UPSCALE_BILINEAR);
+    request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Anti-aliasing").id,1); assert(g_settings.antialias==AA_SMAA);
+    request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Frame generation").id,1); assert(g_settings.frame_gen==FRAMEGEN_120);
     Mk8Setting master=find(1,"Master Volume");
     assert(master.minimum==0 && master.maximum==200 && master.current==100);
     request(SETTINGS_SET,master.id,198);
@@ -356,9 +356,9 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,master.id,-1); assert(g_settings.volume==0);
     request(SETTINGS_SET,find(1,"Master Volume").id,80); assert(g_settings.volume==.8f);
     request(SETTINGS_STEP,find(1,"Movie audio").id,1); assert(!g_settings.movie_audio);
-    request(SETTINGS_STEP,find(2,"Game language").id,1); assert(g_settings.language==1);
+    request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1); assert(g_settings.language==1);
     request(SETTINGS_STEP,find(2,"Button icons").id,1); assert(g_settings.prompts==1);
-    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==31+EXTRA_USB_ROW);
+    request(SETTINGS_STEP,find(2,"Mapping device").id,1); assert(mk8_settings_values_count(2)==30+EXTRA_USB_ROW);
     check_tips();
     assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_LALT && g_bind_key[BIND_ZR]==SDL_SCANCODE_SPACE);
     request(SETTINGS_ACTIVATE,find(2,"ZL").id,0); assert(mk8_settings_values_capturing());
@@ -414,9 +414,9 @@ int main(int argc,char **argv) {
     request(SETTINGS_BEGIN,0,0); request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==3);
     mk8_settings_values_context(false); request(SETTINGS_RESTART,0,1); assert(!reboots && mk8_settings_values_saved()==2);
     mk8_settings_values_context(true); request(SETTINGS_BEGIN,0,0);
-    request(SETTINGS_STEP,find(2,"Game language").id,-1);
+    request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,-1);
     request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2); // Reverting to the running settings needs no restart.
-    request(SETTINGS_BEGIN,0,0); request(SETTINGS_STEP,find(2,"Game language").id,1);
+    request(SETTINGS_BEGIN,0,0); request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Game language").id,1);
     request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==3);
     request(SETTINGS_RESTART,0,1); assert(reboots==1 && mk8_settings_values_saved()==4);
 }
