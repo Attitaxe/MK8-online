@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/releases.md)
 
+## Preparação da 0.8.0 (2026-12-16)
+
+A versão passou para 0.8.0 no workspace, no launcher e no arquivo de lock. Localmente no Windows, `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings` e `cargo test --workspace --locked` passaram, e a build de release gerou o launcher e o relay. Dos 226 arquivos de teste em Python, 215 passaram com dois arquivos por vez. Oito dos outros 11 passaram quando executados de novo sozinhos. Em paralelo, páginas do navegador tinham estourado o tempo ou o antivírus tinha segurado um programa de teste recém-compilado, e a configuração UTF-8 do executor tinha alterado a saída de um teste. Dois testes precisaram de ajuste por mudanças incorporadas antes: a consulta ao DSU no harness de proporção de tela e a prévia do Mii adiada. Ambos passam agora.
+
+Ainda em aberto nesta máquina: os dois testes de janela nativa em `test_launcher_e2e` não alcançam a porta de depuração do WebView2, porque o WebView2 Runtime 159.0.4402.55 ignorou todas as flags de `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`. `test_vulkan_bundle` precisa de `prebuilt/host` gerado no empacotamento e `test_mii_native_head` precisa do Pillow. Os pacotes, o teste do instalador e uma corrida entre duas casas pelo Infinity ainda ficam para o CI e para os jogadores.
+
 ## Publicação da 0.7.1 (2026-12-07)
 
 Pacotes do PR #324 gerados no CI (execução 47942437799, commit 15c56ec): Windows, FFmpeg e Linux verdes; o setup.exe e o ZIP portátil baixados conferiram com os SHA-256. O mantenedor testou manualmente o setup no Windows, incluindo a prévia do Mii animada. Antes, nesta máquina: Rust (fmt, clippy, testes), suíte Python com 677 testes sem falhas (os erros restantes são de ambiente: Nextendo sem `local/candidate.json` e módulos que importam `toolchain`), testes ponta a ponta do launcher 43/43 em três rodadas, injeção de falhas na prévia do Mii em Chromium, WebKit e Firefox, e o AppRun do Linux testado no WSL com substitutos de `distrobox`, `kdialog` e `konsole`. Não testados: Distrobox e Podman reais, Steam Deck físico, Linux AArch64. `gameplay_verified` continua falso.

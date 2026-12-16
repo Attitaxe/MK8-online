@@ -19,6 +19,7 @@ class ModePatchTests(unittest.TestCase):
             self.assertIn('if (pack && *pack)', notice)
             self.assertIn('Online features are disabled when CTGP Deluxe is enabled. Please disable CTGP Deluxe to re-enable them.', notice)
             self.assertLess(notice.index('getenv("MK8_ROMFS_OVERLAY")'), notice.index('else if (nextendo_signed_in()'))
+            self.assertIn('open it again with Start game in the launcher (Infinity, in beta)', notice)
             self.assertIn('join a room in the MK8-online launcher', notice)
             self.assertNotIn('sign in to Nextendo Network.", menu);', notice)
             error = (runtime/'services/am.c').read_text(encoding='utf-8')

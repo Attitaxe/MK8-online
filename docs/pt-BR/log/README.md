@@ -9,7 +9,6 @@ Novas entradas: acrescente no topo do arquivo do tema, uma seção por assunto, 
 | Tema | Seções |
 | --- | ---: |
 | [Versões e distribuição](releases.md) | 15 |
-| [Nextendo](nextendo.md) | 7 |
 | [Steam e multijogador](steam-multiplayer.md) | 12 |
 | [Mii](mii.md) | 19 |
 | [Controles](controllers.md) | 18 |

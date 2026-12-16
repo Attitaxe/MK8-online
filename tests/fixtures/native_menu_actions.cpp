@@ -86,7 +86,7 @@ bool usermods_move(int i,int dir) {
 
 static NxStatus account;
 static NetBackend backend=NET_BACKEND_OURS;
-static bool mk8_nextendo_enabled() {return connection;}
+extern "C" bool mk8_nextendo_enabled(void) {return connection;}
 NetBackend net_backend_setting() {return backend;}
 bool net_backend_restart_needed() {return backend!=NET_BACKEND_OURS;}
 bool net_backend_select(NetBackend n) {backend=n; return true;}

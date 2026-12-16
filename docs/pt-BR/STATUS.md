@@ -1,24 +1,28 @@
 # Estado do projeto
 
+A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
+
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
 
 As builds de desenvolvimento oferecem Continuar, Online, Ajustes, Mods e Sair no F1 e ocultam o Nextendo fora dos testes do serviço. No menu nativo, as ações têm um degradê branco e a ação selecionada recebe um destaque dourado no centro. As informações ficam sem fundo nem linha divisória. [Verificações do F1](log/launcher-install.md)
 
-As builds de desenvolvimento traduzem mais mensagens da instalação de ferramentas e da preparação do jogo, verificam atualizações em segundo plano e evitam reler logs ocultos quando a operação termina.
+A 0.8.0 traduz mais mensagens da instalação de ferramentas e da preparação do jogo, verifica atualizações em segundo plano e evita reler logs ocultos quando a operação termina.
 
 Controles XInput podem receber movimento de um servidor DSU local. Veja o [guia de controles](GUIDE.md#controles).
 
 Os pacotes Linux de desenvolvimento reutilizam o importador de DLC incluído mesmo quando montados a partir de uma cópia do repositório no Windows. A importação e a reinstalação passaram no Ubuntu 24.04 via WSL sem o SDK .NET do sistema no PATH.
 
-[English](../en/STATUS.md) · **Português** · Atualizado em 07/12/2026 · Versão pública 0.7.1 · [Notas da 0.7.1](../releases/0.7.1.md)
+[English](../en/STATUS.md) · **Português** · Atualizado em 16/12/2026 · Versão pública 0.8.0 · [Notas da 0.8.0](../releases/0.8.0.md)
 
-Nas builds de desenvolvimento no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação. A autorização gráfica ainda precisa de teste real.
+Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação. A autorização gráfica ainda precisa de teste real.
 
-No Linux sem Python 3.12, o launcher de desenvolvimento instala o interpretador privado sem os links simbólicos opcionais que bloqueavam a preparação na 0.7.1. [#367](https://github.com/Vnnc1/MK8-online/issues/367)
+No Linux sem Python 3.12, o launcher da 0.8.0 instala o interpretador privado sem os links simbólicos opcionais que bloqueavam a preparação na 0.7.1. [#367](https://github.com/Vnnc1/MK8-online/issues/367)
 
 Se o instalador encontrar outro AppImage de mesmo nome e conteúdo diferente, ele mostra o caminho e preserva o arquivo. Escolha outra pasta do programa. Uma cópia idêntica pode ser reutilizada. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
-A 0.7.1 é a versão pública atual. Ela traz a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
+A 0.8.0 é a versão pública atual. **Iniciar jogo** entra no online do Infinity, em **beta**: o launcher faz login com o Discord, reserva um lugar no servidor escolhido (ou na fila dele) e abre o jogo; **Iniciar offline** continua na seta. O Nextendo, cujo serviço está fora do ar, foi retirado; o **Rustendo** aparece em Online como em breve. A versão traz também o Discord Rich Presence opcional, a vibração HD do DualSense por USB no Windows, o movimento via DSU para controles XInput (#377), a opção do Home para a Steam, a correção do travamento do F1 ao trocar para o teclado (#368), erros mais claros do driver Intel, do Passe de Pistas Extras e de pacote incompleto (#340, #225) e a tela dividida experimental para 5 a 8 jogadores. Gráficos, estabilidade e FPS em PCs mais antigos foram um foco principal: num notebook com Intel UHD 620, os dados de vértices vêm do cache da GPU, os resultados de computação ficam na GPU e as pistas não piscam mais quadros corrompidos na entrada. O Rustendo, servidor próprio, está em desenvolvimento como possível alternativa; os dois serviços estão em beta. O jogo entre duas casas pelo Infinity ainda está em testes. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.8.0.md)
+
+A 0.7.1, versão pública anterior, trouxe a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
 
 O menu principal do F1 tem uma opção **Sair**, com confirmação para reiniciar, voltar à tela inicial ou fechar o jogo. [Detalhes do menu](log/launcher-install.md)
 
@@ -33,7 +37,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Infinity**, ou **Online → Steam** e o modo LAN do jogo para jogar com amigos.
+**Iniciar jogo** entra no online do Infinity, em **beta**: espere bugs e quedas. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. O **Rustendo** aparece em Online como em breve e ainda não pode ser aberto.
 
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
@@ -44,7 +48,7 @@ A revisão 4 do pacote CTGP usa o banco de sons de cada pista personalizada quan
 
 A revisão 5 restaura as sete músicas do jogo original selecionadas pelo CTGP 1.1.1. Para atualizar um pacote existente, importe-o novamente.
 
-A aba Online abre na Steam; **Online → Infinity** faz o login com o Discord e lista os servidores, e **Jogar → Jogar no Infinity** abre o jogo no escolhido. **Iniciar jogo** continua offline e não precisa de conta. Um servidor da lista não pode mandar o jogo para um endereço privado ou local, a menos que ele próprio esteja neste computador. Duas instâncias do jogo no mesmo PC correram juntas em um servidor local, por conexão direta e pelo relay, apareceram uma para a outra em Amigos e entraram na sala de um amigo pela lista e pelo código. O servidor oficial do InfinityMP (América do Sul) está no ar desde 15/12/2026; o jogo entre duas casas por ele ainda não foi testado nesta branch. O botão do Nextendo fica desativado. A integração continua no código.
+A aba Online abre na Steam; **Online → Infinity** faz o login com o Discord e lista os servidores, e **Jogar → Iniciar jogo** abre o jogo no escolhido (sem conta, ele abre o login). **Iniciar offline** não precisa de conta. Um servidor da lista não pode mandar o jogo para um endereço privado ou local, a menos que ele próprio esteja neste computador. Duas instâncias do jogo no mesmo PC correram juntas em um servidor local, por conexão direta e pelo relay, apareceram uma para a outra em Amigos e entraram na sala de um amigo pela lista e pelo código. O servidor oficial do InfinityMP (América do Sul) está no ar desde 15/12/2026; o jogo entre duas casas por ele ainda não foi testado nesta branch.
 
 A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página do WebKit falhar, o launcher recarrega a página uma vez e desativa o WebGL até fechar a janela. Alterações não salvas podem ser perdidas.
 
@@ -53,10 +57,6 @@ A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página
 As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
 
 No pacote Windows da prévia 0.7.0, a [leitura de um amiibo sintético](log/mii.md#desbloqueio-de-traje-amiibo-e-persistência-na-070) desbloqueou o traje de corrida do Mario, que continuou disponível após reiniciar o jogo.
-
-Duas instâncias Windows com contas Nextendo separadas confirmaram a [lista nativa de amigos e a entrada pelo ID da sala](log/nextendo.md#teste-de-amigos-com-duas-instâncias-windows). A entrada pelo nome do amigo ficou desativada no MK8-online. Duas instâncias do Nextendo Ryujinx 1.10.7 executando MK8 4.0.1 reproduziram o botão desativado e entraram na mesma sala pelo ID.
-
-A candidata Windows abriu, fechou e reabriu o cartão de amigo do Nextendo com e sem os recursos Mii opcionais. O modelo e os retratos apareceram com os recursos instalados.
 
 No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolvimento oferece o ambiente Ubuntu mesmo quando o launcher já abre no sistema. [#330](https://github.com/Vnnc1/MK8-online/issues/330)
 
@@ -68,10 +68,10 @@ No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolviment
 | --- | --- | --- |
 | Launcher | Janela nativa, preparação guiada com fonte alternativa para baixar o Zig no Windows, instalador, atualizações, desinstalação, relatórios, links do GitHub e Discord da comunidade, leitura direta de recursos de novas importações, gravação adiada para edições rápidas nos caminhos do jogo; inglês, português do Brasil e espanhol, incluindo diagnósticos das ferramentas, com inglês para idiomas sem suporte | Atualização a partir de versões anteriores em mais PCs |
 | Menu do jogo | Nativo, Neon, Glacial e Brasa com avisos na mesma paleta e navegação por controle | Reteste com controle físico |
-| Diagnósticos | O launcher de desenvolvimento identifica violações de acesso no Vulkan da Intel quando o registro situa a instrução da falha em `igvk64.dll`. ZIPs de suporte incluem o contexto de falhas na inicialização, submissões Vulkan recentes após perda do dispositivo e capturas das threads do jogo em execução | Relatórios do hardware afetado |
+| Diagnósticos | Desde a 0.8.0, o launcher identifica violações de acesso no Vulkan da Intel quando o registro situa a instrução da falha em `igvk64.dll`. ZIPs de suporte incluem o contexto de falhas na inicialização, submissões Vulkan recentes após perda do dispositivo e capturas das threads do jogo em execução | Relatórios do hardware afetado |
 | Corrida solo | Taça Cogumelo inteira, com replays e progresso preservados após reinício; batalhas, MKTV e Contra o Relógio alcançados; as 160 pistas (48 base, 48 DLC, 64 CTGP) carregadas no Contra o Relógio | Qualificação completa de imagem, áudio, controle e reinício/save |
 | Mii | Criador com opções numeradas quando a prévia 3D está indisponível, preparação automática dos modelos do jogo com nova tentativa ao reabrir um perfil salvo, perfis transferíveis em `.charinfo` e o renderer Mii do próprio jogo (retratos, roupas, piloto, minimapa) | Mii nos lobbies LAN, comparação com recursos do console |
-| Multijogador | Apenas em versões anteriores. Corrida VS mundial concluída no Nextendo. A distância da câmera e o enquadramento ultrawide acompanham o piloto local no VS mundial. A bandeira do país da conta foi verificada na lista antes da corrida. As salas Steam permitem convites e a LAN foi testada localmente. | Uma corrida Steam completa entre dois PCs |
+| Multijogador | Apenas em versões anteriores. Corrida VS mundial online concluída. A distância da câmera e o enquadramento ultrawide acompanham o piloto local no VS mundial. A bandeira do país da conta foi verificada na lista antes da corrida. As salas Steam permitem convites e a LAN foi testada localmente. | Uma corrida Steam completa entre dois PCs |
 | Gráficos | Runtime Vulkan com correção de bloom em resoluções ampliadas em Vancouver Velocity e iluminação do MKTV verificada após corridas VS; FSR 1, FSR 3.1.6 (executado na RX 580), FSR 4 / DLSS (só testes de capacidade); ultrawide experimental com geração de quadros. A prévia 0.7.0 amplia o suporte à câmera de um piloto para o VS local em equipes e os cinco modos de batalha local e preserva o enquadramento original em tela dividida com dois jogadores. | DLSS em RTX, FSR 4 em RDNA 4; mais pistas e GPUs |
 | Seletor de câmera | A inicialização normal começa em terceira pessoa para cada jogador local. Abra as estatísticas do kart ou pause para trocar a vista com o analógico ou com o painel de câmera do jogador. Os testes com controles físicos cobriram modo solo, tela dividida com dois jogadores e o atalho no Joy-Con horizontal. O guest 4.0.1 recompilado fornece os hooks de câmera e entrada. | Testes físicos com três ou quatro jogadores e outras combinações de pista |
 | Desempenho | Cerca de 60 FPS nas janelas de corrida medidas no PC de teste | Estabilidade de VRAM em copas repetidas, engasgos com cache frio, mais hardware |
@@ -86,7 +86,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 
 - Após a 0.6.4: o importador da DLC aceita dumps reempacotados do Booster Course Pass (#250 #251 #225 #185), a janela do instalador rola e muda de tamanho com escala alta (#253) e a consulta de versões do FSR 4 informa a GPU para a RDNA 4 listar a 4.1.2 (#248). A opção Música das pistas silencia as faixas e a música da Superestrela (#236). Dumps reconvertidos do jogo base e da atualização são aceitos com conferência de cada arquivo extraído (#144). Cada release passa a levar o `recomplauncher.json` do RecompLauncher (#207). [Issues novas após a 0.6.4](log/integration.md#issues-novas-após-a-064-248-250253)
 - O reprodutor dos créditos do jogo base recebe a trilha sonora embutida e entrega áudio e vídeo aos decodificadores na ordem dos tempos de decodificação.
-- Na 0.7.0, é possível desativar uma instalação danificada do Booster Course Pass em **Jogar → Conteúdo adicional** e iniciar o jogo base enquanto o DLC é reparado. [Teste de recuperação do DLC](log/ctgp-dlc.md#desativar-arquivos-danificados-do-booster-course-pass) As builds de desenvolvimento indicam os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
+- Na 0.7.0, é possível desativar uma instalação danificada do Booster Course Pass em **Jogar → Conteúdo adicional** e iniciar o jogo base enquanto o DLC é reparado. [Teste de recuperação do DLC](log/ctgp-dlc.md#desativar-arquivos-danificados-do-booster-course-pass) Desde a 0.8.0, o launcher indica os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
 - A tela cheia oculta por padrão o ponteiro do mouse quando fica parado. A preferência é compartilhada entre o launcher e os ajustes de vídeo do jogo. [Ocultação do cursor em tela cheia](log/graphics.md#ocultação-do-cursor-em-tela-cheia)
 
 ## Versão 0.6.3

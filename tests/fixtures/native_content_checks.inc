@@ -43,14 +43,14 @@ static void check_native_pages() {
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags|=ImGuiBackendFlags_HasGamepad;
     assert(native_frame().find("Nextendo")==std::string::npos);
-    press(ImGuiKey_E); visible("Launcher: Online > Steam or Infinity.");
+    press(ImGuiKey_E); visible("Infinity: use Start game.");
     press(ImGuiKey_E); visible("Quick settings"); visible("Display"); visible("Graphics");
     visible("Gameplay"); visible("Interface"); visible("Advanced");
     assert(native_frame().find("Nextendo")==std::string::npos && native_frame().find("Account")==std::string::npos);
     press(ImGuiKey_E); visible("Mods");
     press(ImGuiKey_Q); press(ImGuiKey_Q); press(ImGuiKey_Q);
     infinity_active=romfs_active=true;
-    visible("Infinity"); visible("CTGP + RomFS");
+    visible("Infinity active"); visible("Infinity racer"); visible("CTGP + RomFS");
     infinity_active=romfs_active=false;
     online=true;
     click("Open Nextendo");
@@ -118,9 +118,14 @@ static void check_native_pages() {
         }
     }
     state.state=NX_SIGNED_OUT;
-    visible("Account: signed out of Nextendo"); visible("MK8 Deluxe 4.0.1");
+    visible("Account: offline"); visible("MK8 Deluxe 4.0.1");
     click("Open Nextendo"); visible("Check your account connection.");
     press(ImGuiKey_Q); // Return to Play for the next fixture.
+    online=false; // The default: no Nextendo row or button.
+    visible("Resume"); press(ImGuiKey_E);
+    std::string off=native_frame();
+    assert(off.find("Nextendo")==std::string::npos && off.find("Infinity: use Start game.")!=std::string::npos);
+    online=true;
 }
 
 static void check_quit_back() {

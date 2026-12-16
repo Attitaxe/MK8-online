@@ -12,7 +12,8 @@ static int account_frames;
 static bool nes;
 static bool nes_theme() { return nes; }
 static auto ui_text_busy=no, mods_page_used_back=no;
-static bool online_rows_available() { return online; }
+extern "C" bool mk8_nextendo_enabled(void) { return online; }
+static bool online_rows_available() { return mk8_nextendo_enabled(); }
 extern "C" bool mk8_room_menu_available(void) { return rooms; }
 extern "C" bool mk8_mii_menu_available(void) { return mii; }
 extern "C" void mk8_open_room_menu(void) {}
@@ -72,6 +73,7 @@ static void SDL_PushEvent(SDL_Event *) { abort(); }
 #undef ImGui
 static NxStatus state;
 static bool romfs_active, infinity_active;
+extern "C" const char *mk8_infinity_name(void) { return infinity_active ? "Infinity racer" : nullptr; }
 extern "C" bool mk8_mods_detail_back() { return false; }
 extern "C" bool mk8_active_romfs_mods() { return romfs_active; }
 static Mk8Social social;

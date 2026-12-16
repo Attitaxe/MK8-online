@@ -5,16 +5,6 @@
   font-display: block;
 }
 
-#nextendo-consent {
-  width: min(30rem, 90vw);
-  padding: 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  color: inherit;
-}
-#nextendo-consent::backdrop { background: rgb(0 0 0 / 65%); }
-#nextendo-key { display: block; overflow-wrap: anywhere; }
 :root {
   color-scheme: dark;
   --bg: #151516;
@@ -317,10 +307,6 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
   pointer-events: none;
 }
 .upscale-hint { color: var(--warn); }
-.nextendo-ping::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-inline-end: .45rem; border-radius: 50%; background: var(--line-2); vertical-align: .05rem; }
-.nextendo-ping[data-quality=good]::before { background: var(--ok); }
-.nextendo-ping[data-quality=fair]::before { background: var(--warn); }
-.nextendo-ping[data-quality=poor]::before, .nextendo-ping[data-quality=down]::before { background: var(--bad); }
 .play-art-loading {
   position: absolute;
   inset-block-end: calc(100% + .75rem);
@@ -615,18 +601,20 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 .mii-range svg { display: block; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; }
 @media(max-width:850px) { .mii-creator { grid-template-columns:1fr; } .mii-stage { position:static; } }
 /* Online */
-#online-nextendo:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
+#online-rustendo:disabled { opacity: .7; cursor: not-allowed; }
 .online-services { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #session .online-services button { display:flex; align-items:center; justify-content:center; gap:.55rem; text-align:center; padding:.7rem .8rem; }
 #session .online-services img { flex:none; object-fit:contain; }
-#session .online-services .service-badge { flex:none; padding:.1rem .4rem; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.06em; line-height:1.2; }
+.service-badge { flex:none; display:inline-block; padding:.1rem .4rem; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.06em; line-height:1.2; }
+#session .online-services .service-soon { border-color:var(--line-2); color:var(--muted); }
+.beta-note { margin:0 0 .4rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); font-size:.9rem; }
+.beta-note strong { margin-inline-end:.4rem; color:var(--accent); letter-spacing:.06em; }
+.play-beta { max-width:34rem; margin:.35rem auto 0; text-align:center; }
+.play-beta .service-badge { margin-inline-end:.35rem; vertical-align:.1em; }
 .online-panel { display: grid; gap: 1.15rem; padding-inline: clamp(.6rem, 1.6vw, 1.15rem); }
 .online-block + .online-block { padding-top: 1.15rem; border-top: 1px solid var(--line); }
 .online-block h2 { margin-bottom: .4rem; }
-.online-account-links #nextendo-manage { padding:.65rem 1.1rem; border:1px solid var(--line-2); background:var(--surface-2); color:var(--text); text-decoration:none; font-weight:550; }
-.online-account-links #nextendo-manage:is(:hover,:focus-visible) { border-color:var(--accent); }
-.online-account-links #nextendo-register { margin-inline-start:.35rem; font-size:.85rem; }
-:is(#nextendo-rooms, .infinity-servers) { padding-inline-start:.9rem; }
+.infinity-servers { padding-inline-start:.9rem; }
 #infinity-name-form { margin-block:.6rem; }
 .online-block details { margin-top:.85rem; }
 .online-block summary { cursor:pointer; color:var(--muted); }

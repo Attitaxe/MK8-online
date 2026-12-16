@@ -12,7 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Nextendo is off by default; these tests still cover its code. Infinity points at a closed local port, so a test
+# Infinity points at a closed local port, so a test
 os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
 WEB = ROOT / "apps/launcher/web"
 
@@ -250,20 +250,20 @@ class LanguageTests(unittest.TestCase):
                 saved = page.request.post(url + "/api/username", headers={"X-MK8-Token": token}, data=json.dumps({"name": "Instalar"}))
                 self.assertTrue(saved.json()["ok"])
                 page.get_by_role("button", name="Online", exact=True).click()
-                expect(page.locator("#nextendo-unavailable")).to_have_text("Nextendo is unavailable. Use Infinity or Steam rooms.")
+                expect(page.locator("#rustendo-soon")).to_have_text("Rustendo is coming soon. For now, play online on Infinity or in Steam rooms.")
                 expect(page.locator("#infinity-login")).to_have_text("Sign in with Discord")
                 page.locator("#online-steam").click()
                 page.locator("#steam-invite-friends summary").click()
                 page.locator("#friend-filter").fill("literal-private-value")
                 page.get_by_label("Language", exact=True).select_option("pt-BR")
                 expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
-                expect(page.locator("#nextendo-unavailable")).to_have_text("Nextendo indisponível. Use o Infinity ou as salas da Steam.")
+                expect(page.locator("#rustendo-soon")).to_have_text("O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.")
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")
                 with page.expect_request(lambda req: req.url.endswith("/api/status") and
                                           req.headers.get("x-mk8-language") == "es"):
                     page.get_by_label("Idioma", exact=True).select_option("es")
                 expect(page.locator("html")).to_have_attribute("lang", "es")
-                expect(page.locator("#nextendo-unavailable")).to_have_text("Nextendo no está disponible. Usa Infinity o las salas de Steam.")
+                expect(page.locator("#rustendo-soon")).to_have_text("Rustendo llega pronto. Por ahora, juega en línea en Infinity o en las salas de Steam.")
                 expect(page.locator("#infinity-login")).to_have_text("Iniciar sesión con Discord")
                 expect(page.get_by_role("button", name="Crear sala", exact=True)).to_be_visible()
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")

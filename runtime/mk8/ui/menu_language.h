@@ -90,6 +90,11 @@ static inline unsigned mk8_home_row(int page, bool nextendo) {
         if ((int)mk8_home_page(i,nextendo)==page) return i;
     return 0;
 }
+#ifdef __cplusplus
+extern "C" bool mk8_nextendo_enabled(void);
+#else
+bool mk8_nextendo_enabled(void);
+#endif
 static const Mk8MenuLabel mk8_nx_views[]={{"Rooms","Salas","Salas"},{"Friends","Amigos","Amigos"}};
 
 enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_GRAPHICS, MENU_AUDIO, MENU_CONTROLS,

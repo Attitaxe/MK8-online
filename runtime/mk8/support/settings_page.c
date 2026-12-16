@@ -3,7 +3,6 @@
 #include "settings_values.h"
 #include "../ui/settings_children.h"
 #include "../ui/menu_play.h"
-extern bool mk8_nextendo_enabled(void);
 #include "../ui/menu_nextendo.h"
 #include "../net/social.h"
 #include "../ui/menu_launcher_actions.h"
@@ -2129,6 +2128,11 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
             stock_cursors(c,HIDE_CURSORS);
             if(top_root) visible(c,top_root,"N_Btn_00",false);
         }
+        // Rows past SETTINGS_VISIBLE belong to the controller panel. Hidden, they keep the layout's placeholder text off the Menu.
+        for(unsigned i=SETTINGS_VISIBLE+1;i<=CONTROLLER_MAX_ROWS;i++) {
+            char name[24]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
+            visible(c,panes->root,name,false);
+        }
         visible(c,panes->root,"N_Settings",false); appear(c,0); draw(c);
         if(!confirming) { visible(c,panes->root,"N_Settings",true); dialog_open_sound(c); }
         LOG("[mk8:settings] native selector entering\n");
@@ -2270,7 +2274,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(focus!=old_focus) draw(c);
                 begin_play_action(c,play ? (close ? PLAY_LEAVE : play_actions[focus]) : PLAY_ENTER);
             } else {
-                if(close) { menu_level=MENU_HOME; focus=HOME_SETTINGS; offset=0; }
+                if(close) { menu_level=MENU_HOME; focus=mk8_home_row(MENU_SETTINGS,mk8_nextendo_enabled()); offset=0; }
                 else if(confirm) {
                     pulse_slot(c,focus-offset+1);
                     if(destination==MENU_SETTINGS) enter_settings_category(c,MENU_QUICK);

@@ -10,6 +10,7 @@ extern "C" {
 #include "net/mk8_social.h"
 }
 
+extern "C" const char *mk8_infinity_name(void);
 extern "C" bool mk8_active_romfs_mods(void);
 extern "C" bool mk8_mods_detail_back(void);
 extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
@@ -17,16 +18,16 @@ extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
     NxStatus account{};
     out->nextendo = online_rows_available();
     if (out->nextendo) nextendo_status(&account);
-    out->signed_in = out->nextendo && account.state == NX_SIGNED_IN;
-    NetBackend backend = net_backend();
-    out->connected = out->signed_in && backend == NET_BACKEND_NEXTENDO;
-    out->infinity = backend == NET_BACKEND_INFINITY;
+    const char *infinity = mk8_infinity_name();
+    out->infinity = infinity != nullptr;
+    out->signed_in = out->infinity || (out->nextendo && account.state == NX_SIGNED_IN);
+    out->connected = out->infinity || (out->signed_in && net_backend() == NET_BACKEND_NEXTENDO);
     const char *relay = getenv("LARECOMP_LAN_RELAY");
     out->relay = relay && *relay;
     out->romfs = mk8_active_romfs_mods();
     const char *overlay = getenv("MK8_ROMFS_OVERLAY");
     out->modded = overlay && *overlay;
-    snprintf(out->username, sizeof out->username, "%s", out->signed_in ? account.username : "");
+    snprintf(out->username, sizeof out->username, "%s", out->infinity ? infinity : out->signed_in ? account.username : "");
 }
 
 static void mk8_read_social(Mk8Social *out,bool connected) {

@@ -629,7 +629,7 @@ static void check_play_routes(void) {
     assert(open_sounds==opens && decide_sounds==confirms+1);
     assert(!strcmp(rendered_labels[1],"Back to game") && !strcmp(rendered_labels[2],"Open Nextendo"));
     assert(strstr(rendered[0],"Local session") && strstr(rendered[0],"4.0.1"));
-    assert(!strcmp(rendered[5],"Account: signed out of Nextendo") && strstr(rendered_labels[5],"base game"));
+    assert(!strcmp(rendered[5],"Account: offline") && strstr(rendered_labels[5],"base game"));
     finger=true; tx=640; ty=526; sample(0); finger=false; sample(0);
     assert(focus==0 && decide_sounds==confirms+1);
     test_session=(Mk8PlaySession){.connected=true,.signed_in=true,.modded=true,.username="Player"};
@@ -679,6 +679,23 @@ static void check_play_routes(void) {
     press(1); finish_play_pulse();
     assert(exiting && decide_sounds==confirms+1 && cancel_sounds==cancels);
     mii_available=rooms_available=false;
+}
+// Nextendo off (the default): the Menu has no Nextendo row or Play action, and the controller rows stay hidden.
+static void check_nextendo_off(void) {
+    assert(menu_level==MENU_HOME && focus==0);
+    for(unsigned row=6;row<=8;row++) assert(!(LD8(HEAP_BASE+12400+row*128+0x58)&1));
+    assert(!strcmp(rendered_labels[1],"Resume") && !strcmp(rendered_labels[2],"Online"));
+    assert(!strcmp(rendered_labels[3],"Settings") && !strcmp(rendered_labels[4],"Mods") && !strcmp(rendered_labels[5],"Quit"));
+    press(1ull<<13); assert(focus==4);
+    press(1); assert(menu_level==MENU_OPTIONS && quit_page());
+    press(2); assert(menu_level==MENU_HOME && focus==4);
+    press(1ull<<13); press(1ull<<13); assert(focus==2);
+    press(1); assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK);
+    press(2); assert(menu_level==MENU_HOME && focus==2);
+    press(1ull<<13); assert(focus==1);
+    press(1); finish_play_pulse();
+    assert(menu_level==MENU_PLAY_ACTIONS && play_count==1 && !strcmp(rendered_labels[1],"Back to game"));
+    press(1); finish_play_pulse(); assert(exiting);
 }
 static void open_page(void) { decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering); }
 static void apply_number(const char *s) { for(;*s;s++) assert(mk8_settings_page_key(*s)); mk8_settings_page_key(13); sample(0); }
@@ -1599,6 +1616,12 @@ int main(void) {
     mk8_settings_page_frame(manager); assert(active && !requested);
     now+=160000000; sample(0); check_play_routes();
     save_state=2; now+=160000000; sample(0); assert(!active);
+    nextendo_enabled=false;
+    for(unsigned row=6;row<=8;row++) ST8(HEAP_BASE+12400+row*128+0x58,1); // The layout's own rows start visible.
+    assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
+    now+=160000000; sample(0); check_nextendo_off();
+    save_state=2; now+=160000000; sample(0); assert(!active);
+    nextendo_enabled=true;
     assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
     now+=160000000; sample(0); room_account_available=true;
     press(1ull<<15); press(1); press(1); assert(menu_level==MENU_OPTIONS && category==MENU_ACCOUNT);
