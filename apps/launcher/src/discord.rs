@@ -199,24 +199,82 @@ fn readable(stream: &std::os::unix::net::UnixStream) -> io::Result<bool> {
     }
 }
 
-// Discord derives elapsed time from the original start timestamp. Only
-// publish changed activity, coalescing roster changes within the same room
-// or race. Never delay a transition, the first valid count or its removal.
-fn should_publish(previous: Presence, current: Presence, elapsed: Duration) -> bool {
-    use Presence::{Friendroom, Racing, Worldwide};
-    if previous == current {
-        return false;
-    }
-    let count_only = match (previous, current) {
-        (Friendroom(Some(_)), Friendroom(Some(_))) | (Worldwide(Some(_)), Worldwide(Some(_))) => {
+// The game can pass through a loading screen between a race and its lobby.
+// Keep return checks running through loading and the following race.
+#[derive(Default)]
+struct RosterSchedule {
+    displayed: Option<Presence>,
+    after_race: bool,
+    checks: Option<(Instant, bool)>,
+    awaiting_initial: bool,
+}
+
+impl RosterSchedule {
+    fn check_due(&mut self, now: Instant) -> bool {
+        let Some((entered, first_done)) = self.checks else {
+            return false;
+        };
+        let elapsed = now.duration_since(entered);
+        if elapsed >= Duration::from_secs(30) {
+            self.checks = None;
             true
+        } else if !first_done && elapsed >= Duration::from_secs(15) {
+            self.checks = Some((entered, true));
+            true
+        } else {
+            false
         }
-        (Racing(a), Racing(b)) => {
-            a.mode == b.mode && a.course == b.course && a.humans.is_some() && b.humans.is_some()
-        }
-        _ => false,
-    };
-    !count_only || elapsed >= Duration::from_secs(120)
+    }
+
+    fn sample(&mut self, current: Presence, now: Instant) -> Presence {
+        use Presence::{Friendroom, Menu, Racing, Worldwide};
+        let previous = self.displayed;
+        let due = self.check_due(now);
+        let status = match current {
+            Menu => Menu,
+            Racing(race) => {
+                self.after_race = true;
+                match previous {
+                    Some(Racing(last)) if last.mode == race.mode && last.course == race.course => {
+                        // An outstanding check may supply a missing initial
+                        // count, but never replace a number already shown.
+                        if due && last.humans.is_none() {
+                            current
+                        } else {
+                            Racing(last)
+                        }
+                    }
+                    _ => current,
+                }
+            }
+            Friendroom(n) | Worldwide(n) => {
+                let same_room = matches!(
+                    (previous, current),
+                    (Some(Friendroom(_)), Friendroom(_)) | (Some(Worldwide(_)), Worldwide(_))
+                );
+                if self.after_race {
+                    self.after_race = false;
+                    self.awaiting_initial = false;
+                    self.checks = Some((now, false));
+                    match current {
+                        Friendroom(_) => Friendroom(None),
+                        _ => Worldwide(None),
+                    }
+                } else if !same_room {
+                    self.checks = None;
+                    self.awaiting_initial = n.is_none();
+                    current
+                } else if due || (self.awaiting_initial && n.is_some()) {
+                    self.awaiting_initial = false;
+                    current
+                } else {
+                    previous.unwrap_or(current)
+                }
+            }
+        };
+        self.displayed = Some(status);
+        status
+    }
 }
 
 fn session<S: Read + Write>(
@@ -231,23 +289,21 @@ fn session<S: Read + Write>(
     let handshake = json!({"v":1, "client_id":id.to_string()});
     send(stream, 0, &serde_json::to_vec(&handshake)?)?;
     let mut ready = false;
-    let mut published: Option<(Presence, Instant)> = None;
+    let mut roster = RosterSchedule::default();
     let mut next = now();
     loop {
         if ready && now() >= next {
             // Mode selection and loading have no active Top page. Keep the
             // menu activity until a room or race is positively identified.
-            let status = current().unwrap_or(Presence::Menu);
             let at = now();
-            if published.is_none_or(|(previous, sent)| {
-                should_publish(previous, status, at.duration_since(sent))
-            }) {
+            let previous = roster.displayed;
+            let status = roster.sample(current().unwrap_or(Presence::Menu), at);
+            if previous != Some(status) {
                 send(
                     stream,
                     1,
                     &serde_json::to_vec(&activity(pid, start, Some(status)))?,
                 )?;
-                published = Some((status, at));
                 next = at + Duration::from_secs(4);
             } else {
                 next = now() + Duration::from_secs(1);
@@ -376,62 +432,72 @@ mod tests {
     }
 
     #[test]
-    fn count_updates_wait_two_minutes_but_transitions_do_not() {
+    fn freeze_race_and_sample_returning_lobby_twice() {
         use Presence::{Friendroom, Menu, Racing, Worldwide};
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
         let race = Race {
             mode: "VS Race",
             course: "Water Park",
-            humans: Some(2),
+            humans: Some(5),
         };
-        for (before, after) in [
-            (Friendroom(Some(2)), Friendroom(Some(3))),
-            (Worldwide(Some(12)), Worldwide(Some(11))),
-            (
-                Racing(race),
-                Racing(Race {
-                    humans: Some(4),
-                    ..race
-                }),
-            ),
-        ] {
-            assert!(!should_publish(before, after, Duration::from_secs(119)));
-            assert!(should_publish(before, after, Duration::from_secs(120)));
-            assert!(!should_publish(after, after, Duration::from_secs(240)));
+        for lobby in [Friendroom as fn(Option<u8>) -> Presence, Worldwide] {
+            let mut schedule = RosterSchedule::default();
+            assert_eq!(schedule.sample(lobby(Some(5)), at(0)), lobby(Some(5)));
+            assert_eq!(schedule.sample(Racing(race), at(2)), Racing(race));
+            let changed = Racing(Race {
+                humans: Some(4),
+                ..race
+            });
+            assert_eq!(schedule.sample(changed, at(200)), Racing(race));
+            assert_eq!(schedule.sample(Menu, at(201)), Menu);
+            assert_eq!(schedule.sample(lobby(Some(4)), at(205)), lobby(None));
+            assert_eq!(schedule.sample(lobby(Some(3)), at(219)), lobby(None));
+            assert_eq!(schedule.sample(lobby(Some(3)), at(220)), lobby(Some(3)));
+            assert_eq!(schedule.sample(lobby(Some(6)), at(234)), lobby(Some(3)));
+            assert_eq!(schedule.sample(lobby(Some(7)), at(235)), lobby(Some(7)));
+            assert_eq!(schedule.sample(lobby(Some(8)), at(400)), lobby(Some(7)));
+            assert_eq!(schedule.sample(changed, at(401)), changed);
+            assert_eq!(schedule.sample(lobby(Some(4)), at(402)), lobby(None));
+            assert_eq!(schedule.sample(Racing(race), at(410)), Racing(race));
+            assert_eq!(schedule.sample(changed, at(417)), Racing(race));
+            assert_eq!(schedule.checks, Some((at(402), true)));
+            assert_eq!(schedule.sample(changed, at(432)), Racing(race));
+            assert_eq!(schedule.checks, None);
+            let next = Racing(Race {
+                course: "Mario Kart Stadium",
+                humans: Some(6),
+                ..race
+            });
+            assert_eq!(schedule.sample(next, at(433)), next);
         }
-        for (before, after) in [
-            (Menu, Friendroom(Some(2))),
-            (Friendroom(Some(2)), Worldwide(Some(2))),
-            (Worldwide(None), Worldwide(Some(2))),
-            (Worldwide(Some(2)), Racing(race)),
-            (Racing(race), Friendroom(Some(3))),
-            (Racing(race), Worldwide(Some(5))),
-            (Racing(race), Friendroom(None)),
-            (Friendroom(None), Friendroom(Some(3))),
-            (
-                Racing(race),
-                Racing(Race {
-                    course: "Mario Kart Stadium",
-                    ..race
-                }),
-            ),
-            (
-                Racing(race),
-                Racing(Race {
-                    mode: "Grand Prix",
-                    ..race
-                }),
-            ),
-            (
-                Racing(race),
-                Racing(Race {
-                    humans: None,
-                    ..race
-                }),
-            ),
-            (Racing(race), Menu),
-        ] {
-            assert!(should_publish(before, after, Duration::ZERO));
-        }
+    }
+
+    #[test]
+    fn pending_check_can_fill_a_missing_start_count() {
+        use Presence::{Racing, Worldwide};
+        let mut schedule = RosterSchedule::default();
+        let start = Instant::now();
+        let race = Race {
+            mode: "VS Race",
+            course: "Water Park",
+            humans: None,
+        };
+        let known = Racing(Race {
+            humans: Some(4),
+            ..race
+        });
+        schedule.sample(known, start);
+        schedule.sample(Worldwide(Some(4)), start);
+        schedule.sample(Racing(race), start + Duration::from_secs(14));
+        assert_eq!(
+            schedule.sample(known, start + Duration::from_secs(15)),
+            known
+        );
+        assert_eq!(
+            schedule.sample(Racing(race), start + Duration::from_secs(30)),
+            known
+        );
     }
 
     #[test]
