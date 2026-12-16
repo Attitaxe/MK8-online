@@ -1,42 +1,31 @@
-## Agent Handoff (always active)
+## Project rules
+
+The working rules for this repository are in `AGENTS.md`. It is written in Brazilian Portuguese and covers the build, verification, fidelity to the original game, private data, and Git and PR conventions. Read the sections that apply to your task before changing code. Its handoff section matches the one below.
+
+## Agent handoff
 <!-- agent-handoff:v3 -->
 
-You are part of a multi-agent workflow. Multiple AI agents work on this project
-at different times. Each agent has isolated conversation history. A shared `.ai/`
-directory bridges that gap.
+Several AI agents work on this project at different times, and none of them can see another agent's conversation. The git-ignored `.ai/` directory carries work from one agent to the next. Without it, an agent can redo finished work, undo something still in progress, or miss a blocker that someone already found.
 
-**ON EVERY CONVERSATION START — before doing any work**, read these files:
+### Pick up where others left off
 
-1. `.ai/PROJECT.md` — Tech stack, architecture, conventions
-2. `.ai/PATHS.md` — Key files and reference document index
-3. `.ai/PLAN.md` — Current plan and task status
-4. `.ai/conversations/HANDOFF.md` — What other agents did, what's active, blockers
+Read these four short files before you start:
 
-If any file is missing, empty, or still contains installer placeholders, repair the
-handoff system before continuing: create the `.ai/` directory structure, scan the
-project, and populate the context files. See the templates in the agent-handoff
-skill reference files for exact formats.
+- `.ai/conversations/HANDOFF.md`: recent work by other agents, what is in progress, and blockers.
+- `.ai/PLAN.md`: the current plan and the status of each task.
+- `.ai/PROJECT.md`: the stack, the architecture and the conventions.
+- `.ai/PATHS.md`: key files and reference documents.
 
-Before writing timestamps or session filenames, get the real local time from the
-environment (`date '+%Y-%m-%d %H:%M %Z'` and `date '+%Y-%m-%d/%H%M%S'` on Unix-like
-systems). Do not infer the date from model memory, old docs, or previous handoff
-entries.
+If a file is missing, empty or still holds installer placeholder text, rebuild it from the project as it is now before you rely on it. The `agent-handoff` skill has templates for the expected formats.
 
-**BEFORE YOU FINISH EVERY RESPONSE**, complete the handoff write-back. Do not stop
-after only reading handoff context.
+### Leave a trail for the next agent
 
-- **Always:** Append to `.ai/conversations/LOG.md`.
-- **Always for file changes, tests, investigations, plans, or decisions:** update
-  `.ai/conversations/HANDOFF.md` and create a session file in
-  `.ai/conversations/sessions/YYYY-MM-DD/`.
-- **If architecture/design decision:** Write to `.ai/conversations/decisions/`.
-- **If project structure changed:** Update `.ai/PATHS.md`.
-- **If plan status changed:** Update `.ai/PLAN.md`.
-- **In your final response:** mention that handoff was updated, or explain why no
-  handoff write was needed.
+Before you end your final response, record enough that another agent could continue without asking you anything. Scale the write-up to the work:
 
-Session filenames must be unique and sortable:
-`.ai/conversations/sessions/YYYY-MM-DD/HHMMSS-agent-task-slug.md`.
+- Every conversation gets an entry in `.ai/conversations/LOG.md`. For a question with no file changes, one line is enough.
+- File changes, tests, investigations, plans and decisions also get a new entry at the top of `.ai/conversations/HANDOFF.md`. Give the branch and commits, what was verified and what comes next. They also get a session file with the details, at `.ai/conversations/sessions/YYYY-MM-DD/HHMMSS-agent-task-slug.md`. The name sorts by time and stays unique.
+- An architecture or design decision goes in `.ai/conversations/decisions/`. A change to the project layout goes in `.ai/PATHS.md`, and a change in task status goes in `.ai/PLAN.md`.
 
-Identify yourself by agent name in all writes. For simple Q&A with no file changes,
-a one-liner in LOG.md is sufficient.
+Sign each entry with your agent name. Get timestamps from the system clock. Do not take them from model memory or from earlier entries, because those dates have been wrong before and entries are ordered by time. In PowerShell, use `Get-Date -Format 'yyyy-MM-dd HH:mm zzz'` and `Get-Date -Format 'yyyy-MM-dd/HHmmss'`. On Unix, use `date '+%Y-%m-%d %H:%M %Z'` and `date '+%Y-%m-%d/%H%M%S'`.
+
+In your final response, tell the user whether you updated the handoff, so they know the record is current.
