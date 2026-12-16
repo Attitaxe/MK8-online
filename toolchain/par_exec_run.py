@@ -275,7 +275,7 @@ static bool mk8px_run(uint64_t handle) {
 '''
 BACKEND = 'void backend_execute(uint64_t handle) {\n'
 EXEC = '    exec_list(handle, 0);\n'
-EXEC_NEW = '    if (!mk8px_run(handle)) exec_list(handle, 0);  // MK8 (toolchain/par_exec_run.py)\n'
+EXEC_NEW = '    if (!mk8px_run(handle)) exec_list(handle, 0);  // MK8 (toolchain/par_exec_run.py)\n    mk8_publish_bindings();\n'
 
 # ---------------------------------------------------------------- parallel record: segments per chunk, in order
 INC_REPL = [

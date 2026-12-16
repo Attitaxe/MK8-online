@@ -143,6 +143,45 @@ void mk8_executor_owners_reset(void) {
     mk8_rt_release(&st.rt);
     memset(&st.rt, 0, sizeof st.rt);
 }
+// The reset thread cannot read another thread's TLS, and synchronous submitters
+// may already have exited. Mirror the last owned bindings, without extra retains.
+typedef struct Mk8Bindings {
+    NvnDescPool *texture, *sampler;
+    RtState rt;
+    struct Mk8Bindings *next;
+} Mk8Bindings;
+static Mk8Bindings *mk8_bindings;
+static unsigned mk8_binding_epoch;
+static void mk8_publish_bindings(void) {
+    static _Thread_local Mk8Bindings *slot;
+    static _Thread_local unsigned epoch;
+    if (epoch != mk8_binding_epoch || !slot) {
+        slot = malloc(sizeof *slot);
+        if (!slot) FATAL("Executor binding allocation failed\\n");
+        epoch = mk8_binding_epoch;
+        slot->next = __atomic_load_n(&mk8_bindings, __ATOMIC_RELAXED);
+        while (!__atomic_compare_exchange_n(&mk8_bindings, &slot->next, slot, false,
+                                            __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {}
+    }
+    slot->texture = st.tpool;
+    slot->sampler = st.spool;
+    slot->rt = st.rt;
+}
+// Only after translation drains. mk8px_st_ready discards the old TLS on reboot.
+void mk8_reset_all_bindings(void) {
+    // vk_exec_reset calls st_defaults on this thread, which may itself have submitted.
+    st.tpool = st.spool = NULL;
+    memset(&st.rt, 0, sizeof st.rt);
+    ++mk8_binding_epoch;
+    while (mk8_bindings) {
+        Mk8Bindings *slot = mk8_bindings;
+        mk8_bindings = slot->next;
+        mk8_descriptor_release(slot->texture);
+        mk8_descriptor_release(slot->sampler);
+        mk8_rt_release(&slot->rt);
+        free(slot);
+    }
+}
 static void st_defaults(void) {
     mk8_executor_owners_reset();''')
     for command, field in [('TEXTURE', 'tpool'), ('SAMPLER', 'spool')]:
@@ -167,13 +206,13 @@ static void st_defaults(void) {
     // Guest threads have stopped. Drain translation before taking its backend state on this thread.
     extern void mk8_async_drain_hook(void);
     extern void mk8_commands_reset_owned(void);
-    extern void mk8_executor_owners_reset(void);
+    extern void mk8_reset_all_bindings(void);
     extern void mk8_descriptors_reset(void);
     extern void mk8_textures_drain(void);
     mk8_async_drain_hook();
     device_wait_idle();
     mk8_commands_reset_owned();
-    mk8_executor_owners_reset();
+    mk8_reset_all_bindings();
     mk8_texture_release(g_last_presented);
     g_last_presented = NULL;
     mk8_descriptors_reset();
