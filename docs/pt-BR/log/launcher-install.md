@@ -2,6 +2,14 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Recuperação do launcher no Linux após falha da página do WebKit
+
+No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.
+
+O editor aguarda a primeira visita à aba para criar a prévia e carregar a biblioteca de peças. Tanto a janela principal do Linux quanto a janela de instalação que passa para o launcher tratam a falha do WebKit. O launcher desativa o WebGL naquela janela antes de recarregar a página. Uma segunda falha com o WebGL já desativado não provoca outra recarga. Ao reiniciar o launcher, a prévia 3D pode ser usada novamente. O runtime Vulkan permanece inalterado.
+
+No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto WebGL para a prévia oculta. Em teste isolado no Ubuntu com Xvfb, encerrar o processo da página gerou outro no mesmo launcher. Encerrar o segundo processo não gerou outra recarga. O usuário confirmou que tanto a solução com WebGL desativado quanto o launcher atualizado funcionaram na máquina Ubuntu afetada. O teste nessa máquina não confirmou se a recuperação chegou a ser acionada.
+
 ## Discord Rich Presence - 2026-12-16
 
 O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
