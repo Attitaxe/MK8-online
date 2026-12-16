@@ -3,6 +3,7 @@
 //! launcher only starts the sign-in and keeps the account it gives. Game servers ask the Identity Provider again
 //! while someone plays, so leaving the Discord server also ends that.
 mod friends;
+mod rooms;
 mod seat;
 mod store;
 

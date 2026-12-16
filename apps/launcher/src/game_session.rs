@@ -257,6 +257,19 @@ pub fn run() -> Result<i32> {
         for (key, value) in seat.environment() {
             std::env::set_var(key, value);
         }
+        // Steam rooms leave Steam's test application (480) in this environment, and Steam's shader recorder then
+        // treats the game as that one. Infinity uses nothing of Steam.
+        #[cfg(windows)]
+        {
+            for key in [
+                "SteamAppId",
+                "SteamGameId",
+                "ENABLE_VK_LAYER_VALVE_steam_fossilize_1",
+            ] {
+                std::env::remove_var(key);
+            }
+            std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
+        }
     }
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {

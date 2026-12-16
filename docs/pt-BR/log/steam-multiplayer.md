@@ -2,6 +2,15 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Infinity no menu dentro do jogo — 16/12/2026
+
+- O menu trata do Infinity, a menos que o launcher abra o jogo para o Nextendo (`MK8_NEXTENDO_TEST=1`). Cada texto que cita o serviço tem as duas versões (`Mk8OnlineLabel`), então o menu do Nextendo continua igual nesse caso. `runtime/mk8/ui/menu_infinity.h` preenche os dados que o overlay e o menu nativo já compartilham.
+- Durante uma execução, o launcher grava as salas do servidor em `RECOMP_INFINITY_STATUS`, e o jogo grava o id da pista em que corre em `RECOMP_INFINITY_RACE` (0 fora de uma corrida), no máximo uma vez por segundo e só quando muda. O launcher envia a pista com `PUT /seat/v1/sessions/:id/game` quando ela muda, ou a cada 15 s, e a resposta são as salas. Um servidor sem esse endereço aparece como um que não lista salas.
+- A pista é lida em `rules+0x1a0`, depois que `race_scene_players` confere os ponteiros até as regras.
+- No Windows, um jogo do Infinity abre sem `SteamAppId` e `SteamGameId`, e com a camada Fossilize da Steam desligada. Em uma corrida de 15/12/2026, o jogo de um dos jogadores carregou essa camada como o aplicativo 480 e parou por cerca de 25 s enquanto compilava shaders. A camada é suspeita, não causa comprovada. Sem esses ids, o runtime não acompanha o GameInput para controles do Steam Input; o SDL continua lendo os controles.
+
+Verificação no Windows: testes do launcher com servidor e jogo substitutos, testes do menu nativo nos dois modos, `cargo fmt --check` e Clippy. Ainda não testado: o menu no jogo aberto, um controle do Steam Input no Infinity, e o Linux.
+
 ## Infinity em teste (beta) na fix-chore — 15/12/2026
 
 O #376 (que contém o #375) foi integrado em `feat/infinity-beta`, a partir da `fix-chore`. O único conflito foi em `toolchain/native.py`: o patch da lista de amigos do Infinity roda antes do patch de 5-8 jogadores, que continua por último porque confere seus pontos contra as mudanças dos outros adaptadores. Nenhum dos 335 pontos de `runtime/mk8/eight_players/sites.json` fica em `main_178.c`, a unidade que o Infinity altera, e o `main_178.c` gerado de uma build local tem o SHA-256 que o patch exige.

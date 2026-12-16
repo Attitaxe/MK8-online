@@ -691,17 +691,34 @@ static void popup_step_key(uint64_t key) {
     popup_buttons=key; controller_step(&cpu,editor_state,edit_row);
     popup_buttons=0; controller_step(&cpu,editor_state,edit_row);
 }
+static unsigned raced_course(const char *path) {
+    unsigned course=0;
+    FILE *f=fopen(path,"r");
+    if(f) { assert(fscanf(f,"%u",&course)==1); fclose(f); }
+    return course;
+}
+static void check_race_report(const char *path) {
+    ++now; infinity_race_report(false); assert(raced_course(path)==27); // at most once a second
+    now+=1000000000; infinity_race_report(false); assert(!raced_course(path));
+    assert(!remove(path));
+    now+=1000000000; infinity_race_report(false); assert(!fopen(path,"r")); // only what changed
+}
 static void check_shared_race(uint64_t manager) {
     const uint64_t node=HEAP_BASE+29000, scene=HEAP_BASE+29120, context=HEAP_BASE+29760;
     const uint64_t config=HEAP_BASE+30400, rules=HEAP_BASE+30600;
+    const char *race=getenv("RECOMP_INFINITY_RACE");
     game_root=MAIN_BASE+0x133ebd0;
     root_node=node; ST64(node+8,scene);
     root_context=context; ST64(context+0x240,config); ST64(config+0x10,rules);
     // A lobby can advance while its settings page is open and the render queue is full.
     assert(mk8_settings_page_active());
     ST32(scene+0x184,4); ST32(rules+8,1); ST32(rules+0x188,2);
+    ST32(rules+0x1a0,27); now+=1000000000;
+    assert(!raced_course(race)); // nothing is written before a race
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
+    assert(raced_course(race)==27);
+    check_race_report(race);
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
