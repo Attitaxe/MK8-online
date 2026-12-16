@@ -1,6 +1,6 @@
 # Estado do projeto
 
-As builds de desenvolvimento incluem tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md). A [restrição de licença da adaptação](THIRD_PARTY.md) continua impedindo sua inclusão em versões públicas.
+As builds de desenvolvimento incluem tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
 

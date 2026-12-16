@@ -1,6 +1,6 @@
 # 5–8 player split screen (issue #261): port of mk8dx-8p
 
-**Experimental, opt-in, not for public release yet** (see *Licence* below).
+**Experimental, opt-in.**
 
 `mk8dx8p.cpp` is the mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) by LorenzoMorelli, commit
 `87856f9b5ce6e8043a61af39b4c78acd628694a1` (2026-12-04), file `src/program/main.cpp`
@@ -45,6 +45,4 @@ experiment. It requires both `MK8_PX_RUN=1` and `MK8_PAR_EXEC` of at least 2 and
 ## Licence
 
 mk8dx-8p is distributed under the GNU General Public License **version 2** (`LICENSE-mk8dx-8p`), like exlaunch.
-MK8-online is GPL-3.0-or-later. Its README names GPL-2.0 and no "or any later version" notice was found, so this port
-must not be included in a public MK8-online release until the author agrees (for example by licensing the mod as
-GPL-2.0-or-later, or granting GPL-3.0). The port is integrated into `fix-chore` for testing.
+MK8-online is GPL-3.0-or-later. See the [third-party notices](../../../docs/en/THIRD_PARTY.md) for release permission.

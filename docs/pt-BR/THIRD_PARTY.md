@@ -42,7 +42,7 @@ O [formato usado pelo cliente de referência](https://git.nextendo.network/Nexte
 
 ## Tela dividida com 5–8 jogadores (experimental)
 
-`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Ele é distribuído sob a [GPL-2.0](../licenses/mk8dx-8p-GPL-2.0.txt); não foi encontrado aviso de "versão posterior", então o port fica fora das versões públicas até o autor concordar com uma licença compatível com GPL-3.0-or-later. [Notas do port](../../runtime/mk8/eight_players/README.md)
+`runtime/mk8/eight_players/mk8dx8p.cpp` é o mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) de LorenzoMorelli, commit `87856f9b5ce6e8043a61af39b4c78acd628694a1`, adaptado para rodar dentro do jogo recompilado (alterações marcadas com `MK8-online:`). Ele é distribuído sob a [GPL-2.0](../licenses/mk8dx-8p-GPL-2.0.txt). O projeto recebeu autorização para incluir a adaptação nas versões públicas do MK8-online. [Notas do port](../../runtime/mk8/eight_players/README.md)
 
 ## Códigos de idioma do jogo
 
