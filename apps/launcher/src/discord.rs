@@ -236,9 +236,8 @@ impl RosterSchedule {
                 self.after_race = true;
                 match previous {
                     Some(Racing(last)) if last.mode == race.mode && last.course == race.course => {
-                        // An outstanding check may supply a missing initial
-                        // count, but never replace a number already shown.
-                        if due && last.humans.is_none() {
+                        // A pending lobby check can land after the race starts.
+                        if due && race.humans.is_some() {
                             current
                         } else {
                             Racing(last)
@@ -264,7 +263,7 @@ impl RosterSchedule {
                     self.checks = None;
                     self.awaiting_initial = n.is_none();
                     current
-                } else if due || (self.awaiting_initial && n.is_some()) {
+                } else if (due || self.awaiting_initial) && n.is_some() {
                     self.awaiting_initial = false;
                     current
                 } else {
@@ -432,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn freeze_race_and_sample_returning_lobby_twice() {
+    fn only_scheduled_checks_change_an_ongoing_race_count() {
         use Presence::{Friendroom, Menu, Racing, Worldwide};
         let start = Instant::now();
         let at = |seconds| start + Duration::from_secs(seconds);
@@ -460,16 +459,18 @@ mod tests {
             assert_eq!(schedule.sample(changed, at(401)), changed);
             assert_eq!(schedule.sample(lobby(Some(4)), at(402)), lobby(None));
             assert_eq!(schedule.sample(Racing(race), at(410)), Racing(race));
-            assert_eq!(schedule.sample(changed, at(417)), Racing(race));
+            assert_eq!(schedule.sample(changed, at(417)), changed);
             assert_eq!(schedule.checks, Some((at(402), true)));
-            assert_eq!(schedule.sample(changed, at(432)), Racing(race));
+            assert_eq!(schedule.sample(Racing(race), at(431)), changed);
+            assert_eq!(schedule.sample(Racing(race), at(432)), Racing(race));
+            assert_eq!(schedule.sample(changed, at(433)), Racing(race));
             assert_eq!(schedule.checks, None);
             let next = Racing(Race {
                 course: "Mario Kart Stadium",
                 humans: Some(6),
                 ..race
             });
-            assert_eq!(schedule.sample(next, at(433)), next);
+            assert_eq!(schedule.sample(next, at(434)), next);
         }
     }
 

@@ -4,7 +4,7 @@
 
 ## Discord Rich Presence - 2026-12-16
 
-Discord uses the original session start time for elapsed time. The first lobby shows the first available player count. Each race keeps its starting count until the course or mode changes or the race ends. On returning to a lobby, the supervisor hides the previous count and samples the roster after 15 and 30 seconds. Pending checks still run if the next race starts. They can fill a missing initial count but never replace a displayed race count. Unchanged activity sends no updates.
+Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
 
 Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.
 

@@ -4,7 +4,7 @@
 
 ## Discord Rich Presence - 2026-12-16
 
-O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Cada corrida mantém a contagem inicial até mudar a pista ou o modo ou terminar a corrida. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As consultas pendentes continuam se a próxima corrida começar. Elas podem preencher uma contagem inicial ausente, mas nunca substituem um número já exibido na corrida. Sem mudanças, não envia atualizações.
+O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As duas consultas continuam mesmo se a próxima corrida começar. Cada consulta substitui a contagem exibida apenas quando há um número válido diferente. Entre as consultas, a contagem da corrida permanece fixa. Sem mudanças, não envia atualizações.
 
 Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.
 
