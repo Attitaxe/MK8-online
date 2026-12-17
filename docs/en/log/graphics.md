@@ -99,6 +99,10 @@ Because samplers are cached, the option applies the next time the game starts. I
 
 The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
 
+## Linux FSR selection and fallback (#396)
+
+Settings separates the FSR selection from the latest result in `game.log`. F1 labels the fallback when the launcher requests a provider. The browser test simulates a 4.1.2 request and an FSR 1 result. Activation on the reported GPU remains unverified.
+
 ## Linux FSR looked unavailable with frame generation on (#273)
 
 On Bazzite with 0.6.5 and a Radeon 8060S, the reporter built the FSR providers and saw only Bilinear and FSR 1 in Settings. On Linux that list always hides FSR 3, FSR 4 and DLSS, and the button next to it opens the FSR page, where the choice is made. `game.log` showed FSR 3 frame generation active and `MK8_FSR_FG is set: the FSR upscaler stays off`. With frame generation on, the runtime uses the native image and turns upscaling off. The 8060S is RDNA 3.5, so FSR 4 would not be available in any case.

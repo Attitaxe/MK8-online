@@ -100,6 +100,10 @@ Como os samplers ficam em cache, a opção vale na próxima abertura do jogo. No
 
 O teste em jogo rodou a 60 FPS, com imagem correta. Na reta de largada, que tem pouca pista distante, o detalhe de bordas subiu 2,3% contra o Padrão do jogo.
 
+## Seleção e alternativa do FSR no Linux (#396)
+
+As configurações separam a seleção do FSR do último resultado em `game.log`. O F1 identifica a alternativa quando o launcher solicita um provedor. O teste de navegador simula a seleção de 4.1.2 com resultado FSR 1. Falta verificar a ativação na GPU do relato.
+
 ## FSR no Linux parecia indisponível com geração de quadros ligada (#273)
 
 No Bazzite, com a 0.6.5 e uma Radeon 8060S, o relator compilou os provedores FSR e viu apenas Bilinear e FSR 1 nas Configurações. No Linux, essa lista sempre esconde FSR 3, FSR 4 e DLSS, e o botão ao lado leva à página FSR, onde a escolha é feita. O `game.log` mostrou a geração de quadros FSR 3 ativa e `MK8_FSR_FG is set: the FSR upscaler stays off`. Com a geração de quadros ligada, o runtime usa a imagem nativa e desliga a ampliação. A 8060S é RDNA 3.5, então o FSR 4 não estaria disponível de qualquer forma.

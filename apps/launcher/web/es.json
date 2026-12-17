@@ -334,6 +334,7 @@
   "Hash da biblioteca de extração divergente.": "El hash de la biblioteca de extracción no coincide.",
   "O SDK .NET 10 não contém o compilador ou as referências do runtime.": "El SDK .NET 10 no contiene el compilador o las referencias del runtime.",
   "Bibliotecas: {0} MB de arquivos não usados removidos.": "Bibliotecas: {0} MB de archivos sin usar eliminados.",
+  "FSR {0} selecionado no launcher. A opção acima é usada se o FSR não estiver disponível.": "FSR {0} seleccionado en el lanzador. Se usa la opción anterior si FSR no está disponible.",
   "Configurar FSR 3 ou FSR 4 na página FSR": "Configurar FSR 3 o FSR 4 en la página FSR",
   "== Etapa {0}/{1}: {2} ==": "== Paso {0}/{1}: {2} ==",
   "Etapa {0}/{1}: {2}": "Paso {0}/{1}: {2}",

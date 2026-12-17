@@ -257,7 +257,13 @@ void mk8_settings_values_sync(void) {
             Mk8Upscalers list=mk8_upscaler_choices(g_settings.upscaler);
             v->maximum=list.count-1; v->current=list.selected;
             snprintf(v->value,sizeof v->value,"%s",list.names[list.selected]);
-            if (list.count>2) snprintf(v->help,sizeof v->help,"Reopen game to load a new provider.");
+            if (list.linux_fsr) {
+                Mk8MenuLanguage lang=mk8_menu_language();
+                snprintf(v->label,sizeof v->label,"%s",mk8_menu_text(lang,
+                    "Fallback upscaler","Ampliação alternativa","Escalado alternativo"));
+                snprintf(v->help,sizeof v->help,"%s %s",mk8_menu_text(lang,
+                    "Launcher requested FSR","O launcher solicitou FSR","El lanzador solicitó FSR"),list.linux_fsr);
+            } else if (list.count>2) snprintf(v->help,sizeof v->help,"Reopen game to load a new provider.");
         } else if(v->id==VOLUME) {
             v->kind=SETTING_NUMBER; v->current=mk8_settings_volume_percent(); v->minimum=MK8_VOLUME_MIN; v->maximum=MK8_VOLUME_MAX;
             snprintf(v->value,sizeof v->value,"%d%%",v->current);

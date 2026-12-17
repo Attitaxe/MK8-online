@@ -277,6 +277,11 @@ def prepare_settings(runtime):
         const char *help = "Used below display resolution. Install optional providers in the launcher: "
                            "AMD FSR 3, FSR 4 (RDNA 4) or NVIDIA DLSS (RTX). "
                            "Reopen the game from the launcher to load a different provider.";
+        char fallback[96];
+        if (choices.linux_fsr) {
+            snprintf(fallback, sizeof fallback, "Launcher requested FSR %s. This option controls the fallback.", choices.linux_fsr);
+            help = fallback;
+        }
         if (opt_choice("Upscaler", &selected, choices.names, choices.count, 1, help))
             g_settings.upscaler = choices.values[selected];
     }
