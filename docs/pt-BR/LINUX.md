@@ -58,10 +58,6 @@ sudo pacman -S --needed base-devel clang lld llvm cmake ninja pkgconf curl vulka
 
 O jogo usa as bibliotecas (FFmpeg, SDL) do ambiente em que foi compilado. Em sistemas imutáveis (SteamOS, Bazzite, Fedora Atomic), compile **e abra** o launcher dentro do mesmo Distrobox; abri-lo fora dele falha com `error while loading shared libraries`. Sem DejaVu Sans, o jogo usa uma fonte TrueType indicada pelo fontconfig.
 
-### Login no Nextendo
-
-O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambiente gráfico. Ele usa a biblioteca `libsecret-1.so.0` no ambiente que executa o jogo, com um provedor Secret Service como o GNOME Keyring ou o KWallet configurado para Secret Service. Se o chaveiro estiver indisponível, o login dura pela sessão atual do launcher. **Online → Nextendo → Sair do Nextendo** remove o login salvo.
-
 ### Steam Deck: Ubuntu via Distrobox
 
 > [!NOTE]

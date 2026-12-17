@@ -198,6 +198,12 @@ mod tests {
     #[test]
     fn selected_language_and_english_fallback() {
         assert_eq!(translate("en", "Preparando o jogo."), "Preparing the game.");
+        // (#207) RecompLauncher's Easy Setup shows this English text for a short base package copy.
+        assert!(translate(
+            "en",
+            "O pacote do jogo base está incompleto: o arquivo termina antes do conteúdo que a tabela dele lista. Copie ou baixe o arquivo inteiro de novo; um arquivo dividido em partes (00, 01…) também causa isso."
+        )
+        .starts_with("The base game package is incomplete"));
         assert_eq!(
             translate("fr", "Preparando o jogo."),
             translate("en", "Preparando o jogo.")

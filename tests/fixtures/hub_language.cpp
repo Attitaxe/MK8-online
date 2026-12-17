@@ -75,6 +75,9 @@ void nextendo_status(NxStatus *out) { *out=state; }
 uint64_t nextendo_pid() { return 0; }
 bool nextendo_username(char *,size_t) { return false; }
 NetBackend net_backend() { return online ? NET_BACKEND_NEXTENDO : NET_BACKEND_OURS; }
+static bool nextendo_switch=true;
+extern "C" bool mk8_nextendo_enabled(void) { return nextendo_switch; }
+extern "C" const char *mk8_infinity_name(void) { return nullptr; }
 static int refreshes;
 void mk8_social_refresh() { ++refreshes; }
 void mk8_social_snapshot(Mk8Social *out) { *out=social; }

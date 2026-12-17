@@ -2,6 +2,14 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Iniciar jogo entra no Infinity (beta); Rustendo em breve — 16/12/2026
+
+- **Iniciar jogo** agora entra no online do Infinity: sem conta, abre o login; sem servidor, a lista de servidores; e, na fila, o mesmo botão mostra **Sair da fila**. O botão separado **Jogar no Infinity** saiu. **Iniciar offline**, pela seta, continua iniciando sem o Infinity; CTGP e salas Steam mantêm o próprio início. A página Jogar e o painel do Infinity avisam que o modo é um beta em testes.
+- O Nextendo saiu do launcher: aba Online, login, consentimento, pergunta sobre mods, ping e as rotas `/api/nextendo/*`, o caminho de início no instalador e as flags `nextendo_*` do manifesto (arquivos `installation.json` antigos continuam abrindo). A aba dele virou **Rustendo**, marcada como em breve e desativada.
+- O runtime mantém a base de rede sobre a qual o Infinity é construído (`toolchain/nextendo.py`, `runtime/mk8/net`). As páginas do Nextendo dentro do jogo continuam ocultas enquanto `MK8_NEXTENDO_TEST` não for `1`, e o launcher não define mais essa variável.
+
+Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo test --workspace --locked`, os testes de catálogos, patches de modo, script de corrida, runtime do Infinity, importação de pacotes e menus nativos (`test_settings_page`, `test_settings_controls`, `test_menu_content`) passaram; o launcher de release mostrou as novas páginas Online e Jogar em português e inglês. Os testes de navegador (Playwright) foram atualizados, mas não rodaram aqui.
+
 ## Infinity em teste (beta) na fix-chore — 15/12/2026
 
 O #376 (que contém o #375) foi integrado em `feat/infinity-beta`, a partir da `fix-chore`. O único conflito foi em `toolchain/native.py`: o patch da lista de amigos do Infinity roda antes do patch de 5-8 jogadores, que continua por último porque confere seus pontos contra as mudanças dos outros adaptadores. Nenhum dos 335 pontos de `runtime/mk8/eight_players/sites.json` fica em `main_178.c`, a unidade que o Infinity altera, e o `main_178.c` gerado de uma build local tem o SHA-256 que o patch exige.

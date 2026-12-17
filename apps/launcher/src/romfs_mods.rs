@@ -178,6 +178,7 @@ pub fn list(local: &Path) -> io::Result<List> {
     })
 }
 
+#[cfg(test)]
 pub fn any_enabled(local: &Path) -> bool {
     let dir = folder(local);
     let Ok(ini) = read_ini(&dir) else {

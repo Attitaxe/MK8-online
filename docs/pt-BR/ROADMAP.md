@@ -4,14 +4,25 @@
 
 O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rodou duas instâncias multijogador numa máquina, mas tem defeitos conhecidos. Nada aqui está qualificado (`gameplay_verified=false`). Os detalhes técnicos e as evidências de cada item ficam em [STATUS.md](STATUS.md).
 
-Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real.
+Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real · **[próximo]** planejado para depois desta versão.
+
+## Versão 0.8.0
+
+- **[validação] Infinity entre duas casas.** **Iniciar jogo** entra no online do Infinity (beta). Duas instâncias no mesmo PC correram num servidor local, por conexão direta e pelo relay. Falta: uma corrida entre duas casas pelo servidor oficial, Room ID e amigos entre casas, o relay pela internet e o Linux.
+- **[validação] Vibração HD do DualSense por USB e movimento via DSU** (#377). Confirmar em controles físicos fora dos testes dos autores.
+- **[validação] Tela dividida para 5 a 8 jogadores.** Entradas por script chegaram a uma corrida com oito jogadores; controles físicos ainda pendentes.
+- **[visível] Pausas de shader em Dolphin Shoals.** A primeira montagem dos shaders da água pode pausar a corrida por 2 a 5 s com o cache vazio.
+- **[visível] Encerramento lento depois de fechar a janela.** O jogo pode seguir renderizando por alguns segundos enquanto espera a GPU e salva o cache de pipelines.
+- **[próximo] Serviço online.** O Infinity (beta) é o serviço para testar na 0.8.0. O Rustendo, servidor próprio, está em desenvolvimento como alternativa. Os dois estão em beta; manter um deles ou oferecer os dois depende desses testes.
+- **[próximo] PCs mais fracos e configurações do jogador.** Continuar reduzindo o custo de CPU e GPU em processadores de 2 núcleos, vídeo integrado e GPUs mais antigas, e dar aos jogadores mais configurações de gráficos e desempenho para ajustar ao próprio PC.
+- **[próximo] Vulkan 1.2.** O suporte a GPUs e drivers que só oferecem Vulkan 1.2 está em desenvolvimento; a 0.8.0 ainda exige Vulkan 1.3. Outros trabalhos de compatibilidade e portabilidade (hardware, drivers, sistemas) serão revisados com o tempo.
 
 ## Versão 0.7.1
 
 - **[validação] Steam Deck e Linux imutável.** O pacote prepara sozinho o Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar**; testado no Linux com substitutos do Distrobox. Falta: Distrobox e Podman reais, um Steam Deck físico (preparação, corrida, modo de jogo) e o tempo de compilação com 6 compiladores no Deck.
 - **[validação] Aviso de Vulkan 1.3** (#326). Conferir com um relator que o aviso aparece antes da preparação e some após atualizar o driver.
 
-- **[validação] Correções da 0.7.1.** Falta conferir em uso real: busca mundial do Nextendo no Windows (#252, #271, #303), corrida numa GPU Maxwell (#157, #234, #246), pacote DLC de um relator (#257) e preparação nova no Debian 13 (#258, #298).
+- **[validação] Correções da 0.7.1.** Falta conferir em uso real: corrida numa GPU Maxwell (#157, #234, #246), pacote DLC de um relator (#257) e preparação nova no Debian 13 (#258, #298).
 - **[validação] Controles com a Steam aberta.** A 0.7.1 descarta a cópia virtual da Steam de um controle que o Windows também lista (#278). Falta a confirmação dos relatores das #291 e #296 (Pro Controller).
 - **[visível] Vibração chacoalhando no drift roxo** (#241). Proposta: segurar o pico e limitar a taxa de envio nos controles com motores comuns. Precisa de medição com pad virtual e de um controle Xbox físico.
 - **[visível] Mii 3D ausente nos lobbies** (#301). Aguardando o relatório do relator.
@@ -27,7 +38,7 @@ Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá
 ## Após a 0.5.0
 
 - Validar no Steam Deck físico a preparação em modo desktop, uma corrida completa, áudio, controles e recarga de saves. O AppImage amd64 e a lista de dependências do Ubuntu estão no [guia Linux](LINUX.md).
-- Repetir o solo sem DLC na RTX 4090 do relato, validar DLSS e FSR 4 nas GPUs correspondentes e registrar conexão, resultado e reconexão entre dois PCs no Nextendo e na Steam.
+- Repetir o solo sem DLC na RTX 4090 do relato, validar DLSS e FSR 4 nas GPUs correspondentes e registrar conexão, resultado e reconexão entre dois PCs no Infinity e na Steam.
 - Acompanhar os engasgos com cache frio e o aviso de cubemap nas pistas identificadas. [Estado da 0.5.0](STATUS.md) · [Notas da versão](../releases/0.5.0.md)
 
 ## Ultrawide e menu nativo — entrega experimental
@@ -36,7 +47,7 @@ Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá
 - **Verificação automática concluída:** regressões nativas/navegador, Rust/formatação/Clippy, build host/guest com consumidores conferidos e revisão independente. O candidato novo percorreu Stadium até Water Park e persistiu uma preferência de Settings entre dois processos reais. A qualificação humana de áudio/controle/relógio e recarga de progresso novo permanece pendente; evidência manual da combinação anterior não substitui esse reteste. Manter fallback 16:9 nos caminhos sem suporte demonstrado; matriz real em STATUS.
 - **Extensão TT:** o close-up inicial foi reproduzido em 16:9 e incluído com identidade/modo/flag específicos; regressões nativas e rebuild concluídos, com close-up/corrida/Settings exercitados em 21:9 e 32:9. Manter fallback nos demais caminhos desconhecidos e qualificação completa pendente.
 - **Validação futura:** todas as pistas/efeitos, equivalência da tinta, MKTV/replays, Batalha, VS com equipes, outros modos online e tela dividida; outra GPU e monitor ultrawide físico. A geração de quadros mantém a câmera ampla desde a 0.6.0 (interpolação da imagem final no Vulkan); falta reteste num monitor 32:9 real. Não extrapolar evidência de uma corrida para todos os modos.
-- **Distância da câmera de pilotagem** já disponível no candidato local. O ajuste de 75% a 150% atua na câmera do jogador local após o close-up no Contra o Relógio, no Grand Prix, no VS local com ou sem equipes e nos cinco modos de batalha local, além do VS mundial do Nextendo. O campo de visão é preservado. Os testes visuais cobriram aproximação de paredes, vista traseira, turbo, água, planador, antigravidade e resgate nas pistas descritas em STATUS. Uma prévia de primeira pessoa adiciona os modos de personagem e veículo por jogador na seleção de kart e na pausa. A prévia agora usa o visual e o som dos painéis de assistência do jogo e responde ao analógico direito. O layout anterior foi verificado manualmente em solo e tela dividida com dois jogadores. As novas entradas e os demais arranjos precisam de reteste físico.
+- **Distância da câmera de pilotagem** já disponível no candidato local. O ajuste de 75% a 150% atua na câmera do jogador local após o close-up no Contra o Relógio, no Grand Prix, no VS local com ou sem equipes e nos cinco modos de batalha local, além do VS mundial online. O campo de visão é preservado. Os testes visuais cobriram aproximação de paredes, vista traseira, turbo, água, planador, antigravidade e resgate nas pistas descritas em STATUS. Uma prévia de primeira pessoa adiciona os modos de personagem e veículo por jogador na seleção de kart e na pausa. A prévia agora usa o visual e o som dos painéis de assistência do jogo e responde ao analógico direito. O layout anterior foi verificado manualmente em solo e tela dividida com dois jogadores. As novas entradas e os demais arranjos precisam de reteste físico.
 - **Movimento:** ampliar o teste de direção por movimento para outros controles após a validação física de Switch Pro Controller e Joy-Con.
 - **Multiplayer adiado pelo mantenedor:** o laptop tem o jogo, mas falta uma conta Steam separada. Exigir versões/DLC/CTGP compatíveis, duas contas, corrida inteira/resultados e reconexão em dois PCs, com logs sanitizados. Não bloqueia a entrega solo experimental.
 - **Direção por movimento e vibração HD.** Em corrida, o piloto confirmou a direção e o planador por movimento com o Switch Pro Controller via Bluetooth. Dois Joy-Con horizontais também permitiram dirigir por movimento de forma independente na mesma corrida. Os testes físicos cobriram a separação dos lados, a mudança de frequência e a parada da vibração. Os resultados estão em [STATUS.md](STATUS.md).
@@ -62,8 +73,6 @@ Republicação 0.2.0: setup aprovado pelo usuário em 13/11, com download verifi
 ## 1. Multijogador
 
 - **[validação — 0.2.0]** A interface pública usa salas Steam, convites de amigos e entrada automática experimental no lobby LAN. Anfitrião Steam e dois jogos com transporte local no mesmo PC foram exercitados. Falta confirmar o convidado por outra conta/PC e corridas inteiras entre duas máquinas; AppID 480 e `steam_api64.dll` local continuam requisitos. LAN/relay/P2P abaixo permanecem caminhos de desenvolvimento pela API.
-
-- **[Nextendo no relançamento da 0.4.0]** Em 16/11, o mantenedor jogou com outras pessoas no MK8 4.0.1, com Miis e sem CTGP. O launcher oferece login pelo navegador e a busca de partidas acontece no Online Play do jogo. O painel F1 consulta salas e amigos. O runtime valida a CA e o nome do ZNC e usa a chave do servidor de corrida aceita pelo usuário. Faltam retestar a corrida até o resultado, a reconexão e a interação entre duas instalações independentes nesta revisão. [Estado técnico](STATUS.md) · [Fontes e licenças](THIRD_PARTY.md).
 
 - **[validação]** Um erro de comunicação apareceu uma vez com duas instâncias na mesma máquina (não reproduzido na repetição). Se aparecer entre duas máquinas, testar com `MK8_ASYNC_SUBMIT=0` e enviar os relatórios dos dois PCs.
 

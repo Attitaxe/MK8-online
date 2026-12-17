@@ -25,8 +25,6 @@ mod managed;
 mod manual;
 mod mii_download;
 mod mod_diagnosis;
-mod nextendo_ping;
-mod nextendo_session;
 mod portable;
 #[cfg(windows)]
 mod python_setup;

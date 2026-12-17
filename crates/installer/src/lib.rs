@@ -225,7 +225,7 @@ pub fn launch(
     username: &str,
 ) -> Result<Child> {
     validate_installation(install, local)?;
-    spawn_game(install, local, network, username, false, None)
+    spawn_game(install, local, network, username, None)
 }
 
 pub fn launch_candidate(
@@ -235,7 +235,7 @@ pub fn launch_candidate(
     username: &str,
 ) -> Result<Child> {
     validate_candidate(install, local)?;
-    spawn_game(install, local, network, username, false, None)
+    spawn_game(install, local, network, username, None)
 }
 
 /// Test startup with the installed assets and a separate writable profile.
@@ -244,70 +244,8 @@ pub fn launch_mod_probe(
     local: &Path,
     scratch: &Path,
     username: &str,
-    nextendo_crash: bool,
 ) -> Result<Child> {
-    spawn_game(
-        install,
-        local,
-        None,
-        username,
-        nextendo_crash,
-        Some(scratch),
-    )
-}
-
-pub const NEXTENDO_GAME_KEY: &str =
-    "770551f13152f3d55370de6c039d3859cff0d39882f27c6c9fc6cfdb327d74b8";
-
-/// The public service is suspended. Keep the existing pinned test path available.
-pub fn nextendo_available() -> bool {
-    nextendo_test_configured()
-}
-
-pub fn nextendo_test_configured() -> bool {
-    std::env::var("MK8_NEXTENDO_TEST").as_deref() == Ok("1")
-        && ["RECOMP_NEXTENDO_TLS_PIN", "RECOMP_NEXTENDO_ZNC_TLS_PIN"]
-            .iter()
-            .all(|key| {
-                std::env::var(key)
-                    .is_ok_and(|v| v.len() == 64 && v.bytes().all(|c| c.is_ascii_hexdigit()))
-            })
-}
-
-pub fn nextendo_trusted(local: &Path) -> bool {
-    nextendo_test_configured()
-        || mk8_manifest::load::<String>(&local.join("nextendo-trust.json")).as_deref()
-            == Ok(NEXTENDO_GAME_KEY)
-}
-
-pub fn trust_nextendo(local: &Path, key: &str) -> Result<()> {
-    if key != NEXTENDO_GAME_KEY {
-        return Err("Chave de servidor Nextendo desconhecida.".into());
-    }
-    mk8_manifest::save(&local.join("nextendo-trust.json"), &key)
-}
-
-pub fn launch_nextendo(
-    install: &Installation,
-    local: &Path,
-    username: &str,
-    candidate: bool,
-) -> Result<Child> {
-    if !nextendo_available() {
-        return Err("Nextendo indisponível.".into());
-    }
-    if !nextendo_trusted(local) {
-        return Err("Confirme a chave do servidor Nextendo no launcher.".into());
-    }
-    if !install.nextendo_supported && !nextendo_test_configured() {
-        return Err("Atualize a build do jogo para usar o Nextendo.".into());
-    }
-    if candidate {
-        validate_candidate(install, local)?;
-    } else {
-        validate_installation(install, local)?;
-    }
-    spawn_game(install, local, None, username, true, None)
+    spawn_game(install, local, None, username, Some(scratch))
 }
 
 /// Number of previous game logs kept in `logs/` (the current one stays at `game.log`).
@@ -390,30 +328,21 @@ fn spawn_game(
     local: &Path,
     network: Option<(String, u8)>,
     username: &str,
-    nextendo: bool,
     probe: Option<&Path>,
 ) -> Result<Child> {
     let mii_directory = mii_resources::launch_directory(local)?;
-    let native_head = mii_native::launch_directory(local, network.is_some() || nextendo)?;
+    let native_head = mii_native::launch_directory(local, network.is_some())?;
     if native_head.is_some() && mii_directory.is_some() {
         return Err("Desative os recursos MiiModel antes de usar a cabeça convertida.".into());
     }
     mii::read(local)?;
     let dlc_root = dlc::launch_root(local, install)?;
-    let pack = if nextendo {
-        None
-    } else {
-        ctgp::launch_overlay(local, install)?
-    };
+    let pack = ctgp::launch_overlay(local, install)?;
     // Online, the added cups stay off: each machine would decide alone which races are a CTGP cup's (the game sends
     // course IDs, which the added cups borrow), so all play the game's cups and courses with the pack's files.
-    let cups = if nextendo {
-        String::new()
-    } else {
-        match network {
-            Some(_) => String::new(),
-            None => ctgp::launch_cups(local, install)?,
-        }
+    let cups = match network {
+        Some(_) => String::new(),
+        None => ctgp::launch_cups(local, install)?,
     };
     let writable = probe.unwrap_or(local);
     let saves = writable.join("user-no-mii");
@@ -432,40 +361,6 @@ fn spawn_game(
     }
     let log = fs::File::create(writable.join("game.log")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&install.executable.path);
-    let nextendo = nextendo && probe.is_none();
-    cmd.env_remove("MK8_NEXTENDO_COMMUNITY");
-    cmd.env("MK8_NEXTENDO_TEST", if nextendo { "1" } else { "0" });
-    if nextendo {
-        cmd.arg("--nextendo-login-play").env_remove("MK8_AUTO_LAN");
-        if !nextendo_test_configured() {
-            use std::net::ToSocketAddrs;
-            for (key, host) in [
-                ("RECOMP_NEXTENDO_SERVER", "nex.nextendo.network"),
-                ("RECOMP_NEXTENDO_NAT", "nat.nextendo.network"),
-            ] {
-                let ip = (host, 443)
-                    .to_socket_addrs()
-                    .map_err(|e| format!("Nextendo DNS ({host}): {e}"))?
-                    .find(|addr| addr.is_ipv4())
-                    .ok_or_else(|| format!("Nextendo DNS ({host}): IPv4 indisponível."))?;
-                cmd.env(key, ip.ip().to_string());
-            }
-            for key in [
-                "RECOMP_NEXTENDO_API",
-                "RECOMP_NEXTENDO_ZNC_TLS_PIN",
-                "RECOMP_NET_HOSTS",
-                "RECOMP_NET_BACKEND",
-                "RECOMP_NET_NO_PROBE",
-                "RECOMP_NET_ID_TOKEN_FILE",
-                "RECOMP_NET_NEX_TOKEN_FILE",
-                "RECOMP_NET_TEST_SERVER",
-            ] {
-                cmd.env_remove(key);
-            }
-            cmd.env("MK8_NEXTENDO_COMMUNITY", "1")
-                .env("RECOMP_NEXTENDO_TLS_PIN", NEXTENDO_GAME_KEY);
-        }
-    }
     // The runtime uses LARECOMP_DATA_ROOT as cwd; keep saves out of versioned builds.
     cmd.current_dir(&saves)
         // Steam's launcher-side SDK installs SDL device exclusion lists for Steam Input.
@@ -538,7 +433,7 @@ fn spawn_game(
     if let Some(scratch) = probe {
         for (name, _) in std::env::vars_os() {
             if name.to_str().is_some_and(|name| {
-                ["LARECOMP_", "RECOMP_", "MK8_AUTO_", "MK8_NEXTENDO_"]
+                ["LARECOMP_", "RECOMP_", "MK8_AUTO_"]
                     .iter()
                     .any(|prefix| name.starts_with(prefix))
             }) && !matches!(
@@ -548,7 +443,6 @@ fn spawn_game(
                         | "LARECOMP_DATA_ROOT"
                         | "LARECOMP_SAVE_DIR"
                         | "RECOMP_USER_NAME"
-                        | "MK8_NEXTENDO_TEST"
                 )
             ) {
                 cmd.env_remove(name);
@@ -652,13 +546,9 @@ mod tests {
             dlc_supported: false,
             pack_supported: false,
             cups_supported: false,
-            nextendo_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
-            nextendo_session_supported: false,
             infinity_supported: false,
-            nextendo_launcher_supported: false,
-            nextendo_romfs_mods_supported: false,
             live_settings_supported: false,
             menu_themes_supported: false,
             menu_light_themes_supported: false,

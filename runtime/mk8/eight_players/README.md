@@ -1,6 +1,6 @@
 # 5–8 player split screen (issue #261): port of mk8dx-8p
 
-**Experimental, opt-in, not for public release yet** (see *Licence* below).
+**Experimental, opt-in.**
 
 `mk8dx8p.cpp` is the mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) by LorenzoMorelli, commit
 `87856f9b5ce6e8043a61af39b4c78acd628694a1` (2026-12-04), file `src/program/main.cpp`
@@ -35,12 +35,21 @@ The release options of the mod's `scripts/build.sh` are fixed in `lib.hpp`.
 
 ## Use
 
-Set `MK8_EIGHT_PLAYERS=1` before starting the game (off by default). `MK8_TRACE_8P=1` writes the mod's log lines to the
-game log. With it off nothing is installed and every site runs the original instruction.
+Enable **Experimental → 5–8 player local split-screen** and restart the game, or set `MK8_EIGHT_PLAYERS=1` before launch.
+With the option off (the default), every site runs the original instruction. Set `MK8_TRACE_8P=1` to log mod activity.
+
+The option enables parallel Vulkan draw recording by default (three workers). DLSS, FSR and GPU conditional rendering
+disable it. Set `MK8_PARALLEL_RECORD=0` to isolate recording during tests. Parallel command translation is a separate
+experiment. It requires both `MK8_PX_RUN=1` and `MK8_PAR_EXEC` of at least 2 and can fall back to serial translation.
 
 ## Licence
 
-mk8dx-8p is distributed under the GNU General Public License **version 2** (`LICENSE-mk8dx-8p`), like exlaunch.
-MK8-online is GPL-3.0-or-later. Its README names GPL-2.0 and no "or any later version" notice was found, so this port
-must not be included in a public MK8-online release until the author agrees (for example by licensing the mod as
-GPL-2.0-or-later, or granting GPL-3.0). Until then it stays on the `feat/eight-player-split` branch for testing.
+mk8dx-8p's own files are licensed under the GNU General Public License version 2 **or (at your option) any later
+version**. Upstream commit [`ac56b4789a`](https://github.com/LorenzoMorelli/mk8dx-8p/commit/ac56b4789a) applies this to
+all earlier commits, including `87856f9b`. This is compatible with MK8-online's GPL-3.0-or-later, and the combined
+program is distributed under GPL-3.0-or-later. `LICENSE-mk8dx-8p` is the GPL-2.0 text that upstream ships.
+
+Only the mod's `src/program/main.cpp` is vendored. Upstream's exlaunch-derived files stay GPL-2.0-only
+([`fece237891`](https://github.com/LorenzoMorelli/mk8dx-8p/commit/fece237891)), and none of them are copied here.
+`lib.hpp`, `shim.cpp` and `lib/nx/kernel/svc.h` are MK8-online stand-ins. The author has also given permission to include
+the port in MK8-online releases. See the [third-party notices](../../../docs/en/THIRD_PARTY.md).

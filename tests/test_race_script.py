@@ -54,7 +54,7 @@ class RaceScriptTests(unittest.TestCase):
             args = SimpleNamespace(candidate=None, mode='time-trial', cache_from=None,
                 mii_profile=None, mii_resources=None, course='stadium', cup='mushroom',
                 track=None, character='mario', last_frame=3400, shots=2, shot_step=400,
-                env=[], input=None, interactive=True, nextendo=False, timeout=15)
+                env=[], input=None, interactive=True, timeout=15)
             with patch.dict(script['run'].__globals__, LOCAL=root):
                 script['run'](args)
             session, = root.glob('race-time-trial-*')

@@ -58,10 +58,6 @@ sudo pacman -S --needed base-devel clang lld llvm cmake ninja pkgconf curl vulka
 
 The game uses the libraries (FFmpeg, SDL) of the environment it was built in. On immutable systems (SteamOS, Bazzite, Fedora Atomic), build **and start** the launcher inside the same Distrobox; starting it outside fails with `error while loading shared libraries`. Without DejaVu Sans, the game uses a TrueType font that fontconfig points to.
 
-### Nextendo sign-in
-
-The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret Service keyring. It uses `libsecret-1.so.0` from the environment that runs the game, with a Secret Service provider such as GNOME Keyring or KWallet configured for Secret Service. If the keyring is unavailable, sign-in lasts for the current launcher session. **Online → Nextendo → Sign out** removes the saved sign-in.
-
 ### Steam Deck: Ubuntu via Distrobox
 
 > [!NOTE]

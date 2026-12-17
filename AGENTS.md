@@ -47,26 +47,27 @@ Responda no idioma da conversa em curso. Ao editar a documentação, preserve o 
 
 <!-- agent-handoff:v3 -->
 
-Agentes diferentes trabalham neste projeto em momentos distintos e têm históricos de conversa separados. Use o diretório compartilhado `.ai/` para manter a continuidade do trabalho.
+Vários agentes de IA trabalham neste projeto em momentos distintos, e nenhum deles vê a conversa dos outros. O diretório `.ai/`, ignorado pelo Git, leva o trabalho de um agente ao seguinte. Sem ele, um agente pode refazer o que já foi concluído, desfazer algo em andamento ou não ver um impedimento que outro já encontrou.
 
-**No início de cada conversa, antes de começar o trabalho**, leia os quatro arquivos a seguir.
+### Retomar o trabalho dos outros
 
-1. `.ai/PROJECT.md` reúne as tecnologias, a arquitetura e as convenções do projeto.
-2. `.ai/PATHS.md` indica os arquivos principais e a documentação de referência.
-3. `.ai/PLAN.md` registra o plano atual e a situação das tarefas.
-4. `.ai/conversations/HANDOFF.md` registra o trabalho dos outros agentes, o que está em andamento e os impedimentos.
+Leia estes quatro arquivos curtos antes de começar:
 
-Se algum arquivo estiver ausente, vazio ou ainda contiver texto provisório do instalador, restaure o registro antes de prosseguir. Crie a estrutura de diretórios de `.ai/`, examine o projeto e preencha os arquivos de contexto. Quando disponíveis, consulte os modelos de referência da habilidade `agent-handoff` para seguir os formatos esperados.
+- `.ai/conversations/HANDOFF.md`: o trabalho recente dos outros agentes, o que está em andamento e os impedimentos.
+- `.ai/PLAN.md`: o plano atual e a situação de cada tarefa.
+- `.ai/PROJECT.md`: as tecnologias, a arquitetura e as convenções.
+- `.ai/PATHS.md`: os arquivos principais e a documentação de referência.
 
-Antes de gravar datas, horários ou nomes de arquivos de sessão, consulte o relógio local do ambiente. No PowerShell, use `Get-Date -Format 'yyyy-MM-dd HH:mm zzz'` e `Get-Date -Format 'yyyy-MM-dd/HHmmss'`. Em sistemas Unix, use `date '+%Y-%m-%d %H:%M %Z'` e `date '+%Y-%m-%d/%H%M%S'`. Use o horário consultado em cada registro.
+Se algum arquivo estiver ausente, vazio ou ainda contiver texto provisório do instalador, refaça-o a partir do estado atual do projeto antes de confiar nele. A habilidade `agent-handoff` traz modelos com os formatos esperados.
 
-**Antes de concluir cada resposta**, registre o trabalho conforme as condições abaixo.
+### Deixar registro para o próximo agente
 
-- Sempre acrescente uma entrada a `.ai/conversations/LOG.md`. Uma linha basta para uma pergunta simples sem alteração de arquivos.
-- Para alterações de arquivos, testes, investigações, planos ou decisões, atualize `.ai/conversations/HANDOFF.md` e crie um arquivo de sessão em `.ai/conversations/sessions/YYYY-MM-DD/`.
-- Para decisões de arquitetura ou de projeto, registre a decisão em `.ai/conversations/decisions/`.
-- Se a estrutura do projeto mudar, atualize `.ai/PATHS.md`.
-- Se a situação do plano mudar, atualize `.ai/PLAN.md`.
-- Na resposta final, informe se atualizou o registro de continuidade. Se nenhuma atualização tiver sido necessária, explique o motivo.
+Antes de encerrar a resposta final, registre o suficiente para que outro agente continue sem precisar perguntar nada. Ajuste o registro ao tamanho do trabalho:
 
-Identifique-se pelo nome do agente em cada registro. Use nomes de sessão únicos e ordenáveis no formato `.ai/conversations/sessions/YYYY-MM-DD/HHMMSS-agente-tarefa.md`, com uma descrição curta da tarefa separada por hífens.
+- Toda conversa ganha uma entrada em `.ai/conversations/LOG.md`. Para uma pergunta sem alteração de arquivos, uma linha basta.
+- Alterações de arquivos, testes, investigações, planos e decisões ganham também uma nova entrada no topo de `.ai/conversations/HANDOFF.md`. Informe a branch e os commits, o que foi verificado e o próximo passo. Elas ganham ainda um arquivo de sessão com os detalhes, em `.ai/conversations/sessions/YYYY-MM-DD/HHMMSS-agente-tarefa.md`. O nome ordena por horário e não se repete.
+- Uma decisão de arquitetura ou de projeto vai para `.ai/conversations/decisions/`. Uma mudança na estrutura do projeto vai para `.ai/PATHS.md`, e uma mudança na situação das tarefas vai para `.ai/PLAN.md`.
+
+Assine cada entrada com o nome do agente. Tire datas e horários do relógio do sistema. Não os tire da memória do modelo nem de entradas anteriores, porque essas datas já saíram erradas e as entradas são ordenadas por horário. No PowerShell, use `Get-Date -Format 'yyyy-MM-dd HH:mm zzz'` e `Get-Date -Format 'yyyy-MM-dd/HHmmss'`. Em sistemas Unix, use `date '+%Y-%m-%d %H:%M %Z'` e `date '+%Y-%m-%d/%H%M%S'`.
+
+Na resposta final, diga ao usuário se atualizou o registro de continuidade, para que ele saiba que o registro está em dia.

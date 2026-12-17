@@ -48,7 +48,15 @@ class Entry:
         return result
 
 
-def entries(stream, size):
+# (RecompLauncher's Easy Setup reports only this text) Name the package and the likely cause: a short copy.
+TRUNCATED = {
+    None: "O pacote está incompleto: o arquivo termina antes do conteúdo que a tabela dele lista. Copie ou baixe o arquivo inteiro de novo; um arquivo dividido em partes (00, 01…) também causa isso.",
+    "base": "O pacote do jogo base está incompleto: o arquivo termina antes do conteúdo que a tabela dele lista. Copie ou baixe o arquivo inteiro de novo; um arquivo dividido em partes (00, 01…) também causa isso.",
+    "update": "O pacote da atualização 4.0.1 está incompleto: o arquivo termina antes do conteúdo que a tabela dele lista. Copie ou baixe o arquivo inteiro de novo; um arquivo dividido em partes (00, 01…) também causa isso.",
+}
+
+
+def entries(stream, size, package=None):
     magic, count, strings, _ = struct.unpack("<4sIII", exact(stream, 16))
     if magic != b"PFS0" or not 0 < count <= 4096 or not 0 < strings <= 1024**2:
         raise ValueError("Pacote inválido. Selecione um NSZ ou NSP do MK8.")
@@ -58,8 +66,10 @@ def entries(stream, size):
     result = {}
     for offset, length, name_offset, _ in struct.iter_unpack("<QQII", table):
         name, sep, _ = names[name_offset:].partition(b"\0")
-        if not name or not sep or name in result or start + offset + length > size:
+        if not name or not sep or name in result:
             raise ValueError("Tabela de arquivos do pacote inválida.")
+        if start + offset + length > size:
+            raise ValueError(TRUNCATED[package])
         result[name] = (start + offset, length)
     return result
 
@@ -319,7 +329,7 @@ def prepare(config, local, validate_game_identity):
         output = staged / layout
         output.mkdir(parents=True)
         a, b = (stack.enter_context(path.open("rb")) for path in (base, patch))
-        base_index, patch_index = entries(a, base.stat().st_size), entries(b, patch.stat().st_size)
+        base_index, patch_index = entries(a, base.stat().st_size, "base"), entries(b, patch.stat().st_size, "update")
         base_digest = base_content(base_index)
         title_keys = [*tickets(a, base_index), *tickets(b, patch_index)]
         print("Importação: reconstruindo os arquivos NCA dos pacotes.", flush=True)

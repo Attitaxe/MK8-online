@@ -23,7 +23,7 @@ def main():
         parser.error('--cycles must be 1..1000000')
     os.environ['MK8_SIMULATION_CYCLES'] = str(args.cycles)
     report = {'gameplay_verified': False, 'gpu_rendering_verified': False,
-              'nextendo_verified': False, 'cycles': args.cycles, 'passed': False,
+              'online_verified': False, 'cycles': args.cycles, 'passed': False,
               'scope': 'Synthetic callers of native adapters, not game execution'}
     started = time.monotonic()
     output = ROOT/'local/performance-validation/simulation.json'
@@ -44,7 +44,7 @@ def main():
     finally:
         report['elapsed_seconds'] = round(time.monotonic()-started, 3)
         output.write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
-        print(f'Diagnostic: {output}\nGameplay/GPU/Nextendo remain unverified.')
+        print(f'Diagnostic: {output}\nGameplay/GPU/online remain unverified.')
     return 0 if report['passed'] else 1
 
 

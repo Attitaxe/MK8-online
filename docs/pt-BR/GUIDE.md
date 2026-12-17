@@ -15,7 +15,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Controles](#controles)
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
 - [Conta Infinity](#conta-infinity)
-- [Online com o Nextendo](#online-com-o-nextendo)
+- [Rustendo (em breve)](#rustendo-em-breve)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
 - [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
@@ -40,7 +40,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. O launcher não tenta conectar ao Nextendo e conecta à Steam quando o cliente já está aberto. Escolha **Iniciar offline** pela seta para iniciar sem integração online. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity), ainda em **beta**: sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -116,11 +116,13 @@ Os componentes opcionais são baixados do fabricante depois que você aceita os 
 
 No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilados no seu PC a partir do SDK do fabricante, na aba **FSR** do launcher, depois que você aceita a licença. Abra essa aba pela barra lateral ou pelo atalho abaixo do seletor de ampliação nas configurações de vídeo e escolha a **Versão** em **Ampliação**. Para testar a ampliação temporal separadamente, desative a **Geração de quadros** e reinicie o jogo.
 
-**Proporção:** Original 16:9, Esticar ou **Ultrawide (experimental)**. No Windows, o ultrawide mostra mais da pista entre 16:9 e 32:9 e mantém o HUD proporcional. Funciona no Contra o Relógio, no Grand Prix, no VS local com ou sem equipes e nos cinco modos de batalha local com um jogador local, além do VS mundial do Nextendo. O modo espectador, a tela dividida e os replays mantêm o enquadramento em 16:9. Clique em **Salvar configurações** antes de iniciar o jogo.
+**Proporção:** Original 16:9, Esticar ou **Ultrawide (experimental)**. No Windows, o ultrawide mostra mais da pista entre 16:9 e 32:9 e mantém o HUD proporcional. Funciona no Contra o Relógio, no Grand Prix, no VS local com ou sem equipes e nos cinco modos de batalha local com um jogador local, além do VS mundial online. O modo espectador, a tela dividida e os replays mantêm o enquadramento em 16:9. Clique em **Salvar configurações** antes de iniciar o jogo.
 
 **Distância da câmera de pilotagem:** de 75% a 150% (100% é a original). Afasta ou aproxima as câmeras frontal e traseira nessas mesmas corridas. O close-up inicial mantém a distância original.
 
-**60 FPS em tela dividida:** desligado por padrão. Substitui o limite de 30 FPS para três ou quatro jogadores locais. Recomenda-se uma GPU potente.
+**Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
+
+**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
@@ -194,17 +196,18 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 2. Aceite as regras. O login coloca você no servidor do Infinity no Discord, e sua conta do Discord precisa ter pelo menos 7 dias.
 3. Escolha um gamertag se este for seu primeiro jogo do Infinity.
 
-Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Jogar no Infinity** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (**Sair da fila** sai dela), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar jogo** funciona como antes e não precisa de conta.
+Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Iniciar jogo** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (o botão passa a mostrar **Sair da fila**), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar offline**, pela seta, não precisa de conta.
+
+> [!WARNING]
+> O online pelo Infinity está em **beta** e ainda em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, use **Iniciar offline** e relate o problema nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues).
 
 Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
 
 Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
-## Online com o Nextendo
+## Rustendo (em breve)
 
-O Nextendo está indisponível nesta branch. **Iniciar jogo** não tenta conectar ao Nextendo. Use **Online → Infinity**, ou **Online → Steam** e o modo LAN do jogo para jogar com amigos.
-
-Em **Online**, selecione **Remover login salvo do Nextendo** para apagar a credencial local deste perfil sem acessar o serviço. No Linux, é preciso ter o jogo preparado com suporte ao chaveiro.
+A página **Online** mostra o **Rustendo** marcado como **EM BREVE**. Ele ainda não pode ser aberto. Até lá, jogue online pelo Infinity ou pelas salas da Steam.
 
 ## Salas Steam com amigos
 
@@ -247,7 +250,7 @@ Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → 
 
 Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo. Quando uma falha deixa um registro de mods, o launcher tenta reproduzi-la automaticamente até a tela de título, offline e num perfil de teste. Ele desativa o mod ou a combinação que conseguiu isolar e mostra o resultado com a opção **Abrir log**. Se o teste não isolar a falha, a mensagem lista todos os mods ativos que foram desativados para recuperar o jogo. Falhas durante uma corrida ou online podem exigir o cenário original para reprodução.
 
-Com Nextendo disponível e mods RomFS ativos, **Iniciar jogo** oferece a opção de carregá-los ou iniciar sem mods. **Não mostrar novamente** guarda a escolha. Use **Configurações → Configurações do launcher → Restaurar pergunta sobre mods no Nextendo** para voltar a perguntar. **Iniciar offline** carrega os mods ativos. Use apenas mods cosméticos no Nextendo. [Termos do Nextendo](https://nextendo.network/tos)
+Os mods ativos carregam com **Iniciar jogo** e com **Iniciar offline**. No online, use apenas mods cosméticos.
 
 Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
 

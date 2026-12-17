@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Testes de tradução paralela (#345) — 15/12/2026
+
+No Ubuntu 24.04 via WSL em `b4d01ee6`, o teste da trava de texturas passava ao Clang os argumentos do Zig para Windows e faltava ao teste do anel de memória temporária a função de conclusão das escritas de compute. Ambos agora usam o compilador selecionado pelo projeto para o sistema local. O teste do anel verifica se a função recebe o número do envio concluído ao reutilizar um bloco. No Windows com os cabeçalhos de Vulkan e VMA, o teste de oclusão também precisou da função auxiliar para chamar o Zig com o subcomando cc. Os três testes passaram nos dois sistemas sem alterações no runtime.
+
 ## Falha na inicialização no Windows (#340) — 14/12/2026
 
 Quatro relatórios da 0.7.1 registraram violação de acesso em igvk64.dll na Intel UHD 8086:8a56. O launcher agora reconhece o PC do host na última exceção para os códigos 0xc0000409 e 0xc0000005. A presença do driver em outro ponto da pilha é insuficiente. Mensagens fatais explícitas têm prioridade. O launcher compilado identificou os quatro casos em inglês, espanhol e português brasileiro com os últimos 32.000 bytes de cada log do jogo. Os testes também cobrem o nome do módulo em maiúsculas e uma última exceção truncada. A causa da falha continua em aberto.
