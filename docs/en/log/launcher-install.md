@@ -6,7 +6,7 @@
 
 Windows native F1 testing used six temporary mods. Saving a preset, disabling Rainy Roads and restoring the preset recovered its state in `mods.ini`. Regression tests cover missing and duplicate entries and rollback on a blocked write. A virtual SDL controller with 5% radial drift yielded a 6% proposal. P1 shares the pause camera selection. Advanced uses the counters from the FPS overlay.
 
-At 1280 × 720 on Windows, Automatic used Mailbox and selecting VSync yielded FIFO on relaunch. SDL virtual devices covered controller input and reopening the saved audio output. Physical monitor switching, audio, controllers and Linux remain unverified.
+At 1280 × 720 on Windows, Automatic used Mailbox and selecting VSync yielded FIFO on relaunch. SDL virtual devices covered controller input and reopening the saved audio output. A Windows capture confirmed that the selected L binding kept its chevrons after scrolling. The tester also reported that the F1 preview worked on Ubuntu 24.04. Switching physical monitors, audio devices and controllers still needs separate verification.
 
 The Windows native test at 1280 × 720 used six temporary mods. Moving Rainy Roads from first to third gave it priority over Winter Roads for their shared file. The saved order in `mods.ini` matched the list. Back kept Rainy Roads selected when the restart action appeared.
 
