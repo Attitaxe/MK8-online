@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 //! Infinity: one account for every game of the network, made or signed in with Discord. The Identity Provider joins
 //! the player to the Discord server, asks them to accept its rules and checks how old their Discord account is; the
 //! launcher only starts the sign-in and keeps the account it gives. Game servers ask the Identity Provider again
