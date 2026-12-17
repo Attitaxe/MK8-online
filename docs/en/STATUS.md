@@ -112,7 +112,7 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 ## Open items
 
 - A hard-edged rectangle of light on the floor of dark courses (Twisted Mansion) and kart lights in CTGP.
-- The game's dynamic resolution remakes its render targets every frame when the GPU cannot hold 60 FPS.
+- The game's dynamic resolution remakes its render targets every frame when the GPU cannot hold 60 FPS. The [Ice Ice Outpost lighting fix](log/graphics.md) covers the observed 720×405 to 1920×1080 range. Water flicker in #374 still needs separate verification.
 - Mii preview differs after swapping in another save (the save keeps a copy of the Mii).
 - Intel integrated GPUs, a 4K monitor in fullscreen and a real 32:9 monitor need retests with player logs.
 - A Steam race between two PCs.
