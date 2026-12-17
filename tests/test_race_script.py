@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 script = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/test-race.py'))
 race_input = script['race_input']
+course_rows = script['course_rows']
 wait_capture = script['wait_capture']
 profile_environment = script['profile_environment']
 
@@ -28,6 +29,18 @@ class RaceScriptTests(unittest.TestCase):
         self.assertTrue(tracks['matches_course']('crossing', 3, captures['frame-04400.png']))
         self.assertFalse(tracks['matches_course']('mushroom', 0, captures['frame-04400.png']))
         self.assertFalse(tracks['matches_course']('egg', 0, None))
+
+    def test_course_rows_record_the_runtime_course_sequence(self):
+        rows = course_rows(
+            '[mk8:perf] course Gu_Menu: 1943 frames, 52.0 fps average\n'
+            '[mk8:perf] course Gu_FirstCircuit: 12914 frames, 36.3 fps average\n'
+            '[mk8:perf] course Gu_WaterPark: 1138 frames, 48.0 fps average\n'
+        )
+        self.assertEqual(
+            rows,
+            [('Gu_Menu', 1943), ('Gu_FirstCircuit', 12914), ('Gu_WaterPark', 1138)],
+        )
+        self.assertEqual(course_rows('no course summary here'), [])
 
     def test_interactive_session_uses_live_input_and_preserves_source_save(self):
         with tempfile.TemporaryDirectory() as folder:

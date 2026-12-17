@@ -16,6 +16,18 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / 'local'
 PERF = re.compile(r'\[vk\] t=([\d.]+) frame (\d+) ([\d.]+) fps max (\d+)ms')
 
+COURSE = re.compile(r'\[mk8:perf\] course (\w+): (\d+) frames')
+
+
+def course_rows(text):
+    """Courses the runtime went through, in order, with their frame counts.
+
+    The runtime prints one summary line when a course is left (and at exit), so a
+    complete race shows the circuit once and the next course after it. A window that
+    ends during the first race shows only the menu and a partial circuit.
+    """
+    return [(name, int(frames)) for name, frames in COURSE.findall(text)]
+
 
 # The 4.0.1 cup screen in Time Trial: two rows of six cups, then the cup's four tracks in a row.
 CUPS = ('mushroom', 'flower', 'star', 'special', 'egg', 'crossing',
@@ -210,10 +222,17 @@ def run(args):
             stderr=subprocess.STDOUT,
         )
         wait_capture(child, args.timeout, log)
-    rows = PERF.findall(log.read_text(encoding='utf-8', errors='replace'))
+    log_text = log.read_text(encoding='utf-8', errors='replace')
+    rows = PERF.findall(log_text)
     print(f'Exit {child.returncode}, {monotonic() - started:.1f}s', flush=True)
     for elapsed, frame, fps, peak in rows[-8:]:
         print(f'{elapsed}s | frame {frame} | {fps} FPS | max {peak} ms')
+    courses = course_rows(log_text)
+    if courses:
+        print('Courses: ' + ', '.join(f'{name} ({frames} frames)' for name, frames in courses), flush=True)
+        record = json.loads((session / 'run.json').read_text(encoding='utf-8'))
+        record['courses'] = [{'name': name, 'frames': frames} for name, frames in courses]
+        (session / 'run.json').write_text(json.dumps(record, indent=2), encoding='utf-8')
     if child.returncode or (not args.interactive and not (session / f'frame-{args.last_frame:05d}.png').is_file()):
         raise SystemExit('Candidate failed to reach the final capture; inspect game.log')
 
@@ -221,7 +240,8 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
-    parser.add_argument('--last-frame', type=int)
+    parser.add_argument('--last-frame', type=int,
+                        help='stop at this frame; the default is a start smoke, a complete race takes about 15000')
     parser.add_argument('--shots', type=int, default=2)
     parser.add_argument('--shot-step', type=int, default=400)
     parser.add_argument('--timeout', type=int)
