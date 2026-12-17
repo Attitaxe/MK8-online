@@ -1431,7 +1431,7 @@ int main(void) {
     }
     press(1ull<<15); press(1ull<<15); press(1);
     assert(rich_level==1 && focus==1);
-    press(2); assert(rich_level==0 && focus==2);
+    press(2); assert(rich_level==0 && focus==2 && panes->menu_cursor_active);
     finger=true; tx=420; ty=355; sample(0); finger=false; sample(0); settle_slide();
     assert(rich_level==1);
     press(2); assert(rich_level==0 && focus==2);
@@ -1495,7 +1495,7 @@ int main(void) {
     fixed_tips=keyboard; sample(0);
     assert(!(LD8(panes->back_icon+0x58)&1));
     check_keycap(0,"Enter","OK"); check_keycap(1,"Esc","Cancel");
-    apply_number("80"); assert(!editing && catalogue[1][0].current==80);
+    apply_number("80"); assert(!editing && catalogue[1][0].current==80 && !panes->menu_cursor_active);
     press(1); apply_number("201"); assert(editing && invalid && catalogue[1][0].current==80);
     int edit_pulses=back_pulses;
     press(2); assert(!editing && active && back_pulses==edit_pulses+1);
@@ -1504,12 +1504,12 @@ int main(void) {
     apply_number("0"); assert(!editing && !catalogue[1][0].current);
     press(1); press(1ull<<14); press(1); assert(catalogue[1][0].current==10);
     overlay=true; unsigned before=focus; press(1ull<<15); assert(focus==before); overlay=false;
-    focus=0; press(1ull<<14); assert(category==2); press(1ull<<15); press(1); assert(capturing);
+    focus=0; press(1ull<<14); assert(category==2); press(1ull<<15); assert(panes->menu_cursor_active && cursor_y==60); press(1); assert(capturing);
     press(1ull<<15); assert(focus==1); capturing=false; revision++; sample(0);
     publish_during_row=true; revision++; sample(0);
     assert(!publish_during_row && last_revision!=revision);
     sample(0); assert(last_revision==revision);
-    press(1ull<<15); press(1); assert(reset_confirm); press(2); assert(!reset_confirm && !resets && active);
+    press(1ull<<15); assert(panes->menu_cursor_active && cursor_y==0); press(1); assert(reset_confirm); press(2); assert(!reset_confirm && !resets && active);
     press(1); press(1); assert(resets==1 && !reset_confirm);
     int menu_back_pulses=back_pulses;
     press(2); assert(menu_level==MENU_HOME && focus==HOME_SETTINGS);

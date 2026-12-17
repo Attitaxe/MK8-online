@@ -1067,7 +1067,9 @@ static void paint(Cpu *c) {
         bool actionable=row.enabled && row.kind!=SETTING_INFO;
         enabled[i]=actionable;
         row_ink(panes->labels[i],actionable); row_ink(panes->values[i],actionable);
-        visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && (row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER));
+        bool adjustable=row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER;
+        if(offset+i==focus) arrows=adjustable;
+        visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && adjustable);
     }
     bool heading_selected=(rooms && service_header) || (options && focus==0);
     unsigned slot=heading_selected ? 0 : focus-offset+(options ? 0 : 1);
@@ -1090,7 +1092,7 @@ static void paint(Cpu *c) {
         call(c,0x7000451ff4ull,panes->scrollbar,0,0,0,0);
     }
     // Service lists allow scrolling through read-only friends with the cursor.
-    bool cursor=options ? standalone && highlight && !arrows : menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header);
+    bool cursor=options ? focus!=0 && highlight && !arrows : menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header);
     menu_cursor(c,cursor,focus_y);
     settings_tips(c);
     last_revision=shown_revision;
