@@ -7,6 +7,7 @@ mod seat;
 mod store;
 
 pub use seat::{Keeper, Seat};
+pub(crate) use store::{read_private, write_private};
 
 use mk8_manifest::{load, save, Result};
 use serde_json::{json, Value};
@@ -151,10 +152,10 @@ struct Inner {
 
 pub struct Infinity(Arc<Inner>);
 
-struct Answer {
+pub(crate) struct Answer {
     /// 0: nobody answered.
-    status: u16,
-    body: Value,
+    pub(crate) status: u16,
+    pub(crate) body: Value,
 }
 
 impl Answer {
@@ -219,6 +220,30 @@ fn local_override(variable: &str, official: &str) -> String {
 
 /// One request. Address, sign-in and contents go through curl's standard input: a command line is no secret.
 fn request(method: &str, url: &str, bearer: Option<&str>, body: Option<&Value>) -> Answer {
+    send(
+        method,
+        url,
+        bearer,
+        body.map(|body| ("application/json", body.to_string())),
+    )
+}
+
+/// A form post (Rustendo's OAuth token endpoint, crate::rustendo).
+pub(crate) fn request_form(url: &str, form: &str) -> Answer {
+    send(
+        "POST",
+        url,
+        None,
+        Some(("application/x-www-form-urlencoded", form.to_owned())),
+    )
+}
+
+/// A GET with a sign-in (crate::rustendo).
+pub(crate) fn request_get(url: &str, bearer: &str) -> Answer {
+    send("GET", url, Some(bearer), None)
+}
+
+fn send(method: &str, url: &str, bearer: Option<&str>, body: Option<(&str, String)>) -> Answer {
     let quoted = |text: &str| {
         let text = text.replace('\\', "\\\\").replace('"', "\\\"");
         format!("\"{}\"", text.replace(['\r', '\n'], " "))
@@ -230,9 +255,9 @@ fn request(method: &str, url: &str, bearer: Option<&str>, body: Option<&Value>) 
             quoted(&format!("Authorization: Bearer {bearer}"))
         );
     }
-    if let Some(body) = body {
-        config += "header = \"Content-Type: application/json\"\n";
-        config += &format!("data-raw = {}\n", quoted(&body.to_string()));
+    if let Some((kind, body)) = body {
+        config += &format!("header = {}\n", quoted(&format!("Content-Type: {kind}")));
+        config += &format!("data-raw = {}\n", quoted(&body));
     }
     let scheme = if url.starts_with("http://127.0.0.1:") {
         "=http"

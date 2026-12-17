@@ -1415,15 +1415,51 @@ let steamData = null;
 let onlineService = "steam";
 function chooseOnline(service) {
   onlineService = service;
-  for (const name of ["infinity", "steam"]) {
+  for (const name of ["infinity", "rustendo", "steam"]) {
     const selected = name === service;
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
   if (service === "steam") loadSteam();
+  else if (service === "rustendo") loadRustendo();
   else loadInfinity();
 }
 $("online-infinity").onclick = () => chooseOnline("infinity");
+$("online-rustendo").onclick = () => chooseOnline("rustendo");
+
+// Rustendo: the browser signs in; while it does, the page asks again every 2 s.
+let rustendoTimer = null;
+async function loadRustendo() {
+  clearTimeout(rustendoTimer);
+  if ($("session").hidden || onlineService !== "rustendo") return;
+  let info;
+  try {
+    info = await api("rustendo/state");
+  } catch {
+    i18n.text($("rustendo-profile"), "Não foi possível consultar o Rustendo.");
+    return;
+  }
+  const signingIn = info.signing_in;
+  $("rustendo-login").hidden = signingIn || info.signed_in;
+  $("rustendo-reopen").hidden = !signingIn;
+  $("rustendo-cancel").hidden = !signingIn;
+  $("rustendo-play").hidden = signingIn || !info.signed_in;
+  $("rustendo-logout").hidden = signingIn || !info.signed_in;
+  i18n.text($("rustendo-profile"),
+    signingIn ? "Conclua o login no navegador."
+    : info.signed_in ? `Jogando como: ${info.name}` : "Você não entrou no Rustendo.");
+  i18n.text($("rustendo-error"), info.error || "");
+  $("rustendo-error").hidden = !info.error;
+  if (signingIn) rustendoTimer = setTimeout(loadRustendo, 2000);
+}
+async function rustendoCommand(command) {
+  await api(`rustendo/${command}`, {});
+  await loadRustendo();
+  return viewOnly;
+}
+for (const command of ["login", "reopen", "cancel", "logout"])
+  $(`rustendo-${command}`).onclick = () => action(() => rustendoCommand(command));
+$("rustendo-play").onclick = () => action(() => withPilot("session", () => rustendoCommand("play")));
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);

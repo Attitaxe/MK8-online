@@ -466,13 +466,15 @@ class InfinityTests(unittest.TestCase):
         self.wait(lambda: not (folder / "infinity-session").exists())
         self.assertNotIn("ticket.seat", (folder / "game.log").read_text())
 
-    def test_rustendo_is_coming_soon(self):
+    def test_rustendo_tab_offers_sign_in(self):
         page = self.launcher()
         rustendo = page.locator("#online-rustendo")
-        expect(rustendo).to_be_disabled()
-        expect(rustendo).to_contain_text("COMING SOON")
-        expect(page.locator("#rustendo-soon")).to_have_text(
-            "Rustendo is coming soon. For now, play online on Infinity or in Steam rooms.")
+        expect(rustendo).to_be_enabled()
+        rustendo.click()
+        expect(page.locator("#online-rustendo-panel")).to_be_visible()
+        expect(page.locator("#rustendo-profile")).to_have_text("You are not signed in to Rustendo.")
+        expect(page.locator("#rustendo-login")).to_have_text("Sign in to Rustendo")
+        expect(page.locator("#rustendo-play")).to_be_hidden()
         self.assertEqual(page.request.get(self.url + "/service-icons/rustendo.png").status, 200)
 
 

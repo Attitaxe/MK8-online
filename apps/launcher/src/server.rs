@@ -98,6 +98,9 @@ pub struct App {
     resources_detail: String,
     mii_download: crate::mii_download::Download,
     infinity: crate::infinity::Infinity,
+    rustendo: crate::rustendo::Rustendo,
+    /// What Rustendo gave for the game starting now (taken by start_game).
+    rustendo_next: Option<crate::rustendo::Session>,
     /// The Infinity server the last game started on.
     infinity_server: Option<String>,
     mod_import: setup::Setup,
@@ -220,6 +223,8 @@ impl App {
             .unwrap_or_else(|| "Jogador".into());
         Self {
             infinity: crate::infinity::Infinity::new(&local),
+            rustendo: crate::rustendo::Rustendo::new(&local),
+            rustendo_next: None,
             root,
             local,
             portable_home: None,
@@ -675,6 +680,7 @@ impl App {
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
             skip_romfs_mods,
             infinity,
+            rustendo: self.rustendo_next.take(),
         })?;
         let pid = child.id();
         self.game_exit = None;
@@ -1643,6 +1649,30 @@ impl App {
             ("POST", "/api/infinity/logout") => {
                 self.infinity.logout()?;
                 Ok(json!({}))
+            }
+            ("GET", "/api/rustendo/state") => Ok(self.rustendo.status()),
+            ("POST", "/api/rustendo/login") => {
+                self.rustendo.login(self.window.is_some())?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/reopen") => {
+                self.rustendo.reopen()?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/cancel") => {
+                self.rustendo.cancel();
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/logout") => {
+                self.rustendo.logout()?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/play") => {
+                self.check_infinity()?; // (Rustendo plays through the runtime's Infinity network base)
+                self.rustendo_next = Some(self.rustendo.session()?);
+                let started = self.start_game(false, None, false, None);
+                self.rustendo_next = None;
+                Ok(json!({"pid": started?}))
             }
             ("GET", "/api/config") => Ok(serde_json::to_value(&self.config).unwrap()),
             ("GET", "/api/username") => Ok(json!(self.username)),

@@ -34,6 +34,7 @@ mod relay;
 mod renhdrum;
 mod report;
 mod romfs_mods;
+mod rustendo;
 mod server;
 mod setup;
 mod startup;
