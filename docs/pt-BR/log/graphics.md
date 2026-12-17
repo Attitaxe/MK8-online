@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Iluminação em Ice Ice Outpost (#374) — 17/12/2026
+
+No MK8 4.0.1, VS de 100 cc com um jogador, a luz da luminária na curva à esquerda do segundo túnel de gelo desaparecia à direita da coluna 768 em uma janela de 1280×720. No Ubuntu 24.04 com GTX 1650 SUPER, resolução ajustada à janela e FSR 1, a mesma prévia (host `635f03310620`) iluminava a curva corretamente quando o jogo renderizava a 1920×1080. Limitar o processo de teste a uma CPU durante a corrida ativou a resolução dinâmica do jogo. No quadro 5880, a área de projeção da luz media 953×536, mas o recorte terminava em 572×322. A borda vertical já aparecia antes da ampliação final.
+
+O adaptador `toolchain/scene_scale.py` agora aplica a escala da cena à cópia de profundidade R16F e ao alvo de iluminação B10G11R11 de duas camadas, ambos de nível único, nos tamanhos próximos de 16:9 observados de 720×405 a 1920×1080. A função compilada acompanhou a escala da cena nos 698 tamanhos do registro. Antes, só acompanhava em um deles. O teste em `tests/test_scene_scale.py` roda no Windows e no Linux. O host recompilado em separado (`9ec21609bc41`) passou na verificação da biblioteca do jogo. Com o mesmo limite de CPU, a área de projeção de 945×531 e as duas texturas acompanharam o passe de 567×319 no quadro 5880. A luz atravessou a antiga borda no quadro 6040. A pista e o piloto eram os mesmos, mas os itens e os outros pilotos mudaram o momento da curva. Não houve comparação com o console original nem com GPU Intel.
+
 ## Testes de tradução paralela (#345) — 15/12/2026
 
 No Ubuntu 24.04 via WSL em `b4d01ee6`, o teste da trava de texturas passava ao Clang os argumentos do Zig para Windows e faltava ao teste do anel de memória temporária a função de conclusão das escritas de compute. Ambos agora usam o compilador selecionado pelo projeto para o sistema local. O teste do anel verifica se a função recebe o número do envio concluído ao reutilizar um bloco. No Windows com os cabeçalhos de Vulkan e VMA, o teste de oclusão também precisou da função auxiliar para chamar o Zig com o subcomando cc. Os três testes passaram nos dois sistemas sem alterações no runtime.
