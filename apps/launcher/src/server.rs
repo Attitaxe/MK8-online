@@ -725,6 +725,22 @@ impl App {
         }
     }
 
+    /// Starts the game once Rustendo gave one (see Rustendo::play).
+    fn poll_rustendo(&mut self) {
+        let Some(session) = self.rustendo.take_ready() else {
+            return;
+        };
+        let started = self.check_infinity().and_then(|()| {
+            self.rustendo_next = Some(session);
+            let started = self.start_game(false, None, false, None).map(|_| ());
+            self.rustendo_next = None;
+            started
+        });
+        if let Err(error) = started {
+            self.rustendo.fail(error);
+        }
+    }
+
     pub fn auto_join_steam_lobby(&mut self, lobby_id: &str) {
         if self.offline_play {
             return;
@@ -1650,7 +1666,11 @@ impl App {
                 self.infinity.logout()?;
                 Ok(json!({}))
             }
-            ("GET", "/api/rustendo/state") => Ok(self.rustendo.status()),
+            ("GET", "/api/rustendo/state") => {
+                self.poll_game();
+                self.poll_rustendo();
+                Ok(self.rustendo.status())
+            }
             ("POST", "/api/rustendo/login") => {
                 self.rustendo.login(self.window.is_some())?;
                 Ok(json!({}))
@@ -1669,10 +1689,8 @@ impl App {
             }
             ("POST", "/api/rustendo/play") => {
                 self.check_infinity()?; // (Rustendo plays through the runtime's Infinity network base)
-                self.rustendo_next = Some(self.rustendo.session()?);
-                let started = self.start_game(false, None, false, None);
-                self.rustendo_next = None;
-                Ok(json!({"pid": started?}))
+                self.rustendo.play();
+                Ok(json!({}))
             }
             ("GET", "/api/config") => Ok(serde_json::to_value(&self.config).unwrap()),
             ("GET", "/api/username") => Ok(json!(self.username)),

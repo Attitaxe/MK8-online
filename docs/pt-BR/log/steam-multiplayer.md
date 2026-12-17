@@ -2,6 +2,14 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Online pelo Rustendo (beta); poll vê os bytes guardados pelo TLS — 17/12/2026
+
+- **Online → Rustendo** entra no rustendo.network pelo navegador (OAuth com PKCE, respondido em `127.0.0.1:47823`). **Jogar no Rustendo** pede ao Rustendo o token de jogo, a CA e a lista de amigos fora da thread da API do launcher e então inicia o jogo pelo backend do Infinity. `toolchain/rustendo.py` acrescenta `RECOMP_RUSTENDO_NAT`: a segunda verificação de NAT vai para o servidor do próprio Rustendo nas portas reais 10025/10125, sem remapeamento, e o certificado é verificado com a CA do Rustendo sob o nome de host que o jogo pediu. Só uma entrada recusada (400/401) desconecta a conta; uma queda do serviço a mantém.
+- O online por TLS esperava o tempo limite de 100 ms do `poll` a cada byte: o jogo lê o WebSocket do NEX um byte por vez e chama `poll` antes de cada leitura, enquanto o TLS já tinha decifrado o registro inteiro no próprio buffer; uma resposta de 180 bytes levava cerca de 18 s. `toolchain/tls_poll.py` torna o socket legível enquanto a conexão TLS guarda bytes (depois do handshake e de cada leitura) e zera isso quando a conexão é liberada ou recebe outro socket. Isso vale também para o Infinity.
+- Entrar na sala de um amigo pela lista de amigos ainda não funciona: nenhuma sala chega do Rustendo ao jogo.
+
+Verificado no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo test --workspace --locked` e `test_infinity_runtime` (5, com os novos testes do backend Rustendo e do poll com TLS) passaram. Login, corrida online e envio de fantasma funcionaram nos servidores do Rustendo. Os testes de navegador (Playwright) não foram executados aqui.
+
 ## Iniciar jogo entra no Infinity (beta); Rustendo em breve — 16/12/2026
 
 - **Iniciar jogo** agora entra no online do Infinity: sem conta, abre o login; sem servidor, a lista de servidores; e, na fila, o mesmo botão mostra **Sair da fila**. O botão separado **Jogar no Infinity** saiu. **Iniciar offline**, pela seta, continua iniciando sem o Infinity; CTGP e salas Steam mantêm o próprio início. A página Jogar e o painel do Infinity avisam que o modo é um beta em testes.

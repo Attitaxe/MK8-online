@@ -85,6 +85,10 @@ struct State {
     url: Option<String>,
     error: Option<String>,
     name: Option<String>,
+    /// Asking Rustendo for a game ([`Rustendo::play`]).
+    connecting: bool,
+    /// A game Rustendo gave, for the launcher to start ([`Rustendo::take_ready`]).
+    ready: Option<Session>,
 }
 
 struct Inner {
@@ -201,14 +205,24 @@ impl Inner {
         .ok_or_else(|| "Não foi possível salvar a conta do Rustendo.".to_owned())
     }
 
-    fn token_call(&self, target: &Target, fields: &[(&str, &str)]) -> Result<Value> {
+    /// The token endpoint's answer, or its status (0: no answer) and what to tell the player.
+    fn token_call(
+        &self,
+        target: &Target,
+        fields: &[(&str, &str)],
+    ) -> std::result::Result<Value, (u16, String)> {
         let url = format!("{}/api/oauth/token", target.api);
         let answer = crate::infinity::request_form(&url, &form(fields));
         match answer.status {
             200 => Ok(answer.body),
-            0 => Err("O Rustendo não respondeu.".into()),
-            400 | 401 => Err("A entrada no Rustendo expirou: entre de novo.".into()),
-            code => Err(format!("O Rustendo recusou a entrada ({code}).")),
+            0 => Err((0, "O Rustendo não respondeu.".into())),
+            code @ (400 | 401) => {
+                Err((code, "A entrada no Rustendo expirou: entre de novo.".into()))
+            }
+            code => Err((
+                code,
+                format!("O Rustendo não aceitou a entrada agora ({code}). Tente de novo."),
+            )),
         }
     }
 
@@ -246,12 +260,20 @@ impl Inner {
                     .unwrap_or("")
                     .to_owned()
             };
-            let page = "MK8-online: you can close this tab and go back to the launcher.";
+            let mine = field("state") == state;
+            let (status, page) = if mine {
+                (
+                    "200 OK",
+                    "MK8-online: you can close this tab and go back to the launcher.",
+                )
+            } else {
+                ("400 Bad Request", "MK8-online: this sign-in page is out of date. Sign in again from the launcher.")
+            };
             let _ = stream.write_all(
-                format!("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len())
+                format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len())
                     .as_bytes(),
             );
-            if field("state") != state {
+            if !mine {
                 continue; // not this sign-in's page
             }
             match field("code") {
@@ -271,7 +293,7 @@ impl Inner {
                 ("code_verifier", &verifier),
             ],
         );
-        let finished = tokens.and_then(|tokens| {
+        let finished = tokens.map_err(|(_, error)| error).and_then(|tokens| {
             let access = tokens["access_token"].as_str().unwrap_or("");
             let refresh = tokens["refresh_token"].as_str().unwrap_or("");
             let me = crate::infinity::request_get(&format!("{}/api/me", target.api), access);
@@ -329,6 +351,7 @@ impl Rustendo {
             "signing_in": state.url.is_some(),
             "url": state.url,
             "error": state.error,
+            "connecting": state.connecting,
             "register": format!("{API}/register"),
         })
     }
@@ -393,11 +416,47 @@ impl Rustendo {
         let mut state = self.0.state();
         state.name = None;
         state.error = None;
+        state.ready = None;
         Ok(())
     }
 
+    /// Asks Rustendo for a game away from the launcher's API (a slow Rustendo takes a while); the game starts once
+    /// [`Self::take_ready`] gives it.
+    pub fn play(&self) {
+        {
+            let mut state = self.0.state();
+            if state.connecting {
+                return;
+            }
+            state.connecting = true;
+            state.error = None;
+            state.ready = None;
+        }
+        let rustendo = self.clone();
+        std::thread::spawn(move || {
+            let session = rustendo.session();
+            let mut state = rustendo.0.state();
+            state.connecting = false;
+            match session {
+                Ok(session) if state.name.is_some() => state.ready = Some(session),
+                Ok(_) => (), // signed out meanwhile
+                Err(error) => state.error = Some(error),
+            }
+        });
+    }
+
+    /// The game Rustendo gave, once.
+    pub fn take_ready(&self) -> Option<Session> {
+        self.0.state().ready.take()
+    }
+
+    /// The game could not start.
+    pub fn fail(&self, error: String) {
+        self.0.state().error = Some(error);
+    }
+
     /// Everything one game needs, asked of Rustendo now. Signs out when Rustendo no longer takes the sign-in.
-    pub fn session(&self) -> Result<Session> {
+    fn session(&self) -> Result<Session> {
         let target = Target::get();
         let saved = self.0.saved().ok_or("Entre no Rustendo na aba Online.")?;
         let tokens = self.0.token_call(
@@ -410,26 +469,36 @@ impl Rustendo {
         );
         let tokens = match tokens {
             Ok(tokens) => tokens,
-            Err(error) => {
-                if !error.contains("respondeu") {
+            Err((status, error)) => {
+                // Only a refused sign-in signs out; an outage (429, 5xx, no answer) keeps the account.
+                if matches!(status, 400 | 401) {
                     let _ = self.logout();
                 }
                 return Err(error);
             }
         };
         let access = tokens["access_token"].as_str().unwrap_or("");
-        // Refresh tokens are used once: keep the new one.
+        // Refresh tokens are used once: keep the new one. Without it the saved one no longer works either.
         if let Some(refresh) = tokens["refresh_token"].as_str() {
-            self.0.save(&Saved {
+            let kept = self.0.save(&Saved {
                 name: saved.name.clone(),
                 refresh: refresh.into(),
-            })?;
+            });
+            if kept.is_err() {
+                let _ = self.logout();
+                return Err(
+                    "Não foi possível salvar a nova entrada do Rustendo: entre de novo.".into(),
+                );
+            }
         }
         let nex = crate::infinity::request_get(&format!("{}/api/nex-token", target.api), access);
         if nex.status == 403 {
             return Err("O Rustendo recusou o jogo online desta conta: confirme o e-mail em rustendo.network.".into());
         }
         let token = nex.body["nex_token"].as_str().filter(|_| nex.status == 200);
+        if token.is_some_and(|token| !crate::infinity::usable_ticket(token)) {
+            return Err("O Rustendo deu um acesso ao jogo online que o jogo não aceita. Atualize o MK8-online.".into());
+        }
         let config = crate::infinity::request_get(
             &format!("{}/api/developers/network-config?game=mk8dx", target.api),
             access,
@@ -528,6 +597,14 @@ mod tests {
             friend_lines(&body),
             "1000001 2 1 - Ana\n1000002 1 0 - Bia\n1000004 0 0 - Cai\n"
         );
+    }
+
+    #[test]
+    fn checks_the_game_ticket() {
+        assert!(crate::infinity::usable_ticket("abc.DEF-1_2"));
+        assert!(!crate::infinity::usable_ticket(""));
+        assert!(!crate::infinity::usable_ticket("a b"));
+        assert!(!crate::infinity::usable_ticket(&"a".repeat(400)));
     }
 
     #[test]

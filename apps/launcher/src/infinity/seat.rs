@@ -145,12 +145,7 @@ impl Seat {
 
     fn update(&mut self, view: &Value) {
         let ticket = view["ticket"]["token"].as_str().unwrap_or("");
-        // The runtime takes a ticket of up to 399 characters.
-        let usable = ticket.len() < 400
-            && ticket
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
-        self.ticket = if usable { ticket } else { "" }.to_owned();
+        self.ticket = if usable_ticket(ticket) { ticket } else { "" }.to_owned();
         self.position = view["position"].as_u64().unwrap_or(0);
         self.wait_ms = view["nextPollMs"].as_u64().unwrap_or(0);
     }
@@ -372,6 +367,15 @@ impl Drop for Keeper {
         }
         self.files.remove();
     }
+}
+
+/// A game ticket the runtime takes: up to 399 characters, `[A-Za-z0-9-_.]` (also Rustendo's, crate::rustendo).
+pub(crate) fn usable_ticket(ticket: &str) -> bool {
+    !ticket.is_empty()
+        && ticket.len() < 400
+        && ticket
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
 #[cfg(test)]

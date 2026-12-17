@@ -1427,11 +1427,13 @@ function chooseOnline(service) {
 $("online-infinity").onclick = () => chooseOnline("infinity");
 $("online-rustendo").onclick = () => chooseOnline("rustendo");
 
-// Rustendo: the browser signs in; while it does, the page asks again every 2 s.
+// Rustendo: the browser signs in, then Rustendo is asked for a game; meanwhile the page asks again every 2 s (asking
+// is also what starts the game once Rustendo gave one, so it goes on while connecting, on any tab).
 let rustendoTimer = null;
+let rustendoConnecting = false;
 async function loadRustendo() {
   clearTimeout(rustendoTimer);
-  if ($("session").hidden || onlineService !== "rustendo") return;
+  if (!rustendoConnecting && ($("session").hidden || onlineService !== "rustendo")) return;
   let info;
   try {
     info = await api("rustendo/state");
@@ -1440,17 +1442,20 @@ async function loadRustendo() {
     return;
   }
   const signingIn = info.signing_in;
+  rustendoConnecting = info.connecting;
   $("rustendo-login").hidden = signingIn || info.signed_in;
   $("rustendo-reopen").hidden = !signingIn;
   $("rustendo-cancel").hidden = !signingIn;
   $("rustendo-play").hidden = signingIn || !info.signed_in;
+  $("rustendo-play").disabled = info.connecting;
   $("rustendo-logout").hidden = signingIn || !info.signed_in;
   i18n.text($("rustendo-profile"),
     signingIn ? "Conclua o login no navegador."
+    : info.connecting ? "Conectando ao Rustendo…"
     : info.signed_in ? `Jogando como: ${info.name}` : "Você não entrou no Rustendo.");
   i18n.text($("rustendo-error"), info.error || "");
   $("rustendo-error").hidden = !info.error;
-  if (signingIn) rustendoTimer = setTimeout(loadRustendo, 2000);
+  if (signingIn || info.connecting) rustendoTimer = setTimeout(loadRustendo, info.connecting ? 1000 : 2000);
 }
 async function rustendoCommand(command) {
   await api(`rustendo/${command}`, {});

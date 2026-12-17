@@ -2,6 +2,14 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
+## Rustendo online (beta); poll sees TLS-buffered bytes — 2026-12-17
+
+- **Online → Rustendo** signs in to rustendo.network through the browser (OAuth with PKCE, answered on `127.0.0.1:47823`). **Play on Rustendo** asks Rustendo for a game token, its CA and the friends list off the launcher's API thread, then starts the game on the Infinity backend. `toolchain/rustendo.py` adds `RECOMP_RUSTENDO_NAT`: the second NAT check goes to Rustendo's own server on the real ports 10025/10125 with no remap, and the certificate is checked against the Rustendo CA under the host name the game asked for. Only a refused sign-in (400/401) signs out; an outage keeps the account.
+- Online play over TLS waited out a 100 ms `poll` timeout for every byte: the game reads its NEX WebSocket one byte at a time and polls before each read, while TLS had already decrypted the whole record into its own buffer, so a 180-byte reply took about 18 s. `toolchain/tls_poll.py` makes a socket readable while its TLS connection holds bytes (after the handshake and every read) and clears that when the connection is freed or given another socket. This also applies to Infinity.
+- Joining a friend's room from the friends list doesn't work yet: no room reaches the game from Rustendo.
+
+Checked on Windows: `cargo fmt --check`, Clippy with `-D warnings`, `cargo test --workspace --locked` and `test_infinity_runtime` (5, with the new Rustendo backend and TLS poll tests) passed. Signed in, raced online and uploaded a ghost on the live Rustendo servers. The browser tests (Playwright) were not run here.
+
 ## Start game plays on Infinity (beta); Rustendo coming soon — 2026-12-16
 
 - **Start game** now plays online on Infinity: without an account it opens the sign-in, without a server the server list, and in a line the same button reads **Leave the line**. The separate **Play on Infinity** button is gone. **Start offline**, from the arrow, still starts without Infinity; CTGP and Steam rooms keep their own start. The Play page and the Infinity panel say the mode is a beta in testing.

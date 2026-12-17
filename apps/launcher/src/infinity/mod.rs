@@ -6,6 +6,7 @@ mod friends;
 mod seat;
 mod store;
 
+pub(crate) use seat::usable_ticket;
 pub use seat::{Keeper, Seat};
 pub(crate) use store::{read_private, write_private};
 
