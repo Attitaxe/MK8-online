@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cc, compiler_env
 import scene_scale
 
 
@@ -40,12 +40,25 @@ int main(int argc, char **argv) {
     if(argc>1) return tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light);
     assert(tex_scalable(&scene));
     if(!tex_scalable(&copy)||!tex_scalable(&light)) return 1;
+    const unsigned sizes[][2]={{720,405},{953,536},{960,540},{1440,810},{1746,982},{1499,843},{1546,870}};
+    for(unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++) {
+        NvnTexture s=scene, c=copy, l=light;
+        s.width=c.width=l.width=sizes[i][0];
+        s.height=c.height=l.height=sizes[i][1];
+        assert(tex_scalable(&s));
+        assert(tex_scalable(&c));
+        assert(tex_scalable(&l));
+    }
     NvnTexture t=light; t.target=8; assert(!tex_scalable(&t));
+    t=light; t.flags=0; assert(!tex_scalable(&t));
     t=light; t.depth=6; assert(!tex_scalable(&t));
     t=light; t.format=0x25; assert(!tex_scalable(&t));
     t=light; t.levels=2; assert(!tex_scalable(&t));
     t=light; t.samples=4; assert(!tex_scalable(&t));
     t=light; t.width=128; t.height=72; assert(!tex_scalable(&t));
+    t=light; t.width=640; t.height=360; assert(!tex_scalable(&t));
+    t=light; t.width=1600; t.height=920; assert(!tex_scalable(&t));
+    t=light; t.width=2048; t.height=1152; assert(!tex_scalable(&t));
     t=copy; t.format=0x25; assert(!tex_scalable(&t));
     t=copy; t.levels=2; assert(!tex_scalable(&t));
     t=copy; t.samples=4; assert(!tex_scalable(&t));
@@ -65,7 +78,7 @@ int main(int argc, char **argv) {
 typedef struct { unsigned target,samples,flags,width,height,depth,levels,format; } NvnTexture;
 '''+decision+harness, encoding='utf-8')
                 exe=root/(label+'.exe')
-                result=subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1',source,'-o',exe],
+                result=subprocess.run([*cc(),'-O1',source,'-o',exe],
                                       capture_output=True,text=True,env=compiler_env())
                 self.assertEqual(result.returncode,0,result.stderr)
                 env={k:v for k,v in os.environ.items() if k!='LARECOMP_NO_SCALE'}

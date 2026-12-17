@@ -113,7 +113,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 ## Pendências
 
 - Retângulo de luz com bordas retas no piso de pistas escuras (Twisted Mansion) e luzes dos karts no CTGP.
-- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS.
+- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS. A [correção da iluminação em Ice Ice Outpost](log/graphics.md) cobre a faixa observada de 720×405 a 1920×1080. A cintilação da água da issue #374 ainda precisa de verificação separada.
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
 - Corrida Steam entre dois PCs.

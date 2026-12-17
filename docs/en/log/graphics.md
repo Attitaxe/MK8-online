@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Ice Ice Outpost lighting (#374) — 2026-12-17
+
+In MK8 4.0.1, single-player 100cc VS, the lamp at the left bend in the second ice tunnel lost its light to the right of column 768 in a 1280×720 window. On Ubuntu 24.04, GTX 1650 SUPER, Match resolution and FSR 1, the same preview (host `635f03310620`) rendered the lamp correctly at a guest resolution of 1920×1080. Limiting the test process to one CPU during the race triggered the game's dynamic resolution. At frame 5880 the lighting viewport was 953×536, but the scissor ended at 572×322. The vertical edge was visible before final upscaling.
+
+`toolchain/scene_scale.py` now scales the single-level R16F depth copy and two-layer B10G11R11 light array at the observed near-16:9 scene sizes from 720×405 through 1920×1080. The compiled selector matched the scene at all 698 sizes from the trace, up from one. The test in `tests/test_scene_scale.py` runs on Windows and Linux. The isolated host rebuild (`9ec21609bc41`) passed the game-library check. Under the same CPU limit the 945×531 guest viewport and both textures fit the 567×319 pass at frame 5880. The lamp remained lit across the old boundary at frame 6040. The route and racer matched, but item and traffic differences shifted the turn. No original-console or Intel GPU comparison was available.
+
 ## Parallel translation test harnesses (#345) — 2026-12-15
 
 On Ubuntu 24.04 under WSL at `b4d01ee6`, the texture lock test passed Zig's Windows arguments to Clang and the transient ring test lacked the compute retirement callback. Both now use the host compiler helper. The ring fixture checks that the callback receives the completed submission number when a chunk is reused. On Windows with Vulkan and VMA headers, the occlusion test also needed the helper to invoke Zig with its cc subcommand. All three harnesses passed on both systems without runtime changes.
