@@ -100,6 +100,12 @@ Como os samplers ficam em cache, a opção vale na próxima abertura do jogo. No
 
 O teste em jogo rodou a 60 FPS, com imagem correta. Na reta de largada, que tem pouca pista distante, o detalhe de bordas subiu 2,3% contra o Padrão do jogo.
 
+## Resolução interna na apresentação (#390)
+
+No Windows com MK8 4.0.1, RTX 5070 Ti Laptop e janela de 1080p, Sunshine Airport em 2× alocava alvos de cena de 3840×2160, mas apresentava uma textura de 1920×1080 (formato 0x25, flags 1). Só os provedores temporais habilitavam a escala dessa textura na reutilização. As verificações de apresentação, dimensões, amostras, níveis de mip e desativação da escala agora valem para todos os métodos de ampliação.
+
+Em 1×, a imagem permaneceu em 1920×1080. Em 4× com Bilinear, a etapa final recebeu 7680×4320 para uma janela de 3840×2160. Em 2×, a etapa final recebeu 3840×2160. Em 50%, os incrementos de 0,2 arredondaram a resolução para baixo, até 768×432, e o FSR 1 foi acionado. O teste cobre a apresentação no port. Não havia captura do console original.
+
 ## FSR no Linux parecia indisponível com geração de quadros ligada (#273)
 
 No Bazzite, com a 0.6.5 e uma Radeon 8060S, o relator compilou os provedores FSR e viu apenas Bilinear e FSR 1 nas Configurações. No Linux, essa lista sempre esconde FSR 3, FSR 4 e DLSS, e o botão ao lado leva à página FSR, onde a escolha é feita. O `game.log` mostrou a geração de quadros FSR 3 ativa e `MK8_FSR_FG is set: the FSR upscaler stays off`. Com a geração de quadros ligada, o runtime usa a imagem nativa e desliga a ampliação. A 8060S é RDNA 3.5, então o FSR 4 não estaria disponível de qualquer forma.

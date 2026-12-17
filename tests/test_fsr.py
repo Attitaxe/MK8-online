@@ -52,6 +52,19 @@ DEVICE = '''\
 
 
 class FsrPatchTests(unittest.TestCase):
+    def test_presented_buffer_scales_without_a_temporal_provider(self):
+        from host import prepare_host_sources
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', Path(tmp)/'host')
+            device = (runtime/'nvn/vulkan/device.c').read_text(encoding='utf-8')
+        start = device.index('b->presented = true;')
+        gate = device[start:device.index('b->scalable = true;', start)]
+        self.assertNotIn('MK8_FSR4', gate)
+        self.assertNotIn('MK8_DLSS', gate)
+        self.assertIn('LARECOMP_NO_SCALE', gate)
+        self.assertIn('t->target == 1 && t->samples <= 1 && t->levels == 1', gate)
+        self.assertIn('t->width == 1920 && t->height == 1080', gate)
+
     def runtime(self):
         temp = tempfile.TemporaryDirectory(prefix='mk8-fsr-')
         self.addCleanup(temp.cleanup)

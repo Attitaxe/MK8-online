@@ -99,6 +99,12 @@ Because samplers are cached, the option applies the next time the game starts. I
 
 The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
 
+## Internal resolution at presentation (#390)
+
+On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.
+
+At 1× the image stayed at 1920×1080. At 4× with Bilinear, the final pass received 7680×4320 for a 3840×2160 window. The 2× run passed 3840×2160 to the final display step. At 50%, the existing 0.2 scale increments rounded down to 768×432 and FSR 1 ran. The tests cover presentation on the port. An original console capture was unavailable.
+
 ## Linux FSR looked unavailable with frame generation on (#273)
 
 On Bazzite with 0.6.5 and a Radeon 8060S, the reporter built the FSR providers and saw only Bilinear and FSR 1 in Settings. On Linux that list always hides FSR 3, FSR 4 and DLSS, and the button next to it opens the FSR page, where the choice is made. `game.log` showed FSR 3 frame generation active and `MK8_FSR_FG is set: the FSR upscaler stays off`. With frame generation on, the runtime uses the native image and turns upscaling off. The 8060S is RDNA 3.5, so FSR 4 would not be available in any case.

@@ -102,6 +102,8 @@ If an installed Booster Course Pass fails verification, turn it off under **Play
 
 **Upgrading?** Use **Support → Update now** for an installed copy or **Download portable ZIP** for a Windows portable copy. Keep your data folder, then run **Update the build** if the launcher asks. It reuses a compatible game library or runs a full build automatically. If the wrench entry is missing with a custom CTGP menu, open **Install → Prepare game → Tools**. The [user guide](docs/en/GUIDE.md) covers graphics, controllers, online play, DLC, CTGP, portable mode and troubleshooting.
 
+**Internal resolution.** At 2×, the game renders at 3840×2160 even in a 1080p window. The last session in Settings shows the input and output sizes of the final display pass.
+
 ## Project status
 
 MK8-online is a **public test**. It reaches the menu and completes full cups, and online races have been played, but it has known defects and is **not qualified**: `gameplay_verified` and `multiplayer_verified` remain `false`. On the reference PC (RX 580), measured race sections hold around 60 FPS. First-use shader stutters and VRAM growth between courses are still open.

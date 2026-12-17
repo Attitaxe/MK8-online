@@ -109,6 +109,8 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 - RX 580 2048SP: Mario Kart Stadium at 60 FPS with an empty cache; Twisted Mansion at 2x (4K internal) without running out of VRAM in 3 of 3 races (before, 3 of 4 ran out); 32:9 ultrawide with 120 of 120 generated frames.
 - Main menu in Simplified Chinese; a RomFS mod serving the menu video.
 
+On Windows, the final display buffer followed the internal resolution on Sunshine Airport with FSR 1 selected (#390). At 4×, Bilinear presented 7680×4320 to a 3840×2160 window. DLSS ghosting remains unverified.
+
 ## Open items
 
 - A hard-edged rectangle of light on the floor of dark courses (Twisted Mansion) and kart lights in CTGP.
