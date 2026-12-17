@@ -1739,6 +1739,50 @@ async function playAction(label, fn) {
   }
 }
 
+function playSparkles() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const rect = $("play-main").getBoundingClientRect();
+  const burst = document.createElement("div");
+  burst.setAttribute("aria-hidden", "true");
+  burst.style.cssText = "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999";
+  document.body.append(burst);
+  setTimeout(() => burst.remove(), 850);
+  for (let i = 0; i < 18; i++) {
+    const dot = document.createElement("span");
+    dot.className = "play-spark";
+    dot.style.left = rect.left + rect.width * (i + Math.random()) / 18 + "px";
+    dot.style.top = rect.top + rect.height * (.2 + Math.random() * .6) + "px";
+    burst.append(dot);
+    const x = Math.random() * 54 - 27;
+    const y = (i % 4 ? -1 : 1) * (34 + Math.random() * 50);
+    dot.animate([
+      { opacity: 0, transform: "scale(.2)" },
+      { opacity: 1, transform: `translate(${x / 2}px, ${y / 3}px) scale(1.2)`, offset: .22 },
+      { opacity: .35, offset: .48 },
+      { opacity: .85, offset: .62 },
+      { opacity: 0, transform: `translate(${x}px, ${y}px) scale(.2)` },
+    ], { duration: 460 + Math.random() * 240, delay: Math.random() * 90, easing: "ease-out" });
+  }
+}
+
+function playShimmer() {
+  const audio = new AudioContext();
+  setTimeout(() => audio.close().catch(() => {}), 750);
+  const start = audio.currentTime;
+  [1046.5, 1568, 2093, 2637].forEach((frequency, i) => {
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    const t = start + i * .046;
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(.035 / (i + 1), t + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + .32);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(t);
+    tone.stop(t + .33);
+  });
+}
+
 $("play-main").onclick = () => {
   showPlayOptions(false);
   if (gamePid) {
@@ -1749,6 +1793,11 @@ $("play-main").onclick = () => {
     });
   }
   if (infinityInfo?.play) return action(() => infinityCommand("leave"));
+  if (!busy && !launchPending && !infinityPending) {
+    // Optional feedback must never interrupt launch.
+    try { playSparkles(); } catch {}
+    try { playShimmer(); } catch {}
+  }
   if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
   // (BETA) Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
   if (busy || launchPending || infinityPending) return;

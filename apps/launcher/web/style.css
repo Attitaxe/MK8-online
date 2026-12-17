@@ -458,7 +458,7 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 }
 .play-shortcuts span { display: block; font: 650 1rem var(--heading); }
 .play-shortcuts small { display: block; color: var(--muted); margin-top: .15rem; font-weight: 400; }
-.play-shortcuts, #play :is(#play-saves-panel, #play-language-panel, #play-content-panel), .online-panel {
+.play-shortcuts, #play :is(#play-saves-panel, #play-language-panel, #play-content-panel), .online-panel, #rustendo-soon {
   width: min(100%, 54rem);
   margin-inline: auto;
 }
@@ -611,7 +611,8 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 .beta-note strong { margin-inline-end:.4rem; color:var(--accent); letter-spacing:.06em; }
 .play-beta { max-width:34rem; margin:.35rem auto 0; text-align:center; }
 .play-beta .service-badge { margin-inline-end:.35rem; vertical-align:.1em; }
-.online-panel { display: grid; gap: 1.15rem; padding-inline: clamp(.6rem, 1.6vw, 1.15rem); }
+.online-panel { display: grid; gap: 1.15rem; }
+.online-panel, #rustendo-soon { padding-inline: clamp(.6rem, 1.6vw, 1.15rem); }
 .online-block + .online-block { padding-top: 1.15rem; border-top: 1px solid var(--line); }
 .online-block h2 { margin-bottom: .4rem; }
 .infinity-servers { padding-inline-start:.9rem; }
@@ -645,3 +646,15 @@ label:has(> input:is([type=radio], [type=checkbox]):focus-visible) {
   outline-offset: 2px;
   border-radius: var(--control-radius);
 }
+
+.play-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  opacity: 0;
+  background: #e3fbff;
+  box-shadow: 0 0 4px 1px #53dcff, 0 0 10px 3px #137aff;
+}
+.play-spark:nth-child(3n) { width: 2px; height: 2px; }
+.play-spark:nth-child(5n) { width: 6px; height: 6px; }
