@@ -2139,6 +2139,7 @@
   "O Rustendo deu um acesso ao jogo online que o jogo não aceita. Atualize o MK8-online.": "Rustendo gave online access the game can't use. Update MK8-online.",
   "Conectando ao Rustendo…": "Connecting to Rustendo…",
   "A entrada no Rustendo expirou.": "The Rustendo sign-in expired.",
+  "A conexão com o Rustendo expirou. Tente de novo.": "The Rustendo connection timed out. Try again.",
   "A entrada no Rustendo foi cancelada.": "The Rustendo sign-in was cancelled.",
   "O Rustendo deu uma resposta inesperada.": "Rustendo gave an unexpected answer.",
   "A porta {0} deste computador está em uso: feche o que a usa e tente de novo.": "Port {0} on this computer is in use: close what uses it and try again.",

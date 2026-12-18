@@ -2139,6 +2139,7 @@
   "O Rustendo deu um acesso ao jogo online que o jogo não aceita. Atualize o MK8-online.": "Rustendo dio un acceso al juego en línea que el juego no acepta. Actualiza MK8-online.",
   "Conectando ao Rustendo…": "Conectando a Rustendo…",
   "A entrada no Rustendo expirou.": "El inicio de sesión en Rustendo caducó.",
+  "A conexão com o Rustendo expirou. Tente de novo.": "La conexión con Rustendo caducó. Inténtalo de nuevo.",
   "A entrada no Rustendo foi cancelada.": "Se canceló el inicio de sesión en Rustendo.",
   "O Rustendo deu uma resposta inesperada.": "Rustendo dio una respuesta inesperada.",
   "A porta {0} deste computador está em uso: feche o que a usa e tente de novo.": "El puerto {0} de este equipo está en uso: cierra lo que lo usa e inténtalo de nuevo.",

@@ -79,6 +79,9 @@ struct Saved {
     refresh: String,
 }
 
+/// How long a game Rustendo gave waits to be started.
+const READY_FOR: std::time::Duration = std::time::Duration::from_secs(60);
+
 #[derive(Default)]
 struct State {
     /// Signing in now: the page to open again.
@@ -87,8 +90,8 @@ struct State {
     name: Option<String>,
     /// Asking Rustendo for a game ([`Rustendo::play`]).
     connecting: bool,
-    /// A game Rustendo gave, for the launcher to start ([`Rustendo::take_ready`]).
-    ready: Option<Session>,
+    /// A game Rustendo gave, for the launcher to start ([`Rustendo::take_ready`]), and when.
+    ready: Option<(Session, std::time::Instant)>,
 }
 
 struct Inner {
@@ -438,16 +441,25 @@ impl Rustendo {
             let mut state = rustendo.0.state();
             state.connecting = false;
             match session {
-                Ok(session) if state.name.is_some() => state.ready = Some(session),
+                Ok(session) if state.name.is_some() => {
+                    state.ready = Some((session, std::time::Instant::now()))
+                }
                 Ok(_) => (), // signed out meanwhile
                 Err(error) => state.error = Some(error),
             }
         });
     }
 
-    /// The game Rustendo gave, once.
+    /// The game Rustendo gave, once. One nobody started within [`READY_FOR`] is dropped: its NEX token may have
+    /// expired, and starting the game long after the click would surprise the player.
     pub fn take_ready(&self) -> Option<Session> {
-        self.0.state().ready.take()
+        let mut state = self.0.state();
+        let (session, at) = state.ready.take()?;
+        if at.elapsed() > READY_FOR {
+            state.error = Some("A conexão com o Rustendo expirou. Tente de novo.".into());
+            return None;
+        }
+        Some(session)
     }
 
     /// The game could not start.

@@ -1611,11 +1611,16 @@ impl App {
             ("GET", "/api/fsr/log") => Ok(json!({
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
-            ("GET", "/api/status") => Ok(self.status()),
+            ("GET", "/api/status") => {
+                // Polled by every page: a game Rustendo gave starts even when its tab is closed.
+                self.poll_rustendo();
+                Ok(self.status())
+            }
             // `brief` is the Play page: it does not ask for servers without an account.
             ("GET", "/api/infinity/state" | "/api/infinity/brief") => {
                 self.poll_game();
                 self.poll_infinity();
+                self.poll_rustendo();
                 let mut status = self.infinity.status(path.ends_with("state"));
                 status["game"] = json!(self.game.is_some());
                 let connected = self

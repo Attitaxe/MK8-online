@@ -1439,6 +1439,8 @@ async function loadRustendo() {
     info = await api("rustendo/state");
   } catch {
     i18n.text($("rustendo-profile"), "Não foi possível consultar o Rustendo.");
+    // Keep asking while a game is on its way: asking is what starts it.
+    if (rustendoConnecting) rustendoTimer = setTimeout(loadRustendo, 2000);
     return;
   }
   const signingIn = info.signing_in;
