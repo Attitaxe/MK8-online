@@ -531,6 +531,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_snapshot_memory(runtime)
     from depth_clamp import prepare as prepare_depth_clamp
     prepare_depth_clamp(runtime)
+    from amd_equal_tol import prepare as prepare_amd_equal_tol
+    prepare_amd_equal_tol(runtime)
     from pipeline_key_cache import prepare as prepare_pipeline_key_cache
     prepare_pipeline_key_cache(runtime)
     from pipe_memo import prepare as prepare_pipe_memo  # (after pipeline_key_cache: its LOOKUP anchor is the post-cache text)
