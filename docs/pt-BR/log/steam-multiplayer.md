@@ -2,6 +2,24 @@
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
+## Votação da comunidade sobre o servidor online padrão; onde ficam os servidores — 17/12/2026
+
+- Onde rodam (DNS pelo 1.1.1.1, ipinfo.io): o diretório do Infinity lista um servidor, o **Infinity Official** (`deluxekartmp.anarqz.dev`, 216.238.102.237, Vultr em Osasco/São Paulo), com região `sa-east`, capacidade 50 e 12 jogadores no momento. O diretório (`beholder`) e a identidade (`id`) também ficam em São Paulo. O servidor de jogo do Rustendo, `edge.srv1.rustendo.network`, é 188.40.72.254, Hetzner em Falkenstein, Alemanha (ping de 190 ms do Brasil); o site fica atrás da Cloudflare.
+- A corrida em si é ligada direto entre os jogadores, como no Switch: o servidor cuida do login, da busca de salas e do teste de NAT. A distância até o servidor pesa ao achar e entrar em salas; a distância entre os jogadores pesa na corrida. Um servidor por região (Infinity para a América do Sul, Rustendo para a Europa) é uma opção real, e o diretório do Infinity já aceita servidores da comunidade com região.
+- Depois que a pessoa iniciou uma partida online, o launcher pergunta uma vez ao abrir (com a build pronta) qual servidor deve ser o padrão: Infinity, Rustendo ou os dois como opção, com a região de onde a pessoa joga (sugerida pelo fuso horário), uma nota de 1 a 5 para cada servidor em que jogou e um comentário de até 1000 caracteres. O diálogo mostra onde fica cada servidor e seus prós e contras. **Agora não** esconde a pergunta por três dias; **Online → Votação da comunidade** abre de novo.
+- Só vota um launcher que iniciou uma partida online (Infinity ou Rustendo): `poll_infinity`/`poll_rustendo` contam cada jogo iniciado. `local/community-vote.json` guarda um id aleatório da instalação, essas contagens e o voto. Só sai um SHA-256 do id, então o bot conta um voto por instalação sem saber quem votou; votar de novo troca o voto. Nada é enviado antes de **Enviar voto**.
+- O voto vai para o bot do Discord da comunidade (`POST /v1/vote`, feature `vote` de tbarnavon/mk8-online-bot), que mantém um painel ao vivo e um tópico de feedback no #dev-chat. `VOTE_URL` em `community_vote.rs` fica vazio até o endereço do bot ser publicado (`MK8_VOTE_URL` substitui); enquanto isso o voto fica guardado e é enviado depois, e uma entrega que falhou é tentada de novo a cada 10 minutos.
+
+Verificado no Windows: testes Rust (`community_vote`, 4, incluindo a entrega a um bot de teste), `tests/test_launcher_vote.py` (2: bloqueado sem partida online; um voto com comentário chega ao bot de teste sem o id da instalação) e os catálogos de idioma.
+
+## Online pelo Rustendo (beta); poll vê os bytes guardados pelo TLS — 17/12/2026
+
+- **Online → Rustendo** entra no rustendo.network pelo navegador (OAuth com PKCE, respondido em `127.0.0.1:47823`). **Jogar no Rustendo** pede ao Rustendo o token de jogo, a CA e a lista de amigos fora da thread da API do launcher e então inicia o jogo pelo backend do Infinity. `toolchain/rustendo.py` acrescenta `RECOMP_RUSTENDO_NAT`: a segunda verificação de NAT vai para o servidor do próprio Rustendo nas portas reais 10025/10125, sem remapeamento, e o certificado é verificado com a CA do Rustendo sob o nome de host que o jogo pediu. Só uma entrada recusada (400/401) desconecta a conta; uma queda do serviço a mantém.
+- O online por TLS esperava o tempo limite de 100 ms do `poll` a cada byte: o jogo lê o WebSocket do NEX um byte por vez e chama `poll` antes de cada leitura, enquanto o TLS já tinha decifrado o registro inteiro no próprio buffer; uma resposta de 180 bytes levava cerca de 18 s. `toolchain/tls_poll.py` torna o socket legível enquanto a conexão TLS guarda bytes (depois do handshake e de cada leitura) e zera isso quando a conexão é liberada ou recebe outro socket. Isso vale também para o Infinity.
+- Entrar na sala de um amigo pela lista de amigos ainda não funciona: nenhuma sala chega do Rustendo ao jogo.
+
+Verificado no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo test --workspace --locked` e `test_infinity_runtime` (5, com os novos testes do backend Rustendo e do poll com TLS) passaram. Login, corrida online e envio de fantasma funcionaram nos servidores do Rustendo. Os testes de navegador (Playwright) não foram executados aqui.
+
 ## Iniciar jogo entra no Infinity (beta); Rustendo em breve — 16/12/2026
 
 - **Iniciar jogo** agora entra no online do Infinity: sem conta, abre o login; sem servidor, a lista de servidores; e, na fila, o mesmo botão mostra **Sair da fila**. O botão separado **Jogar no Infinity** saiu. **Iniciar offline**, pela seta, continua iniciando sem o Infinity; CTGP e salas Steam mantêm o próprio início. A página Jogar e o painel do Infinity avisam que o modo é um beta em testes.
@@ -9,6 +27,16 @@
 - O runtime mantém a base de rede sobre a qual o Infinity é construído (`toolchain/nextendo.py`, `runtime/mk8/net`). As páginas do Nextendo dentro do jogo continuam ocultas enquanto `MK8_NEXTENDO_TEST` não for `1`, e o launcher não define mais essa variável.
 
 Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo test --workspace --locked`, os testes de catálogos, patches de modo, script de corrida, runtime do Infinity, importação de pacotes e menus nativos (`test_settings_page`, `test_settings_controls`, `test_menu_content`) passaram; o launcher de release mostrou as novas páginas Online e Jogar em português e inglês. Os testes de navegador (Playwright) foram atualizados, mas não rodaram aqui.
+
+## Infinity no menu dentro do jogo — 16/12/2026
+
+- O menu trata do Infinity, a menos que o launcher abra o jogo para o Nextendo (`MK8_NEXTENDO_TEST=1`). Cada texto que cita o serviço tem as duas versões (`Mk8OnlineLabel`), então o menu do Nextendo continua igual nesse caso. `runtime/mk8/ui/menu_infinity.h` preenche os dados que o overlay e o menu nativo já compartilham.
+- Durante uma execução, o launcher grava as salas do servidor em `RECOMP_INFINITY_STATUS`, e o jogo grava o id da pista em que corre em `RECOMP_INFINITY_RACE` (0 fora de uma corrida), no máximo uma vez por segundo e só quando muda. O launcher envia a pista com `PUT /seat/v1/sessions/:id/game` quando ela muda, ou a cada 15 s, e a resposta são as salas. Um servidor sem esse endereço aparece como um que não lista salas.
+- A pista é lida em `rules+0x1a0`, depois que `race_scene_players` confere os ponteiros até as regras.
+- No Windows, um jogo do Infinity abre sem `SteamAppId` e `SteamGameId`, e com a camada Fossilize da Steam desligada. Em uma corrida de 15/12/2026, o jogo de um dos jogadores carregou essa camada como o aplicativo 480 e parou por cerca de 25 s enquanto compilava shaders. A camada é suspeita, não causa comprovada. Sem esses ids, o runtime não acompanha o GameInput para controles do Steam Input; o SDL continua lendo os controles.
+- O menu da chave inglesa mostrava as linhas 6 a 8 do layout com texto de exemplo ("Featured Driver 1") até a página de controles ser aberta uma vez: o layout tem oito linhas desde a página de controles de 5-8 jogadores, e o menu só escondia as cinco dele. Agora ele as esconde sempre que é desenhado.
+
+Verificação no Windows: testes do launcher com servidor e jogo substitutos, testes do menu nativo nos dois modos, `cargo fmt --check` e Clippy, e o menu no jogo aberto no servidor oficial. Ainda não testado: a lista de salas e as pistas de um servidor real (precisam do DeluxeKartMP 0.3.0), um controle do Steam Input no Infinity, e o Linux.
 
 ## Infinity em teste (beta) na fix-chore — 15/12/2026
 

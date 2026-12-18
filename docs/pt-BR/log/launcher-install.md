@@ -4,6 +4,8 @@
 
 ## F1 e mods instalados
 
+No Windows, o F1 nativo em 1920 × 1080 exibiu as duas salas de teste em Online → Abrir Infinity. O Rustendo usa o mesmo backend, sem o arquivo de salas do Infinity. A sessão local de teste exibiu Rustendo ativo e não ofereceu Abrir Infinity. Os testes usaram dados simulados e não acessaram os serviços reais.
+
 O teste de perfis no F1 nativo do Windows usou seis mods temporários. Salvar, desativar e restaurar Rainy Roads recuperou a seleção em `mods.ini`. A regressão rejeita perfis incompletos ou duplicados e reverte a mudança quando a gravação falha. Um controle SDL virtual com desvio radial de 5% gerou a proposta de 6%. A câmera P1 compartilha a seleção do menu de pausa. As taxas em Avançado usam os contadores da sobreposição de FPS.
 
 Em 1280 × 720 no Windows, a apresentação automática usou Mailbox e a escolha VSync persistiu como FIFO na próxima execução. Os testes com dispositivos virtuais SDL cobriram a leitura do controle e a reabertura da saída de áudio. Uma captura no Windows confirmou que a linha de remapeamento do botão L manteve os indicadores de seleção após a rolagem. O responsável pelo teste também confirmou o funcionamento da prévia do F1 no Ubuntu 24.04. Ainda falta verificar separadamente a troca de monitores, dispositivos de áudio e controles físicos.
@@ -15,6 +17,10 @@ O layout nativo usa seis degradês brancos e um degradê dourado móvel. Eles se
 Os menus nativo e alternativo compartilham cinco ações principais e oito grupos de ajustes. Os identificadores e valores salvos foram preservados. A grade do menu alternativo se adapta à largura dos textos. O acionamento automático do menu abre diretamente a alternativa. Para testar o seletor nativo, use F1 ou `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` após chegar ao menu principal. No Windows, a entrada F1 programada abriu o menu nativo em 1280 × 720. Os oito grupos de ajustes apareceram em sequência. Em português, o teste voltou de Online, Ajustes e Mods e fechou o menu com salvamento ao escolher Continuar.
 
 Os dois menus seguem a ordem do launcher, com prioridade do último mod para cada arquivo. Os testes cobrem arquivos em comum, falhas de gravação e substituição, restauração da ordem, reinício do jogo, mais de 32 categorias e navegação com Nextendo desativado. A exclusão fica no launcher. O teste do laço de eventos no Windows conta as consultas ao DSU junto com as demais entradas. Falta validar dentro do jogo.
+
+## Extração do CPython no Windows
+
+Um relatório da versão 0.8.0 registrou 1.329 erros "Can't restore time" na etapa 1 de 3, após a verificação do SHA-256. O tar do Windows agora mantém a data e a hora da extração com `-m`, como já faz ao extrair o launcher. Outros erros de extração continuam interrompendo a instalação antes da publicação. O teste verifica a data de modificação do interpretador extraído, o reparo e a reutilização. O tipo do volume original é desconhecido.
 
 ## Recuperação do launcher no Linux após falha da página do WebKit
 

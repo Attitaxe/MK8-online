@@ -4,6 +4,8 @@
 
 ## F1 and installed mods
 
+On Windows at 1920 × 1080, the native F1 menu showed both test rooms under Online → Open Infinity. Rustendo uses the same network backend without the Infinity room feed. The Rustendo test session showed Rustendo active and omitted Open Infinity. These checks used local fixtures without signing in to either service.
+
 Windows native F1 testing used six temporary mods. Saving a preset, disabling Rainy Roads and restoring the preset recovered its state in `mods.ini`. Regression tests cover missing and duplicate entries and rollback on a blocked write. A virtual SDL controller with 5% radial drift yielded a 6% proposal. P1 shares the pause camera selection. Advanced uses the counters from the FPS overlay.
 
 At 1280 × 720 on Windows, Automatic used Mailbox and selecting VSync yielded FIFO on relaunch. SDL virtual devices covered controller input and reopening the saved audio output. A Windows capture confirmed that the selected L binding kept its chevrons after scrolling. The tester also reported that the F1 preview worked on Ubuntu 24.04. Switching physical monitors, audio devices and controllers still needs separate verification.
@@ -15,6 +17,10 @@ The native layout uses six white gradients and one movable gold gradient. The fa
 The native and fallback menus share five main actions and eight settings groups. The option IDs and saved values are unchanged. The fallback uses a grid that adapts to label width. The automated menu trigger opens the fallback directly. Test the native selector with F1 or with `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` after reaching the main menu. On Windows, scripted F1 input opened the native menu at 1280 × 720. All eight settings groups appeared in sequence. The Portuguese run returned from Online, Settings and Mods, then closed and saved with Resume.
 
 Both menus use the launcher's last-file-wins order. Tests cover overlapping files, failed staging and replacement, order rollback, soft restart, more than 32 categories and navigation with Nextendo disabled. Deletion stays in the launcher. The Windows event loop fixture counts DSU polling with the other input sources. In-game validation remains pending.
+
+## Windows CPython extraction
+
+A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
 
 ## Linux launcher recovery after a WebKit page crash
 

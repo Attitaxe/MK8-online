@@ -35,7 +35,9 @@ static void check_native_pages() {
             const char *error=mk8_nx_service_error(lang,status);
             assert(*error && ImTextCountCharsFromUtf8(error,nullptr)<=40);
         }
-        assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,mk8_nx_refresh_interval),nullptr)<=40);
+        for (auto label : {mk8_nx_refresh_interval,mk8_nx_invites,mk8_play_unavailable})
+            for (auto text : {label.nextendo,label.infinity})
+                assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,text),nullptr)<=40);
     }
     assert(!strcmp(mk8_setting_title(MK8_MENU_PT,"Game language"),"Idioma do jogo"));
     assert(!strcmp(mk8_setting_title(MK8_MENU_ES,"Show FPS"),"Mostrar FPS"));
@@ -50,7 +52,7 @@ static void check_native_pages() {
     press(ImGuiKey_E); visible("Mods");
     press(ImGuiKey_Q); press(ImGuiKey_Q); press(ImGuiKey_Q);
     infinity_active=romfs_active=true;
-    visible("Infinity active"); visible("Infinity racer"); visible("CTGP + RomFS");
+    visible("Infinity active"); visible("..."); visible("CTGP + RomFS");
     infinity_active=romfs_active=false;
     online=true;
     click("Open Nextendo");
@@ -125,6 +127,59 @@ static void check_native_pages() {
     visible("Resume"); press(ImGuiKey_E);
     std::string off=native_frame();
     assert(off.find("Nextendo")==std::string::npos && off.find("Infinity: use Start game.")!=std::string::npos);
+    online=true;
+}
+
+static void set_variable(const char *name,const char *value) {
+#ifdef _WIN32
+    _putenv_s(name,value);
+#else
+    setenv(name,value,1);
+#endif
+}
+static void server_says(const char *text) {
+    FILE *f=fopen(getenv("RECOMP_INFINITY_STATUS"),"w");
+    assert(f && fputs(text,f)>=0 && !fclose(f));
+    ++seconds;
+}
+static void check_infinity_pages() {
+    static Mk8Social read;
+    bool connected,account_available;
+    set_variable("MK8_NEXTENDO_TEST","0");
+    online=false; seconds=1;
+    visible("Infinity: use Start game.");
+    assert(native_frame().find("Open Infinity")==std::string::npos);
+    visible("Back to game");
+    assert(native_frame().find("Nextendo")==std::string::npos);
+
+    infinity_active=true; ++seconds;
+    set_variable("RECOMP_RUSTENDO_NAT","127.0.0.2");
+    visible("Rustendo active");
+    assert(native_frame().find("Open Infinity")==std::string::npos);
+    set_variable("RECOMP_RUSTENDO_NAT","");
+    click("Open Infinity");
+    visible("Updating Infinity data"); // The launcher has not written it yet.
+    server_says("player\tKart_1\nunlisted\n"); visible("This server does not list rooms.");
+    server_says("player\tKart_1\nonline\t3\t0\n"); visible("Updating Infinity data");
+    server_says("player\tKart_1\nonline\t3\t1\n"); visible("3 players online   |   0 rooms"); visible("No rooms are listed");
+    server_says("player\tKart_1\nonline\t7\t1\nbroken\nroom\tshort\n"
+                "room\trace\tracing\t4\t12\t0\t-\tMario Kart Stadium\nroom\tfriend\tchoosing\t2\t8\t1\t54321\t-\n");
+    visible("7 players online   |   2 rooms"); visible("Racing: Mario Kart Stadium"); visible("Choosing a course");
+    visible("Room 54321"); visible("Players: 2 / 8");
+    assert(native_frame().find("Nextendo")==std::string::npos);
+    click("Worldwide"); visible("To join a race"); press(ImGuiKey_Escape);
+    mk8_menu_nextendo_snapshot(&read,&connected,&account_available);
+    assert(connected && !account_available && read.lobby_count==2 && read.in_lobby && read.friends_ok);
+    assert(!*read.lobbies[0].id && mk8_lobby_index(&read,"54321")==1);
+    server_says("player\tKart_1\nonline\t1\t1\nroom\tmatch\twaiting\t1\t12\t1\t-\t-\n");
+    mk8_menu_nextendo_snapshot(&read,&connected,&account_available);
+    assert(!strcmp(read.lobby_id,"-") && !strcmp(read.lobby_mode,"Online match") && !strcmp(read.lobbies[0].state,"Waiting"));
+    click("Friends"); visible("1 friends"); visible("Ana"); visible("Playing"); visible("To join a friend");
+    press(ImGuiKey_Escape); visible("Infinity active"); visible("Account: Kart_1");
+    visible("Select Online Play in the game.");
+    click("Open Infinity"); visible("1 players online"); press(ImGuiKey_Escape);
+    infinity_active=false;
+    set_variable("MK8_NEXTENDO_TEST","1");
     online=true;
 }
 

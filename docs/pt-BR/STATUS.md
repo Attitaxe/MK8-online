@@ -35,7 +35,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-**Iniciar jogo** entra no online do Infinity, em **beta**: espere bugs e quedas. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. O **Rustendo** aparece em Online como em breve e ainda não pode ser aberto.
+**Iniciar jogo** entra no online do Infinity, em **beta**: espere bugs e quedas. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** entra no rustendo.network e joga no nosso próprio servidor, também em **beta**; entrar na sala de um amigo pela lista de amigos ainda não funciona.
 
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
@@ -110,10 +110,12 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 - RX 580 2048SP: Mario Kart Stadium a 60 FPS com o cache vazio; Twisted Mansion em 2× (4K interno) sem esgotar a VRAM em 3 de 3 corridas (antes, 3 de 4 esgotavam); ultrawide 32:9 com 120 de 120 quadros gerados.
 - Menu principal em chinês simplificado; mod de RomFS servindo o vídeo do menu.
 
+No Windows, o buffer final de exibição acompanhou a resolução interna em Sunshine Airport com FSR 1 selecionado (#390). Em 4× com Bilinear, a imagem de 7680×4320 chegou à janela de 3840×2160. Falta verificar os rastros com DLSS.
+
 ## Pendências
 
 - Retângulo de luz com bordas retas no piso de pistas escuras (Twisted Mansion) e luzes dos karts no CTGP.
-- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS.
+- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS. A [correção da iluminação em Ice Ice Outpost](log/graphics.md) cobre a faixa observada de 720×405 a 1920×1080. A cintilação da água da issue #374 ainda precisa de verificação separada.
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
 - Corrida Steam entre dois PCs.

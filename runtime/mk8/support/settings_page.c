@@ -222,6 +222,8 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
     return players;
 }
 
+#include "infinity_race.h"
+
 bool mk8_settings_shared_race(void) { return atomic_load(&race_players) >= 2; }
 bool mk8_settings_solo_race(void) { return atomic_load(&race_players) == 1; }
 
@@ -866,7 +868,7 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
     visible(c,panes->rows[5]+0x30,"L_Btn_LR",false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_content_label),mk8_menu_play_text(lang,&play_session,PLAY_CONTENT));
     text(c,panes->labels[5],line);
-    if(!mk8_nextendo_enabled()) {
+    if(!mk8_nextendo_enabled() && !play_session.infinity) {
         text(c,panes->values[5],mk8_menu_text(lang,"CONNECTION OPTIONS","OPÇÕES DE CONEXÃO","OPCIONES DE CONEXIÓN"));
         // Row four is outside the three possible actions. Keep it out of navigation.
         visible(c,panes->root,"L_SettingsRow4",true);
@@ -880,7 +882,9 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
         row_opacity(panes->labels[5],205);
         row_opacity(panes->values[5],255);
         text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
-        text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
+        text(c,panes->values[4],play_session.rustendo
+            ? mk8_menu_text(lang,"Rustendo: Online Play","Rustendo: Jogo online","Rustendo: Juego en línea")
+            : mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
         return;
     }
     row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
@@ -969,20 +973,20 @@ static void paint(Cpu *c) {
         controller_place(c,find(c,panes->root,"L_SettingsRow0"),0,play || rooms ? 174 : 150);
         visible(c,panes->rows[0]+0x30,"L_Btn_LR",!play && !rooms);
         pane_scale(panes->values[0],play || rooms ? .70f : 1.f);
-        bool online=play && !mk8_nextendo_enabled();
+        bool online=play && !mk8_nextendo_enabled() && !play_session.infinity;
         pane_scale(panes->labels[4],online ? .82f : 1.f);
         pane_scale(panes->values[4],online ? .82f : 1.f);
         pane_scale(panes->labels[5],play ? .66f : 1.f);
         pane_scale(panes->values[5],online ? .76f : play ? .66f : 1.f);
         if(online) controller_place(c,panes->values[5],-195,play_count==3 ? 77 : 130);
         else controller_place(c,panes->values[5],play ? -418 : 0,0);
-        if(play) controller_place(c,panes->labels[5],mk8_nextendo_enabled() ? 220 : 0,0);
+        if(play) controller_place(c,panes->labels[5],online ? 0 : 220,0);
         panes->play_layout=play; panes->nextendo_layout=rooms;
     }
     const char *category_name=options && !standalone ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
     const char *heading=menu_level==MENU_HOME ? mk8_menu_text(mk8_menu_language(),"Menu","Menu","Menú") :
         mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? (mk8_nextendo_enabled() ? MENU_PLAY : MENU_ONLINE) : mods_page_open() ? MENU_INSTALLED : quit_page() ? MENU_EXIT : MENU_SETTINGS]);
-    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_nx_room : mk8_nx_views[menu_level==MENU_FRIENDS]);
+    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_online_label(mk8_nx_room) : mk8_nx_views[menu_level==MENU_FRIENDS]);
     if(panes->title_label) text(c,panes->title_label,heading);
     uint64_t shown_revision=mk8_settings_values_revision();
     unsigned count=options ? option_count() :
@@ -1011,6 +1015,11 @@ static void paint(Cpu *c) {
     int heading_pitch=category_name ? 72 : pitch; // 70 units plus the category divider.
     bool arrows=false;
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
+    // The layout has more rows, with placeholder text, for the controller page of 5-8 players.
+    for(unsigned i=SETTINGS_VISIBLE+1;i<=CONTROLLER_MAX_ROWS;i++) {
+        char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
+        visible(c,panes->root,name,false);
+    }
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
@@ -1031,9 +1040,9 @@ static void paint(Cpu *c) {
             Mk8MenuLabel label;
             if(play) {
                 enum PlayAction action=play_actions[index];
-                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_play_open_nextendo :
+                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_online_label(mk8_play_open_online) :
                     mk8_menu_launcher_actions[action-PLAY_MII].label;
-            } else label=mk8_menu_pages[mk8_home_page(index,mk8_nextendo_enabled())];
+            } else label=mk8_menu_page(mk8_home_page(index,mk8_nextendo_enabled()));
             text(c,panes->labels[i],mk8_menu_label(mk8_menu_language(),label)); text(c,panes->values[i],"");
             row_ink(panes->labels[i],true);
             call(c,index==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
@@ -1878,11 +1887,12 @@ static void finish_play_action(Cpu *c) {
         if(exiting) { exit_from=0; return; }
     } else if(action==PLAY_ENTER) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
+        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
         play_actions[0]=PLAY_RESUME; play_count=1;
-        if(mk8_nextendo_enabled()) play_actions[play_count++]=PLAY_NEXTENDO;
+        // A game that was not started on Infinity can't join it.
+        if(mk8_nextendo_enabled() || play_session.infinity) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
-        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
     } else if(action==PLAY_LEAVE) {
         menu_level=MENU_HOME; focus=mk8_nextendo_enabled() ? HOME_PLAY : HOME_NEXTENDO; offset=0;
     } else if(action==PLAY_NEXTENDO) {
@@ -2472,6 +2482,7 @@ void mk8_settings_page_frame(uint64_t manager) {
     mk8_title_input_phase(title_input);
     bool camera_supported=false;
     unsigned players=race_scene_players(manager,&camera_supported);
+    infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);
         camera_hide_pointers();

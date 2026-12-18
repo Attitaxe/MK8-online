@@ -73,7 +73,6 @@ static void SDL_PushEvent(SDL_Event *) { abort(); }
 #undef ImGui
 static NxStatus state;
 static bool romfs_active, infinity_active;
-extern "C" const char *mk8_infinity_name(void) { return infinity_active ? "Infinity racer" : nullptr; }
 extern "C" bool mk8_mods_detail_back() { return false; }
 extern "C" bool mk8_active_romfs_mods() { return romfs_active; }
 static Mk8Social social;
@@ -81,6 +80,11 @@ void nextendo_status(NxStatus *out) { *out=state; }
 uint64_t nextendo_pid() { return 0; }
 bool nextendo_username(char *,size_t) { return false; }
 NetBackend net_backend() { return infinity_active ? NET_BACKEND_INFINITY : online ? NET_BACKEND_NEXTENDO : NET_BACKEND_OURS; }
+static uint64_t seconds;
+uint64_t plat_now_ns(void) { return seconds*1000000000ull; }
+bool mk8_infinity_friends(Mk8Social *out) {
+    out->count=1; strcpy(out->friends[0].name,"Ana"); out->friends[0].presence=2; return true;
+}
 static int refreshes;
 void mk8_social_refresh() { ++refreshes; }
 void mk8_social_snapshot(Mk8Social *out) { *out=social; }
@@ -97,7 +101,7 @@ int main(int argc,char **) {
     unsigned char *pixels; int width,height;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
     if (argc>1) {
-        check_native_pages(); check_quit_back();
+        check_native_pages(); check_infinity_pages(); check_quit_back();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
         auto frame = [](bool modal=false) {

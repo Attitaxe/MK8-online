@@ -28,6 +28,9 @@ pub struct Request {
     pub skip_romfs_mods: bool,
     #[serde(default)]
     pub infinity: Option<crate::infinity::Seat>,
+    /// Rustendo online play: what Rustendo gave for this game (crate::rustendo).
+    #[serde(default)]
+    pub rustendo: Option<crate::rustendo::Session>,
 }
 
 #[cfg(windows)]
@@ -122,6 +125,10 @@ pub fn run() -> Result<i32> {
         Some(seat) => {
             Some(crate::infinity::Infinity::new(&request.local).keep(seat, &request.local)?)
         }
+        None => None,
+    };
+    let rustendo = match request.rustendo.take() {
+        Some(session) => Some(crate::rustendo::Files::new(&session, &request.local)?),
         None => None,
     };
     #[cfg(target_os = "linux")]
@@ -231,7 +238,12 @@ pub fn run() -> Result<i32> {
     }
     #[cfg(windows)]
     let _renhdrum = crate::renhdrum::configure(&request.local, &request.install);
-    if let Some(seat) = &seat {
+    let online: Option<&[(&'static str, std::ffi::OsString)]> = match (&seat, &rustendo) {
+        (Some(seat), _) => Some(seat.environment()),
+        (None, Some(files)) => Some(files.environment()),
+        (None, None) => None,
+    };
+    if let Some(environment) = online {
         for key in [
             "RECOMP_NET_HOSTS",
             "RECOMP_NET_TLS_TRUST",
@@ -239,8 +251,21 @@ pub fn run() -> Result<i32> {
         ] {
             std::env::remove_var(key);
         }
-        for (key, value) in seat.environment() {
+        for (key, value) in environment {
             std::env::set_var(key, value);
+        }
+        // Steam rooms leave Steam's test application (480) in this environment, and Steam's shader recorder then
+        // treats the game as that one. Infinity uses nothing of Steam.
+        #[cfg(windows)]
+        {
+            for key in [
+                "SteamAppId",
+                "SteamGameId",
+                "ENABLE_VK_LAYER_VALVE_steam_fossilize_1",
+            ] {
+                std::env::remove_var(key);
+            }
+            std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
         }
     }
     // The supervisor is a separate process. Direct launches keep normal exit codes.

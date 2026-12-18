@@ -3,7 +3,7 @@
 #include "menu_language.h"
 
 typedef struct {
-    bool connected, signed_in, modded, nextendo, infinity, relay, romfs;
+    bool connected, signed_in, modded, nextendo, infinity, relay, romfs, rustendo;
     char username[64];
 } Mk8PlaySession;
 
@@ -16,7 +16,11 @@ void mk8_menu_play_session(Mk8PlaySession *out);
 #endif
 
 static const Mk8MenuLabel mk8_play_back = {"Back to game", "Voltar ao jogo", "Volver al juego"};
-static const Mk8MenuLabel mk8_play_open_nextendo = {"Open Nextendo", "Abrir Nextendo", "Abrir Nextendo"};
+static const Mk8OnlineLabel mk8_play_open_online = {{"Open Nextendo", "Abrir Nextendo", "Abrir Nextendo"},
+    {"Open Infinity", "Abrir Infinity", "Abrir Infinity"}};
+static const Mk8OnlineLabel mk8_play_unavailable = {
+    {"Nextendo is unavailable.","Nextendo indisponível.","Nextendo no está disponible."},
+    {"Use Start game in the launcher.","Use Iniciar jogo no launcher.","Usa Iniciar juego en el lanzador."}};
 static const Mk8MenuLabel mk8_play_account_label = {"Account", "Conta", "Cuenta"};
 static const Mk8MenuLabel mk8_play_content_label = {"Content", "Conteúdo", "Contenido"};
 
@@ -24,6 +28,7 @@ enum Mk8PlayField { PLAY_SESSION, PLAY_ACCOUNT, PLAY_CONTENT, PLAY_INSTRUCTION, 
 static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8PlaySession *session, enum Mk8PlayField field) {
     switch (field) {
     case PLAY_SESSION:
+        if (session->rustendo) return mk8_menu_text(lang,"Rustendo active","Rustendo ativo","Rustendo activo");
         if (session->infinity) return mk8_menu_text(lang,"Infinity active","Infinity ativo","Infinity activo");
         if (session->relay) return mk8_menu_text(lang,"LAN relay","Sala LAN","Sala LAN");
         return session->connected ? mk8_menu_text(lang,"Nextendo active","Nextendo ativo","Nextendo activo")
@@ -35,12 +40,12 @@ static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8Play
         return session->modded ? mk8_menu_text(lang,"CTGP / local mod","CTGP / mod local","CTGP / mod local")
                                : mk8_menu_text(lang,"base game","jogo original","juego base");
     case PLAY_INSTRUCTION:
-        if (session->infinity) return mk8_menu_text(lang,"Select Online Play in the game.","Selecione Jogo online no jogo.","Elige Juego en línea en el juego.");
+        if (session->infinity || session->rustendo) return mk8_menu_text(lang,"Select Online Play in the game.","Selecione Jogo online no jogo.","Elige Juego en línea en el juego.");
         if (session->relay) return mk8_menu_text(lang,"Select LAN Play in the game.","Escolha o modo LAN no jogo.","Elige el modo LAN en el juego.");
         if (!session->nextendo) return mk8_menu_text(lang,"Infinity: use Start game.","Infinity: use Iniciar jogo.","Infinity: usa Iniciar juego.");
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
-            : mk8_menu_text(lang,"Nextendo is unavailable.","Nextendo indisponível.","Nextendo no está disponible.");
+            : mk8_online_text(lang,mk8_play_unavailable);
     case PLAY_VERSION:
         return "MK8 Deluxe 4.0.1";
     }

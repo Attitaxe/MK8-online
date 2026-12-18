@@ -699,7 +699,11 @@ static void check_nextendo_off(void) {
     assert(menu_level==MENU_PLAY_ACTIONS && play_count==1 && !strcmp(rendered_labels[1],"Back to game"));
     press(1); finish_play_pulse(); assert(exiting);
 }
-static void open_page(void) { decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering); }
+static void open_page(void) {
+    for(unsigned i=6;i<=8;i++) ST8(HEAP_BASE+12400+i*128+0x58,1); // As the layout shows them.
+    decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering);
+    for(unsigned i=6;i<=8;i++) assert(!(LD8(HEAP_BASE+12400+i*128+0x58)&1));
+}
 static void apply_number(const char *s) { for(;*s;s++) assert(mk8_settings_page_key(*s)); mk8_settings_page_key(13); sample(0); }
 static void popup_key(uint64_t manager,uint64_t key) {
     popup_buttons=key; mk8_settings_page_frame(manager);
@@ -713,17 +717,34 @@ static void popup_step_key(uint64_t key) {
     popup_buttons=key; controller_step(&cpu,editor_state,edit_row);
     popup_buttons=0; controller_step(&cpu,editor_state,edit_row);
 }
+static unsigned raced_course(const char *path) {
+    unsigned course=0;
+    FILE *f=fopen(path,"r");
+    if(f) { assert(fscanf(f,"%u",&course)==1); fclose(f); }
+    return course;
+}
+static void check_race_report(const char *path) {
+    ++now; infinity_race_report(false); assert(raced_course(path)==27); // at most once a second
+    now+=1000000000; infinity_race_report(false); assert(!raced_course(path));
+    assert(!remove(path));
+    now+=1000000000; infinity_race_report(false); assert(!fopen(path,"r")); // only what changed
+}
 static void check_shared_race(uint64_t manager) {
     const uint64_t node=HEAP_BASE+29000, scene=HEAP_BASE+29120, context=HEAP_BASE+29760;
     const uint64_t config=HEAP_BASE+30400, rules=HEAP_BASE+30600;
+    const char *race=getenv("RECOMP_INFINITY_RACE");
     game_root=MAIN_BASE+0x133ebd0;
     root_node=node; ST64(node+8,scene);
     root_context=context; ST64(context+0x240,config); ST64(config+0x10,rules);
     // A lobby can advance while its settings page is open and the render queue is full.
     assert(mk8_settings_page_active());
     ST32(scene+0x184,4); ST32(rules+8,1); ST32(rules+0x188,2);
+    ST32(rules+0x1a0,27); now+=1000000000;
+    assert(!raced_course(race)); // nothing is written before a race
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
+    assert(raced_course(race)==27);
+    check_race_report(race);
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
@@ -1399,6 +1420,10 @@ int main(void) {
     for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
     assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
     assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
+    test_session.rustendo=true;
+    play_checked_at=0; sample(0);
+    assert(strstr(rendered[0],"Rustendo active") && !strcmp(rendered[4],"Rustendo: Online Play") && play_count==1);
+    test_session.rustendo=false;
     press(2); finish_play_pulse();
     assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
     assert(pane_float(panes->row_fills[4],0x34)==-65);

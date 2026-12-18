@@ -73,10 +73,28 @@ static const Mk8MenuLabel mk8_theme_help={"Changes the menu and notifications.",
 
 enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_INSTALLED, MENU_RESUME, MENU_ONLINE, MENU_PAGE_COUNT };
 static const Mk8MenuLabel mk8_menu_pages[MENU_PAGE_COUNT] = {
-    {"Play","Jogar","Jugar"}, {"Nextendo","Nextendo","Nextendo"}, {"Social","Social","Social"},
+    {"Play","Jogar","Jugar"}, {"Infinity","Infinity","Infinity"}, {"Social","Social","Social"},
     {"Settings","Ajustes","Ajustes"}, {"Quit","Sair","Salir"}, {"Mods","Mods","Mods"},
     {"Resume","Continuar","Continuar"}, {"Online","Online","En línea"}
 };
+
+// The online service the menu is about: Nextendo in a game the launcher starts for it, else Infinity.
+static inline bool mk8_menu_nextendo(void) {
+    const char *enabled = getenv("MK8_NEXTENDO_TEST");
+    return enabled && !strcmp(enabled, "1");
+}
+typedef struct { Mk8MenuLabel nextendo, infinity; } Mk8OnlineLabel;
+static inline Mk8MenuLabel mk8_online_label(Mk8OnlineLabel label) {
+    return mk8_menu_nextendo() ? label.nextendo : label.infinity;
+}
+static inline const char *mk8_online_text(Mk8MenuLanguage language, Mk8OnlineLabel label) {
+    return mk8_menu_label(language, mk8_online_label(label));
+}
+static inline Mk8MenuLabel mk8_menu_page(int page) {
+    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"};
+    return page==MENU_NEXTENDO && mk8_menu_nextendo() ? nextendo : mk8_menu_pages[page];
+}
+
 enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_EXIT, HOME_COUNT };
 static inline unsigned mk8_home_count(bool nextendo) { return nextendo ? HOME_COUNT : 5; }
 static inline enum Mk8MenuPage mk8_home_page(unsigned row, bool nextendo) {
@@ -86,6 +104,7 @@ static inline enum Mk8MenuPage mk8_home_page(unsigned row, bool nextendo) {
 }
 static inline unsigned mk8_home_row(int page, bool nextendo) {
     if (page==MENU_SOCIAL) page=MENU_NEXTENDO;
+    if (!nextendo && page==MENU_NEXTENDO) page=MENU_ONLINE;
     for (unsigned i=0;i<mk8_home_count(nextendo);++i)
         if ((int)mk8_home_page(i,nextendo)==page) return i;
     return 0;
