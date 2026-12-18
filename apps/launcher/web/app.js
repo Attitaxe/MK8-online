@@ -1442,6 +1442,14 @@ let previousSession = null;
 let lastSteamError = null;
 let steamData = null;
 let onlineService = "steam";
+// Which online server Start game enters, chosen on the Play page: the faster one (server_latency.rs) until the player
+// picks. Both stay usable; the Online tab keeps the accounts.
+let playNetwork = null;
+try { playNetwork = localStorage.getItem("mk8-play-network"); } catch { /* storage refused: the faster one */ }
+if (playNetwork !== "infinity" && playNetwork !== "rustendo") playNetwork = null;
+let latencyInfo = null;
+let rustendoInfo = null;
+const chosenNetwork = () => playNetwork || (latencyInfo?.best === "rustendo" ? "rustendo" : "infinity");
 function chooseOnline(service) {
   onlineService = service;
   for (const name of ["infinity", "rustendo", "steam"]) {
@@ -1474,6 +1482,9 @@ async function loadRustendo() {
   }
   const signingIn = info.signing_in;
   rustendoConnecting = info.connecting;
+  rustendoInfo = info;
+  renderPlayServer();
+  renderStartButton();
   $("rustendo-login").hidden = signingIn || info.signed_in;
   $("rustendo-reopen").hidden = !signingIn;
   $("rustendo-cancel").hidden = !signingIn;
@@ -1495,11 +1506,17 @@ async function rustendoCommand(command) {
 }
 for (const command of ["login", "reopen", "cancel", "logout"])
   $(`rustendo-${command}`).onclick = () => action(() => rustendoCommand(command));
-$("rustendo-play").onclick = () => action(() => withPilot("session", () => rustendoCommand("play")));
+$("rustendo-play").onclick = () => {
+  choosePlayNetwork("rustendo");
+  return action(() => withPilot("session", () => rustendoCommand("play")));
+};
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);
-  else if (detail === "play") loadInfinity();
+  else if (detail === "play") {
+    loadInfinity();
+    if (chosenNetwork() === "rustendo") refreshRustendo();
+  }
 });
 
 let infinityLoading = false;
@@ -1590,6 +1607,7 @@ function renderInfinity(info) {
     }
     const button = steamButton("Usar este servidor", async () => {
       await infinityCommand("server", { endpoint: server.endpoint });
+      choosePlayNetwork("infinity");
       showTab("play");
       return viewOnly;
     }, true);
@@ -1605,10 +1623,50 @@ function renderInfinity(info) {
   $("infinity-community-servers").replaceChildren(...community.map(row));
 }
 // The server Start game enters on Infinity. Nothing without an account: Start game opens the sign-in.
+function choosePlayNetwork(name) {
+  playNetwork = name;
+  try { localStorage.setItem("mk8-play-network", name); } catch { /* optional preference */ }
+  renderPlayServer();
+  if (name === "rustendo") refreshRustendo();
+}
+for (const button of $("play-network").querySelectorAll("[data-network]"))
+  button.onclick = () => choosePlayNetwork(button.dataset.network);
+async function refreshRustendo() {
+  rustendoInfo = await api("rustendo/state").catch(() => rustendoInfo);
+  renderPlayServer();
+}
+function renderPlayNetwork(hidden) {
+  const box = $("play-network"), chosen = chosenNetwork();
+  box.hidden = hidden;
+  for (const button of box.querySelectorAll("[data-network]")) {
+    const name = button.dataset.network, ms = latencyInfo?.[`${name}_ms`];
+    button.setAttribute("aria-checked", String(name === chosen));
+    const label = button.querySelector(".play-network-ms");
+    label.textContent = ms != null ? `${ms} ms` : "";
+    label.classList.toggle("best", latencyInfo?.best === name);
+  }
+}
 function renderPlayServer() {
   const info = infinityInfo;
   const offline = !canStartGame && !gamePid || ctgpOffline || steamSession;
+  const rustendo = chosenNetwork() === "rustendo" && !info?.play;
+  // (no switching while a game, a line on Infinity or a Rustendo connection is under way)
+  renderPlayNetwork(offline || !!gamePid || !!info?.play || rustendoConnecting);
   $("play-beta").hidden = offline || !!gamePid;
+  i18n.text($("play-beta"), rustendo
+    ? "Iniciar jogo entra no online do Rustendo. Para jogar sem internet, use Iniciar offline na seta."
+    : "Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.");
+  i18n.text($("play-server-change"), rustendo ? "Conta Rustendo" : "Trocar servidor");
+  if (rustendo) {
+    const r = rustendoInfo;
+    $("play-server").hidden = offline || !!gamePid;
+    $("play-server-error").hidden = !r?.error || offline;
+    i18n.text($("play-server-error"), r?.error || "");
+    i18n.text($("play-server-name"), r?.connecting ? "Conectando ao Rustendo…"
+      : r?.signed_in ? `Conta Rustendo: ${r.name}` : "Você não entrou no Rustendo.");
+    $("play-server-change").hidden = !!r?.connecting;
+    return;
+  }
   // A line being waited in stays in view: Start game leaves it.
   $("play-server").hidden = !info?.play && (!info?.name || offline || !!info.game);
   $("play-server-error").hidden = !info?.play_error || offline;
@@ -1627,7 +1685,28 @@ function openInfinity() {
   showTab("session");
   return viewOnly;
 }
-$("play-server-change").onclick = openInfinity;
+function openRustendo() {
+  onlineService = "rustendo";
+  showTab("session");
+  return viewOnly;
+}
+$("play-server-change").onclick = () => chosenNetwork() === "rustendo" ? openRustendo() : openInfinity();
+// Starts the game on Rustendo, or opens its sign-in. Asking Rustendo again is what starts the game (loadRustendo).
+async function playRustendo() {
+  const info = await api("rustendo/state");
+  rustendoInfo = info;
+  renderPlayServer();
+  if (!info.signed_in) {
+    notice("Entre no Rustendo para jogar.");
+    return openRustendo();
+  }
+  return withPilot("play", async () => {
+    rustendoConnecting = true;
+    await api("rustendo/play", {});
+    await loadRustendo();
+    return viewOnly;
+  });
+}
 // Starts the game on the selected server, or opens what is missing: the sign-in, or the choice of a server.
 async function playInfinity() {
   let info;
@@ -1784,7 +1863,7 @@ function renderStartButton() {
   // While a seat on an Infinity server is being taken, that game is the one that starts; in a line, Start game leaves it.
   const play = !gamePid && infinityInfo?.play;
   const inLine = !!play && play.position > 0;
-  const entering = !gamePid && (infinityPending || !!play) && !inLine;
+  const entering = !gamePid && (infinityPending || !!play || rustendoConnecting) && !inLine;
   const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
     : entering ? "Iniciando jogo…" : inLine ? "Sair da fila" : "Iniciar jogo");
   const start = $("play-main");
@@ -1871,6 +1950,10 @@ $("play-main").onclick = () => {
     try { playShimmer(); } catch {}
   }
   if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
+  if (chosenNetwork() === "rustendo" && !infinityInfo?.play) {
+    if (busy || launchPending || rustendoConnecting) return;
+    return action(playRustendo);
+  }
   // Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
   if (busy || launchPending || infinityPending) return;
   infinityPending = true;
@@ -2299,6 +2382,8 @@ async function checkServers() {
     latencyTimer = setTimeout(checkServers, 1500);
     return;
   }
+  latencyInfo = info;
+  renderPlayServer();
   renderAdvice($("server-advice-text"), info);
   $("server-advice").hidden = !info.best;
   renderAdvice($("online-notice-advice"), info);

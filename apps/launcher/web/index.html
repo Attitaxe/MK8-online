@@ -522,6 +522,10 @@
                   <button id="play-offline" type="button" disabled>Iniciar offline</button>
                 </div>
               </div>
+              <div id="play-network" class="play-network" role="radiogroup" aria-label="Servidor online" hidden>
+                <button type="button" role="radio" aria-checked="true" data-network="infinity"><img src="/service-icons/infinity.png" alt="" width="22" height="22"><span class="play-network-name">Infinity</span><small class="play-network-ms"></small></button>
+                <button type="button" role="radio" aria-checked="false" data-network="rustendo"><img src="/service-icons/rustendo.png" alt="" width="22" height="22"><span class="play-network-name">Rustendo</span><span class="service-badge">Experimental</span><small class="play-network-ms"></small></button>
+              </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
               <div id="play-server" class="play-server" hidden>
                 <span id="play-server-name" role="status"></span>

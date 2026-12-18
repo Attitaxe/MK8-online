@@ -2230,5 +2230,9 @@
   "Em geral, quem joga da América do Sul fica melhor no Infinity, e quem joga da Europa, no Rustendo. Você pode usar os dois.": "En general, quien juega desde Sudamérica va mejor en Infinity, y quien juega desde Europa, en Rustendo. Puedes usar los dos.",
   "Infinity e Rustendo respondem de forma parecida da sua conexão. Você pode usar os dois; veja a aba Online.": "Infinity y Rustendo responden de forma parecida desde tu conexión. Puedes usar los dos; mira la pestaña En línea.",
   "Servidor recomendado para a sua conexão: {0}. Você pode usar os dois; veja a aba Online.": "Servidor recomendado para tu conexión: {0}. Puedes usar los dos; mira la pestaña En línea.",
-  "Servidor inválido.": "Servidor no válido."
+  "Servidor inválido.": "Servidor no válido.",
+  "Iniciar jogo entra no online do Rustendo. Para jogar sem internet, use Iniciar offline na seta.": "Iniciar juego entra en el online de Rustendo. Para jugar sin internet, usa Iniciar sin conexión en la flecha.",
+  "Conta Rustendo: {0}": "Cuenta de Rustendo: {0}",
+  "Entre no Rustendo para jogar.": "Inicia sesión en Rustendo para jugar.",
+  "Servidor online": "Servidor en línea"
 }
