@@ -1,13 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 //! The player's Infinity friends inside the game, while it runs. The Identity Provider says who they are and who is
 //! playing; the game server passes on what each friend's game shows of where they are (the room to join). The game
 //! reads one file and writes another (runtime/mk8/net/infinity_friends.h).
-use super::{request, seat::Seat, store::Account, GAME};
+use super::{
+    request,
+    rooms::{self, Rooms},
+    seat::Seat,
+    store::Account,
+    GAME,
+};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         mpsc::{Receiver, RecvTimeoutError},
         Arc, Mutex, PoisonError,
@@ -18,6 +26,8 @@ use std::{
 /// How often the game server is asked where friends are, and the Identity Provider who they are.
 const EXCHANGE: Duration = Duration::from_secs(5);
 const LIST: Duration = Duration::from_secs(15);
+/// How often the game server is asked for its rooms. It is told at once where the player races.
+const ROOMS: Duration = Duration::from_secs(15);
 /// After a refused sign-in.
 const SIGN_IN_AGAIN: Duration = Duration::from_secs(30);
 /// The game server reads a player's friends again at most once a minute.
@@ -115,6 +125,8 @@ pub struct Watch {
     /// What the game reads, and what it writes.
     pub friends: PathBuf,
     pub shown: PathBuf,
+    pub status: PathBuf,
+    pub race: PathBuf,
 }
 
 impl Watch {
@@ -181,10 +193,10 @@ impl Watch {
     }
 
     /// Replaced in one step: the game never reads half a list.
-    fn write(&self, text: &str) -> bool {
-        let new = self.friends.with_extension("new");
+    fn write(path: &Path, text: &str) -> bool {
+        let new = path.with_extension("new");
         fs::write(&new, text)
-            .and_then(|()| fs::rename(&new, &self.friends))
+            .and_then(|()| fs::rename(&new, path))
             .is_ok()
     }
 
@@ -199,6 +211,10 @@ impl Watch {
         let mut told: Option<HashSet<String>> = None;
         let mut told_at = Instant::now();
         let mut written = None;
+        let gamertag = (self.account)().map(|a| a.name).unwrap_or_default();
+        let mut rooms = Rooms::default();
+        let mut raced: Option<(Option<u32>, Instant)> = None;
+        let mut status = None;
         loop {
             let due = |last: Option<Instant>, every| last.is_none_or(|at| at.elapsed() >= every);
             if token.is_none() && due(tried, SIGN_IN_AGAIN) {
@@ -227,8 +243,17 @@ impl Watch {
             }
             shown = self.exchange().unwrap_or(shown);
             let text = text(&list, &shown);
-            if written.as_ref() != Some(&text) && self.write(&text) {
+            if written.as_ref() != Some(&text) && Self::write(&self.friends, &text) {
                 written = Some(text);
+            }
+            let course = rooms::course(&self.race);
+            if raced.is_none_or(|(last, at)| last != course || at.elapsed() >= ROOMS) {
+                raced = Some((course, Instant::now()));
+                rooms = rooms::exchange(&self.seat(), course).unwrap_or(rooms);
+            }
+            let text = rooms::text(&gamertag, &rooms);
+            if status.as_ref() != Some(&text) && Self::write(&self.status, &text) {
+                status = Some(text);
             }
             if stopped.recv_timeout(EXCHANGE) != Err(RecvTimeoutError::Timeout) {
                 break;

@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Resolução interna na apresentação (#390)
+
+No Windows com MK8 4.0.1, RTX 5070 Ti Laptop e janela de 1080p, Sunshine Airport em 2× alocava alvos de cena de 3840×2160, mas apresentava uma textura de 1920×1080 (formato 0x25, flags 1). Só os provedores temporais habilitavam a escala dessa textura na reutilização. As verificações de apresentação, dimensões, amostras, níveis de mip e desativação da escala agora valem para todos os métodos de ampliação.
+
+Em 1×, a imagem permaneceu em 1920×1080. Em 4× com Bilinear, a etapa final recebeu 7680×4320 para uma janela de 3840×2160. Em 2×, a etapa final recebeu 3840×2160. Em 50%, os incrementos de 0,2 arredondaram a resolução para baixo, até 768×432, e o FSR 1 foi acionado. O teste cobre a apresentação no port. Não havia captura do console original.
+
 ## Iluminação em Ice Ice Outpost (#374) — 17/12/2026
 
 No MK8 4.0.1, VS de 100 cc com um jogador, a luz da luminária na curva à esquerda do segundo túnel de gelo desaparecia à direita da coluna 768 em uma janela de 1280×720. No Ubuntu 24.04 com GTX 1650 SUPER, resolução ajustada à janela e FSR 1, a mesma prévia (host `635f03310620`) iluminava a curva corretamente quando o jogo renderizava a 1920×1080. Limitar o processo de teste a uma CPU durante a corrida ativou a resolução dinâmica do jogo. No quadro 5880, a área de projeção da luz media 953×536, mas o recorte terminava em 572×322. A borda vertical já aparecia antes da ampliação final.

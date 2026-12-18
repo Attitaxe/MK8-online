@@ -32,25 +32,37 @@ static const Mk8MenuLabel mk8_theme_help={"Changes the menu and notifications.",
 
 enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_PAGE_COUNT };
 static const Mk8MenuLabel mk8_menu_pages[MENU_PAGE_COUNT] = {
-    {"Play","Jogar","Jugar"}, {"Nextendo","Nextendo","Nextendo"}, {"Social","Social","Social"},
+    {"Play","Jogar","Jugar"}, {"Infinity","Infinity","Infinity"}, {"Social","Social","Social"},
     {"Settings","Ajustes","Ajustes"}, {"Quit","Sair","Salir"}
 };
+
+// The online service the menu is about: Nextendo in a game the launcher starts for it, else Infinity.
+static inline bool mk8_menu_nextendo(void) {
+    const char *enabled = getenv("MK8_NEXTENDO_TEST");
+    return enabled && !strcmp(enabled, "1");
+}
+typedef struct { Mk8MenuLabel nextendo, infinity; } Mk8OnlineLabel;
+static inline Mk8MenuLabel mk8_online_label(Mk8OnlineLabel label) {
+    return mk8_menu_nextendo() ? label.nextendo : label.infinity;
+}
+static inline const char *mk8_online_text(Mk8MenuLanguage language, Mk8OnlineLabel label) {
+    return mk8_menu_label(language, mk8_online_label(label));
+}
+static inline Mk8MenuLabel mk8_menu_page(int page) {
+    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"};
+    return page==MENU_NEXTENDO && mk8_menu_nextendo() ? nextendo : mk8_menu_pages[page];
+}
+
 enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_EXIT, HOME_COUNT };
 static const enum Mk8MenuPage mk8_home_pages[HOME_COUNT]={MENU_PLAY,MENU_NEXTENDO,MENU_SETTINGS,MENU_EXIT};
 static inline unsigned mk8_home_row(int page) {
     if (page==MENU_EXIT) return HOME_EXIT;
     return page==MENU_SETTINGS ? HOME_SETTINGS : page==MENU_PLAY ? HOME_PLAY : HOME_NEXTENDO;
 }
-#ifdef __cplusplus
-extern "C" bool mk8_nextendo_enabled(void);
-#else
-bool mk8_nextendo_enabled(void);
-#endif
-// Nextendo is off unless MK8_NEXTENDO_TEST=1, so the Menu lists it only then.
-// Rows are what the player sees; HOME_* names the item in each row.
-static inline unsigned mk8_home_count(void) { return mk8_nextendo_enabled() ? HOME_COUNT : HOME_COUNT-1; }
-static inline unsigned mk8_home_item(unsigned row) { return !mk8_nextendo_enabled() && row>=HOME_NEXTENDO ? row+1 : row; }
-static inline unsigned mk8_home_slot(unsigned item) { return !mk8_nextendo_enabled() && item>HOME_NEXTENDO ? item-1 : item; }
+// Every home row is one item: the online row is Infinity's, or Nextendo's with MK8_NEXTENDO_TEST=1 (mk8_menu_page).
+static inline unsigned mk8_home_count(void) { return HOME_COUNT; }
+static inline unsigned mk8_home_item(unsigned row) { return row; }
+static inline unsigned mk8_home_slot(unsigned item) { return item; }
 static const Mk8MenuLabel mk8_nx_views[]={{"Rooms","Salas","Salas"},{"Friends","Amigos","Amigos"}};
 
 enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_AUDIO, MENU_CONTROLS, MENU_ACCOUNT, MENU_MODS,

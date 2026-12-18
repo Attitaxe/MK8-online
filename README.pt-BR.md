@@ -102,6 +102,8 @@ Se uma instalação do Booster Course Pass falhar na verificação, desative-a e
 
 **Atualizando?** Use **Suporte → Atualizar agora** numa instalação comum ou **Baixar ZIP portátil** numa cópia portátil no Windows. Mantenha a pasta de dados e rode **Atualizar a build** se o launcher pedir. O launcher reaproveita uma biblioteca de jogo compatível ou faz a compilação completa automaticamente. Se faltar a chave inglesa com um menu personalizado do CTGP, abra **Instalar → Preparar jogo → Ferramentas**. O [guia do usuário](docs/pt-BR/GUIDE.md) cobre gráficos, controles, jogo online, DLC, CTGP, modo portátil e solução de problemas.
 
+**Resolução interna.** Em 2×, o jogo renderiza em 3840×2160 mesmo em uma janela de 1080p. A última sessão nas configurações mostra os tamanhos de entrada e saída da etapa final de exibição.
+
 ## Estado do projeto
 
 O MK8-online está em **teste público**. Ele chega ao menu e completa copas inteiras, e já houve corridas online, mas tem defeitos conhecidos e **não está qualificado**: `gameplay_verified` e `multiplayer_verified` continuam `false`. No PC de referência (RX 580), os trechos de corrida medidos ficam em torno de 60 FPS. Os engasgos de shaders no primeiro uso e o crescimento da VRAM entre pistas continuam em aberto.

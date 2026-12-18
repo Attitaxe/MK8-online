@@ -1026,7 +1026,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(api("mii")["data"]["active"]["appearance"]["name"], "João")
         page.close()
 
-    def test_online_services_show_rustendo_soon_and_multiple_friend_rooms(self):
+    def test_online_services_show_rustendo_beta_and_multiple_friend_rooms(self):
         page = self.page()
         steam = {"invites": [], "room": None, "friends": [
             {"id": "1", "name": "Ana", "room": "100", "presence": "online"},
@@ -1037,9 +1037,8 @@ class LauncherTests(unittest.TestCase):
         page.evaluate("refresh()")
         page.wait_for_function("() => ['online-infinity', 'online-rustendo', 'online-steam'].every(id => $(id).querySelector('img').naturalWidth > 0)")
         rustendo = page.locator("#online-rustendo")
-        expect(rustendo).to_be_disabled()
-        expect(rustendo).to_contain_text("EM BREVE")
-        expect(page.locator("#rustendo-soon")).to_be_visible()
+        expect(rustendo).to_be_enabled()
+        expect(rustendo).to_contain_text("BETA")
         page.locator("#online-steam").click()
         expect(page.locator("#steam-state")).to_have_text("Steam em execução.")
         expect(page.locator("#steam-rooms li")).to_have_count(2)
