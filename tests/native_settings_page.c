@@ -1369,10 +1369,11 @@ static void check_presence_pages(void) {
     assert(!presence_changed(&last,4*sec,0,27,2));
     for(unsigned t=5;t<=119;t++) {
         bool changed=presence_changed(&last,t*sec,0,0,0);
-        assert(changed==(t==30 || t==49));
+        // Keep-alives at 30 and 60 seconds; the race hold (RPC_RACE_HOLD_NS) ends 60 seconds after the last sample.
+        assert(changed==(t==30 || t==60 || t==64));
         assert(last.mode==0);
-        assert(last.course==(t<49 ? 27u : 0u));
-        assert(last.humans==(t<49 ? 2u : 0u));
+        assert(last.course==(t<64 ? 27u : 0u));
+        assert(last.humans==(t<64 ? 2u : 0u));
     }
 
     last=(RacePresence){0};
