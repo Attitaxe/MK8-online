@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/integration.md)
 
+## Six-channel PCM output
+
+Keep the device identifier in `audio_output`. The launcher and F1 store `audio_channels` in `mk8d.ini` (0 Auto, 1 Stereo, 2 5.1 Surround). The experimental launcher switch writes 1 when off and 2 when on. It shows F1 Auto as on and preserves Auto until the switch changes. Missing or invalid values select stereo. Relaunch to apply. The runtime checks the opened device and retries stereo if six channels are unavailable. With the switch off or when six channels are unavailable, the runtime uses the original stereo renderer and queue. Direct AudioOut keeps its original SDL path in every mode.
+
+With six channels active and `LARECOMP_AUDIO_LOG=1`, compare the sink indices and one-second peaks in FL, FR, FC, LFE, BL, BR order. The synthetic routing test covers independent signals and stereo fallback. Confirm the actual guest mapping with known speaker cues on a 5.1 device. Activity alone cannot identify a speaker.
+
 ## Linux package missing WebKitGTK (#260, #182)
 
 The Linux package uses the WebKitGTK 4.1 from the host or container. A clean Fedora 44 container with GTK reproduced the released v0.6.4 launch failure. Both package formats use `AppRun`, which now reports the missing library and the installation commands before starting the launcher. After installing `webkit2gtk4.1` and `bsdtar`, the same Fedora container started the launcher API. WebKitGTK is still a system dependency. [Linux dependency guide](../LINUX.md)

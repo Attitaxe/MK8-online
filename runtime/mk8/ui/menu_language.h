@@ -44,6 +44,7 @@ static inline const char *mk8_setting_title(Mk8MenuLanguage lang, const char *la
         {"Master Volume","Volume","Volumen"},
         {"Reverb","Reverberação","Reverberación"},
         {"Movie audio","Áudio dos vídeos","Audio de los vídeos"},
+        {"Audio Output","Canais de áudio","Canales de audio"},
         {"Course music","Música das pistas","Música de los circuitos"},
         {"Mute in background","Silenciar em segundo plano","Silenciar en segundo plano"},
         {"Game language","Idioma do jogo","Idioma del juego"},

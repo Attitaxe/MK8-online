@@ -52,6 +52,8 @@
 .camera-distance-controls input::-webkit-inner-spin-button { appearance: none; }
 .camera-distance-controls button { padding: .5rem; }
 .config-option-name { display: block; font-size: .9rem; font-weight: 550; color: var(--text); }
+.config-option-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.config-experimental { text-transform: uppercase; }
 .config-option-copy small { display: block; color: var(--muted); font-size: .75rem; line-height: 1.5; margin-top: .35rem; }
 .config-switch { display: flex; align-items: center; justify-content: flex-end; gap: .65rem; }
 input:is([role=switch],.settings-switch) { appearance: none; display: inline-block; flex: none; width: 40px; height: 23px; border: 1px solid var(--line-2); border-radius: 0; background: var(--line); position: relative; padding: 0; margin: 0; cursor: pointer; }

@@ -214,11 +214,8 @@ def prepare(runtime):
     audio = runtime / 'services/audio.c'
     if audio.is_file():
         text = audio.read_text(encoding='utf-8')
-        text = replace(text, '#include "../settings.h"', '#include "../settings.h"\nextern SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *);')
-        for stream in ('r', 'a'):
-            text = replace(text, f'{stream}->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);',
-                           f'{stream}->stream = mk8_open_output(&spec);')
-        audio.write_text(text, encoding='utf-8')
+        from audio_output import prepare_audio
+        audio.write_text(prepare_audio(text), encoding='utf-8')
     # Windows runtime defaults to binary I/O; explicitly translate CRLF in user INIs.
     settings = runtime / 'settings.c'
     if settings.is_file():
@@ -276,7 +273,7 @@ bool mk8_settings_set_camera_distance_text(const char *text);''')
             g_settings.theme = THEME_NATIVE;""")
         original = replace(original, 'if (!strcmp(val, g_theme_names[i])) g_settings.theme = i;',
                            'if (i >= THEME_NEON && !strcmp(val, g_theme_names[i])) g_settings.theme = i;')
-        original = replace(original, '    .volume = 1.0f,', '    .theme = THEME_NATIVE,\n    .camera_distance = MK8_CAMERA_DISTANCE_STOCK,\n    .stick_deadzone = MK8_STICK_DEADZONE_DEFAULT,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
+        original = replace(original, '    .volume = 1.0f,', '    .theme = THEME_NATIVE,\n    .audio_channels = 1,\n    .camera_distance = MK8_CAMERA_DISTANCE_STOCK,\n    .stick_deadzone = MK8_STICK_DEADZONE_DEFAULT,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
         original = replace(original, '''    if (g_settings.volume < 0) g_settings.volume = 0;
     if (g_settings.volume > 2) g_settings.volume = 2;''', '''    if (!(g_settings.volume >= MK8_VOLUME_MIN / 100.0f)) g_settings.volume = MK8_VOLUME_MIN / 100.0f;
     if (g_settings.volume > MK8_VOLUME_MAX / 100.0f) g_settings.volume = MK8_VOLUME_MAX / 100.0f;''')
@@ -352,6 +349,7 @@ void settings_load(void) {''')
     bool reduce_menu_motion;
     int monitor, presentation;
     unsigned audio_output;
+    int audio_channels;
 } Settings;
 bool mk8_bloom_enabled(void);
 void mk8_set_bloom(bool enabled);
@@ -372,6 +370,8 @@ void settings_load(void) {''')
             __atomic_store_n(&g_settings.auto_hide_cursor, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "reduce_menu_motion"))
             g_settings.reduce_menu_motion = !strcmp(val,"1");
+        else if (!strcmp(key, "audio_channels"))
+            g_settings.audio_channels = !strcmp(val,"0") ? 0 : !strcmp(val,"2") ? 2 : 1;
         else if (!strcmp(key, "monitor") || !strcmp(key, "presentation") || !strcmp(key, "audio_output")) {
             char *end;
             unsigned long long v = strtoull(val,&end,10);
@@ -385,8 +385,8 @@ void settings_load(void) {''')
             __atomic_store_n(&g_settings.home_opens_menu, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "volume"))''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "bloom = %d\\n", mk8_bloom_enabled());\n    fprintf(f, "auto_hide_cursor = %d\\n", __atomic_load_n(&g_settings.auto_hide_cursor, __ATOMIC_RELAXED));\n    fprintf(f, "home_opens_menu = %d\\n", __atomic_load_n(&g_settings.home_opens_menu, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
-        original = replace(original, '    fprintf(f, "volume =', r'''    fprintf(f, "monitor = %d\npresentation = %d\naudio_output = %u\nreduce_menu_motion = %d\n",
-            g_settings.monitor, g_settings.presentation, g_settings.audio_output, g_settings.reduce_menu_motion);
+        original = replace(original, '    fprintf(f, "volume =', r'''    fprintf(f, "monitor = %d\npresentation = %d\naudio_output = %u\naudio_channels = %d\nreduce_menu_motion = %d\n",
+            g_settings.monitor, g_settings.presentation, g_settings.audio_output, g_settings.audio_channels, g_settings.reduce_menu_motion);
     fprintf(f, "volume =''')
         original = replace(original, '    bool tip_key = false, aspect_key = false;',
                            '    bool tip_key = false, aspect_key = false;\n    int legacy_rumble = -1;\n    bool has_rumble = false;\n    int rumble = -1;')
@@ -469,6 +469,7 @@ bool settings_ahead_fast''')
                "Silences the game while its window is not in front (another app has focus, or it is minimized) or "
                "the app is in the background. The game keeps running; the sound fades back when you return.");''', '''    for (int id=0; id<MK8_MENU_FIELD_COUNT; ++id) {
         const Mk8MenuOption *o=mk8_menu_option(id);
+        if (id==MK8_MENU_AUDIO_CHANNELS) mk8_video_choice(MK8_MENU_AUDIO_CHANNELS,o->help);
         if (o->group==MK8_MENU_AUDIO && o->toggle) opt_toggle(o->label,o->toggle,o->default_index,o->help);
     }''')
     marker = '    bool fs = g_settings.fullscreen;'
