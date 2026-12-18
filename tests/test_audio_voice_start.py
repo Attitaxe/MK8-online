@@ -27,7 +27,12 @@ class AudioVoiceStartTests(unittest.TestCase):
         text = (runtime/'services/audio.c').read_text(encoding='utf-8')
         types = between(text, '#define WB_COUNT', '// ------------------------------------------------------------------ a stream played as another')
         decode = between(text, 'static void mark_end(', '// ------------------------------------------------------------------ reverb')
-        render = between(text, 'static int hf_log', '// Audio > Mute in background')
+        # Keep the real mixer and sink, excluding SDL device setup and stream writes.
+        render = (
+            between(text, 'static int hf_log', 'extern int mk8_audio_mode')
+            + between(text, 'static void mk8_downmix', 'static void mk8_mix_game')
+            + between(text, 'static void render_frame', '// Audio > Mute in background')
+        )
         splitter = between(text, 'static Mix *spl_target(Renderer *r, uint32_t splitter, int k, SplDest **out) {',
                            'static void request_update(')
         source = r'''
@@ -72,6 +77,7 @@ static void init(unsigned channels,bool use_splitter) {
     for (unsigned i=0;i<8192;i++) pcm[i]=channels==2 && (i&1) ? -8192 : 16384;
     r.sample_rate=48000; r.sample_count=N; r.voices=channels; r.voice=voices;
     r.chres=resources; r.chst=states; r.mix=mixes; r.nmix=1;
+    r.output_channels=2;
     r.sink_used=1; r.sink_inputs=2; r.sink_input[0]=0; r.sink_input[1]=1;
     mixes[0].used=1; mixes[0].volume=1; mixes[0].bufs=2; mixes[0].buf=buffers;
     mixes[0].dest=-1; mixes[0].dest_splitter=UINT32_MAX;
