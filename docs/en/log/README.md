@@ -9,7 +9,7 @@ New entries: add them at the top of the topic's file, one section per subject ra
 | Topic | Sections |
 | --- | ---: |
 | [Releases and distribution](releases.md) | 14 |
-| [Steam and multiplayer](steam-multiplayer.md) | 12 |
+| [Steam and multiplayer](steam-multiplayer.md) | 13 |
 | [Mii](mii.md) | 19 |
 | [Controllers](controllers.md) | 13 |
 | [CTGP and DLC](ctgp-dlc.md) | 8 |

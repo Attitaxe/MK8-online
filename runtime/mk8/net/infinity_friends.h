@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 // The player's Infinity friends, in the console's friends service. Included by services/friend.c after Mk8Social and
 // mk8_friend_request; the launcher (apps/launcher/src/infinity/friends.rs) keeps both files for one run:
 //   RECOMP_INFINITY_FRIENDS  it writes, the game reads. A line for each friend:
@@ -24,8 +26,8 @@ static bool mk8_unhex(const char *hex, uint8_t *out, size_t size) {
     return true;
 }
 
-// No list yet is an empty one: the game asks again.
-static bool mk8_infinity_friends(Mk8Social *out) {
+// No list yet is an empty one: the game asks again. The in-game menu shows it too (runtime/mk8/ui/menu_infinity.h).
+bool mk8_infinity_friends(Mk8Social *out) {
     const char *path = getenv("RECOMP_INFINITY_FRIENDS");
     FILE *f = path && *path ? fopen(path, "r") : NULL;
     if (!f) return true;
