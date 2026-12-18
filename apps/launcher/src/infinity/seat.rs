@@ -386,13 +386,15 @@ impl Drop for Keeper {
     }
 }
 
-/// A game ticket the runtime takes: up to 399 characters, `[A-Za-z0-9-_.]` (also Rustendo's, crate::rustendo).
+/// A game ticket the runtime takes (also Rustendo's, crate::rustendo): the runtime reads up to 2047 bytes of
+/// RECOMP_NET_ID_TOKEN_FILE and passes them on whole (net/token.c), so a JWT or base64 token (`+/=`) fits; spaces and
+/// quotes would not survive the file.
 pub(crate) fn usable_ticket(ticket: &str) -> bool {
     !ticket.is_empty()
-        && ticket.len() < 400
+        && ticket.len() < 2048
         && ticket
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.+/=~".contains(&b))
 }
 
 #[cfg(test)]
