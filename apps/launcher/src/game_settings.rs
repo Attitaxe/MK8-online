@@ -162,7 +162,9 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
                 ) && value != "1"
                 {
                     "0"
-                } else if (key == "bloom" || key == "course_music") && value != "0" {
+                } else if (key == "audio_channels" && !matches!(value, "0" | "2"))
+                    || ((key == "bloom" || key == "course_music") && value != "0")
+                {
                     "1"
                 } else {
                     value
@@ -417,6 +419,26 @@ mod tests {
 
     fn read(local: &Path) -> Result<Value> {
         super::read(local, MenuBuild::NativePalettes)
+    }
+
+    #[test]
+    fn audio_channels_default_to_stereo_and_preserve_device() {
+        let local = std::env::temp_dir().join(format!("mk8-audio-channels-{}", std::process::id()));
+        let user = local.join("user-no-mii");
+        fs::create_dir_all(&user).unwrap();
+        let ini = user.join("mk8d.ini");
+        assert_eq!(read(&local).unwrap()["values"]["audio_channels"], "1");
+        fs::write(&ini, "audio_output = 42\naudio_channels = 99\n").unwrap();
+        assert_eq!(read(&local).unwrap()["values"]["audio_channels"], "1");
+        for mode in ["0", "2", "1"] {
+            write(&local, &json!({"audio_channels":mode})).unwrap();
+            assert_eq!(read(&local).unwrap()["values"]["audio_channels"], mode);
+            assert!(fs::read_to_string(&ini)
+                .unwrap()
+                .contains("audio_output = 42"));
+        }
+        assert!(write(&local, &json!({"audio_channels":"6"})).is_err());
+        fs::remove_dir_all(local).unwrap();
     }
 
     #[test]

@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/integration.md)
 
+## Saída PCM de seis canais
+
+O identificador do dispositivo continua em `audio_output`. O launcher e o F1 salvam `audio_channels` em `mk8d.ini` (0 Automático, 1 Estéreo, 2 5.1 Surround). A opção experimental do launcher grava 1 quando desativada e 2 quando ativada. O modo Automático do F1 aparece como ativado e é preservado até que o usuário altere a opção. Valores ausentes ou inválidos selecionam estéreo. Reabra o jogo para aplicar. O runtime verifica o dispositivo aberto e tenta estéreo se os seis canais estiverem indisponíveis. O estéreo mantém o ganho e os limites de saturação anteriores.
+
+Com `LARECOMP_AUDIO_LOG=1`, confira os índices do destino e os picos por segundo na ordem FL, FR, FC, LFE, BL, BR. O teste sintético cobre sinais independentes e o retorno ao estéreo. Confirme a ordem real do jogo com sons de posição conhecida em um dispositivo 5.1. A atividade por si só não identifica a caixa.
+
 ## Pacote Linux sem WebKitGTK (#260, #182)
 
 O pacote Linux usa a WebKitGTK 4.1 do sistema ou do contêiner. Um contêiner Fedora 44 limpo com GTK reproduziu a falha de inicialização da 0.6.4 publicada. Os dois formatos usam `AppRun`, que agora informa a biblioteca ausente e os comandos de instalação antes de iniciar o launcher. Depois de instalar `webkit2gtk4.1` e `bsdtar`, o mesmo contêiner Fedora iniciou a API do launcher. A WebKitGTK continua sendo uma dependência do sistema. [Guia de dependências Linux](../LINUX.md)

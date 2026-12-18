@@ -59,7 +59,8 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     S(STICK_DEADZONE, CONTROLS, "Stick dead zone", NUMBER, "Ignore small analog stick movements.") \
     T(HOME_OPENS_MENU, CONTROLS, "Home opens settings", home_opens_menu, true, ALWAYS, "When off, use Select+Start instead.") \
     S(DEVICE, CONTROLS, "Mapping device", CHOICE, "Choose bindings to edit.") \
-    S(RESET, CONTROLS, "Reset these bindings", ACTION, "Restore this device's defaults.")
+    S(RESET, CONTROLS, "Reset these bindings", ACTION, "Restore this device's defaults.") \
+    C(AUDIO_CHANNELS, AUDIO, "Audio Output", audio_channels, channels, NULL, 1, ON_RESTART, "Speaker layout. Applies on next launch.")
 
 #define MK8_FIELD_ID(id, ...) MK8_MENU_##id,
 enum Mk8MenuField { MK8_MENU_FIELDS(MK8_FIELD_ID,MK8_FIELD_ID,MK8_FIELD_ID) MK8_MENU_FIELD_COUNT };
@@ -80,6 +81,7 @@ typedef struct {
 } Mk8MenuOption;
 
 static inline const Mk8MenuOption *mk8_menu_option(int id) {
+    static const char *const channels[]={"Auto","Stereo","5.1 Surround"};
     static const char *const themes[]={"Native","Neon","Glacier","Ember"};
     static const int theme_values[]={THEME_NATIVE,THEME_NEON,THEME_GLACIER,THEME_EMBER};
     static const char *const aspects[]={"Stretch","Original 16:9","Ultrawide (experimental)"};

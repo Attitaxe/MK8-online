@@ -375,6 +375,11 @@ function changedGameSettings() {
         patch[key] = String(Number(input.value) / 100);
       continue;
     }
+    if (key === "audio_channels") {
+      // Preserve F1 Auto (0) until the user changes the switch.
+      if (input.checked !== (previous !== "1")) patch[key] = input.checked ? "2" : "1";
+      continue;
+    }
     const value = input.type === "checkbox" ? input.checked ? "1" : "0"
       : input.type === "number" ? String(input.valueAsNumber) : input.value;
     if (value !== previous || (key === "rumble_intensity" && input.dataset.edited === "true")) patch[key] = value;
@@ -454,11 +459,12 @@ async function loadGameSettings(force = false) {
         const label = document.createElement("label");
         const caption = document.createElement("span");
         i18n.text(caption, field.label);
-        const input = document.createElement(field.kind === "select" ? "select" : "input");
+        const kind = field.key === "audio_channels" ? "bool" : field.kind;
+        const input = document.createElement(kind === "select" ? "select" : "input");
         input.dataset.key = field.key;
-        input.dataset.kind = field.kind;
+        input.dataset.kind = kind;
         input.dataset.choices = field.choices || "";
-        if (field.kind === "select") {
+        if (kind === "select") {
           for (const [value, text] of field.options || data.choices[field.choices]) {
             const option = document.createElement("option");
             option.value = value;
@@ -466,7 +472,7 @@ async function loadGameSettings(force = false) {
             else i18n.text(option, text);
             input.append(option);
           }
-        } else if (field.kind === "bool") {
+        } else if (kind === "bool") {
           input.type = "checkbox";
           label.className = "settings-check";
         } else if (field.kind === "percentage" || field.kind === "volume") {
@@ -626,7 +632,8 @@ async function loadGameSettings(force = false) {
       input.dataset.automatic = String(data.rumble_automatic);
       delete input.dataset.edited;
     }
-    if (input.type === "checkbox") input.checked = value !== "0";
+    if (input.dataset.key === "audio_channels") input.checked = value !== "1";
+    else if (input.type === "checkbox") input.checked = value !== "0";
     else {
       if (input.tagName === "SELECT" && !Array.from(input.options).some((option) => option.value === value)) {
         const option = document.createElement("option");

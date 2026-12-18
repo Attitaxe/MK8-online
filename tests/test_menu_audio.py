@@ -103,6 +103,11 @@ static bool SliderInt(const char *label,int *value,int lo,int hi,const char *,in
     assert(flags&ImGuiSliderFlags_AlwaysClamp); return number(label,value,lo,hi);
 }
 }
+static void mk8_video_choice(Mk8MenuField id,const char *) {
+    assert(id==MK8_MENU_AUDIO_CHANNELS);
+    assert(mk8_menu_option(id)->default_index==1 && mk8_menu_option(id)->count==3);
+    ++seen[id];
+}
 static void opt_begin(const char *,float) {}
 static void opt_heading(const char *label) { assert(!strcmp(label,"Sound")); }
 static void opt_end() {}

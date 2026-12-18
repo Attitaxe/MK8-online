@@ -130,6 +130,7 @@
     ahead_fast: 'Usa todos os núcleos da CPU para preparar shaders na próxima abertura.',
     volume: 'Ajusta o volume geral do jogo.',
     reverb: 'Mantém o efeito de eco do ambiente do jogo.',
+    audio_channels: 'Se tiver problemas de áudio, tente desativar esta opção.',
     movie_audio: 'Reproduz o áudio dos vídeos do jogo.',
     mute_in_background: 'Silencia o jogo quando outra janela está em foco.',
     course_music: 'Desligue para correr só com os efeitos.',
@@ -166,6 +167,17 @@
         input.setAttribute('aria-labelledby', caption.id);
         const copy = document.createElement('span');
         copy.className = 'config-option-copy'; copy.append(caption);
+        if (input.dataset.key === 'audio_channels') {
+          const badge = document.createElement('span');
+          badge.className = 'service-badge config-experimental';
+          i18n.text(badge, 'Experimental');
+          badge.id = input.id + '-experimental';
+          input.setAttribute('aria-labelledby', caption.id + ' ' + badge.id);
+          const heading = document.createElement('span');
+          heading.className = 'config-option-heading';
+          heading.append(caption, badge);
+          copy.append(heading);
+        }
         for (const hint of [...label.children].filter(child => child.tagName === 'SMALL')) copy.append(hint);
         if (hints[input.dataset.key]) {
           const hint = document.createElement('small');

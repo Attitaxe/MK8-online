@@ -109,7 +109,10 @@ int main(int argc,char **argv) {
             assert(!mk8_present_request(NULL));
             request(SETTINGS_STEP,find(0,"Monitor").id,1);
             request(SETTINGS_STEP,find(0,"Presentation").id,1);
-            request(SETTINGS_STEP,find(1,"Audio output").id,1);
+            assert(find(1,"Audio Output").current==1);
+            request(SETTINGS_STEP,find(1,"Audio Output").id,1);
+            assert(g_settings.audio_channels==2);
+            request(SETTINGS_STEP,find(1,"Audio device").id,1);
             request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Reduce menu motion").id,1);
             assert(!mk8_present_request(NULL));
             assert(SDL_SetJoystickVirtualButton(j,SDL_GAMEPAD_BUTTON_SOUTH,true));
@@ -149,11 +152,13 @@ int main(int argc,char **argv) {
                 assert(mk8_stick_deadzone_percent()==6);
             }
             SDL_free(ids);
-            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2);
+            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==3);
+            request(SETTINGS_RESTART,0,0); assert(mk8_settings_values_saved()==2);
         } else {
+            assert(find(1,"Audio Output").current==2);
             assert(!strcmp(mk8_present_request(NULL),"fifo"));
             assert(!strcmp(mk8_present_request("mailbox"),"mailbox"));
-            assert(find(1,"Audio output").current==1);
+            assert(find(1,"Audio device").current==1);
             SDL_AudioSpec spec={SDL_AUDIO_F32,2,48000};
             SDL_AudioStream *stream=mk8_open_output(&spec); assert(stream);
             SDL_DestroyAudioStream(stream);
@@ -235,7 +240,7 @@ int main(int argc,char **argv) {
 #else
     enum { EXTRA_USB_ROW=0 };
 #endif
-    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==6 && mk8_settings_values_count(2)==24+EXTRA_USB_ROW);
+    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==7 && mk8_settings_values_count(2)==24+EXTRA_USB_ROW);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_INTERFACE,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -255,7 +260,7 @@ int main(int argc,char **argv) {
     assert(!find(2,"Calibrate sticks").enabled);
     assert(!find(MK8_MENU_ADVANCED,"Game frames").enabled);
     assert(!strcmp(find(0,"Presentation").value,"Automatic"));
-    assert(!strcmp(find(1,"Audio output").value,"No outputs found"));
+    assert(!strcmp(find(1,"Audio device").value,"No outputs found"));
     check_tips();
     assert(!strcmp(find(0,"Aspect ratio").value,"Original 16:9"));
     // The launcher may read the INI while the overlay remains open. A drag

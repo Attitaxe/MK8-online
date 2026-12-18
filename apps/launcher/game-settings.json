@@ -161,6 +161,17 @@
           "kind": "volume"
         },
         {
+          "key": "audio_channels",
+          "label": "5.1 Surround",
+          "default": "1",
+          "kind": "select",
+          "options": [
+            ["0", "Automático"],
+            ["1", "Estéreo"],
+            ["2", "5.1 Surround"]
+          ]
+        },
+        {
           "key": "reverb",
           "label": "Reverberação",
           "default": "1",

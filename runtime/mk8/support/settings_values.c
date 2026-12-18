@@ -65,6 +65,8 @@ static struct FrameRates { uint64_t start, game, output; double fps, presented; 
 static int displays, presentation;
 static char screens[33][48];
 static unsigned output, outputs[33];
+static int channel_mode=1;
+int mk8_audio_mode(void) { return channel_mode; }
 static char speakers[33][80];
 static int devices;
 static _Atomic bool reduced;
@@ -73,6 +75,7 @@ bool mk8_reduce_menu_motion(void) { return reduced; }
 void mk8_pc_startup(SDL_Window *window) {
     presentation=g_settings.presentation;
     output=g_settings.audio_output;
+    channel_mode=g_settings.audio_channels;
     int n=0;
     SDL_DisplayID *ids=SDL_GetDisplays(&n);
     displays=ids ? (n>32 ? 32 : n) : 0;
@@ -96,19 +99,25 @@ const char *mk8_present_request(const char *env) {
 
 // SDL device IDs expire when the game exits. Match the name again on launch.
 static unsigned output_key(const char *name) { return name ? SDL_crc32(0,name,strlen(name)) : 0; }
-SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *spec) {
+SDL_AudioDeviceID mk8_playback_device(void) {
     if(output) {
         int n=0;
-        SDL_AudioDeviceID *ids=SDL_GetAudioPlaybackDevices(&n);
-        SDL_AudioStream *stream=NULL;
-        for(int i=0;ids && i<n && !stream;i++)
-            if(output_key(SDL_GetAudioDeviceName(ids[i]))==output)
-                stream=SDL_OpenAudioDeviceStream(ids[i],spec,NULL,NULL);
+        SDL_AudioDeviceID *ids=SDL_GetAudioPlaybackDevices(&n), selected=0;
+        for(int i=0;ids && i<n && !selected;i++)
+            if(output_key(SDL_GetAudioDeviceName(ids[i]))==output) selected=ids[i];
         SDL_free(ids);
-        if(stream) return stream;
+        if(selected) return selected;
         LOG("[audio] Selected output unavailable, using default\n");
     }
-    return SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,spec,NULL,NULL);
+    return SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+}
+
+SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *spec) {
+    SDL_AudioDeviceID id=mk8_playback_device();
+    SDL_AudioStream *stream=SDL_OpenAudioDeviceStream(id,spec,NULL,NULL);
+    if(!stream && id!=SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)
+        stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,spec,NULL,NULL);
+    return stream;
 }
 
 static void scan_outputs(void) {
@@ -206,7 +215,7 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
            mk8_menu_text(lang,"Presentation","Apresentação","Presentación"),env && *env ? env : modes[g_settings.presentation],
            env && *env ? "LARECOMP_VK_PRESENT" : help);
     pc_row(&next[MK8_MENU_AUDIO][sizes[MK8_MENU_AUDIO]++],OUTPUT,audio,devices,
-           mk8_menu_text(lang,"Audio output","Saída de áudio","Salida de audio"),audio<0 ? missing : audio ? speakers[audio] :
+           mk8_menu_text(lang,"Audio device","Dispositivo de áudio","Dispositivo de audio"),audio<0 ? missing : audio ? speakers[audio] :
            devices ? automatic : mk8_menu_text(lang,"No outputs found","Sem saída de áudio","Sin salidas"),
            !devices && !audio ? mk8_menu_text(lang,"Connect audio and reopen F1.","Conecte o áudio e reabra o F1.","Conecta audio y abre F1 de nuevo.") : help);
     pc_row(&next[MK8_MENU_INTERFACE][sizes[MK8_MENU_INTERFACE]++],MOTION,reduced,1,
