@@ -681,3 +681,15 @@ dialog#online-notice.online-notice { width:min(40rem, 94vw); max-height:92vh; ov
 .vote-banner { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:0 0 .6rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); }
 .vote-banner p { margin:0; }
 .vote-banner strong { margin-inline-end:.4rem; color:var(--accent); }
+
+.play-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  opacity: 0;
+  background: #e3fbff;
+  box-shadow: 0 0 4px 1px #53dcff, 0 0 10px 3px #137aff;
+}
+.play-spark:nth-child(3n) { width: 2px; height: 2px; }
+.play-spark:nth-child(5n) { width: 6px; height: 6px; }
