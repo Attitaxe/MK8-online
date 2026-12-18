@@ -21,7 +21,9 @@ GAME = """
 use std::{env, fs, path::Path, thread, time::Duration};
 fn main() {
     let keys = ["RECOMP_NET_BACKEND", "RECOMP_INFINITY_SERVER", "RECOMP_INFINITY_NAME", "RECOMP_NET_TLS_CA",
-        "RECOMP_NET_ID_TOKEN_FILE", "RECOMP_INFINITY_FRIENDS", "RECOMP_INFINITY_SHOWN"];
+        "RECOMP_NET_ID_TOKEN_FILE", "RECOMP_INFINITY_FRIENDS", "RECOMP_INFINITY_SHOWN",
+        "RECOMP_INFINITY_STATUS", "RECOMP_INFINITY_RACE", "SteamAppId", "SteamGameId",
+        "ENABLE_VK_LAYER_VALVE_steam_fossilize_1", "DISABLE_VK_LAYER_VALVE_steam_fossilize_1"];
     let told: Vec<_> = keys.iter().map(|k| env::var(k).unwrap_or_default()).collect();
     fs::write("told.tmp", told.join("\n")).unwrap();
     fs::rename("told.tmp", "told.txt").unwrap();
@@ -46,6 +48,7 @@ class FakeInfinity(ThreadingHTTPServer):
         self.refused = None
         self.friends = []
         self.shown = []  # what the friends on the server show
+        self.rooms = None  # the rooms the server lists; an older one does not
         self.ends = False  # the sign-in is over
 
     def view(self):
@@ -93,7 +96,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.calls.append(("PUT " + self.path, (self.headers["Authorization"], body)))
-        self.answer(200, {"friends": self.server.shown}) if self.path.endswith("/presence") else self.answer(204)
+        if self.path.endswith("/presence"):
+            return self.answer(200, {"friends": self.server.shown})
+        if self.path.endswith("/game"):
+            rooms = self.server.rooms
+            return self.answer(404) if rooms is None else self.answer(200, {"known": True, "online": 3, "rooms": rooms})
+        self.answer(204)
 
     def do_POST(self):
         fake = self.server
@@ -156,7 +164,9 @@ class InfinityTests(unittest.TestCase):
         folder = self.folder / name
         env = dict(os.environ)
         env.update(MK8_INFINITY_ACCOUNTS=self.fake.url, MK8_INFINITY_DIRECTORY=self.fake.url,
-                   MK8_INFINITY_STORE=str(self.folder / "store"))
+                   MK8_INFINITY_STORE=str(self.folder / "store"),
+                   # What a Steam room leaves in the launcher.
+                   SteamAppId="480", SteamGameId="480", ENABLE_VK_LAYER_VALVE_steam_fossilize_1="1")
         process = subprocess.Popen(
             [os.environ.get("MK8_LAUNCHER_EXE", str(ROOT / "target/release/Launcher.exe")),
              "--headless", "--data-dir", str(folder)], env=env,
@@ -434,7 +444,9 @@ class InfinityTests(unittest.TestCase):
         expect(row).to_have_text("Official0/50Connected")
         self.assertEqual(self.fake.called("tokens")[0], {"aud": self.fake.url})
         self.assertEqual(self.fake.called("/seat/v1/sessions")[-1], {"identityToken": "for " + self.fake.url})
-        backend, server, name, certificates, ticket, friends, shown = (saves / "told.txt").read_text().split("\n")
+        told = (saves / "told.txt").read_text().split("\n")
+        backend, server, name, certificates, ticket, friends, shown, status, race = told[:9]
+        self.assertEqual(told[9:], ["", "", "", "1"])  # Steam does not take the game for its test application
         self.assertEqual((backend, server, name), ("infinity", "127.0.0.1:44300", "127.0.0.1"))
         self.assertEqual(Path(certificates).read_text(), "a certificate")
         self.assertEqual(Path(ticket).read_text(), "ticket.seat2")
@@ -451,6 +463,17 @@ class InfinityTests(unittest.TestCase):
         self.wait(lambda: self.fake.called(exchanged)[-1] == ("Bearer keyseat2", {"data": room}))
         self.fake.shown = [{"name": "Ana", "data": room}]
         self.fake.friends = [{"name": "Ana", "state": "playing", "game": "deluxekartmp"}, {"name": "Bia", "state": "offline"}]
+        # The server's rooms for the game's menu, and the course this player races on for the server.
+        self.wait(lambda: Path(status).is_file() and Path(status).read_text() == "player\tKart_1\nunlisted\n")
+        self.fake.rooms = [{"yours": True, "code": "54321", "kind": "friend", "state": "racing", "players": 2,
+                            "capacity": 8, "course": 27}]
+        Path(race).write_text("27\n")
+        played = "PUT /seat/v1/sessions/seat2/game"
+        self.wait(lambda: self.fake.called(played)[-1] == ("Bearer keyseat2", {"course": 27}))
+        self.wait(lambda: Path(status).read_text() == "player\tKart_1\nonline\t3\t1\n"
+                  "room\tfriend\tracing\t2\t8\t1\t54321\tMario Kart Stadium\n")
+        Path(race).write_text("0\n")
+        self.wait(lambda: self.fake.called(played)[-1] == ("Bearer keyseat2", {"course": None}))
         self.fake.ends = True
         self.wait(lambda: f"{ana} 2 1 {room} Ana\n" in Path(friends).read_text() and " 0 0 - Bia\n" in Path(friends).read_text(), 60)
 

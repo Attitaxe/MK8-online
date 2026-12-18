@@ -679,23 +679,11 @@ static void check_play_routes(void) {
     assert(exiting && decide_sounds==confirms+1 && cancel_sounds==cancels);
     mii_available=rooms_available=false;
 }
-// Nextendo off (the default): the Menu has no Nextendo row or Play action, and the controller rows stay hidden.
-static void check_nextendo_off(void) {
-    assert(menu_level==MENU_HOME && focus==0);
-    for(unsigned row=4;row<=8;row++) assert(!(LD8(HEAP_BASE+12400+row*128+0x58)&1));
-    assert(!strcmp(rendered_labels[1],"Play") && !strcmp(rendered_labels[2],"Settings") && !strcmp(rendered_labels[3],"Quit"));
-    press(1ull<<15); press(1ull<<15); assert(focus==2);
-    press(1); assert(menu_level==MENU_OPTIONS && quit_page());
-    press(2); assert(menu_level==MENU_HOME && focus==2);
-    press(1ull<<13); assert(focus==1);
-    press(1); assert(menu_level==MENU_OPTIONS && !quit_page());
-    press(2); assert(menu_level==MENU_HOME && focus==1);
-    press(1ull<<13); assert(focus==0);
-    press(1); finish_play_pulse();
-    assert(menu_level==MENU_PLAY_ACTIONS && play_count==1 && !strcmp(rendered_labels[1],"Back to game"));
-    press(1); finish_play_pulse(); assert(exiting);
+static void open_page(void) {
+    for(unsigned i=6;i<=8;i++) ST8(HEAP_BASE+12400+i*128+0x58,1); // As the layout shows them.
+    decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering);
+    for(unsigned i=6;i<=8;i++) assert(!(LD8(HEAP_BASE+12400+i*128+0x58)&1));
 }
-static void open_page(void) { decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering); }
 static void apply_number(const char *s) { for(;*s;s++) assert(mk8_settings_page_key(*s)); mk8_settings_page_key(13); sample(0); }
 static void popup_key(uint64_t manager,uint64_t key) {
     popup_buttons=key; mk8_settings_page_frame(manager);
@@ -709,17 +697,34 @@ static void popup_step_key(uint64_t key) {
     popup_buttons=key; controller_step(&cpu,editor_state,edit_row);
     popup_buttons=0; controller_step(&cpu,editor_state,edit_row);
 }
+static unsigned raced_course(const char *path) {
+    unsigned course=0;
+    FILE *f=fopen(path,"r");
+    if(f) { assert(fscanf(f,"%u",&course)==1); fclose(f); }
+    return course;
+}
+static void check_race_report(const char *path) {
+    ++now; infinity_race_report(false); assert(raced_course(path)==27); // at most once a second
+    now+=1000000000; infinity_race_report(false); assert(!raced_course(path));
+    assert(!remove(path));
+    now+=1000000000; infinity_race_report(false); assert(!fopen(path,"r")); // only what changed
+}
 static void check_shared_race(uint64_t manager) {
     const uint64_t node=HEAP_BASE+29000, scene=HEAP_BASE+29120, context=HEAP_BASE+29760;
     const uint64_t config=HEAP_BASE+30400, rules=HEAP_BASE+30600;
+    const char *race=getenv("RECOMP_INFINITY_RACE");
     game_root=MAIN_BASE+0x133ebd0;
     root_node=node; ST64(node+8,scene);
     root_context=context; ST64(context+0x240,config); ST64(config+0x10,rules);
     // A lobby can advance while its settings page is open and the render queue is full.
     assert(mk8_settings_page_active());
     ST32(scene+0x184,4); ST32(rules+8,1); ST32(rules+0x188,2);
+    ST32(rules+0x1a0,27); now+=1000000000;
+    assert(!raced_course(race)); // nothing is written before a race
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
+    assert(raced_course(race)==27);
+    check_race_report(race);
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
@@ -1586,12 +1591,6 @@ int main(void) {
     mk8_settings_page_frame(manager); assert(active && !requested);
     now+=160000000; sample(0); check_play_routes();
     save_state=2; now+=160000000; sample(0); assert(!active);
-    nextendo_on=false;
-    for(unsigned row=6;row<=8;row++) ST8(HEAP_BASE+12400+row*128+0x58,1); // The layout's own rows start visible.
-    assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
-    now+=160000000; sample(0); check_nextendo_off();
-    save_state=2; now+=160000000; sample(0); assert(!active);
-    nextendo_on=true;
     assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
     now+=160000000; sample(0); room_account_available=true;
     press(1ull<<15); press(1); press(1); assert(menu_level==MENU_OPTIONS && category==MENU_ACCOUNT);

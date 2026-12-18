@@ -221,6 +221,8 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
     return players;
 }
 
+#include "infinity_race.h"
+
 bool mk8_settings_shared_race(void) { return atomic_load(&race_players) >= 2; }
 bool mk8_settings_solo_race(void) { return atomic_load(&race_players) == 1; }
 
@@ -935,8 +937,8 @@ static void paint(Cpu *c) {
     }
     const char *category_name=options && !quit ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
     const char *heading=menu_level==MENU_HOME ? mk8_menu_text(mk8_menu_language(),"Menu","Menu","Menú") :
-        mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? MENU_PLAY : quit ? MENU_EXIT : MENU_SETTINGS]);
-    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_nx_room : mk8_nx_views[menu_level==MENU_FRIENDS]);
+        mk8_menu_label(mk8_menu_language(),mk8_menu_page(play ? MENU_PLAY : quit ? MENU_EXIT : MENU_SETTINGS));
+    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_online_label(mk8_nx_room) : mk8_nx_views[menu_level==MENU_FRIENDS]);
     if(panes->title_label) text(c,panes->title_label,heading);
     uint64_t shown_revision=mk8_settings_values_revision();
     unsigned count=options ? option_count() :
@@ -953,6 +955,11 @@ static void paint(Cpu *c) {
     visible(c,panes->root,"L_SettingsRow0",category_name || play || rooms);
     if(category_name) text(c,panes->values[0],category_name);
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
+    // The layout has more rows, with placeholder text, for the controller page of 5-8 players.
+    for(unsigned i=SETTINGS_VISIBLE+1;i<=CONTROLLER_MAX_ROWS;i++) {
+        char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
+        visible(c,panes->root,name,false);
+    }
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
@@ -967,9 +974,9 @@ static void paint(Cpu *c) {
             Mk8MenuLabel label;
             if(play) {
                 enum PlayAction action=play_actions[index];
-                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_play_open_nextendo :
+                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_online_label(mk8_play_open_online) :
                     mk8_menu_launcher_actions[action-PLAY_MII].label;
-            } else label=mk8_menu_pages[mk8_home_pages[mk8_home_item(index)]];
+            } else label=mk8_menu_page(mk8_home_pages[index]);
             text(c,panes->labels[i],mk8_menu_label(mk8_menu_language(),label)); text(c,panes->values[i],"");
             row_ink(panes->labels[i],true);
             call(c,index==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
@@ -1781,11 +1788,12 @@ static void finish_play_action(Cpu *c) {
         if(exiting) { exit_from=0; return; }
     } else if(action==PLAY_ENTER) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
+        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
         play_actions[0]=PLAY_RESUME; play_count=1;
-        if(mk8_nextendo_enabled()) play_actions[play_count++]=PLAY_NEXTENDO;
+        // A game that was not started on Infinity can't join it.
+        if(mk8_menu_nextendo() || play_session.connected) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
-        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
     } else if(action==PLAY_LEAVE) {
         menu_level=MENU_HOME; focus=MENU_PLAY; offset=0;
     } else if(action==PLAY_NEXTENDO) {
@@ -2366,6 +2374,7 @@ void mk8_settings_page_frame(uint64_t manager) {
     mk8_title_input_phase(title_input);
     bool camera_supported=false;
     unsigned players=race_scene_players(manager,&camera_supported);
+    infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);
         camera_hide_pointers();
