@@ -254,16 +254,6 @@ fn request(method: &str, url: &str, bearer: Option<&str>, body: Option<&Value>) 
     }
 }
 
-/// A JSON post without a sign-in (the community vote, crate::community_vote).
-pub(crate) fn request_json(url: &str, body: &Value) -> Answer {
-    send(
-        "POST",
-        url,
-        None,
-        Some(("application/json", body.to_string())),
-    )
-}
-
 /// A form post (Rustendo's OAuth token endpoint, crate::rustendo).
 pub(crate) fn request_form(url: &str, form: &str) -> Answer {
     send(

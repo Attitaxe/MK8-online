@@ -88,57 +88,19 @@
           </section>
         </div>
         <p class="hint">Nos dois, a corrida é ligada direto entre os jogadores, como no Switch. O servidor cuida do login, das salas e da conexão: a distância até ele pesa ao achar e entrar em salas, e a distância entre os jogadores pesa na corrida. Por isso, um servidor por região (o Infinity para a América do Sul e o Rustendo para a Europa e a América do Norte) também é uma opção.</p>
-        <p id="vote-locked" class="beta-note" role="note" hidden><strong>VOTO</strong> Para votar, jogue ao menos uma partida online no Infinity ou no Rustendo.</p>
-        <fieldset id="vote-fields">
-          <legend>Qual servidor deve ser o padrão?</legend>
-          <div class="vote-choices">
-            <label><input type="radio" name="vote-server" value="infinity" required> Infinity</label>
-            <label><input type="radio" name="vote-server" value="rustendo"> Rustendo</label>
-            <label><input type="radio" name="vote-server" value="both"> Os dois, como opções</label>
-          </div>
-          <label for="vote-region">De onde você joga?</label>
-          <select id="vote-region" required>
-            <option value="">Escolha a região</option>
-            <option value="sa">América do Sul</option>
-            <option value="na">América do Norte e Central</option>
-            <option value="eu">Europa</option>
-            <option value="asia">Ásia</option>
-            <option value="oceania">Oceania</option>
-            <option value="africa">África</option>
-            <option value="other">Outra</option>
-          </select>
-          <div class="vote-ratings">
-            <label id="vote-rating-infinity-field">Nota do Infinity
-              <select id="vote-rating-infinity">
-                <option value="">Sem nota</option>
-                <option value="5">5 · Ótimo</option>
-                <option value="4">4 · Bom</option>
-                <option value="3">3 · Regular</option>
-                <option value="2">2 · Ruim</option>
-                <option value="1">1 · Péssimo</option>
-              </select>
-            </label>
-            <label id="vote-rating-rustendo-field">Nota do Rustendo
-              <select id="vote-rating-rustendo">
-                <option value="">Sem nota</option>
-                <option value="5">5 · Ótimo</option>
-                <option value="4">4 · Bom</option>
-                <option value="3">3 · Regular</option>
-                <option value="2">2 · Ruim</option>
-                <option value="1">1 · Péssimo</option>
-              </select>
-            </label>
-          </div>
-          <label for="vote-feedback">O que funcionou, o que falhou e o que devemos melhorar?</label>
-          <textarea id="vote-feedback" rows="4" maxlength="1000" placeholder="Ex.: conexão, salas, travamentos, quedas, desempenho, login…"></textarea>
-          <p class="hint">O comentário aparece no Discord da comunidade: não escreva nome, e-mail ou outros dados pessoais. Enviamos só o voto, a região, as notas, o comentário, quantas partidas você jogou em cada servidor, a versão do launcher, o idioma e o sistema. Um voto por instalação; votar de novo troca o voto.</p>
-        </fieldset>
-        <p id="vote-status" class="hint" role="status" hidden></p>
-        <p id="vote-error" class="hint error" role="alert" hidden></p>
+        <section class="vote-how" aria-labelledby="vote-how-title">
+          <h3 id="vote-how-title">Como votar</h3>
+          <ol>
+            <li>Entre no Discord da comunidade MK8-Online.</li>
+            <li>Abra a votação no canal #dev-chat, clique no servidor que você prefere e escolha de onde você joga.</li>
+            <li>Use 💬 Comment na votação para contar o que funcionou e o que falhou. O comentário aparece na thread da votação, sem o seu nome.</li>
+          </ol>
+          <p class="hint">Um voto por conta do Discord, e ele não pode ser trocado. Contas do Discord com menos de 7 dias não votam. Vote depois de jogar ao menos uma partida online, de preferência nos dois servidores.</p>
+        </section>
         <div class="row">
           <button id="vote-later" type="button" class="ghost">Agora não</button>
-          <button id="vote-go-online" type="button" hidden>Ir para Online</button>
-          <button id="vote-submit" type="submit" class="primary">Enviar voto</button>
+          <button id="vote-invite" type="button">Entrar no Discord</button>
+          <button id="vote-poll" type="button" class="primary">Abrir a votação</button>
         </div>
       </form>
     </dialog>

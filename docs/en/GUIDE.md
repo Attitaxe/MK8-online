@@ -231,11 +231,11 @@ Your Rustendo friends show up in the game, but joining a friend's room from the 
 
 ## Community vote: the default online server
 
-Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. After your first online game the launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons. The first time a new launcher version opens, a notice explains that online play is being tested: Infinity is closer for South America, and Rustendo for Europe and, usually, North America, which has no server of its own yet.
+Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. The vote happens on the [MK8-Online community Discord](https://discord.gg/Ge6uuhhd7s). After your first online game the launcher reminds you when it opens, until you open the poll, and **Online → Community vote** shows it at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons. The first time a new launcher version opens, a notice explains that online play is being tested: Infinity is closer for South America, and Rustendo for Europe and, usually, North America, which has no server of its own yet.
 
-- Play at least one online game on Infinity or Rustendo first: until then the vote is locked.
-- Choose Infinity, Rustendo or both as options, where you play from, a rating for each server you played on and, if you like, a comment on what worked and what failed.
-- The vote, region, ratings, comment, how many games you played on each server, the launcher version, language and system go to the community Discord. No name or account is sent; your comment is public there, so leave personal data out. One vote per installation: voting again replaces it. **Not now** asks again in three days.
+- In the dialog, **Join the Discord** opens the invite and **Open the poll** opens the #dev-chat channel, where the poll is. Click the server you prefer (Infinity, Rustendo or both), then choose where you play from.
+- One vote per Discord account, and it can't be changed: vote after playing at least one online game, ideally on both servers. Discord accounts less than 7 days old can't vote.
+- **💬 Comment** on the poll posts what worked and what failed in the poll's thread, without your name; leave personal data out. The launcher sends nothing: the vote and the comments go only through Discord. **Not now** asks again in three days.
 
 ## Steam rooms with friends
 

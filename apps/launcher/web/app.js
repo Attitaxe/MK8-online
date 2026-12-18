@@ -2215,50 +2215,22 @@ async function refreshStatus() {
   }
   return status;
 }
-// Community vote on the default online server (Infinity or Rustendo): asked once at startup, open from Online.
-// The launcher keeps the vote and sends it to the community bot (community_vote.rs).
+// Community vote on the default online server (Infinity or Rustendo): offered at startup after the first online game,
+// open from Online. The vote happens in Discord, one per account (community_vote.rs); the launcher only links there.
 const voteDialog = $("vote-dialog");
 let voteInfo = null;
-function voteRegionGuess() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-  const [area, city = ""] = zone.split("/");
-  if (area === "America") return /Sao_Paulo|Argentina|Buenos_Aires|Santiago|Bogota|Lima|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Manaus|Fortaleza|Recife|Belem|Bahia|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Noronha|Cayenne|Paramaribo|Guyana/.test(city) ? "sa" : "na";
-  return { Europe: "eu", Asia: "asia", Australia: "oceania", Pacific: "oceania", Africa: "africa" }[area] || "";
-}
 function renderVote(info) {
   voteInfo = info;
-  const locked = !info.eligible;
-  $("vote-locked").hidden = !locked;
-  $("vote-fields").disabled = locked || info.sending;
-  $("vote-submit").hidden = locked;
-  $("vote-go-online").hidden = !locked;
-  $("vote-rating-infinity-field").hidden = !info.played.infinity;
-  $("vote-rating-rustendo-field").hidden = !info.played.rustendo;
-  const ballot = info.ballot;
-  const state = ballot
-    ? info.pending ? (info.open ? "Seu voto ainda não foi enviado; o launcher tenta de novo." : "Seu voto está salvo e será enviado quando a votação abrir.")
-      : "Voto enviado. Você pode votar de novo para trocar."
-    : "";
-  i18n.text($("vote-status"), info.sending ? "Enviando o voto…" : state);
-  $("vote-status").hidden = !info.sending && !state;
-  i18n.text($("vote-error"), info.error || "");
-  $("vote-error").hidden = !info.error;
-  i18n.text($("vote-banner-state"), ballot ? (info.pending ? "Voto salvo, aguardando envio." : "Voto enviado.") : "");
-  i18n.text($("vote-open"), ballot ? "Mudar voto" : "Votar");
-}
-function fillVote(info) {
-  const ballot = info.ballot;
-  for (const input of document.querySelectorAll('input[name="vote-server"]')) input.checked = ballot?.server === input.value;
-  $("vote-region").value = ballot?.region || voteRegionGuess();
-  $("vote-rating-infinity").value = ballot?.rating_infinity ?? "";
-  $("vote-rating-rustendo").value = ballot?.rating_rustendo ?? "";
-  $("vote-feedback").value = ballot?.feedback || "";
+  i18n.text($("vote-banner-state"), info.opened ? "Você já abriu a votação no Discord." : "");
 }
 async function openVote() {
-  const info = await api("vote");
-  renderVote(info);
-  fillVote(info);
+  renderVote(await api("vote"));
   if (!voteDialog.open) voteDialog.showModal();
+}
+function openDiscord(url) {
+  if (window.__TAURI_INTERNALS__ || $("community-links").dataset.native === "true") return api("community/link", { url });
+  window.open(url, "_blank", "noopener"); // (the web preview)
+  return Promise.resolve();
 }
 // Once per launcher version: online play is being tested on two servers, and the players' vote decides how to go on.
 const onlineNotice = $("online-notice");
@@ -2270,51 +2242,27 @@ $("online-notice-online").onclick = () => { onlineNotice.close(); showTab("sessi
 async function voteAtStartup() {
   const info = await api("vote").catch(() => null);
   if (!info?.played) return; // (an older or stand-in API without the vote)
+  renderVote(info);
   if (info.notice && !document.querySelector("dialog[open]")) {
     onlineNotice.showModal();
     return; // (the vote can wait for the next start)
   }
   if ($("step-build").dataset.state !== "done") return;
-  renderVote(info);
-  if (info.prompt && !voteDialog.open && !document.querySelector("dialog[open]")) {
-    fillVote(info);
-    voteDialog.showModal();
-  }
-}
-let voteTimer = null;
-async function followVote() {
-  clearTimeout(voteTimer);
-  const info = await api("vote").catch(() => null);
-  if (!info?.played) return;
-  renderVote(info);
-  if (info.sending) voteTimer = setTimeout(followVote, 1000);
+  if (info.prompt && !document.querySelector("dialog[open]")) voteDialog.showModal();
 }
 $("vote-open").onclick = () => openVote().catch((error) => notice(error.message, true));
 $("vote-later").onclick = async () => {
   voteDialog.close();
-  if (!voteInfo?.ballot) await api("vote/snooze", {}).then(renderVote).catch(() => {});
+  if (!voteInfo?.opened) await api("vote/snooze", {}).then(renderVote).catch(() => {});
 };
-$("vote-go-online").onclick = () => { voteDialog.close(); showTab("session"); };
-$("vote-form").onsubmit = async (event) => {
-  event.preventDefault();
-  const server = document.querySelector('input[name="vote-server"]:checked')?.value;
-  const rating = (id) => $(id).closest("label").hidden || !$(id).value ? null : Number($(id).value);
+$("vote-invite").onclick = () => openDiscord(voteInfo?.invite || "https://discord.gg/Ge6uuhhd7s").catch((error) => notice(error.message, true));
+$("vote-poll").onclick = async () => {
   try {
-    const info = await api("vote", {
-      server,
-      region: $("vote-region").value,
-      rating_infinity: rating("vote-rating-infinity"),
-      rating_rustendo: rating("vote-rating-rustendo"),
-      feedback: $("vote-feedback").value,
-      language: i18n.language,
-    });
-    renderVote(info);
-    notice(info.open ? "Obrigado! Seu voto foi registrado." : "Obrigado! Seu voto está salvo e será enviado quando a votação abrir.");
+    await openDiscord(voteInfo.poll);
+    renderVote(await api("vote/opened", {}));
     voteDialog.close();
-    followVote();
   } catch (error) {
-    i18n.text($("vote-error"), error.message);
-    $("vote-error").hidden = false;
+    notice(error.message, true);
   }
 };
 (async () => {

@@ -1818,9 +1818,8 @@ impl App {
                 Ok(json!({}))
             }
             ("GET", "/api/vote") => Ok(self.vote.status()),
-            ("POST", "/api/vote") => {
-                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
-                self.vote.cast(&value)?;
+            ("POST", "/api/vote/opened") => {
+                self.vote.opened();
                 Ok(self.vote.status())
             }
             ("POST", "/api/vote/notice") => {
@@ -2627,6 +2626,7 @@ impl App {
                             | "https://discord.gg/Ge6uuhhd7s"
                             | crate::infinity::DISCORD
                             | crate::infinity::PRIVACY
+                            | crate::community_vote::POLL
                     ) && !CREDIT_PROFILES.contains(&link)
                     {
                         return Err("Link da comunidade inválido.".into());

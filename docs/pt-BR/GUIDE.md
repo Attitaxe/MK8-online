@@ -233,11 +233,11 @@ Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela li
 
 ## Votação da comunidade: o servidor online padrão
 
-O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. Depois da sua primeira partida online, o launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras. Na primeira vez que uma nova versão do launcher abre, um aviso explica que o online está em testes: o Infinity fica mais perto da América do Sul, e o Rustendo da Europa e, em geral, da América do Norte, que ainda não tem servidor próprio.
+O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. A votação acontece no [Discord da comunidade MK8-Online](https://discord.gg/Ge6uuhhd7s). Depois da sua primeira partida online, o launcher lembra ao abrir, até você abrir a votação, e **Online → Votação da comunidade** a mostra quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras. Na primeira vez que uma nova versão do launcher abre, um aviso explica que o online está em testes: o Infinity fica mais perto da América do Sul, e o Rustendo da Europa e, em geral, da América do Norte, que ainda não tem servidor próprio.
 
-- Jogue antes ao menos uma partida online no Infinity ou no Rustendo: até lá a votação fica bloqueada.
-- Escolha Infinity, Rustendo ou os dois como opção, de onde você joga, uma nota para cada servidor em que jogou e, se quiser, um comentário sobre o que funcionou e o que falhou.
-- O voto, a região, as notas, o comentário, quantas partidas você jogou em cada servidor, a versão do launcher, o idioma e o sistema vão para o Discord da comunidade. Nome e conta não são enviados; o comentário fica público lá, então não coloque dados pessoais. Um voto por instalação: votar de novo troca o voto. **Agora não** pergunta de novo em três dias.
+- No diálogo, **Entrar no Discord** abre o convite e **Abrir a votação** abre o canal #dev-chat, onde está a votação. Clique no servidor que você prefere (Infinity, Rustendo ou os dois) e escolha de onde você joga.
+- Um voto por conta do Discord, e ele não pode ser trocado: vote depois de jogar ao menos uma partida online, de preferência nos dois servidores. Contas do Discord com menos de 7 dias não votam.
+- **💬 Comment** na votação publica o que funcionou e o que falhou na thread da votação, sem o seu nome; não coloque dados pessoais. O launcher não envia nada: o voto e os comentários passam só pelo Discord. **Agora não** pergunta de novo em três dias.
 
 ## Salas Steam com amigos
 
