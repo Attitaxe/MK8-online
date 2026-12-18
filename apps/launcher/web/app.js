@@ -219,6 +219,7 @@ function graphicsReady(mode) {
   return caps.amd && (mode !== "fsr4" || caps.rdna4) && caps.versions.includes(mode === "fsr3" ? "3.1.6" : "4.1.2");
 }
 async function loadGraphics() {
+  if (window.mk8Platform === "linux") return window.mk8Fsr.load();
   clearTimeout(graphicsTimer);
   const request = ++graphicsRequest;
   const data = await api("graphics");
@@ -259,7 +260,12 @@ function updateGraphics() {
   $("graphics-linux-fsr").hidden = window.mk8Platform !== "linux";
   if (window.mk8Platform === "linux") {
     for (const option of scaler.options) if (vendorModes[option.value]) option.hidden = option.disabled = true;
-    panel.hidden = true;
+    const version = window.mk8Fsr.upscaling;
+    const requested = version === "3.1.6" || version === "4.1.2";
+    i18n.text($("graphics-gpu"), requested
+      ? `FSR ${version} selecionado no launcher. A opção acima é usada se o FSR não estiver disponível.` : "");
+    $("graphics-active").textContent = graphicsResult;
+    $("graphics-install-row").hidden = true;
     return;
   }
   const mode = scaler.value, vendor = vendorModes[mode], caps = graphicsCaps;

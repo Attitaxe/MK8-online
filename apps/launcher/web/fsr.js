@@ -44,6 +44,7 @@
   function render() {
     if (!data) return;
     const settings = data.settings || {};
+    if (data.platform === 'linux') updateGraphics();
     const windows = data.platform === 'windows';
     const settingsError = data.settings_error || '';
     get('fsr-settings-error').hidden = !settingsError;
@@ -299,7 +300,7 @@
   window.addEventListener('languagechange', () => { render(); refreshLog(); });
   new MutationObserver(render).observe(get('settings-fields'), { attributes: true, attributeFilter: ['disabled'] });
   document.querySelector('[data-log="fsr-log"]').addEventListener('click', refreshLog);
-  window.mk8Fsr = { load, afterBrowse };
+  window.mk8Fsr = { load, afterBrowse, get upscaling() { return data?.settings?.upscaling; } };
 
   if (!section.hidden) load().catch(error => notice(error.message, true));
   setInterval(() => {
