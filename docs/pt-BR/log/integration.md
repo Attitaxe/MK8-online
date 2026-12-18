@@ -4,9 +4,9 @@
 
 ## Saída PCM de seis canais
 
-O identificador do dispositivo continua em `audio_output`. O launcher e o F1 salvam `audio_channels` em `mk8d.ini` (0 Automático, 1 Estéreo, 2 5.1 Surround). A opção experimental do launcher grava 1 quando desativada e 2 quando ativada. O modo Automático do F1 aparece como ativado e é preservado até que o usuário altere a opção. Valores ausentes ou inválidos selecionam estéreo. Reabra o jogo para aplicar. O runtime verifica o dispositivo aberto e tenta estéreo se os seis canais estiverem indisponíveis. O estéreo mantém o ganho e os limites de saturação anteriores.
+O identificador do dispositivo continua em `audio_output`. O launcher e o F1 salvam `audio_channels` em `mk8d.ini` (0 Automático, 1 Estéreo, 2 5.1 Surround). A opção experimental do launcher grava 1 quando desativada e 2 quando ativada. O modo Automático do F1 aparece como ativado e é preservado até que o usuário altere a opção. Valores ausentes ou inválidos selecionam estéreo. Reabra o jogo para aplicar. O runtime verifica o dispositivo aberto e tenta estéreo se os seis canais estiverem indisponíveis. Com a opção desativada ou sem os seis canais disponíveis, o runtime usa o renderizador e a fila de estéreo originais. A saída direta AudioOut mantém o caminho original da SDL em todos os modos.
 
-Com `LARECOMP_AUDIO_LOG=1`, confira os índices do destino e os picos por segundo na ordem FL, FR, FC, LFE, BL, BR. O teste sintético cobre sinais independentes e o retorno ao estéreo. Confirme a ordem real do jogo com sons de posição conhecida em um dispositivo 5.1. A atividade por si só não identifica a caixa.
+Com seis canais ativos e `LARECOMP_AUDIO_LOG=1`, confira os índices do destino e os picos por segundo na ordem FL, FR, FC, LFE, BL, BR. O teste sintético cobre sinais independentes e o retorno ao estéreo. Confirme a ordem real do jogo com sons de posição conhecida em um dispositivo 5.1. A atividade por si só não identifica a caixa.
 
 ## Pacote Linux sem WebKitGTK (#260, #182)
 

@@ -113,11 +113,18 @@ SDL_AudioDeviceID mk8_playback_device(void) {
 }
 
 SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *spec) {
-    SDL_AudioDeviceID id=mk8_playback_device();
-    SDL_AudioStream *stream=SDL_OpenAudioDeviceStream(id,spec,NULL,NULL);
-    if(!stream && id!=SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)
-        stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,spec,NULL,NULL);
-    return stream;
+    if(output) {
+        int n=0;
+        SDL_AudioDeviceID *ids=SDL_GetAudioPlaybackDevices(&n);
+        SDL_AudioStream *stream=NULL;
+        for(int i=0;ids && i<n && !stream;i++)
+            if(output_key(SDL_GetAudioDeviceName(ids[i]))==output)
+                stream=SDL_OpenAudioDeviceStream(ids[i],spec,NULL,NULL);
+        SDL_free(ids);
+        if(stream) return stream;
+        LOG("[audio] Selected output unavailable, using default\n");
+    }
+    return SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,spec,NULL,NULL);
 }
 
 static void scan_outputs(void) {
