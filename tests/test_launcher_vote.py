@@ -54,13 +54,13 @@ class VoteTests(unittest.TestCase):
         self.addCleanup(self.bot.server_close)
         self.addCleanup(self.bot.shutdown)
 
-    def launcher(self, played=None):
+    def launcher(self, played=None, notice=False):
         folder = self.folder / "data"
         if played:
             # What the launcher keeps after online games (community_vote.rs).
             folder.mkdir(parents=True)
             (folder / "community-vote.json").write_text(json.dumps({"played": played}))
-        env = dict(os.environ, MK8_VOTE_URL=self.bot.url)
+        env = dict(os.environ, MK8_VOTE_URL=self.bot.url, MK8_STARTUP_NOTICE="1" if notice else "0")
         process = subprocess.Popen(
             [os.environ.get("MK8_LAUNCHER_EXE", str(ROOT / "target/release/Launcher.exe")),
              "--headless", "--data-dir", str(folder)], env=env,
@@ -77,8 +77,26 @@ class VoteTests(unittest.TestCase):
         page = self.browser.new_page(locale="en-US", timezone_id="Europe/Berlin")
         self.addCleanup(page.close)
         page.goto(self.url)
-        page.locator('[data-tab="session"]').click()
+        if not notice:
+            page.locator('[data-tab="session"]').click()
         return page
+
+    def test_a_new_version_opens_with_the_online_test_notice(self):
+        page = self.launcher(notice=True)
+        notice = page.locator("#online-notice")
+        expect(notice).to_be_visible()
+        expect(notice.locator("h2")).to_contain_text("Online play is being tested")
+        expect(notice).to_contain_text("Official server in São Paulo, Brazil: lower latency for South America.")
+        expect(notice).to_contain_text("Server in Germany: lower latency for Europe")
+        expect(notice).to_contain_text("Start offline")
+        page.locator("#online-notice-online").click()
+        expect(notice).to_be_hidden()
+        expect(page.locator(".vote-banner")).to_be_visible()
+        # Seen for this version: not again at the next start.
+        page.wait_for_function("api('vote').then(v => !v.notice)")
+        page.reload()
+        page.wait_for_timeout(800)
+        expect(notice).to_be_hidden()
 
     def test_a_player_who_never_played_online_cannot_vote_yet(self):
         page = self.launcher()
@@ -87,8 +105,8 @@ class VoteTests(unittest.TestCase):
         dialog = page.locator("#vote-dialog")
         expect(dialog).to_be_visible()
         expect(dialog.locator("h2")).to_have_text("Vote: which server should be MK8-Online's default?")
-        expect(dialog).to_contain_text("Official server in São Paulo, Brazil.")
-        expect(dialog).to_contain_text("Server in Falkenstein, Germany.")
+        expect(dialog).to_contain_text("Official server in São Paulo, Brazil (South America).")
+        expect(dialog).to_contain_text("Server in Falkenstein, Germany (Europe).")
         expect(page.locator("#vote-locked")).to_be_visible()
         expect(page.locator("#vote-region")).to_be_disabled()
         expect(page.locator("#vote-submit")).to_be_hidden()

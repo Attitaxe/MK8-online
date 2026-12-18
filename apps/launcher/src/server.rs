@@ -1726,6 +1726,10 @@ impl App {
                 self.vote.cast(&value)?;
                 Ok(self.vote.status())
             }
+            ("POST", "/api/vote/notice") => {
+                self.vote.notice_seen();
+                Ok(self.vote.status())
+            }
             ("POST", "/api/vote/snooze") => {
                 self.vote.snooze();
                 Ok(self.vote.status())

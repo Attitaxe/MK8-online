@@ -67,6 +67,9 @@ struct Saved {
     pending: bool,
     #[serde(default)]
     snoozed_until: u64,
+    /// The launcher version whose online test notice the player has read.
+    #[serde(default)]
+    notice_seen: String,
 }
 
 #[derive(Default)]
@@ -84,6 +87,9 @@ struct Inner {
     saved: Mutex<Saved>,
     delivery: Mutex<Delivery>,
     url: String,
+    /// The notice opens at startup for each new launcher version: not in the tests' `--headless` launcher (where it
+    /// would cover the page), unless `MK8_STARTUP_NOTICE=1` asks for it.
+    notice: bool,
 }
 
 fn now() -> u64 {
@@ -137,6 +143,10 @@ impl Vote {
             saved: Mutex::new(saved),
             delivery: Mutex::default(),
             url: url.trim().to_owned(),
+            notice: std::env::var_os("MK8_STARTUP_NOTICE").map_or_else(
+                || !std::env::args().any(|a| a == "--headless" || a == "--no-browser"),
+                |value| value == "1",
+            ),
         }));
         vote.save();
         vote
@@ -186,10 +196,18 @@ impl Vote {
             "open": !self.0.url.is_empty(),
             // Asked at startup only once the player can vote; before that the Online tab shows the vote.
             "prompt": eligible && saved.ballot.is_none() && saved.snoozed_until <= now(),
+            // The online test notice, once per launcher version.
+            "notice": self.0.notice && saved.notice_seen != crate::update::CURRENT,
             "servers": SERVERS,
             "regions": REGIONS,
             "feedback_max": FEEDBACK_MAX,
         })
+    }
+
+    /// The player read this version's online test notice.
+    pub fn notice_seen(&self) {
+        self.0.saved.lock().unwrap().notice_seen = crate::update::CURRENT.to_owned();
+        self.save();
     }
 
     /// "Not now": no prompt at startup for a few days. The vote stays open from the Online tab.
@@ -336,6 +354,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn the_online_notice_opens_once_per_launcher_version() {
+        let dir = folder("notice");
+        let vote = Vote::with_url(&dir, String::new());
+        vote.0.saved.lock().unwrap().notice_seen.clear();
+        let shown = vote.0.notice;
+        assert_eq!(vote.status()["notice"], shown);
+        vote.notice_seen();
+        assert_eq!(vote.status()["notice"], false);
+        // Kept for the next start; a new version shows it again.
+        let again = Vote::with_url(&dir, String::new());
+        assert_eq!(again.status()["notice"], false);
+        again.0.saved.lock().unwrap().notice_seen = "0.0.1".into();
+        assert_eq!(again.status()["notice"], again.0.notice);
     }
 
     #[test]

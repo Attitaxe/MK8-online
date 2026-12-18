@@ -2171,10 +2171,21 @@ async function openVote() {
   fillVote(info);
   if (!voteDialog.open) voteDialog.showModal();
 }
+// Once per launcher version: online play is being tested on two servers, and the players' vote decides how to go on.
+const onlineNotice = $("online-notice");
+function noticeSeen() {
+  api("vote/notice", {}).catch(() => {});
+}
+onlineNotice.addEventListener("close", noticeSeen);
+$("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
 async function voteAtStartup() {
-  if ($("step-build").dataset.state !== "done") return;
   const info = await api("vote").catch(() => null);
   if (!info?.played) return; // (an older or stand-in API without the vote)
+  if (info.notice && !document.querySelector("dialog[open]")) {
+    onlineNotice.showModal();
+    return; // (the vote can wait for the next start)
+  }
+  if ($("step-build").dataset.state !== "done") return;
   renderVote(info);
   if (info.prompt && !voteDialog.open && !document.querySelector("dialog[open]")) {
     fillVote(info);

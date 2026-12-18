@@ -663,6 +663,13 @@ dialog#vote-dialog .vote-choices label { display:inline-flex; flex-direction:row
 .vote-ratings { display:flex; flex-wrap:wrap; gap:.75rem; }
 .vote-ratings label { display:grid; gap:.2rem; }
 .vote-dialog textarea { width:100%; box-sizing:border-box; resize:vertical; }
+dialog#online-notice.online-notice { width:min(40rem, 94vw); max-height:92vh; overflow:auto; }
+#online-notice h2 { display:flex; align-items:center; gap:.5rem; margin-top:0; outline:none; }
+.online-notice-servers { display:grid; gap:.5rem; margin:.5rem 0; }
+.online-notice-servers p { display:flex; align-items:flex-start; gap:.6rem; margin:0; padding:.55rem .75rem; border:1px solid var(--line-2); border-radius:var(--control-radius); }
+.online-notice-servers img { flex:none; }
+#online-notice ul { margin:.15rem 0 .5rem; padding-inline-start:1.1rem; font-size:.92rem; }
+#online-notice li + li { margin-top:.25rem; }
 .vote-banner { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:0 0 .6rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); }
 .vote-banner p { margin:0; }
 .vote-banner strong { margin-inline-end:.4rem; color:var(--accent); }

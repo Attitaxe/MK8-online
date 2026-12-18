@@ -219,7 +219,7 @@ Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela li
 
 ## Votação da comunidade: o servidor online padrão
 
-O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. Depois da sua primeira partida online, o launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras.
+O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. Depois da sua primeira partida online, o launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras. Na primeira vez que uma nova versão do launcher abre, um aviso explica que o online está em testes: o Infinity fica mais perto da América do Sul, e o Rustendo da Europa e, em geral, da América do Norte, que ainda não tem servidor próprio.
 
 - Jogue antes ao menos uma partida online no Infinity ou no Rustendo: até lá a votação fica bloqueada.
 - Escolha Infinity, Rustendo ou os dois como opção, de onde você joga, uma nota para cada servidor em que jogou e, se quiser, um comentário sobre o que funcionou e o que falhou.
