@@ -1,6 +1,6 @@
 # Project status
 
-Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the mode and course. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
+Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
 Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 

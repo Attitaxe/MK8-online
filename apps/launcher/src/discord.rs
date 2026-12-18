@@ -1,6 +1,6 @@
 //! Optional Discord desktop RPC. Only the per-game supervisor owns this connection.
 #[cfg(test)]
-use crate::discord_race::Race;
+use crate::discord_race::{test_race, Race};
 use crate::discord_race::{Feed, Presence};
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};
@@ -30,16 +30,33 @@ pub fn configured_id() -> Option<u64> {
     chosen_id(std::env::var("MK8_DISCORD_APP_ID").ok().as_deref())
 }
 
-fn player_count(humans: Option<u8>) -> Option<String> {
-    match humans {
-        Some(1) => Some("🟠 1 Player.".into()),
-        Some(n @ 2..=11) => Some(format!("🟢 {n} Players.")),
-        Some(12) => Some("🔴 12 Players.".into()),
-        _ => None,
+/// Online rooms hold 12 racers; Discord shows the party as "(5 of 12)" after the state.
+const ONLINE_SEATS: u8 = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Room {
+    Friendroom,
+    Worldwide,
+}
+
+impl Room {
+    fn label(self) -> &'static str {
+        match self {
+            Room::Friendroom => "Friendroom",
+            Room::Worldwide => "Worldwide",
+        }
     }
 }
 
-fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
+fn party(data: &mut Value, humans: Option<u8>) {
+    if let Some(n) = humans {
+        data["party"] = json!({"size":[n, ONLINE_SEATS]});
+    }
+}
+
+/// Menu: the logo. Lobby: the room and its party. Race: the course picture with
+/// the cup icon, the course on the first line and mode (and room) on the second.
+fn activity(pid: u32, start: u64, presence: Option<Presence>, room: Option<Room>) -> Value {
     let mut packet = json!({
         "cmd":"SET_ACTIVITY", "nonce":pid.to_string(),
         "args":{"pid":pid,"activity":{
@@ -52,19 +69,33 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>) -> Value {
     match presence {
         None | Some(Presence::Menu) => {}
         Some(Presence::Friendroom(n) | Presence::Worldwide(n)) => {
-            data["details"] = if matches!(presence, Some(Presence::Friendroom(_))) {
-                json!("Waiting Friendroom.")
-            } else {
-                json!("Waiting Worldwide.")
+            let room = match presence {
+                Some(Presence::Friendroom(_)) => Room::Friendroom,
+                _ => Room::Worldwide,
             };
-            if let Some(count) = player_count(n) {
-                data["state"] = json!(count);
-            }
+            data["details"] = json!(room.label());
+            data["state"] = json!("In the lobby");
+            party(data, n);
         }
         Some(Presence::Racing(race)) => {
-            data["details"] = json!(format!("{} • {}.", race.mode, race.course));
-            if let Some(count) = player_count(race.humans) {
-                data["state"] = json!(count);
+            data["details"] = json!(race.course);
+            // Battle courses have no cup: keep the project logo as the small image.
+            let (small, small_text) = race
+                .cup
+                .map_or((LARGE_IMAGE, "MK8 Online"), |cup| (cup.image, cup.name));
+            data["assets"] = json!({
+                "large_image":race.image, "large_text":race.course,
+                "small_image":small, "small_text":small_text
+            });
+            match (room, race.humans) {
+                (Some(room), humans) => {
+                    data["state"] = json!(format!("{} · {}", room.label(), race.mode));
+                    party(data, humans);
+                }
+                (None, Some(n @ 2..)) => {
+                    data["state"] = json!(format!("{} · {n} players", race.mode));
+                }
+                (None, _) => data["state"] = json!(race.mode),
             }
         }
     }
@@ -207,6 +238,8 @@ struct RosterSchedule {
     after_race: bool,
     checks: Option<(Instant, bool)>,
     awaiting_initial: bool,
+    /// The room of the last lobby, so its races show as online. The menu clears it.
+    room: Option<Room>,
 }
 
 impl RosterSchedule {
@@ -230,6 +263,12 @@ impl RosterSchedule {
         use Presence::{Friendroom, Menu, Racing, Worldwide};
         let previous = self.displayed;
         let due = self.check_due(now);
+        match current {
+            Menu => self.room = None,
+            Friendroom(_) => self.room = Some(Room::Friendroom),
+            Worldwide(_) => self.room = Some(Room::Worldwide),
+            Racing(_) => {}
+        }
         let status = match current {
             Menu => Menu,
             Racing(race) => {
@@ -301,7 +340,7 @@ fn session<S: Read + Write>(
                 send(
                     stream,
                     1,
-                    &serde_json::to_vec(&activity(pid, start, Some(status)))?,
+                    &serde_json::to_vec(&activity(pid, start, Some(status), roster.room))?,
                 )?;
                 next = at + Duration::from_secs(4);
             } else {
@@ -435,11 +474,7 @@ mod tests {
         use Presence::{Friendroom, Menu, Racing, Worldwide};
         let start = Instant::now();
         let at = |seconds| start + Duration::from_secs(seconds);
-        let race = Race {
-            mode: "VS Race",
-            course: "Water Park",
-            humans: Some(5),
-        };
+        let race = test_race("1", 28, Some(5));
         for lobby in [Friendroom as fn(Option<u8>) -> Presence, Worldwide] {
             let mut schedule = RosterSchedule::default();
             assert_eq!(schedule.sample(lobby(Some(5)), at(0)), lobby(Some(5)));
@@ -465,11 +500,7 @@ mod tests {
             assert_eq!(schedule.sample(Racing(race), at(432)), Racing(race));
             assert_eq!(schedule.sample(changed, at(433)), Racing(race));
             assert_eq!(schedule.checks, None);
-            let next = Racing(Race {
-                course: "Mario Kart Stadium",
-                humans: Some(6),
-                ..race
-            });
+            let next = Racing(test_race("1", 27, Some(6)));
             assert_eq!(schedule.sample(next, at(434)), next);
         }
     }
@@ -479,11 +510,7 @@ mod tests {
         use Presence::{Racing, Worldwide};
         let mut schedule = RosterSchedule::default();
         let start = Instant::now();
-        let race = Race {
-            mode: "VS Race",
-            course: "Water Park",
-            humans: None,
-        };
+        let race = test_race("1", 28, None);
         let known = Racing(Race {
             humans: Some(4),
             ..race
@@ -506,13 +533,16 @@ mod tests {
         let mut client = Client::default();
         send(client.input.get_mut(), 1, br#"{"evt":"READY"}"#).unwrap();
         send(client.input.get_mut(), 2, b"{}").unwrap();
-        let mut log = io::Cursor::new(Vec::new());
-        let mut feed = Feed::default();
-        // Menu, selection, both lobbies, race, heartbeat, then the runtime's hold expiry.
-        let records = [
-            "4 0 0", "0 0 0", "5 0 4", "6 0 12", "0 27 1", "0 27 1", "0 0 0",
-        ];
-        let mut samples = records.into_iter();
+        let race = test_race("0", 27, Some(1));
+        let mut samples = [
+            Some(Presence::Menu),
+            None,
+            Some(Presence::Friendroom(Some(2))),
+            Some(Presence::Racing(race)),
+            Some(Presence::Racing(race)),
+            None,
+        ]
+        .into_iter();
         let mut tick = Instant::now();
         let mut calls = 0;
         session(
@@ -526,12 +556,9 @@ mod tests {
             },
             |_| {
                 calls += 1;
-                Ok(calls == 1 || calls == records.len() + 1)
+                Ok(calls == 1 || calls == 7)
             },
-            || {
-                writeln!(log.get_mut(), "[mk8:race:v1] {}", samples.next().unwrap()).unwrap();
-                feed.poll(&mut log, Instant::now()).unwrap()
-            },
+            || samples.next().unwrap(),
         )
         .unwrap();
         let mut expected = vec![];
@@ -541,98 +568,134 @@ mod tests {
             &serde_json::to_vec(&json!({"v":1,"client_id":"1"})).unwrap(),
         )
         .unwrap();
-        for (details, state) in [
-            ("In menu", None),
-            ("Waiting Friendroom.", Some("🟢 4 Players.")),
-            ("Waiting Worldwide.", Some("🔴 12 Players.")),
-            ("Grand Prix • Mario Kart Stadium.", Some("🟠 1 Player.")),
-            ("In menu", None),
+        let friends = Some(Room::Friendroom);
+        for (sample, room) in [
+            (Some(Presence::Menu), None),
+            (Some(Presence::Friendroom(Some(2))), friends),
+            (Some(Presence::Racing(race)), friends),
+            (Some(Presence::Menu), None),
         ] {
-            let mut packet = activity(42, 100, None);
-            let data = &mut packet["args"]["activity"];
-            data["details"] = json!(details);
-            if let Some(state) = state {
-                data["state"] = json!(state);
-            }
-            send(&mut expected, 1, &serde_json::to_vec(&packet).unwrap()).unwrap();
+            send(
+                &mut expected,
+                1,
+                &serde_json::to_vec(&activity(42, 100, sample, room)).unwrap(),
+            )
+            .unwrap();
         }
         assert_eq!(client.output, expected);
     }
 
     #[test]
-    fn race_activity_preserves_time_and_omits_unknown_count() {
-        let mut race = Race {
-            mode: "VS Race",
-            course: "Water Park",
-            humans: Some(5),
-        };
-        let a = activity(42, 100, Some(Presence::Racing(race)));
+    fn race_shows_course_picture_cup_and_mode() {
+        let race = test_race("0", 27, Some(1));
+        let a = activity(42, 100, Some(Presence::Racing(race)), None);
         let data = &a["args"]["activity"];
-        assert_eq!(data["details"], "VS Race • Water Park.");
-        assert_eq!(data["state"], "🟢 5 Players.");
-        for (count, expected) in [
-            (1, "🟠 1 Player."),
-            (2, "🟢 2 Players."),
-            (11, "🟢 11 Players."),
-            (12, "🔴 12 Players."),
-        ] {
-            race.humans = Some(count);
-            assert_eq!(
-                activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["state"],
-                expected
-            );
-        }
+        assert_eq!(data["details"], "Mario Kart Stadium");
+        assert_eq!(data["state"], "Grand Prix");
         assert_eq!(data["timestamps"]["start"], 100);
-        race.humans = None;
         assert_eq!(
-            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]["details"],
-            "VS Race • Water Park."
+            data["assets"],
+            json!({
+                "large_image":"course_gu_firstcircuit", "large_text":"Mario Kart Stadium",
+                "small_image":"cup_mushroom", "small_text":"Mushroom Cup"
+            })
         );
-        assert!(
-            activity(42, 100, Some(Presence::Racing(race)))["args"]["activity"]
-                .get("state")
-                .is_none()
+        assert!(data.get("party").is_none());
+        // Offline split screen names the local players; one player or an unknown count adds nothing.
+        let local = activity(
+            42,
+            100,
+            Some(Presence::Racing(test_race("1", 28, Some(3)))),
+            None,
         );
+        assert_eq!(local["args"]["activity"]["state"], "VS Race · 3 players");
+        let unknown = activity(
+            42,
+            100,
+            Some(Presence::Racing(test_race("1", 28, None))),
+            None,
+        );
+        assert_eq!(unknown["args"]["activity"]["state"], "VS Race");
+        // Battle courses have no cup, so the logo stays as the small image.
+        let battle = activity(
+            42,
+            100,
+            Some(Presence::Racing(test_race("3", 72, Some(1)))),
+            None,
+        );
+        let assets = &battle["args"]["activity"]["assets"];
+        assert_eq!(assets["large_image"], "course_bu_battlestudium");
+        assert_eq!(assets["small_image"], LARGE_IMAGE);
     }
 
     #[test]
-    fn waiting_shows_current_lobby_count() {
-        for (status, label, count) in [
-            (
-                Presence::Friendroom(Some(1)),
-                "Waiting Friendroom.",
-                "🟠 1 Player.",
-            ),
-            (
-                Presence::Worldwide(Some(6)),
-                "Waiting Worldwide.",
-                "🟢 6 Players.",
-            ),
-            (
-                Presence::Friendroom(Some(12)),
-                "Waiting Friendroom.",
-                "🔴 12 Players.",
-            ),
+    fn online_race_names_the_room_and_shows_the_party() {
+        let race = test_race("1", 28, Some(5));
+        for (room, state) in [
+            (Room::Worldwide, "Worldwide · VS Race"),
+            (Room::Friendroom, "Friendroom · VS Race"),
         ] {
-            let packet = activity(42, 100, Some(status));
+            let a = activity(42, 100, Some(Presence::Racing(race)), Some(room));
+            let data = &a["args"]["activity"];
+            assert_eq!(data["details"], "Water Park");
+            assert_eq!(data["state"], state);
+            assert_eq!(data["party"]["size"], json!([5, 12]));
+        }
+        let unknown = test_race("1", 28, None);
+        let a = activity(
+            42,
+            100,
+            Some(Presence::Racing(unknown)),
+            Some(Room::Worldwide),
+        );
+        assert!(a["args"]["activity"].get("party").is_none());
+    }
+
+    #[test]
+    fn lobby_shows_room_and_party() {
+        for (status, label, size) in [
+            (Presence::Friendroom(Some(1)), "Friendroom", Some(1)),
+            (Presence::Worldwide(Some(12)), "Worldwide", Some(12)),
+            (Presence::Worldwide(None), "Worldwide", None),
+        ] {
+            let packet = activity(42, 100, Some(status), None);
             let data = &packet["args"]["activity"];
             assert_eq!(data["details"], label);
-            assert_eq!(data["state"], count);
+            assert_eq!(data["state"], "In the lobby");
+            assert_eq!(data["assets"]["large_image"], LARGE_IMAGE);
+            match size {
+                Some(n) => assert_eq!(data["party"]["size"], json!([n, 12])),
+                None => assert!(data.get("party").is_none()),
+            }
         }
     }
 
     #[test]
-    fn waiting_and_menu_clear_race_details() {
-        for (status, label) in [
-            (Presence::Menu, "In menu"),
-            (Presence::Friendroom(None), "Waiting Friendroom."),
-            (Presence::Worldwide(None), "Waiting Worldwide."),
-        ] {
-            let packet = activity(42, 100, Some(status));
-            let data = &packet["args"]["activity"];
-            assert_eq!(data["details"], label);
-            assert!(data.get("state").is_none());
-        }
+    fn menu_shows_only_the_logo() {
+        let packet = activity(42, 100, Some(Presence::Menu), Some(Room::Worldwide));
+        let data = &packet["args"]["activity"];
+        assert_eq!(data["details"], "In menu");
+        assert!(data.get("state").is_none());
+        assert!(data.get("party").is_none());
+        assert_eq!(
+            data["assets"],
+            json!({"large_image":LARGE_IMAGE,"large_text":"MK8 Online"})
+        );
+    }
+
+    #[test]
+    fn lobbies_set_and_the_menu_clears_the_room() {
+        use Presence::{Friendroom, Menu, Racing, Worldwide};
+        let start = Instant::now();
+        let mut schedule = RosterSchedule::default();
+        schedule.sample(Worldwide(Some(3)), start);
+        schedule.sample(Racing(test_race("1", 28, Some(3))), start);
+        assert_eq!(schedule.room, Some(Room::Worldwide));
+        schedule.sample(Friendroom(Some(2)), start);
+        assert_eq!(schedule.room, Some(Room::Friendroom));
+        schedule.sample(Menu, start);
+        schedule.sample(Racing(test_race("0", 27, Some(1))), start);
+        assert_eq!(schedule.room, None);
     }
 
     #[test]

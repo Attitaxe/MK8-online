@@ -1389,6 +1389,26 @@ static void check_presence_pages(void) {
     assert(presence_changed(&last,36*sec,RPC_MENU,0,0));
     assert(!last.course && !last.humans);
 
+    // A held race repeats through its keep-alive, then clears after a minute
+    // without a race signal (course or character select, title screen).
+    assert(presence_changed(&last,40*sec,1,28,2));
+    assert(!presence_changed(&last,50*sec,1,28,2));
+    assert(presence_changed(&last,99*sec,0,0,0));
+    assert(last.mode==1 && last.course==28 && last.humans==2);
+    assert(!presence_changed(&last,109*sec,0,0,0));
+    assert(presence_changed(&last,110*sec,0,0,0));
+    assert(!last.mode && !last.course && !last.humans);
+    assert(!presence_changed(&last,111*sec,0,0,0));
+
+    // The load from the lobby roulette into a race keeps the lobby, briefly.
+    assert(presence_changed(&last,120*sec,RPC_WORLD,0,5));
+    assert(!presence_changed(&last,135*sec,0,0,0));
+    assert(presence_changed(&last,138*sec,1,30,5));
+    assert(presence_changed(&last,140*sec,RPC_FRIEND,0,3));
+    assert(!presence_changed(&last,159*sec,0,0,0));
+    assert(presence_changed(&last,160*sec,0,0,0));
+    assert(!last.mode && !last.course && !last.humans);
+
     uint64_t m=HEAP_BASE, pages=m+3104, registry=m+3200, p=m+4096, end=m+32768;
     uint64_t services=m+4800, service=m+4904, state=m+5000;
     rpc_root=m+4704;

@@ -44,15 +44,17 @@ In a browser regression, opening Play no longer requests a WebGL context for the
 
 ## Discord Rich Presence - 2026-12-16
 
-The runtime keeps the race visible through standings and loading for up to 45 seconds after the last race detection. A new race, lobby or menu takes precedence. It samples once per second and logs changes plus a 30-second heartbeat. Heartbeats do not extend the hold. On expiry it sends one zero record to clear the race. The launcher also clears details after 45 seconds of silence.
+The runtime retains the last race through standings and loading until it detects a menu, lobby or another race, for at most 60 seconds. Course and character select and the title screen have no race signal, so the activity then clears to “In menu”. A lobby is kept for up to 20 seconds through the load into its race. It samples once per second and logs changes plus a 30-second keep-alive before the launcher’s 45-second timeout.
 
 Discord uses the original session start time for elapsed time. The first lobby shows the first available count. On returning to a lobby, the supervisor hides the previous count and checks the roster after 15 and 30 seconds. Both checks still run if the next race starts. Each replaces the displayed count only when a different valid number is available. Between checks, the race count stays fixed. Unchanged activity sends no updates.
 
 Friendroom and Worldwide use occupied seats from the 4.0.1 lobby roster (main+0x847aa4), independently of the previous race. Only the total leaves the runtime. Empty, inactive or duplicate rosters suppress the count. Live multiplayer validation is pending.
 
-The supervisor displays “Mode • Course.” above “🟢 2 Players.” during races. Active menu and WiFi pages select “In menu”, “Waiting Friendroom.” or “Waiting Worldwide.”. Shared pages check InternetMode and the regional flag before reporting Worldwide. Synthetic tests cover these states. Live online checks are pending.
+During a race the activity shows the course on the first line and the mode on the second, for example “Mario Kart Stadium” above “Grand Prix”. The large image is the course picture and the small image is the cup icon, with the cup name on hover. Battle courses have no cup, so the small image is the project logo. A race that follows a Friendroom or Worldwide lobby adds the room, as in “Worldwide · VS Race”, and shows the human count as a Discord party, “(5 of 12)”. The menu clears the room. Offline, two or more local players show as “VS Race · 3 players”.
 
-The second line uses 🟠 for one human, 🟢 for 2–11 and 🔴 for 12. The second line stays hidden without a count. Mode selection keeps “In menu” until a lobby or race is detected.
+Active menu and WiFi pages select “In menu”, “Friendroom” or “Worldwide”. A lobby's second line is “In the lobby” with the same party count. Shared pages check InternetMode and the regional flag before reporting Worldwide. The menu and lobbies use the project logo. Without a count, the party stays hidden. Mode selection keeps “In menu” until a lobby or race is detected. Synthetic tests cover these states. Live online checks are pending.
+
+The art assets on the MK8 Online application are named after the game's textures: `course_<folder>` from `ym_coursepict_*` (Booster courses `course_dlc01`–`course_dlc48` in cup order, Battle Stadium as the game's `bu_battlestudium`, one `course_du_animal` for the four seasons) and `cup_<icon>` from `ym_CupIcon*` (`cup_thunder`, `cup_dlc02`–`05`, `cup_charger00`–`11`). The launcher's table follows the course and cup order in `toolchain/ctgp_pack.py`, and `tests/test_discord_assets.py` checks it. Custom courses from CTGP packs keep the picture of the stock slot they replace.
 
 The launcher stores the opt-in separately in `discord-presence.json`. A missing or invalid preference disables sharing. For testing, set `MK8_DISCORD_APP_ID` to a public numeric Discord application ID before starting the launcher. No token or secret is required.
 
