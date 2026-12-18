@@ -190,6 +190,7 @@ mod tests {
             native_menu_palettes: false,
             split_screen_60fps_supported: false,
             bloom_supported: false,
+            incident_capture_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
             dualsense_hd_supported: false,

@@ -1,5 +1,7 @@
 # Project status
 
+Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
+
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.

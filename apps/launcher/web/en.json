@@ -2230,5 +2230,20 @@
   "Jogue ao menos uma partida online em um dos servidores e vote na aba Online. O voto, a região e os comentários vão para o Discord da comunidade.": "Play at least one online race on either server and vote on the Online tab. The vote, the region and the comments go to the community Discord.",
   "O Infinity e o Rustendo são projetos independentes da comunidade, gratuitos e de código aberto, sem ligação com a Nintendo.": "Infinity and Rustendo are independent community projects, free and open source, not affiliated with Nintendo.",
   "Ver o Online": "Go to Online",
-  "Entendi": "Got it"
+  "Entendi": "Got it",
+  "Modo de depuração": "Debug mode",
+  "Geral": "General",
+  "Desempenho": "Performance",
+  "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.": "Choose a profile for more detailed logs and hardware information in the report.",
+  "Registra o estado das threads quando o jogo demora a responder.": "Logs thread state when the game stalls.",
+  "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.": "Logs shader waits, render targets, video memory and stalls.",
+  "Registra memória de vídeo, uso de texturas e travamentos.": "Logs video memory, texture usage and stalls.",
+  "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo.": "Counts controller reads and lists buttons used by Player 2 in each interval.",
+  "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.": "Applies to the next launch only. May affect performance. Create the report before closing the launcher.",
+  "Depuração ativa. Gere o relatório antes de fechar o launcher.": "Debug mode is active. Create the report before closing the launcher.",
+  "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente.": "The report includes debug details from the last run. Create the ZIP before closing the launcher or starting another game.",
+  "Pressione F10 no jogo para registrar até 30 s antes e 5 s depois do problema. Até três registros por execução.": "Press F10 in game to save up to 30 seconds before and 5 seconds after a problem. Up to three incidents per launch.",
+  "Incluir imagens do jogo no ZIP (podem mostrar nomes de jogadores)": "Include game screenshots in the ZIP (may show player names)",
+  "Atualize a build do jogo para registrar problemas com F10.": "Update the game build to capture incidents with F10.",
+  "Espaço insuficiente para a depuração. Libere pelo menos 4,25 GiB.": "Debug mode requires at least 4.25 GiB of free space."
 }

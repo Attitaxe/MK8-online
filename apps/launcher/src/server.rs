@@ -77,6 +77,10 @@ pub struct App {
     game_started: Option<SystemTime>,
     offline_play: bool,
     game_exit: Option<String>,
+    next_debug: Option<crate::debug_options::Profile>,
+    next_screenshots: bool,
+    incidents: Option<crate::debug_options::Incidents>,
+    last_debug: Option<crate::debug_options::Profile>,
     username: String,
     browser_language: String,
     // The pending preparation's preference for a runtime update.
@@ -247,6 +251,10 @@ impl App {
             game_started: None,
             offline_play: false,
             game_exit: None,
+            next_debug: None,
+            next_screenshots: false,
+            incidents: None,
+            last_debug: None,
             username,
             browser_language: String::new(),
             prepare_after_setup: None,
@@ -672,6 +680,11 @@ impl App {
         };
         let infinity_server = infinity.as_ref().map(|seat| seat.server.clone());
         let started = SystemTime::now();
+        let incidents = self
+            .next_debug
+            .filter(|_| install.incident_capture_supported)
+            .map(|_| crate::debug_options::Incidents::new(&self.local, self.next_screenshots))
+            .transpose()?;
         let (child, runtime_pid) = crate::game_session::spawn(&crate::game_session::Request {
             root: self.root.clone(),
             local: self.local.clone(),
@@ -682,12 +695,17 @@ impl App {
             username: pilot,
             candidate,
             browser_language: self.browser_language.clone(),
+            debug_profile: self.next_debug,
+            capture: incidents.as_ref().map(|s| s.capture),
             auto_lan: play.and_then(PendingPlay::auto_lan).map(str::to_owned),
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
             skip_romfs_mods,
             infinity,
             rustendo: self.rustendo_next.take(),
         })?;
+        self.last_debug = self.next_debug.take();
+        self.incidents = incidents;
+        self.next_screenshots = false;
         let pid = child.id();
         self.game_exit = None;
         self.game = Some(child);
@@ -1153,12 +1171,21 @@ impl App {
             if let Some(reason) = &detail {
                 shown = format!("{shown}. {reason}");
             }
-            let summary = json!({"game_exit": exit.to_string(), "game_exit_detail": detail, "build": self.build.poll().state});
+            let mut summary = json!({"game_exit": exit.to_string(), "game_exit_detail": detail, "build": self.build.poll().state});
             let install = self.installation().or_else(|| self.candidate());
             let runtime = install.as_ref().and_then(|i| i.executable.path.parent());
-            self.last_report = report::create(&self.local, runtime, "game-exit", summary)
-                .ok()
-                .map(|p| p.display().to_string());
+            if let Some(profile) = self.last_debug {
+                summary["debug"] = profile.report();
+            }
+            self.last_report = report::create(
+                &self.local,
+                runtime,
+                "game-exit",
+                summary,
+                self.incidents.as_ref(),
+            )
+            .ok()
+            .map(|p| p.display().to_string());
         }
         self.game_exit = Some(shown.clone());
         shown
@@ -1290,6 +1317,19 @@ impl App {
                 && install.is_none()
                 && candidate_version.as_deref() != Some(update::CURRENT)
         );
+        status["incident_capture_supported"] = json!(install
+            .as_ref()
+            .or(candidate.as_ref())
+            .is_some_and(|game| game.incident_capture_supported));
+        status["next_debug"] = json!(self.next_debug);
+        status["last_debug"] = json!(self.last_debug);
+        status["debug_screenshots"] = json!(if self.game.is_some() {
+            self.incidents
+                .as_ref()
+                .is_some_and(|s| s.capture.screenshots)
+        } else {
+            self.next_screenshots
+        });
         status["portable"] = json!(self.portable_home.as_ref().map(|home| json!({
             "folder": home.parent(),
             "external_data": !self.local.starts_with(home),
@@ -1351,6 +1391,31 @@ impl App {
                 settings["stick_deadzone_supported"] = json!(self.stick_deadzone_supported());
                 settings["course_music_supported"] = json!(self.course_music_supported());
                 Ok(settings)
+            }
+            ("POST", "/api/debug-profile") => {
+                self.poll_game();
+                if self.game.is_some() {
+                    return Err("Feche o jogo ou aguarde a operação atual.".into());
+                }
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Selection {
+                    profile: crate::debug_options::Profile,
+                    screenshots: bool,
+                }
+                let (profile, screenshots) = if body.trim_start().starts_with('{') {
+                    let selected: Selection =
+                        serde_json::from_str(body).map_err(|e| e.to_string())?;
+                    (Some(selected.profile), selected.screenshots)
+                } else {
+                    (
+                        serde_json::from_str(body).map_err(|e| e.to_string())?,
+                        false,
+                    )
+                };
+                self.next_debug = profile;
+                self.next_screenshots = screenshots;
+                Ok(json!({}))
             }
             ("GET", "/api/debug-options") => Ok(json!(crate::debug_options::read(&self.local)?)),
             ("GET", "/api/fonts") => crate::fonts::status(&self.local),
@@ -2465,7 +2530,16 @@ impl App {
                 }
                 let install = self.installation().or_else(|| self.candidate());
                 let runtime = install.as_ref().and_then(|i| i.executable.path.parent());
-                let path = report::create(&self.local, runtime, "manual", summary)?;
+                if let Some(profile) = self.last_debug {
+                    summary["debug"] = profile.report();
+                }
+                let path = report::create(
+                    &self.local,
+                    runtime,
+                    "manual",
+                    summary,
+                    self.incidents.as_ref(),
+                )?;
                 self.last_report = Some(path.display().to_string());
                 Ok(
                     json!({"path":path,"message":"Relatório de logs criado. Envie o arquivo .zip junto com a descrição do problema."}),
@@ -3365,6 +3439,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("mk8-failed-game-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        app.last_debug = Some(crate::debug_options::Profile::Performance);
         let fatal = "SDL_Vulkan_CreateSurface: VK_KHR_win32_surface extension is not enabled";
         fs::write(
             root.join("game.log"),
@@ -3386,6 +3461,7 @@ mod tests {
         assert!(extracted.status.success());
         let report: Value = serde_json::from_slice(&extracted.stdout).unwrap();
         assert_eq!(report["launcher"]["game_exit_detail"], fatal);
+        assert_eq!(report["launcher"]["debug"]["profile"], "performance");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -3919,6 +3995,7 @@ mod tests {
             native_menu_palettes: false,
             split_screen_60fps_supported: false,
             bloom_supported: false,
+            incident_capture_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
             dualsense_hd_supported: false,
