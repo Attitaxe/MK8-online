@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Windows CPython extraction
+
+A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.

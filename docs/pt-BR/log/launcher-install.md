@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Extração do CPython no Windows
+
+Um relatório da versão 0.8.0 registrou 1.329 erros "Can't restore time" na etapa 1 de 3, após a verificação do SHA-256. O tar do Windows agora mantém a data e a hora da extração com `-m`, como já faz ao extrair o launcher. Outros erros de extração continuam interrompendo a instalação antes da publicação. O teste verifica a data de modificação do interpretador extraído, o reparo e a reutilização. O tipo do volume original é desconhecido.
+
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
 No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.
