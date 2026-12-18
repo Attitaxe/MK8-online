@@ -303,6 +303,22 @@ class MiiDesignFlowTests(unittest.TestCase):
         expect(page.locator('#mii-library-status')).to_have_text('')
         self.assertEqual(downloads, ['POST', 'POST'])
 
+    def test_reopening_profile_retries_the_game_body(self):
+        # Opened before the game is prepared, the preview has no body; it asks again on the next visit.
+        page = self.page
+        bodies = []
+        page.goto('about:blank')  # count only this visit, not the one setUp opened
+        page.route('**/api/mii/body', lambda route: (bodies.append(route.request.method), route.continue_()))
+        page.goto(self.url + '/#miis')
+        expect(page.locator('#mii-status')).to_contain_text('Prepare o jogo', timeout=15000)
+        self.assertEqual(bodies, ['GET'])
+        page.locator('[data-tab="play"]').click()
+        page.locator('[data-tab="miis"]').click()
+        deadline = time.monotonic() + 15
+        while len(bodies) < 2 and time.monotonic() < deadline:
+            page.wait_for_timeout(100)
+        self.assertEqual(bodies, ['GET', 'GET'])
+
     def test_library_downloads_preserve_disabled_game_models(self):
         page = self.page
         page.locator('#mii-name').fill('Piloto')
