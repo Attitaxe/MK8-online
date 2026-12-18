@@ -37,7 +37,7 @@ In portable mode, **Support** shows the folder to move and flags data stored out
 **Play → Saves → Import save** validates an extracted 4.0.1 account save, backs up the selected destination, and replaces the Regular or CTGP save. [Save import guide](GUIDE.md#importing-save-data)
 
 The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play.
-**Start game** plays online on Infinity, in **beta**: expect bugs and disconnects. **Start offline**, from the arrow, plays without it. **Online → Steam** and LAN Play in the game also race friends. **Rustendo** appears under Online as coming soon and can't be opened yet.
+**Start game** plays online on Infinity, in **beta**: expect bugs and disconnects. **Start offline**, from the arrow, plays without it. **Online → Steam** and LAN Play in the game also race friends. **Online → Rustendo** signs in to rustendo.network and plays on our own server, also in **beta**; joining a friend's room from the friends list doesn't work yet.
 
 The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs ZIP mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result.
 
@@ -110,6 +110,8 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 - Clean build with game, update, DLC and keys at once: 26.7 min, DLC imported in about 20 s, race opened from the launcher at 60 FPS.
 - RX 580 2048SP: Mario Kart Stadium at 60 FPS with an empty cache; Twisted Mansion at 2x (4K internal) without running out of VRAM in 3 of 3 races (before, 3 of 4 ran out); 32:9 ultrawide with 120 of 120 generated frames.
 - Main menu in Simplified Chinese; a RomFS mod serving the menu video.
+
+On Windows, the final display buffer followed the internal resolution on Sunshine Airport with FSR 1 selected (#390). At 4×, Bilinear presented 7680×4320 to a 3840×2160 window. DLSS ghosting remains unverified.
 
 ## Open items
 

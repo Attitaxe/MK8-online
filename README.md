@@ -31,7 +31,7 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 - **Native build:** the game runs as a native Windows or Linux executable, with no emulator.
 - **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish. Tool jobs inherit the selected launcher language; unsupported languages fall back to English.
 - **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap. In the preview, the body plays the game's own animations and shows the chosen height and build. The 3D preview starts when you open the Mii editor. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for the rest of that window’s session. Unsaved edits may be lost.
-- **Multiplayer:** **Start game** plays online on **Infinity**, in **beta**: expect bugs and disconnects. Choose **Start offline** from the arrow to play without it. **Online → Steam** and LAN Play in the game also race friends. **Rustendo** is coming soon.
+- **Multiplayer:** **Start game** plays online on **Infinity**, in **beta**: expect bugs and disconnects. Choose **Start offline** from the arrow to play without it. **Online → Steam** and LAN Play in the game also race friends. **Online → Rustendo** plays on our own server, also in **beta**.
 - **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and online Worldwide VS with one local driver. Lighting now follows the game's internal resolution changes on Ice Ice Outpost. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
 - **Camera selector:** Each local player starts in Third Person. Open kart stats or pause and tilt the right stick left or right to select Third Person, First Person (Vehicle), or First Person (Character). On a sideways Joy-Con, press the stick to advance to the next view. Clicking a player's Camera panel also advances that player's view.
 - **Frame skipping:** Turn this on in Video settings to reuse rendered views when race rendering falls behind. It works in solo and split-screen and defaults to Off.
@@ -101,6 +101,8 @@ If an installed Booster Course Pass fails verification, turn it off under **Play
 **Using the Windows Portable ZIP?** Extract it into a writable folder and open `Launcher.exe`. Under **Support → Portable mode**, you can find the folder to move and see where your saves live. [Portable mode guide](docs/en/GUIDE.md#updating-portable-mode-and-uninstalling)
 
 **Upgrading?** Use **Support → Update now** for an installed copy or **Download portable ZIP** for a Windows portable copy. Keep your data folder, then run **Update the build** if the launcher asks. It reuses a compatible game library or runs a full build automatically. If the wrench entry is missing with a custom CTGP menu, open **Install → Prepare game → Tools**. The [user guide](docs/en/GUIDE.md) covers graphics, controllers, online play, DLC, CTGP, portable mode and troubleshooting.
+
+**Internal resolution.** At 2×, the game renders at 3840×2160 even in a 1080p window. The last session in Settings shows the input and output sizes of the final display pass.
 
 ## Project status
 

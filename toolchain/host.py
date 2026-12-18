@@ -453,6 +453,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_nextendo(runtime)
     from infinity import prepare as prepare_infinity
     prepare_infinity(runtime)
+    from tls_poll import prepare as prepare_tls_poll
+    prepare_tls_poll(runtime)
+    from rustendo import prepare as prepare_rustendo
+    prepare_rustendo(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline
@@ -611,6 +615,7 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_language.h', hub.with_name('menu_language.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_play.h', hub.with_name('menu_play.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_nextendo.h', hub.with_name('menu_nextendo.h'))
+    shutil.copyfile(ROOT/'runtime/mk8/ui/menu_infinity.h', hub.with_name('menu_infinity.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_amiibo.h', hub.with_name('menu_amiibo.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_launcher_actions.h', hub.with_name('menu_launcher_actions.h'))
     boundary = 'static bool g_drew;  // the last menu_render drew (menu_redraw draws it again)'
@@ -641,7 +646,7 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     boundary = '    const uint8_t *ov_img = game_overlay_image(&ov_w, &ov_h, &ov_full, &ov_seq);'
     if text.count(boundary) != 1:
         raise ValueError('Nextendo startup notice boundary changed')
-    text = text.replace(boundary, '    mk8_nextendo_start_notice();\n' + boundary)
+    text = text.replace(boundary, '    mk8_online_start_notice();\n' + boundary)
     boundary = '    if (open) {\n        // dim the game behind the menu'
     if text.count(boundary) != 1:
         raise ValueError('MK8 hub render boundary changed')
