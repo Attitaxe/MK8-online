@@ -273,6 +273,8 @@ Debug mode can affect performance. It applies to one launch. Choose **Disabled**
 3. Keep playing for five seconds. Further presses during that interval are ignored. You can mark up to three incidents per launch.
 4. Create the report before closing the launcher or starting another game. Review the ZIP before sharing it. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
 
+With the updated runtime, the first qualifying gap between frames over 100 ms and under two seconds on a course automatically creates `hitch.log`. The detector waits five seconds after course entry or a pause of at least two seconds. It skips the menu identified as Gu_Menu and active manual captures. This log uses the same timeline without an image and leaves all three F10 slots available. Use F10 for visual problems that do not affect frame timing.
+
 In **Support → Create report**, create a diagnostic ZIP and attach it to an [issue](https://github.com/Vnnc1/MK8-online/issues) with your CPU/GPU, launcher version, what you did and what happened. For multiplayer, attach reports from **both** PCs. Reports include game, build, tool and DLC logs; personal paths and account names are redacted, and saves and keys are excluded. Review attachments before sharing. Never post ROMs, console keys or private files.
 
 The **Support** tab can also prepare a GitHub issue draft for you to review and publish yourself; nothing is uploaded automatically.

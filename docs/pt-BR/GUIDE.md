@@ -275,6 +275,8 @@ A depuração pode afetar o desempenho. Vale para uma execução. Escolha **Desa
 3. Aguarde cinco segundos com o jogo em execução. Nesse intervalo, novas solicitações são ignoradas. É possível registrar até três incidentes por execução.
 4. Gere o relatório antes de fechar o launcher ou iniciar outra partida. Confira o ZIP antes de compartilhá-lo. Ele inclui o perfil usado e dados de hardware. O modo não grava vídeo, áudio ou sequências de comandos nem envia o relatório automaticamente.
 
+Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e abaixo de 2 s durante uma pista gera `hitch.log` automaticamente. O detector aguarda cinco segundos após a entrada na pista ou uma pausa de pelo menos dois segundos. Ignora o menu identificado como Gu_Menu e as capturas manuais em andamento. Esse registro usa o mesmo histórico, sem imagem, e preserva os três registros de F10. Use F10 para problemas visuais que não afetam o tempo entre quadros.
+
 Em **Suporte → Gerar relatório**, crie o ZIP de diagnóstico e anexe a uma [issue](https://github.com/Vnnc1/MK8-online/issues) com CPU/GPU, versão do launcher, o que você fez e o que aconteceu. Para multijogador, anexe relatórios dos **dois** PCs. Os relatórios incluem logs do jogo, da build, das ferramentas e do DLC; caminhos pessoais e nomes de conta são ocultados, e saves e chaves ficam de fora. Revise os anexos antes de compartilhar. Nunca publique ROMs, chaves do console ou arquivos privados.
 
 A aba **Suporte** também prepara um rascunho de issue no GitHub para você revisar e publicar; nada é enviado automaticamente.

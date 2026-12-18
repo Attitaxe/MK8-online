@@ -8,6 +8,10 @@ The launcher holds the profile in memory until the supervisor confirms game star
 
 Full and runtime-only builds advertise `incident_capture_supported`. With a profile active, F10 marks the next presented frame. Each `incident-N.log` records time, frame ID, frame gap, cumulative compile count and inferred course. History spans up to 30 s (4,096 frames), followed by 5 s. A missing `end` can indicate an incomplete timeline. Reports read up to three incidents from the current launch's randomized folder. With consent they also include `incident-N.png` of the game window. Capture accepts up to 3840 × 2160 pixels in total. Reports skip links, images missing the signature or end marker and images over 10 MiB.
 
+The first presentation gap over 100 ms and under 2 s after five seconds on the same inferred course writes `hitch.log` in the session directory. A pause of at least 2 s resets the wait. Detection excludes missing course names, Gu_Menu, window readback and active manual capture. The `compile_delta` field measures the change in compile count across the gap. Coincidence alone cannot establish cause. The automatic log uses the existing history and follows the next five seconds even if the player presses F10 during that interval.
+
+In the same Windows scenario, runtime 66fc2cd233ed ignored a 404 ms course-entry gap. In a separate test build (54bc42fb497b), a deliberate 180 ms delay at frame 2800 produced a 197 ms gap with no new compiles. The ZIP also contained the manual timeline from frame 2841. Both finished with `end`.
+
 On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 Ti Laptop, the ZIP included three complete timelines with images at frames 2201, 3101 and 3901. A separate menu run with screenshots unchecked produced one timeline without an image.
 
 ## Linux launcher recovery after a WebKit page crash

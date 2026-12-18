@@ -50,6 +50,7 @@ impl Drop for Incidents {
         if plain(&self.dir).is_err() {
             return;
         }
+        let _ = fs::remove_file(self.dir.join("hitch.log"));
         for i in 1..=3 {
             for ext in ["log", "png"] {
                 let _ = fs::remove_file(self.dir.join(format!("incident-{i}.{ext}")));

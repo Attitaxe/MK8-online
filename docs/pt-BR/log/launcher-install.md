@@ -8,6 +8,10 @@ O launcher guarda o perfil na memória até o supervisor confirmar o início do 
 
 As builds completas e as de runtime anunciam `incident_capture_supported`. Com um perfil ativo, F10 marca o próximo quadro apresentado. Cada `incident-N.log` registra horário, quadro, intervalo entre quadros, total acumulado de compilações e pista inferida. O histórico cobre até 30 s (4.096 quadros), seguido de 5 s. Sem `end`, o registro pode estar incompleto. O relatório lê até três registros da pasta aleatória da execução atual. Com autorização, inclui também `incident-N.png` da janela do jogo. A captura aceita até 3840 × 2160 pixels no total. O relatório ignora links, imagens sem assinatura ou marcador final e imagens acima de 10 MiB.
 
+O primeiro intervalo de apresentação acima de 100 ms e abaixo de 2 s após cinco segundos na mesma pista inferida gera `hitch.log` no diretório da sessão. Uma pausa de pelo menos 2 s reinicia a espera. A detecção ignora pista desconhecida, Gu_Menu, leitura da janela e registro manual ativo. O campo `compile_delta` mede a variação do contador de compilações no intervalo. A coincidência não confirma a causa. O registro automático usa o histórico existente e acompanha os cinco segundos seguintes, mesmo se o jogador pressionar F10 nesse período.
+
+No mesmo cenário do Windows, o runtime 66fc2cd233ed ignorou um intervalo de 404 ms na entrada da pista. Em uma build de teste separada (54bc42fb497b), uma espera deliberada de 180 ms no quadro 2800 gerou um registro de 197 ms sem novas compilações. O ZIP também continha o registro manual do quadro 2841. Ambos terminaram com `end`.
+
 No Windows, MK8 4.0.1, Mario Kart Stadium, primeira volta, 1280 × 720, RTX 5070 Ti Laptop, o ZIP incluiu três registros completos com imagens nos quadros 2201, 3101 e 3901. Com a opção desmarcada, outro teste no menu gerou um registro sem imagem.
 
 ## Recuperação do launcher no Linux após falha da página do WebKit

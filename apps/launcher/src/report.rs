@@ -393,6 +393,10 @@ fn fill(
     }
     let mut included = Vec::new();
     if let Some(session) = incidents {
+        let hitch = session.dir.join("hitch.log");
+        if hitch.is_file() && crate::debug_options::plain(&hitch).is_ok() {
+            sources.push(("hitch.log".into(), hitch));
+        }
         for i in 1..=3 {
             let log = format!("incident-{i}.log");
             let path = session.dir.join(&log);
@@ -486,6 +490,8 @@ mod tests {
         fs::create_dir_all(&local).unwrap();
         let mut session = crate::debug_options::Incidents::new(&local, false).unwrap();
         fs::write(session.dir.join("incident-1.log"), "marker").unwrap();
+        let hitch = session.dir.join("hitch.log");
+        fs::write(&hitch, "trigger=frame_gap").unwrap();
         let image = session.dir.join("incident-1.png");
         let png = b"\x89PNG\r\n\x1a\n\0\0\0\0IEND\xaeB\x60\x82";
         fs::write(&image, png).unwrap();
@@ -496,6 +502,7 @@ mod tests {
         };
         let files = collect(&session);
         assert!(files.iter().any(|f| f == "incident-1.log"));
+        assert!(files.iter().any(|f| f == "hitch.log"));
         assert!(!files.iter().any(|f| f.ends_with(".png")));
         session.capture.screenshots = true;
         fs::write(&image, &png[..8]).unwrap();
@@ -504,6 +511,7 @@ mod tests {
         assert!(collect(&session).iter().any(|f| f == "incident-1.png"));
         drop(session);
         assert!(!image.exists());
+        assert!(!hitch.exists());
         fs::remove_dir_all(local).unwrap();
     }
 
