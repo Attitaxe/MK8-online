@@ -113,7 +113,7 @@ Open **Settings → In-game settings → Image**. Original 16:9 is the default. 
 | FSR 4.1.2 | Optional component, compatible RDNA 4 GPUs |
 | DLSS Super Resolution | Optional component, compatible RTX GPUs |
 
-Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Video** lists the same methods; reopen the game through the launcher to load a different temporal provider.
+Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Graphics** lists the same methods; reopen the game through the launcher to load a different temporal provider.
 
 On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC from the vendor SDK on the launcher's **FSR** page after you accept the license. Open that page from the sidebar or the link below the upscaler in Video settings, then select **Upscaling → Version**. To test temporal upscaling by itself, turn **Frame generation** off and restart the game.
 
@@ -135,7 +135,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 SDL-compatible controllers, the keyboard and Switch controllers are supported. Steam Input can stay enabled for Spacewar when playing solo or in a Steam room; an idle virtual Steam controller leaves the player slot free for a physical controller detected through Windows GameInput.
 
-Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 0%, which preserves the existing response. You can change it in the launcher or in the F1 menu during play.
+Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 10%. You can change it in the launcher or in the F1 menu during play.
 
 **Choosing player 1:** at the title screen, press a button on the controller you want. A key, mouse click or tap selects the keyboard (**K** on the keyboard also works). Press **SL** or **SR** for a sideways Joy-Con. With one left and one right Joy-Con, a face button selects the pair; with several halves connected, hold **L** on the left half and **R** on the right half you want to pair, then release both. Return to the title to choose again.
 
@@ -160,7 +160,7 @@ The analog stick dead zone defaults to 10%. **Rumble intensity** defaults to 25%
 DualSense HD Rumble is off by default. The launcher downloads the library only after you enable it.
 
 1. Connect the DualSense with a USB data cable. Keep its playback device enabled in Windows. Leave your usual speakers or headphones selected for game audio.
-2. In **Settings → In-game settings → Controls**, turn on **DualSense HD Rumble (USB)**, save and start the game. If you enable it in **F1 → Controls** during play and see **Pending**, close the menu to save. Choose **F1 → Quit → Quit to Desktop**, then open the game from the launcher. **Restart the Game** stays in the same process and leaves setup pending.
+2. In **Settings → In-game settings → Controls**, turn on **DualSense HD Rumble (USB)**, save and start the game. If you enable it in **F1 → Controls** during play and see **Pending**, close the menu to save. Choose **F1 → Quit → Return to Launcher**, then start the game again. **Restart Game** stays in the same process and leaves setup pending.
 3. On the first enabled start, the launcher downloads [RenHDrum 0.8.0](THIRD_PARTY.md) from GitHub (about 1 MB) and verifies its size and SHA-256. It reuses the verified copy offline and across game rebuilds. The launcher can stay open.
 
 **Pending** and **Setup failed** both keep standard rumble at its usual 25% default. **On** means the launcher verified RenHDrum for this session. The default then becomes 50% for DualSense USB HD. A saved slider value, including 0%, always takes priority. If setup fails, leave the option selected, quit to desktop and start the game through the launcher with internet access to retry. Once the library is loaded, switch HD off and on in F1 to compare both modes during the same session. Turning it off leaves the cache in place.
@@ -177,13 +177,25 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 Native is the default in-game menu theme. Neon pairs violet with teal, Glacier uses ice blue, and Ember pairs copper with burgundy. All three use the game’s panels and cursors. In-game notices follow the selected colors.
 
-Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
+Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Interface → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. The optional **native settings menu** adds a wrench entry to the game's main menu.
+**Resume** returns directly to the game. **Online** shows the current session and launcher shortcuts when available. **Settings** groups options under Quick settings, Display, Graphics, Audio, Controls, Gameplay, Interface and Advanced. Changes save automatically. Some settings take effect on restart. **Quit** asks before restarting or leaving the game.
+
+**Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
+
+**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 
 In the launcher, **In-game settings** covers video, audio, button icons, and input bindings. Select a binding and press the new input on the corresponding device. **Launcher settings** lets you change the color scheme or enable **Rounded corners**. In-game settings share `user-no-mii/mk8d.ini` with the F1 menu. **Play → Language** offers separate choices for Spanish (Spain), Spanish (Latin America), and Portuguese (Portugal). **Save settings** applies changes on the next start. **Reload from game** reads values saved by the F1 menu. Settings cannot be saved while the game or a preparation is using the data.
+
+In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
+
+Under **Controls → Calibrate sticks**, release both sticks on the first gamepad and select **Start**. After half a second the game samples peak radial drift for two seconds, rounds up and adds one percentage point. Select **Apply** to set the shared dead zone for all gamepads. Retry if the result exceeds 50% or there were too few samples.
+
+**Gameplay → P1 camera** shares the first player's pause-menu view for this session. **Advanced** shows rendered FPS, mean frame time and output FPS including generated frames. These readings refresh once per second with the menu open and do not measure simulation speed.
+
+**Controls → Controller test** shows buttons, triggers and sticks on the first SDL gamepad. Inputs still navigate the menu. **Interface → Reduce menu motion** skips F1 page slides and selection pulses.
 
 **Video → Auto-hide cursor** is on by default. In fullscreen, the pointer hides after two seconds of inactivity. Mouse activity, opening the F1 menu, or leaving fullscreen restores it.
 
@@ -202,7 +214,9 @@ After you sign in, the launcher selects the first official server with a free pl
 
 To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
 
-In the game, open the **Menu** and choose **Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
+In an Infinity session, choose **F1 → Online → Open Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
+
+In a Rustendo session, **F1 → Online** shows your player name. Choose **Open Rustendo** to check your friends. Rustendo does not list rooms here.
 
 You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 

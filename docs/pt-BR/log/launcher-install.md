@@ -2,6 +2,22 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## F1 e mods instalados
+
+No Windows, o F1 nativo em 1920 × 1080 exibiu duas salas de teste em Online → Abrir Infinity. Em Online → Abrir Rustendo, o menu exibiu a conta de teste e explicou que o servidor não lista salas. Os testes usaram dados simulados e não acessaram os serviços reais.
+
+O teste de perfis no F1 nativo do Windows usou seis mods temporários. Salvar, desativar e restaurar Rainy Roads recuperou a seleção em `mods.ini`. A regressão rejeita perfis incompletos ou duplicados e reverte a mudança quando a gravação falha. Um controle SDL virtual com desvio radial de 5% gerou a proposta de 6%. A câmera P1 compartilha a seleção do menu de pausa. As taxas em Avançado usam os contadores da sobreposição de FPS.
+
+Em 1280 × 720 no Windows, a apresentação automática usou Mailbox e a escolha VSync persistiu como FIFO na próxima execução. Os testes com dispositivos virtuais SDL cobriram a leitura do controle e a reabertura da saída de áudio. Uma captura no Windows confirmou que a linha de remapeamento do botão L manteve os indicadores de seleção após a rolagem. O responsável pelo teste também confirmou o funcionamento da prévia do F1 no Ubuntu 24.04. Ainda falta verificar separadamente a troca de monitores, dispositivos de áudio e controles físicos.
+
+No Windows, o teste nativo em 1280 × 720 usou seis mods temporários. Ao mover Rainy Roads da primeira para a terceira posição, ele passou a ter prioridade sobre Winter Roads no arquivo em comum. O teste conferiu a ordem em `mods.ini` e a seleção de Rainy Roads após voltar à lista com a opção de reinício.
+
+O layout nativo usa seis degradês brancos e um degradê dourado móvel. Eles se estendem por 440 e 380 unidades a partir do centro, respectivamente. A altura do fundo acompanha o espaçamento das linhas, reservando duas unidades para a divisória. No menu principal, em Mods e em Sair, o fundo ocupa 68 de 70 unidades. Em Online e nas opções dos ajustes, ocupa 58 de 60. Nos oito grupos de ajustes, o seletor de categoria usa 70 unidades de fundo nos dois estados. Uma cópia da divisória nativa marca o topo da lista e permanece fixa ao rolar. A divisória adicional fica oculta em Online e no menu principal. Regenere o layout privado de ajustes junto com o host para ver os fundos. Capturas no Windows em 1280 × 720 cobriram o menu principal, Online, ajustes rápidos, Mods sem conteúdo, Sair e sua confirmação. A tela de atribuição para dois jogadores usou entradas programadas. As setas das linhas mantêm as dimensões externas, com menos espaço entre as hastes. Falta testar com controles físicos.
+
+Os menus nativo e alternativo compartilham cinco ações principais e oito grupos de ajustes. Os identificadores e valores salvos foram preservados. A grade do menu alternativo se adapta à largura dos textos. O acionamento automático do menu abre diretamente a alternativa. Para testar o seletor nativo, use F1 ou `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` após chegar ao menu principal. No Windows, a entrada F1 programada abriu o menu nativo em 1280 × 720. Os oito grupos de ajustes apareceram em sequência. Em português, o teste voltou de Online, Ajustes e Mods e fechou o menu com salvamento ao escolher Continuar.
+
+Os dois menus seguem a ordem do launcher, com prioridade do último mod para cada arquivo. Os testes cobrem arquivos em comum, falhas de gravação e substituição, restauração da ordem, reinício do jogo, mais de 32 categorias e navegação com Nextendo desativado. A exclusão fica no launcher. O teste do laço de eventos no Windows conta as consultas ao DSU junto com as demais entradas. Falta validar dentro do jogo.
+
 ## Modo de depuração por execução
 
 O launcher guarda o perfil na memória até o supervisor confirmar o início do jogo. O supervisor ativa as variáveis do perfil sem alterar as preferências de captura. O campo `launcher.debug` de `report.json` identifica o perfil e as variáveis solicitadas, a memória física, os processadores lógicos disponíveis e a GPU detectada pelo launcher. A GPU usada pelo jogo pode ser outra. Nos logs atuais do jogo com mais de 4 MiB, o relatório reserva 64 KiB para o início e o restante para o final. Os arquivos originais não são alterados.
@@ -79,6 +95,8 @@ A aba Experimental ganha cinco chaves que ativam, também para 1 a 4 jogadores, 
 Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a imagem e o ritmo dos quadros antes de contar com elas.
 
 ## Sair no menu principal do F1 (#313) — 06/12/2026
+
+A prévia Windows 4.0.1 abortava ao reiniciar porque a thread principal liberava apenas as próprias referências locais. O renderizador agora registra os últimos pools de descritores e alvos de renderização de cada thread de envio e os libera após concluir a tradução. Reiniciar chegou à tela de título com envio assíncrono ligado e desligado. As duas saídas salvam os ajustes, selecionam Cancelar por padrão e dispensam a reinicialização. O supervisor distingue as saídas explícitas do fechamento normal da janela.
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
 

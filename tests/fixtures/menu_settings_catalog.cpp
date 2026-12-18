@@ -54,7 +54,7 @@ static bool opt_choice(const char *label,int *value,const char *const *names,int
         assert(n==2 && !strcmp(names[0],"Off"));
         if (!g_settings.dualsense_verified) {
             assert(!strcmp(names[1],"Pending"));
-            if (*value) assert(strstr(help,"Quit to Desktop"));
+            if (*value) assert(strstr(help,"Reopen the game from the launcher"));
         } else assert(!strcmp(names[1],"On"));
         if (click && !strcmp(click,label)) { *value=!*value; return true; }
     }

@@ -113,7 +113,7 @@ Abra **Configurações → Configurações do jogo → Imagem**. Original 16:9 �
 | FSR 4.1.2 | Componente opcional, GPUs RDNA 4 compatíveis |
 | DLSS Super Resolution | Componente opcional, GPUs RTX compatíveis |
 
-Os componentes opcionais são baixados do fabricante depois que você aceita os termos no launcher. O painel mostra o método e as dimensões informados pelo jogo; a resolução real pode ser arredondada para os alvos de renderização. Se um provedor for recusado, o jogo usa a ampliação integrada. No jogo, **F1 → Ajustes → Vídeo** mostra a mesma lista; reabra o jogo pelo launcher para carregar outro provedor temporal.
+Os componentes opcionais são baixados do fabricante depois que você aceita os termos no launcher. O painel mostra o método e as dimensões informados pelo jogo; a resolução real pode ser arredondada para os alvos de renderização. Se um provedor for recusado, o jogo usa a ampliação integrada. No jogo, **F1 → Ajustes → Gráficos** mostra a mesma lista; reabra o jogo pelo launcher para carregar outro provedor temporal.
 
 No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilados no seu PC a partir do SDK do fabricante, na aba **FSR** do launcher, depois que você aceita a licença. Abra essa aba pela barra lateral ou pelo atalho abaixo do seletor de ampliação nas configurações de vídeo e escolha a **Versão** em **Ampliação**. Para testar a ampliação temporal separadamente, desative a **Geração de quadros** e reinicie o jogo.
 
@@ -135,7 +135,7 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 Controles compatíveis com a SDL, teclado e controles do Switch são suportados. A Entrada Steam pode ficar ativada para o Spacewar no solo ou numa sala Steam; um controle virtual inativo da Steam deixa a vaga livre para o controle físico detectado pelo GameInput do Windows.
 
-Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão de 0% preserva a resposta anterior. A opção fica no launcher e no menu F1 durante o jogo.
+Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
 **Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Uma tecla, um clique ou um toque seleciona o teclado (**K** também funciona). Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
 
@@ -160,7 +160,7 @@ A zona morta dos analógicos começa em 10%. A **intensidade da vibração** com
 A vibração HD do DualSense vem desligada. O launcher só baixa a biblioteca depois que você ativa a opção.
 
 1. Conecte o DualSense com um cabo USB de dados. Mantenha o dispositivo de reprodução do controle habilitado no Windows. Continue usando os alto-falantes ou fones habituais para o som do jogo.
-2. Em **Configurações → Configurações do jogo → Controles**, ative **Vibração HD do DualSense (USB)**, salve e inicie o jogo. Se ativar a opção em **F1 → Controles** durante a partida e aparecer **Pendente**, feche o menu para salvar. Escolha **F1 → Sair → Sair do jogo** e abra o jogo pelo launcher. **Reiniciar o jogo** mantém o mesmo processo e a instalação continua pendente.
+2. Em **Configurações → Configurações do jogo → Controles**, ative **Vibração HD do DualSense (USB)**, salve e inicie o jogo. Se ativar a opção em **F1 → Controles** durante a partida e aparecer **Pendente**, feche o menu para salvar. Escolha **F1 → Sair → Voltar ao launcher** e abra o jogo novamente. **Reiniciar jogo** mantém o mesmo processo e a instalação continua pendente.
 3. Na primeira abertura com a opção ligada, o launcher baixa o [RenHDrum 0.8.0](THIRD_PARTY.md) do GitHub (cerca de 1 MB) e confere o tamanho e o SHA-256. A cópia verificada funciona sem internet e continua disponível após atualizar a build do jogo. O launcher pode permanecer aberto.
 
 Nos estados **Pendente** e **Falha na instalação**, a vibração padrão continua com a intensidade inicial de 25%. **Ligado** indica que o launcher verificou o RenHDrum para esta sessão. A intensidade inicial da vibração HD do DualSense via USB passa a 50%. Um valor salvo, inclusive 0%, sempre tem prioridade. Se a instalação falhar, mantenha a opção selecionada, saia do jogo e abra-o novamente pelo launcher com acesso à internet. Depois que a biblioteca carregar, desligue e ligue a vibração HD no F1 para comparar os modos na mesma sessão. Desligar a opção mantém a cópia local.
@@ -177,13 +177,25 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 
 O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Glacial usa azul e Brasa combina cobre e vinho. As três variações usam os painéis e cursores do jogo. Os avisos também acompanham as cores escolhidas.
 
-Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Vídeo → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
+Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Interface → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
+**Continuar** volta diretamente ao jogo. **Online** mostra a sessão atual e os atalhos disponíveis do launcher. **Ajustes** reúne Rápidos, Tela, Gráficos, Áudio, Controles, Jogabilidade, Interface e Avançado. Os ajustes são salvos automaticamente. Alguns só entram em vigor ao reiniciar. **Sair** pede confirmação para reiniciar ou sair do jogo.
+
+**Mods → Perfis de mods** guarda a ordem e a seleção em três perfis locais. Escolha o perfil, digite um nome opcional e confirme **Salvar seleção atual**. O perfil inclui todos os mods, mesmo durante uma busca. **Carregar perfil** exige as mesmas pastas de mods. Se alguma mudou, a seleção é preservada. O perfil não inclui os arquivos dos mods.
+
+**F1 → Mods** lista os mods instalados em ordem de carregamento. Busque por nome, autor ou categoria. Abra um mod e selecione o nome para ativá-lo ou desativá-lo. Use esquerda ou direita em **Ordem de carga** para mudar sua posição na lista completa, mesmo com a busca ativa. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Volte à lista e confirme **Reiniciar para aplicar** após salvar seu progresso. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 
 No launcher, **Configurações** reúne vídeo, áudio, ícones dos botões, ordem dos controles e mapeamento de teclado e controle. O arquivo `user-no-mii/mk8d.ini` é o mesmo do menu F1. **Jogar → Idioma** oferece as opções Espanhol (Espanha), Espanhol (América Latina) e Português (Portugal). **Salvar configurações** aplica as alterações no próximo início. **Recarregar do jogo** lê os valores gravados pelo menu F1. Não é possível salvar enquanto o jogo ou uma preparação usa os dados.
+
+No **F1 → Ajustes** nativo, escolha o monitor e a apresentação em **Tela** e a saída em **Áudio**. Feche o jogo e abra pelo launcher para aplicar. O número do monitor segue a ordem do SDL e pode mudar ao reconectar as telas. Saídas de áudio com nomes iguais compartilham uma opção. Se a saída não estiver disponível, o jogo tenta a padrão. A apresentação automática preserva a preferência por Mailbox. VSync usa FIFO. Imediato pode causar cortes na imagem. Modos indisponíveis usam FIFO. `LARECOMP_VK_PRESENT` tem prioridade.
+
+Em **Controles → Calibrar analógicos**, solte os dois analógicos do primeiro controle e selecione **Iniciar**. Após meio segundo, o jogo mede o maior desvio radial por dois segundos e sugere um ponto percentual acima do valor arredondado para cima. Selecione **Aplicar** para mudar a zona morta de todos os controles. Se o valor ultrapassar 50% ou faltarem amostras, repita a medição.
+
+**Jogabilidade → Câmera P1** usa a mesma seleção do menu de pausa para o primeiro jogador durante a sessão. **Avançado** mostra a taxa de renderização, o tempo médio por quadro e a taxa de saída com quadros gerados. Os valores são atualizados a cada segundo enquanto o menu está aberto e não medem a velocidade da simulação.
+
+**Controles → Teste de controle** mostra botões, gatilhos e analógicos do primeiro controle SDL. Os comandos continuam navegando no menu. **Interface → Reduzir animações** desativa os deslizes de página e os pulsos de seleção do F1.
 
 **Vídeo → Ocultar cursor automaticamente** vem ativado. Em tela cheia, o ponteiro some após dois segundos de inatividade. Usar o mouse, abrir o menu F1 ou sair da tela cheia faz o ponteiro voltar.
 
@@ -204,7 +216,9 @@ Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e vol
 
 Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
 
-No jogo, abra o **Menu** e escolha **Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
+Em uma sessão do Infinity, escolha **F1 → Online → Abrir Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
+
+Em uma sessão do Rustendo, **F1 → Online** mostra seu nome de jogador. Escolha **Abrir Rustendo** para ver seus amigos. O Rustendo não lista salas nesse menu.
 
 Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 

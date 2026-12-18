@@ -205,6 +205,21 @@ fn valid_username(name: &str) -> bool {
         && !name.chars().any(char::is_control)
 }
 
+#[derive(Debug, PartialEq)]
+enum QuitDestination {
+    Launcher,
+    Desktop,
+}
+
+// Reserved by runtime/mk8/ui/quit_page.inc for supervised, windowed sessions only.
+fn quit_destination(windowed: bool, code: Option<i32>) -> Option<QuitDestination> {
+    match (windowed, code) {
+        (true, Some(81)) => Some(QuitDestination::Launcher),
+        (true, Some(82)) => Some(QuitDestination::Desktop),
+        _ => None,
+    }
+}
+
 impl App {
     pub fn new(
         root: PathBuf,
@@ -694,6 +709,7 @@ impl App {
             steam_shortcut: crate::game_session::steam_shortcut(),
             username: pilot,
             candidate,
+            launcher_pid: self.window.as_ref().map(|_| std::process::id()),
             browser_language: self.browser_language.clone(),
             debug_profile: self.next_debug,
             capture: incidents.as_ref().map(|s| s.capture),
@@ -1116,6 +1132,22 @@ impl App {
             self.game = None;
             self.game_runtime_pid = None;
             let started = self.game_started.take();
+            if let Some(destination) = quit_destination(self.window.is_some(), exit.code()) {
+                self.finish_game(std::process::ExitStatus::default());
+                if let Some(window) = self.window.as_ref().and_then(|parent| parent.get()) {
+                    match destination {
+                        QuitDestination::Launcher => {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                        QuitDestination::Desktop => {
+                            let _ = window.close();
+                        }
+                    }
+                }
+                return;
+            }
             self.finish_game(exit);
             if let Some(started) = started.filter(|_| !exit.success() && self.game.is_none()) {
                 let mods = mod_diagnosis::crashed_since(&self.local, started);
@@ -2872,7 +2904,23 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
-    for mut req in server.incoming_requests() {
+    loop {
+        // A minimized webview may stop requesting status while the game is running.
+        let mut req = if app.window.is_some() && app.game.is_some() {
+            match server.recv_timeout(Duration::from_millis(250)) {
+                Ok(Some(req)) => req,
+                Ok(None) => {
+                    app.poll_game();
+                    continue;
+                }
+                Err(_) => break,
+            }
+        } else {
+            match server.recv() {
+                Ok(req) => req,
+                Err(_) => break,
+            }
+        };
         let host = req
             .headers()
             .iter()
@@ -3615,6 +3663,23 @@ mod tests {
         fn recv(&self, _: i32, _: &mut [u8]) -> Option<(usize, u64)> {
             None
         }
+    }
+
+    #[test]
+    fn only_explicit_windowed_quit_actions_redirect_the_launcher() {
+        assert_eq!(
+            quit_destination(true, Some(81)),
+            Some(QuitDestination::Launcher)
+        );
+        assert_eq!(
+            quit_destination(true, Some(82)),
+            Some(QuitDestination::Desktop)
+        );
+        for code in [None, Some(0), Some(1), Some(-1073740791)] {
+            assert_eq!(quit_destination(true, code), None);
+        }
+        assert_eq!(quit_destination(false, Some(81)), None);
+        assert_eq!(quit_destination(false, Some(82)), None);
     }
 
     fn test_shell(windows: &str, unix: &str) -> std::process::Command {

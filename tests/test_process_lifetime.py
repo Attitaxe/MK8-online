@@ -187,7 +187,9 @@ class LifetimeTests(unittest.TestCase):
                                         'LARECOMP_LAN_RELAY=127.0.0.1:47820',
                                         'LARECOMP_LAN_ROOM=MK8ONLINE', 'LARECOMP_LAN_SLOT=2',
                                         'MK8_SETTINGS_EXPERIMENT=',
-                                        'MK8_SETTINGS_LANGUAGE='+('pt-BR' if native is not None else 'es' if role=='guest' else system_language())])
+                                        'MK8_SETTINGS_LANGUAGE='+('pt-BR' if native is not None else 'es' if role=='guest' else system_language()),
+                                        *(f"{key}={env.get(key, '')}" for key in
+                                          ('MK8_TRACE_STALL', 'MK8_TRACE_SHADER_TARGETS', 'MK8_TRACE_VRAM', 'MK8_TRACE_PADS'))])
                 expected=original.replace(b'theme = NES',b'theme = Native')
                 self.assertEqual(ini.read_bytes(),expected)
                 self.assertEqual(progress.read_bytes(),b'authored progress marker')
@@ -365,6 +367,10 @@ class LifetimeTests(unittest.TestCase):
         url = wait_for(ready_url)
         html = urllib.request.urlopen(url).read().decode()
         token = re.search(r'name="mk8-token" content="([^"]+)"', html)[1]
+        stamp = data/'built-with.json'
+        if not stamp.exists():
+            with urllib.request.urlopen(urllib.request.Request(url+'/api/status', headers={'X-MK8-Token': token})) as response:
+                stamp.write_text(json.dumps({'version': json.load(response)['data']['version']}))
         def post(route, value=None):
             req = urllib.request.Request(url+route, data=json.dumps(value or {}).encode(),
                 headers={'X-MK8-Token': token, 'Content-Type': 'application/json'})

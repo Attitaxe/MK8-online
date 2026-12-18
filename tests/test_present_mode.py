@@ -55,7 +55,7 @@ class PresentModeTests(unittest.TestCase):
             out = Path(folder)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out/'host')
             text = env_cache.plain((runtime/'nvn/vulkan/device.c').read_text(encoding='utf-8'))
-            self.assertIn('mk8_pick_present_mode(m, n, getenv("LARECOMP_VK_PRESENT"))', text)
+            self.assertIn('mk8_pick_present_mode(m, n, mk8_present_request(getenv("LARECOMP_VK_PRESENT")))', text)
             self.assertIn('[vk] present mode %s', text)
             start = text.index('static VkPresentModeKHR mk8_pick_present_mode(')
             helper = text[start:text.index('\n}\n', start) + 3]

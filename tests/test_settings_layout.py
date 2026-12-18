@@ -121,7 +121,11 @@ class SettingsLayoutTests(unittest.TestCase):
         authored=[layout.pane(b'prt1', name, reference=name) for name in ('cm_Fade_00','cm_Fade_01','cm_LoadScreen_00')]
         fader=bytearray(page+b'pas1\x08\0\0\0'+b''.join(authored)+b'pae1\x08\0\0\0')
         struct.pack_into('<IH',fader,12,len(fader),6)
+        header = bytearray(page_layout() + layout.pane(b'wnd1', 'W_Line_B'))
+        struct.pack_into('<IH', header, 12, len(header), 2)
+        header_key = layout.name_hash('blyt/cm_L_Scroll_List_00.bflyt')
         common = archive([('cm_Page_Fader.szs', archive([(0xc1e2251e, fader)])),
+                          ('cm_L_Scroll_List_00.szs', archive([(header_key, header)])),
                           ('cm_Page_Dummy.szs', archive([(0xdd954d60, page_layout())])),
                           ('cm_Page_Cursor.szs', archive([(0xaa119e16, page_layout())])), ('other', b'common-keep'),
                           ('cm_L_NXBtnIconL_00.szs',b'left'),('cm_L_NXBtnIconR_00.szs',b'right'),
@@ -148,6 +152,13 @@ class SettingsLayoutTests(unittest.TestCase):
             self.assertFalse(controller.with_name('menu.sarc').exists())
             derived={k:v for k,_,v in layout.entries((output/layout.COMMON_RELATIVE).read_bytes())}
             self.assertEqual(derived['other'], b'common-keep')
+            [(key, _, data)] = layout.entries(layout.yaz0(derived['cm_L_Scroll_List_00.szs']))
+            self.assertEqual(key, header_key)
+            self.assertEqual(struct.unpack_from('<IH', data, 12), (len(data), 3))
+            lines = [part for _, part in layout.sections(data) if part[:4] == b'wnd1']
+            self.assertEqual(lines, [layout.pane(b'wnd1', 'W_Line_T', visible=False), layout.pane(b'wnd1', 'W_Line_B')])
+            with self.assertRaises(ValueError):
+                layout.category_divider(archive([(header_key, page_layout())]))
             self.assertEqual(derived['cm_L_WinBtn_00.szs'],b'base-button')
             self.assertEqual(derived['cm_L_SetBtn_00.szs'],b'private-dialog-button')
             self.assertEqual(derived['cm_L_SetHints_00.szs'],b'private-label')
@@ -198,7 +209,8 @@ class SettingsLayoutTests(unittest.TestCase):
             if section[:4]==b'pae1': depth-=1
             self.assertGreaterEqual(depth,0)
             if section[:4]==b'pan1':
-                self.assertIn(section[12:36].split(b'\0')[0],(b'N_Settings',b'N_SettingsPopup'))
+                if section[12:17]!=b'N_Row':
+                    self.assertIn(section[12:36].split(b'\0')[0],(b'N_Settings',b'N_SettingsPopup'))
                 self.assertFalse(section[8]&1)
             if b'cm_L_Scroll_List_01\0' in section:
                 rows.append((section[12:36].split(b'\0',1)[0].decode(),
@@ -206,7 +218,18 @@ class SettingsLayoutTests(unittest.TestCase):
             if b'cm_L_Scroll_List_00\0' in section:
                 headings.append(struct.unpack_from('<f',section,48)[0])
             pos+=size
-        themed = [s for _,s in layout.sections(result) if s[:4]==b'pic1']
+        pictures = [s for _,s in layout.sections(result) if s[:4]==b'pic1']
+        themed, fills = pictures[:3], pictures[3:]
+        groups = [s for _,s in layout.sections(result) if s[:4]==b'pan1' and s[12:17]==b'N_Row']
+        self.assertEqual([s[12:36].rstrip(b'\0').decode() for s in groups],
+                         [f'N_RowFill{i}' for i in range(6)]+['N_RowFocus'])
+        self.assertTrue(all(not s[8]&1 for s in groups))
+        self.assertEqual(len(fills),14)
+        for i, panel in enumerate(fills):
+            width, alpha = (440,12) if i<12 else (380,46)
+            self.assertEqual(struct.unpack_from('<2f',panel,76),(width,58))
+            self.assertEqual(struct.unpack_from('<f',panel,44)[0],width/2 if i%2 else -width/2)
+            self.assertEqual(panel[87:100:4],bytes([alpha,0] if i%2 else [0,alpha])*2)
         self.assertEqual([s[12:36].rstrip(b'\0').decode() for s in themed], ['P_Neon','P_Glacier','P_Ember'])
         self.assertTrue(all(not s[8]&1 and len(s)==104 for s in themed))
         self.assertEqual(len({s[84:100] for s in themed}),3)

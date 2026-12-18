@@ -18,6 +18,8 @@ pub struct Request {
     pub network: Option<(String, u8)>,
     pub username: String,
     pub candidate: bool,
+    #[serde(default)]
+    pub launcher_pid: Option<u32>,
     #[cfg(target_os = "linux")]
     #[serde(default)]
     pub steam_shortcut: Option<SteamShortcut>,
@@ -269,6 +271,12 @@ pub fn run() -> Result<i32> {
             }
             std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
         }
+    }
+    // The supervisor is a separate process. Direct launches keep normal exit codes.
+    if let Some(pid) = request.launcher_pid {
+        std::env::set_var("MK8_LAUNCHER_QUIT", pid.to_string());
+    } else {
+        std::env::remove_var("MK8_LAUNCHER_QUIT");
     }
     std::env::remove_var("MK8_INCIDENT_DIR");
     std::env::remove_var("MK8_INCIDENT_PNG");
