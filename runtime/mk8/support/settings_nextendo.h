@@ -304,7 +304,7 @@ static void nextendo_input(Cpu *c,uint64_t edge,bool close,bool confirm,bool cli
         if(index<service_count) { service_header=false; focus=index; confirm=true; }
     }
     if(close) {
-        focus=service_parent==MENU_HOME ? mk8_home_slot(HOME_NEXTENDO) : 1; service_header=false;
+        focus=service_parent==MENU_HOME ? mk8_home_row(MENU_NEXTENDO,mk8_nextendo_enabled()) : 1; service_header=false;
         menu_level=service_parent; offset=0;
         menu_back_feedback(c);
     } else if(confirm) {

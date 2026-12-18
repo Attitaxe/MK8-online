@@ -2,6 +2,38 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## F1 and installed mods
+
+On Windows at 1920 × 1080, the native F1 menu showed two test rooms under Online → Open Infinity. Online → Open Rustendo showed the test account and explained that the server does not list rooms. These checks used local fixtures without signing in to either service.
+
+Windows native F1 testing used six temporary mods. Saving a preset, disabling Rainy Roads and restoring the preset recovered its state in `mods.ini`. Regression tests cover missing and duplicate entries and rollback on a blocked write. A virtual SDL controller with 5% radial drift yielded a 6% proposal. P1 shares the pause camera selection. Advanced uses the counters from the FPS overlay.
+
+At 1280 × 720 on Windows, Automatic used Mailbox and selecting VSync yielded FIFO on relaunch. SDL virtual devices covered controller input and reopening the saved audio output. A Windows capture confirmed that the selected L binding kept its chevrons after scrolling. The tester also reported that the F1 preview worked on Ubuntu 24.04. Switching physical monitors, audio devices and controllers still needs separate verification.
+
+The Windows native test at 1280 × 720 used six temporary mods. Moving Rainy Roads from first to third gave it priority over Winter Roads for their shared file. The saved order in `mods.ini` matched the list. Back kept Rainy Roads selected when the restart action appeared.
+
+The native layout uses six white gradients and one movable gold gradient. The fades extend 440 and 380 units from the center respectively. The fill height follows the row spacing, leaving two units for the divider. Home, Mods and Quit use 68 units of fill on a 70-unit row. Online and individual settings use 58 on a 60-unit row. All eight category selectors use 70 units of fill in both focus states. A copy of the native divider stays above the list as it scrolls and hides on Online and Home. Regenerate the private settings layout with the host to see the fills. Windows captures at 1280 × 720 covered Home, Online, Quick settings, empty Mods, Quit and its confirmation. The two-player assignment screen used scripted input. Its row chevrons keep their original bounds, with less space between the slants. Physical controllers remain unverified.
+
+The native and fallback menus share five main actions and eight settings groups. The option IDs and saved values are unchanged. The fallback uses a grid that adapts to label width. The automated menu trigger opens the fallback directly. Test the native selector with F1 or with `LARECOMP_HOST_INPUT=800:sdlkey:F1:5` after reaching the main menu. On Windows, scripted F1 input opened the native menu at 1280 × 720. All eight settings groups appeared in sequence. The Portuguese run returned from Online, Settings and Mods, then closed and saved with Resume.
+
+Both menus use the launcher's last-file-wins order. Tests cover overlapping files, failed staging and replacement, order rollback, soft restart, more than 32 categories and navigation with Nextendo disabled. Deletion stays in the launcher. The Windows event loop fixture counts DSU polling with the other input sources. In-game validation remains pending.
+
+## Per-launch debug mode
+
+The launcher holds the profile in memory until the supervisor confirms game startup. The supervisor sets the selected flags without changing recording preferences. In `report.json`, `launcher.debug` identifies the profile, requested flags, physical memory, available logical CPUs and the GPU detected by the launcher. The game may use a different GPU. For current game logs over 4 MiB, reports reserve 64 KiB for startup and the remaining budget for the tail. Original logs are unchanged.
+
+Full and runtime-only builds advertise `incident_capture_supported`. With a profile active, F10 marks the next presented frame. Each `incident-N.log` records time, frame ID, frame gap, cumulative compile count and inferred course. History spans up to 30 s (4,096 frames), followed by 5 s. A missing `end` can indicate an incomplete timeline. Reports read up to three incidents from the current launch's randomized folder. With consent they also include `incident-N.png` of the game window. Capture accepts up to 3840 × 2160 pixels in total. Reports skip links, images missing the signature or end marker and images over 10 MiB.
+
+The first presentation gap over 100 ms and under 2 s after five seconds on the same inferred course writes `hitch.log` in the session directory. A pause of at least 2 s resets the wait. Detection excludes missing course names, Gu_Menu, window readback and active manual capture. The `compile_delta` field measures the change in compile count across the gap. Coincidence alone cannot establish cause. The automatic log uses the existing history and follows the next five seconds even if the player presses F10 during that interval.
+
+In the same Windows scenario, runtime 66fc2cd233ed ignored a 404 ms course-entry gap. In a separate test build (54bc42fb497b), a deliberate 180 ms delay at frame 2800 produced a 197 ms gap with no new compiles. The ZIP also contained the manual timeline from frame 2841. Both finished with `end`.
+
+On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 Ti Laptop, the ZIP included three complete timelines with images at frames 2201, 3101 and 3901. A separate menu run with screenshots unchecked produced one timeline without an image.
+
+## Windows CPython extraction
+
+A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.
@@ -63,6 +95,8 @@ The Experimental tab gains five switches that force on, for 1–4 players too, w
 They were measured only in eight-player races; with fewer players, check images and frame pacing before relying on them.
 
 ## Quit on the main F1 menu (#313) — 2026-12-06
+
+The Windows 4.0.1 preview aborted during in-place restart because the main thread released its own thread-local bindings. The renderer now records the last descriptor pools and render targets owned by each submitter and releases them after draining translation. Restart reached the title screen with asynchronous submission enabled and disabled. Both exit destinations save settings, default to Cancel and skip the reboot path. The supervisor distinguishes explicit exits from ordinary window closes.
 
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
 

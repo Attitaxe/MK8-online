@@ -329,6 +329,70 @@ class SettingsModulesTests(unittest.TestCase):
         expect(theme).to_have_value('Ember')
         self.assertFalse((self.local/'debug-options.json').exists())
 
+    def test_a_build_from_another_launcher_version_locks_every_tab_but_install_and_support(self):
+        page = self.page
+        version = page.evaluate("api('status')")['version']
+        candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
+                     'executable':{'path':'old.exe','sha256':'0'*64,'bytes':1},'files':{},
+                     'data_root':str(self.local),'shader_root':str(self.local)}
+        (self.local/'candidate.json').write_text(json.dumps(candidate))
+        (self.local/'built-with.json').write_text(json.dumps({'version':'0.0.1'}))
+        page.reload()
+        for tab in ('play','session','miis','settings'):
+            expect(page.locator(f'.nav [data-tab="{tab}"]')).to_be_disabled()
+        for tab in ('install','support'):
+            expect(page.locator(f'.nav [data-tab="{tab}"]')).to_be_enabled()
+        expect(page.locator('#install')).to_be_visible()
+        page.evaluate("showTab('settings')")
+        expect(page.locator('#install')).to_be_visible()
+        (self.local/'built-with.json').write_text(json.dumps({'version':version}))
+        page.reload()
+        expect(page.locator('.nav [data-tab="settings"]')).to_be_enabled()
+
+    def test_debug_profile_is_optional_and_preserves_legacy_options(self):
+        page = self.page
+        path = self.local/'debug-options.json'
+        prefs = '{"graphics_capture":false,"audio_recording":false}'
+        path.write_text(prefs)
+        page.locator('[data-tab="support"]').click()
+        profile = page.locator('#debug-profile')
+        expect(profile).to_have_value('')
+        for lang, label in [('en','Debug mode'), ('es','Modo de depuración'), ('pt-BR','Modo de depuração')]:
+            page.locator('#language').select_option(lang)
+            expect(profile).to_have_accessible_name(label)
+        for value in ('general', 'graphics', 'performance', 'controllers', ''):
+            with page.expect_response('**/api/debug-profile') as response:
+                profile.select_option(value)
+            self.assertTrue(response.value.ok)
+            expect(profile).to_be_enabled()
+            self.assertEqual(page.evaluate("api('status')")['next_debug'], value or None)
+        self.assertEqual(path.read_text(), prefs)
+
+    def test_incident_images_require_a_compatible_runtime_and_explicit_opt_in(self):
+        page = self.page
+        candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
+                     'executable':{'path':'old.exe','sha256':'0'*64,'bytes':1},'files':{},
+                     'data_root':str(self.local),'shader_root':str(self.local)}
+        path = self.local/'candidate.json'
+        path.write_text(json.dumps(candidate))
+        page.locator('[data-tab="support"]').click()
+        profile = page.locator('#debug-profile')
+        photo = page.locator('#debug-png')
+        profile.select_option('graphics')
+        expect(page.locator('#debug-update')).to_be_visible()
+        expect(photo).to_be_hidden()
+        candidate['incident_capture_supported'] = True
+        path.write_text(json.dumps(candidate))
+        page.evaluate('refresh()')
+        expect(photo).to_be_visible()
+        expect(photo).not_to_be_checked()
+        photo.check()
+        expect(photo).to_be_enabled()
+        self.assertTrue(page.evaluate("api('status')")['debug_screenshots'])
+        profile.select_option('')
+        expect(photo).to_be_hidden()
+        self.assertFalse(page.evaluate("api('status')")['debug_screenshots'])
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'
@@ -337,6 +401,8 @@ class SettingsModulesTests(unittest.TestCase):
         candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
                      'executable':record,'files':{'settings-layout':record},'data_root':str(self.local),'shader_root':str(self.local)}
         (self.local/'candidate.json').write_text(json.dumps(candidate))
+        version = self.page.evaluate("api('status')")['version']
+        (self.local/'built-with.json').write_text(json.dumps({'version':version}))
         debug = self.local/'debug-options.json'
         debug.write_text(json.dumps({'graphics_capture':True,'audio_recording':False,'native_settings':True}))
         ini = self.local/'user-no-mii/mk8d.ini'
@@ -539,7 +605,7 @@ class SettingsModulesTests(unittest.TestCase):
             expect(hint).to_contain_text('GitHub')
             expect(intensity).to_have_value('25')
             hd.check()
-            expect(hint).to_contain_text('Sair do jogo')
+            expect(hint).to_contain_text('Voltar ao launcher')
             expect(hint).to_contain_text('~1 MB')
             expect(intensity).to_have_value('50')
             expect(intensity).to_have_attribute('aria-valuetext', '50%')
@@ -552,7 +618,7 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertNotIn('rumble_intensity =', (self.local/'user-no-mii/mk8d.ini').read_text())
             self.assertFalse((self.local/'renhdrum').exists())
             hd.uncheck()
-            expect(hint).not_to_contain_text('Sair do jogo')
+            expect(hint).not_to_contain_text('Voltar ao launcher')
             expect(intensity).to_have_value('25')
             intensity.fill('0')
             hd.check()

@@ -112,6 +112,8 @@ pub struct Session {
     token: String,
     certificates: String,
     friends: String,
+    /// The signed-in name, for the in-game menu.
+    player: String,
 }
 
 fn form(fields: &[(&str, &str)]) -> String {
@@ -530,8 +532,25 @@ impl Rustendo {
             token: token.into(),
             certificates: certificates.into(),
             friends: friend_lines(&friends.body),
+            player: self.0.state().name.clone().unwrap_or_default(),
         })
     }
+}
+
+/// What the in-game menu reads of the session (runtime/mk8/ui/menu_infinity.h): the player's name, and that Rustendo
+/// does not list rooms. Without it the menu would wait for rooms forever and show no account name.
+fn status_lines(player: &str) -> String {
+    let player: String = player
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(32)
+        .collect();
+    let player = if player.is_empty() {
+        "-".into()
+    } else {
+        player
+    };
+    format!("player\t{player}\nunlisted\n")
 }
 
 /// The files one game reads, in `<local>/rustendo-session`, removed when the game ends.
@@ -549,7 +568,8 @@ impl Files {
             .and_then(|()| fs::write(path("ticket"), &session.token))
             .and_then(|()| fs::write(path("ca.pem"), &session.certificates))
             .and_then(|()| fs::write(path("friends"), &session.friends))
-            .and_then(|()| fs::write(path("shown"), ""));
+            .and_then(|()| fs::write(path("shown"), ""))
+            .and_then(|()| fs::write(path("status"), status_lines(&session.player)));
         if let Err(error) = written {
             let _ = fs::remove_dir_all(&folder);
             return Err(error.to_string());
@@ -563,6 +583,7 @@ impl Files {
             ("RECOMP_NET_ID_TOKEN_FILE", path("ticket").into()),
             ("RECOMP_INFINITY_FRIENDS", path("friends").into()),
             ("RECOMP_INFINITY_SHOWN", path("shown").into()),
+            ("RECOMP_INFINITY_STATUS", path("status").into()),
         ];
         Ok(Self {
             folder,
@@ -585,6 +606,13 @@ impl Drop for Files {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_menu_status_names_the_player_and_lists_no_rooms() {
+        assert_eq!(status_lines("Ana"), "player\tAna\nunlisted\n");
+        assert_eq!(status_lines("A\tna\n"), "player\tAna\nunlisted\n");
+        assert_eq!(status_lines(""), "player\t-\nunlisted\n");
+    }
 
     #[test]
     fn pkce_challenge_is_base64url_sha256() {

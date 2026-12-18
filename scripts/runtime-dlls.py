@@ -31,6 +31,14 @@ CACHE = DEPS/'dlls'
 # SDL loads the Vulkan loader at runtime; it is absent from the PE import table.
 DYNAMIC_IMPORTS = {'sdl3.dll': ('vulkan-1.dll',)}
 
+# DLLs the pinned MSYS2 FFmpeg (scripts/setup-runtime-deps.py) imports that the live index no longer lists: the package
+# moved on to a new file name (x265 4.4 ships libx265-224.dll). MSYS2 keeps the older archive; it is pinned by hash.
+# Only a checkout without the setup's minimal FFmpeg (scripts/build-ffmpeg.py) reaches these.
+RETIRED = {
+    'libx265-217.dll': ('mingw-w64-ucrt-x86_64-x265-4.3-1-any.pkg.tar.zst',
+                        '40dd235ba4294266ecad0eec661fae7db25dfe9df2ee9a7c3e07b0d079ae2034'),
+}
+
 
 def digest(path):
     with path.open('rb') as f:
@@ -149,6 +157,9 @@ def resolve(folder, roots=None):
                 if name.lower() in missing or name.lower().startswith(('api-ms-', 'ext-ms-')) or system:
                     continue
                 record = owners.get(name.lower())
+                if not record and name.lower() in RETIRED:
+                    filename, expected = RETIRED[name.lower()]
+                    record = {'FILENAME': [filename], 'SHA256SUM': [expected]}
                 if not record:
                     raise ValueError(f'DLL sem fornecedor conhecido: {name} (importada por {path.name})')
                 filename, expected = record['FILENAME'][0], record['SHA256SUM'][0]

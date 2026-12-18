@@ -1,8 +1,12 @@
 # Project status
 
+Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
+
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
+
+Development builds offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)
 
 0.8.0 translates more tool and game preparation messages, checks for updates in the background and skips repeated reads of hidden logs after jobs finish.
 
@@ -21,8 +25,6 @@ If the installer finds a different AppImage with the same name, it shows the pat
 0.8.0 is the current public release. **Start game** plays online on Infinity, in **beta**: the launcher signs in with Discord, takes a place on the chosen server (or in its line) and opens the game; **Start offline** stays under the arrow. Nextendo, whose service is offline, is removed; **Rustendo** appears under Online as coming soon. The release also brings optional Discord Rich Presence, DualSense HD Rumble over USB on Windows, DSU motion for XInput controllers (#377), a Home toggle for Steam, the F1 keyboard crash fix (#368), clearer Intel driver, Booster Course Pass and incomplete package errors (#340, #225) and experimental 5–8 player split-screen. Graphics, stability and FPS on older PCs were a main focus: on an Intel UHD 620 laptop, vertex data comes from the GPU cache, compute results stay on the GPU and courses no longer flash corrupted frames at entry. Rustendo, our own server, is in development as a possible alternative; both services are in beta. Play between two homes on Infinity is still being tested. The game remains experimental and is not 100% finished. [Full notes](../releases/0.8.0.md)
 
 0.7.1, the previous public release, brought the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
-
-The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
@@ -69,7 +71,7 @@ On Bazzite and other OSTree systems with Distrobox, the development package offe
 | Solo racing | Full Mushroom Cup with replays and cup progress persisting across a restart; battles, MKTV and Time Trial reached; all 160 courses (48 base, 48 DLC, 64 CTGP) loaded in Time Trial | Full image, audio, controller and restart/save qualification |
 | Mii | Creator with numbered options when the 3D preview is unavailable, automatic game-model preparation and retry when reopening a saved profile, transferable `.charinfo` profiles and the game's own Mii renderer (portraits, suits, driver, minimap) | Mii in LAN lobbies, comparison with console resources |
 | Multiplayer | Earlier builds only. An online Worldwide VS race completed. Camera distance and ultrawide follow the local driver in Worldwide VS. The account country flag was verified in the pre-race roster. Steam rooms support invites and local LAN tests have run. | A full Steam race between two PCs |
-| Graphics | Vulkan runtime with scaled bloom correction for Vancouver Velocity and verified MKTV lighting after VS races; FSR 1, FSR 3.1.6 (run on RX 580), FSR 4 / DLSS (capability-tested only); experimental ultrawide with frame generation. The 0.7.0 preview extends the single-driver camera to local Team VS and all five local battle modes and preserves the original framing in two-player split-screen. | DLSS on RTX, FSR 4 on RDNA 4; more courses and GPUs |
+| Graphics | Vulkan runtime with scaled bloom correction for Vancouver Velocity and verified MKTV lighting after VS races; FSR 1, FSR 3.1.6 (run on RX 580), FSR 4 / DLSS (capability-tested only); experimental ultrawide with frame generation. The 0.7.0 preview extends the single-driver camera to local Team VS and all five local battle modes and preserves the original framing in two-player split-screen. On Linux, select FSR 3 or 4 on the FSR page. Settings shows the fallback and the last method reported by the game. | DLSS on RTX, FSR 4 on RDNA 4; more courses and GPUs |
 | Camera selector | Normal launches start each local player in Third Person. Open kart stats or pause to change each player's view using the stick or their Camera panel. Physical controller checks cover solo, two-player split-screen, and the sideways Joy-Con shortcut. The rebuilt 4.0.1 guest provides the camera and input hooks. | Physical checks with three or four players and additional track combinations |
 | Performance | Around 60 FPS in measured race windows on the test PC | VRAM stability over repeated cups, cold-cache stutters, more hardware |
 | Controllers | SDL motion steering and experimental automatic motion reading for a single Bluetooth Switch Pro Controller with Steam Input on Windows | [Controller verification](log/controllers.md#switch-pro-controller-motion-with-steam-input-164) |
@@ -108,6 +110,8 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 - Clean build with game, update, DLC and keys at once: 26.7 min, DLC imported in about 20 s, race opened from the launcher at 60 FPS.
 - RX 580 2048SP: Mario Kart Stadium at 60 FPS with an empty cache; Twisted Mansion at 2x (4K internal) without running out of VRAM in 3 of 3 races (before, 3 of 4 ran out); 32:9 ultrawide with 120 of 120 generated frames.
 - Main menu in Simplified Chinese; a RomFS mod serving the menu video.
+
+On Windows, the final display buffer followed the internal resolution on Sunshine Airport with FSR 1 selected (#390). At 4×, Bilinear presented 7680×4320 to a 3840×2160 window. DLSS ghosting remains unverified.
 
 ## Open items
 

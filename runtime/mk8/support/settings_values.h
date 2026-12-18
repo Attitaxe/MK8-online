@@ -2,8 +2,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { SETTINGS_QUICK=3, SETTINGS_CATEGORIES=4, SETTINGS_VISIBLE=5 };
-enum { SETTING_CHOICE, SETTING_NUMBER, SETTING_BINDING, SETTING_RESET, SETTING_INFO };
+enum { SETTINGS_QUICK=3, SETTINGS_CATEGORIES=8, SETTINGS_VISIBLE=5 };
+enum { SETTING_CHOICE, SETTING_NUMBER, SETTING_BINDING, SETTING_RESET, SETTING_INFO, SETTING_ACTION };
 enum { SETTINGS_STEP, SETTINGS_SET, SETTINGS_ACTIVATE, SETTINGS_BEGIN, SETTINGS_FINISH, SETTINGS_RESTART };
 enum { SETTINGS_DETACHED=2 };  // Finish after the game takes the settings page away.
 typedef struct {
@@ -25,3 +25,5 @@ bool mk8_settings_values_main_menu(void);
 bool mk8_settings_style_active(void);
 int mk8_settings_variant(void);
 bool mk8_settings_input_native(void); // Renderer input can arrive before the first values sync.
+
+bool mk8_reduce_menu_motion(void);

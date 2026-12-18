@@ -21,6 +21,47 @@ static inline const char *mk8_menu_label(Mk8MenuLanguage language, Mk8MenuLabel 
     return mk8_menu_text(language, label.en, label.pt, label.es);
 }
 
+static inline const char *mk8_setting_title(Mk8MenuLanguage lang, const char *label) {
+    if (lang==MK8_MENU_EN) return label;
+    static const Mk8MenuLabel titles[]={
+        {"Aspect ratio","Proporção da imagem","Relación de aspecto"},
+        {"Driving camera distance","Distância da câmera","Distancia de cámara"},
+        {"Split-screen 60 FPS","Tela dividida a 60 FPS","Pantalla dividida 60 FPS"},
+        {"Bloom","Brilho difuso","Resplandor"},
+        {"Fullscreen","Tela cheia","Pantalla completa"},
+        {"Auto-hide cursor","Ocultar cursor","Ocultar cursor"},
+        {"Frame skipping","Pular quadros","Salto de fotogramas"},
+        {"Show FPS","Mostrar FPS","Mostrar FPS"},
+        {"Show memory use","Mostrar uso de memória","Mostrar uso de memoria"},
+        {"Internal resolution","Resolução interna","Resolución interna"},
+        {"Upscaler","Ampliação","Reescalado"},
+        {"Anti-aliasing","Suavização de bordas","Suavizado de bordes"},
+        {"Anisotropic filtering","Filtro anisotrópico","Filtrado anisotrópico"},
+        {"Frame generation","Geração de quadros","Generación de fotogramas"},
+        {"Skip intro","Pular introdução","Omitir introducción"},
+        {"Shader preparation","Preparação de shaders","Preparación de shaders"},
+        {"Full-speed shaders","Shaders em alta velocidade","Shaders a máxima velocidad"},
+        {"Master Volume","Volume","Volumen"},
+        {"Reverb","Reverberação","Reverberación"},
+        {"Movie audio","Áudio dos vídeos","Audio de los vídeos"},
+        {"Course music","Música das pistas","Música de los circuitos"},
+        {"Mute in background","Silenciar em segundo plano","Silenciar en segundo plano"},
+        {"Game language","Idioma do jogo","Idioma del juego"},
+        {"Button icons","Ícones dos botões","Iconos de botones"},
+        {"Rumble intensity","Intensidade da vibração","Intensidad de vibración"},
+        {"Stick dead zone","Zona morta do analógico","Zona muerta de la palanca"},
+        {"Home opens settings","Home abre os ajustes","Home abre los ajustes"},
+        {"Mapping device","Dispositivo de entrada","Dispositivo de entrada"},
+        {"Reset these bindings","Redefinir comandos","Restablecer controles"},
+        {"Sound","Som","Sonido"}, {"System language","Idioma do sistema","Idioma del sistema"},
+        {"Button prompts","Ícones dos botões","Iconos de botones"},
+        {"Controls","Controles","Controles"}, {"Menu","Menu","Menú"},
+    };
+    for(unsigned i=0;i<sizeof titles/sizeof *titles;i++)
+        if(!strcmp(label,titles[i].en)) return mk8_menu_label(lang,titles[i]);
+    return label;
+}
+
 static inline const char *const *mk8_theme_labels(Mk8MenuLanguage language) {
     static const char *const labels[][4]={
         {"Native","Neon","Glacier","Ember"}, {"Nativo","Neon","Glacial","Brasa"}, {"Nativo","Neón","Glaciar","Ascua"}
@@ -30,10 +71,11 @@ static inline const char *const *mk8_theme_labels(Mk8MenuLanguage language) {
 static const Mk8MenuLabel mk8_theme_title={"Menu theme","Tema do menu","Tema del menú"};
 static const Mk8MenuLabel mk8_theme_help={"Changes the menu and notifications.","Altera o menu e as notificações.","Cambia el menú y las notificaciones."};
 
-enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_PAGE_COUNT };
+enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_INSTALLED, MENU_RESUME, MENU_ONLINE, MENU_PAGE_COUNT };
 static const Mk8MenuLabel mk8_menu_pages[MENU_PAGE_COUNT] = {
     {"Play","Jogar","Jugar"}, {"Infinity","Infinity","Infinity"}, {"Social","Social","Social"},
-    {"Settings","Ajustes","Ajustes"}, {"Quit","Sair","Salir"}
+    {"Settings","Ajustes","Ajustes"}, {"Quit","Sair","Salir"}, {"Mods","Mods","Mods"},
+    {"Resume","Continuar","Continuar"}, {"Online","Online","En línea"}
 };
 
 // The online service the menu is about: Nextendo in a game the launcher starts for it, else Infinity.
@@ -41,35 +83,54 @@ static inline bool mk8_menu_nextendo(void) {
     const char *enabled = getenv("MK8_NEXTENDO_TEST");
     return enabled && !strcmp(enabled, "1");
 }
-typedef struct { Mk8MenuLabel nextendo, infinity; } Mk8OnlineLabel;
+// A Rustendo game runs on the Infinity network base; the launcher sets RECOMP_RUSTENDO_NAT only for it (rustendo.rs).
+static inline bool mk8_menu_rustendo(void) {
+    const char *nat = getenv("RECOMP_RUSTENDO_NAT");
+    return !mk8_menu_nextendo() && nat && *nat;
+}
+// `rustendo` is set only where the text names the service; otherwise Rustendo uses the Infinity text.
+typedef struct { Mk8MenuLabel nextendo, infinity, rustendo; } Mk8OnlineLabel;
 static inline Mk8MenuLabel mk8_online_label(Mk8OnlineLabel label) {
-    return mk8_menu_nextendo() ? label.nextendo : label.infinity;
+    if (mk8_menu_nextendo()) return label.nextendo;
+    return mk8_menu_rustendo() && label.rustendo.en ? label.rustendo : label.infinity;
 }
 static inline const char *mk8_online_text(Mk8MenuLanguage language, Mk8OnlineLabel label) {
     return mk8_menu_label(language, mk8_online_label(label));
 }
 static inline Mk8MenuLabel mk8_menu_page(int page) {
-    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"};
-    return page==MENU_NEXTENDO && mk8_menu_nextendo() ? nextendo : mk8_menu_pages[page];
+    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"}, rustendo = {"Rustendo","Rustendo","Rustendo"};
+    if (page != MENU_NEXTENDO) return mk8_menu_pages[page];
+    return mk8_menu_nextendo() ? nextendo : mk8_menu_rustendo() ? rustendo : mk8_menu_pages[page];
 }
 
 enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_EXIT, HOME_COUNT };
-static const enum Mk8MenuPage mk8_home_pages[HOME_COUNT]={MENU_PLAY,MENU_NEXTENDO,MENU_SETTINGS,MENU_EXIT};
-static inline unsigned mk8_home_row(int page) {
-    if (page==MENU_EXIT) return HOME_EXIT;
-    return page==MENU_SETTINGS ? HOME_SETTINGS : page==MENU_PLAY ? HOME_PLAY : HOME_NEXTENDO;
+static inline unsigned mk8_home_count(bool nextendo) { return nextendo ? HOME_COUNT : 5; }
+static inline enum Mk8MenuPage mk8_home_page(unsigned row, bool nextendo) {
+    static const enum Mk8MenuPage legacy[]={MENU_PLAY,MENU_NEXTENDO,MENU_SETTINGS,MENU_EXIT};
+    static const enum Mk8MenuPage pages[]={MENU_RESUME,MENU_ONLINE,MENU_SETTINGS,MENU_INSTALLED,MENU_EXIT};
+    return nextendo ? legacy[row] : pages[row];
 }
-// Every home row is one item: the online row is Infinity's, or Nextendo's with MK8_NEXTENDO_TEST=1 (mk8_menu_page).
-static inline unsigned mk8_home_count(void) { return HOME_COUNT; }
-static inline unsigned mk8_home_item(unsigned row) { return row; }
-static inline unsigned mk8_home_slot(unsigned item) { return item; }
+static inline unsigned mk8_home_row(int page, bool nextendo) {
+    if (page==MENU_SOCIAL) page=MENU_NEXTENDO;
+    if (!nextendo && page==MENU_NEXTENDO) page=MENU_ONLINE;
+    for (unsigned i=0;i<mk8_home_count(nextendo);++i)
+        if ((int)mk8_home_page(i,nextendo)==page) return i;
+    return 0;
+}
+#ifdef __cplusplus
+extern "C" bool mk8_nextendo_enabled(void);
+#else
+bool mk8_nextendo_enabled(void);
+#endif
 static const Mk8MenuLabel mk8_nx_views[]={{"Rooms","Salas","Salas"},{"Friends","Amigos","Amigos"}};
 
-enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_AUDIO, MENU_CONTROLS, MENU_ACCOUNT, MENU_MODS,
+enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_GRAPHICS, MENU_AUDIO, MENU_CONTROLS,
+    MENU_GAMEPLAY, MENU_INTERFACE, MENU_ADVANCED, MENU_ACCOUNT, MENU_MODS,
     MENU_SETTINGS_GROUP_COUNT, MENU_QUIT=MENU_SETTINGS_GROUP_COUNT };
 static const Mk8MenuLabel mk8_menu_groups[MENU_SETTINGS_GROUP_COUNT] = {
-    {"Quick settings","Rápidos","Ajustes rápidos"}, {"Video","Vídeo","Vídeo"}, {"Audio","Áudio","Audio"},
-    {"Controls","Controle","Controles"}, {"Account","Conta","Cuenta"}, {"Mods","Mods","Mods"}
+    {"Quick settings","Rápidos","Ajustes rápidos"}, {"Display","Tela","Pantalla"}, {"Graphics","Gráficos","Gráficos"}, {"Audio","Áudio","Audio"},
+    {"Controls","Controles","Controles"}, {"Gameplay","Jogabilidade","Jugabilidad"},
+    {"Interface","Interface","Interfaz"}, {"Advanced","Avançado","Avanzado"}, {"Account","Conta","Cuenta"}, {"Mods","Mods","Mods"}
 };
 
 #ifdef _WIN32
@@ -89,7 +150,7 @@ static inline const char *mk8_dualsense_help(bool requested, bool verified) {
         return mk8_menu_text(lang, "RenHDrum installed. USB or SDL fallback.",
             "RenHDrum instalado. USB ou SDL.", "RenHDrum instalado. USB o SDL.");
     if (requested)
-        return mk8_menu_text(lang, "Quit to Desktop, then use the launcher.",
+        return mk8_menu_text(lang, "Reopen the game from the launcher.",
             "Saia do jogo e abra pelo launcher.", "Sal del juego y ábrelo en el launcher.");
     return mk8_menu_text(lang, "Downloads RenHDrum on launch (~1 MB).",
         "Baixa RenHDrum ao abrir o jogo (~1 MB).", "Descarga RenHDrum al iniciar (~1 MB).");

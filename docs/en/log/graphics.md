@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Internal resolution at presentation (#390)
+
+On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.
+
+At 1× the image stayed at 1920×1080. At 4× with Bilinear, the final pass received 7680×4320 for a 3840×2160 window. The 2× run passed 3840×2160 to the final display step. At 50%, the existing 0.2 scale increments rounded down to 768×432 and FSR 1 ran. The tests cover presentation on the port. An original console capture was unavailable.
+
 ## Ice Ice Outpost lighting (#374) — 2026-12-17
 
 In MK8 4.0.1, single-player 100cc VS, the lamp at the left bend in the second ice tunnel lost its light to the right of column 768 in a 1280×720 window. On Ubuntu 24.04, GTX 1650 SUPER, Match resolution and FSR 1, the same preview (host `635f03310620`) rendered the lamp correctly at a guest resolution of 1920×1080. Limiting the test process to one CPU during the race triggered the game's dynamic resolution. At frame 5880 the lighting viewport was 953×536, but the scissor ended at 572×322. The vertical edge was visible before final upscaling.
@@ -104,6 +110,10 @@ How it works (`toolchain/anisotropy.py`):
 Because samplers are cached, the option applies the next time the game starts. In F1 it can only be changed outside races, with the same restart notice as the other options of that kind.
 
 The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
+
+## Linux FSR selection and fallback (#396)
+
+Settings separates the FSR selection from the latest result in `game.log`. F1 labels the fallback when the launcher requests a provider. The browser test simulates a 4.1.2 request and an FSR 1 result. Activation on the reported GPU remains unverified.
 
 ## Linux FSR looked unavailable with frame generation on (#273)
 

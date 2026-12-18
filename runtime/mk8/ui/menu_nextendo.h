@@ -6,12 +6,13 @@ static const Mk8MenuLabel mk8_nx_players={"Players","Jogadores","Jugadores"};
 static const Mk8MenuLabel mk8_nx_status={"Status","Estado","Estado"};
 static const Mk8MenuLabel mk8_nx_mode={"Mode","Modo","Modo"};
 static const Mk8OnlineLabel mk8_nx_room={{"Nextendo room","Sala Nextendo","Sala de Nextendo"},
-    {"Infinity room","Sala do Infinity","Sala de Infinity"}};
+    {"Infinity room","Sala do Infinity","Sala de Infinity"}, {"Rustendo room","Sala do Rustendo","Sala de Rustendo"}};
 static const Mk8MenuLabel mk8_nx_current_room={"Your current room","Sua sala atual","Tu sala actual"};
 static const Mk8MenuLabel mk8_nx_empty={"No rooms are listed right now.","Nenhuma sala listada no momento.","No hay salas en la lista."};
 static const Mk8MenuLabel mk8_nx_no_current_room={"You haven't joined a room yet.","Você ainda não entrou em uma sala.","Todavía no te has unido a una sala."};
 static const Mk8OnlineLabel mk8_nx_loading={{"Updating Nextendo data...","Atualizando dados do Nextendo...","Actualizando datos de Nextendo..."},
-    {"Updating Infinity data...","Atualizando dados do Infinity...","Actualizando datos de Infinity..."}};
+    {"Updating Infinity data...","Atualizando dados do Infinity...","Actualizando datos de Infinity..."},
+    {"Updating Rustendo data...","Atualizando dados do Rustendo...","Actualizando datos de Rustendo..."}};
 static const Mk8MenuLabel mk8_nx_online_play={"To join a race, select Online Play.","Para correr, selecione Online Play.","Para correr, elige Juego en línea."};
 static const Mk8MenuLabel mk8_nx_check_account={"Check your account connection.","Confira a conexão da sua conta.","Comprueba la conexión de tu cuenta."};
 static const Mk8OnlineLabel mk8_nx_launcher_signin={{"Nextendo is unavailable. Use Steam rooms.",

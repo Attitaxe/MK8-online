@@ -23,6 +23,28 @@
       <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
       <button id="notice-close" type="button" class="ghost" aria-label="Fechar aviso"><span aria-hidden="true">×</span></button>
     </div>
+    <dialog id="online-notice" class="confirmation-dialog online-notice" aria-labelledby="online-notice-title" aria-describedby="online-notice-intro">
+      <form method="dialog">
+        <h2 id="online-notice-title" tabindex="-1" autofocus><span class="service-badge">BETA</span> Online em fase de testes</h2>
+        <p id="online-notice-intro">Esta versão traz o modo online em testes, com dois servidores de focos diferentes: o Infinity e o Rustendo. Queremos a opinião de vocês para decidir como seguir com eles.</p>
+        <div class="online-notice-servers">
+          <p><img src="/service-icons/infinity.png" alt="" width="28" height="28"><span><strong>Infinity</strong> Servidor oficial em São Paulo, Brasil: latência mais baixa para a América do Sul. Entrada com o Discord.</span></p>
+          <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
+        </div>
+        <p class="vote-label">O que você precisa saber</p>
+        <ul>
+          <li>Espere bugs, quedas e partidas que não terminam. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
+          <li>A corrida liga os jogadores direto entre si: a distância entre vocês pesa mais na corrida do que a distância até o servidor.</li>
+          <li>Depois de atualizar o launcher, use Instalar → Atualizar a build antes de jogar: o online faz parte da build do jogo.</li>
+          <li>Jogue ao menos uma partida online em um dos servidores e vote na aba Online. O voto, a região e os comentários vão para o Discord da comunidade.</li>
+        </ul>
+        <p class="hint">O Infinity e o Rustendo são projetos independentes da comunidade, gratuitos e de código aberto, sem ligação com a Nintendo.</p>
+        <div class="actions">
+          <button id="online-notice-online" type="button" class="ghost">Ver o Online</button>
+          <button id="online-notice-ok" type="submit" value="ok">Entendi</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="vote-dialog" class="confirmation-dialog vote-dialog" aria-labelledby="vote-title" aria-describedby="vote-intro">
       <form id="vote-form" method="dialog">
         <h2 id="vote-title" tabindex="-1" autofocus>Votação: qual servidor deve ser o padrão do MK8-Online?</h2>
@@ -30,39 +52,42 @@
         <div class="vote-servers">
           <section class="vote-server" aria-labelledby="vote-infinity-title">
             <h3 id="vote-infinity-title"><img src="/service-icons/infinity.png" alt="" width="20" height="20"> Infinity <span class="service-badge">BETA</span></h3>
-            <p class="vote-where">Servidor oficial em São Paulo, Brasil.</p>
+            <p class="vote-where">Servidor oficial em São Paulo, Brasil (América do Sul).</p>
             <p class="vote-label">Prós</p>
             <ul>
-              <li>Mais perto de quem joga na América do Sul.</li>
-              <li>Login com o Discord.</li>
-              <li>A lista de servidores já aceita servidores da comunidade em outras regiões.</li>
-              <li>Salas e amigos aparecem no menu do jogo.</li>
+              <li>Menor latência para quem joga na América do Sul.</li>
+              <li>Entrada com o Discord, sem e-mail nem senha.</li>
+              <li>Tem um relay para redes domésticas difíceis (NAT).</li>
+              <li>Qualquer pessoa pode abrir um servidor, e ele aparece na lista ao lado do oficial.</li>
+              <li>Salas, amigos e a pista de cada sala aparecem no menu do jogo.</li>
             </ul>
             <p class="vote-label">Contras</p>
             <ul>
-              <li>Hoje tem um único servidor (50 vagas); quando lota, há fila.</li>
-              <li>Mais longe para Europa, Ásia e Oceania.</li>
-              <li>Precisa de conta no Discord e entrar no servidor do Infinity.</li>
+              <li>Para o MK8 Deluxe só existe o servidor oficial (50 vagas); quando lota, há fila.</li>
+              <li>Mais longe para Europa, América do Norte, Ásia e Oceania.</li>
+              <li>Precisa estar no servidor do Infinity no Discord, aceitar as regras e ter uma conta do Discord com pelo menos 7 dias.</li>
             </ul>
           </section>
           <section class="vote-server" aria-labelledby="vote-rustendo-title">
             <h3 id="vote-rustendo-title"><img src="/service-icons/rustendo.png" alt="" width="20" height="20"> Rustendo <span class="service-badge">BETA</span></h3>
-            <p class="vote-where">Servidor em Falkenstein, Alemanha.</p>
+            <p class="vote-where">Servidor em Falkenstein, Alemanha (Europa).</p>
             <p class="vote-label">Prós</p>
             <ul>
-              <li>Mais perto de quem joga na Europa.</li>
+              <li>Menor latência para quem joga na Europa; para a América do Norte, costuma ficar mais perto que o servidor do Brasil.</li>
               <li>Conta própria em rustendo.network, sem Discord.</li>
-              <li>Amigos e envio de fantasmas já funcionam.</li>
+              <li>O site lista para o MK8 Deluxe: partidas online, busca de partidas, salas privadas com amigos e corridas e envio de fantasmas.</li>
+              <li>Código aberto (AGPL-3.0) e sem rastreamento; também atende outros jogos, como Animal Crossing.</li>
             </ul>
             <p class="vote-label">Contras</p>
             <ul>
-              <li>Entrar na sala de um amigo pela lista de amigos ainda não funciona.</li>
-              <li>Mais longe para as Américas, Ásia e Oceania.</li>
+              <li>No MK8-Online, entrar na sala de um amigo pela lista de amigos e ver as salas no menu do jogo ainda não funcionam.</li>
+              <li>Mais longe para América do Sul, Ásia e Oceania.</li>
               <li>Precisa criar a conta e confirmar o e-mail.</li>
+              <li>O suporte ao MK8 Deluxe é recente e ainda tem poucos jogadores.</li>
             </ul>
           </section>
         </div>
-        <p class="hint">Nos dois, a corrida é ligada direto entre os jogadores, como no Switch. O servidor cuida do login, das salas e da conexão: a distância até ele pesa ao achar e entrar em salas, e a distância entre os jogadores pesa na corrida. Por isso, um servidor por região (por exemplo, o Infinity para a América do Sul e o Rustendo para a Europa) também é uma opção.</p>
+        <p class="hint">Nos dois, a corrida é ligada direto entre os jogadores, como no Switch. O servidor cuida do login, das salas e da conexão: a distância até ele pesa ao achar e entrar em salas, e a distância entre os jogadores pesa na corrida. Por isso, um servidor por região (o Infinity para a América do Sul e o Rustendo para a Europa e a América do Norte) também é uma opção.</p>
         <p id="vote-locked" class="beta-note" role="note" hidden><strong>VOTO</strong> Para votar, jogue ao menos uma partida online no Infinity ou no Rustendo.</p>
         <fieldset id="vote-fields">
           <legend>Qual servidor deve ser o padrão?</legend>
@@ -828,6 +853,23 @@
                 <button id="open-reports" class="ghost" hidden>Abrir pasta</button>
               </div>
               <p id="report-path" class="hint"></p>
+              <div class="debug-mode">
+                <label for="debug-profile">Modo de depuração</label>
+                <select id="debug-profile" aria-describedby="debug-detail debug-scope" disabled>
+                  <option value="">Desativado</option>
+                  <option value="general">Geral</option>
+                  <option value="graphics">Gráficos</option>
+                  <option value="performance">Desempenho</option>
+                  <option value="controllers">Controles</option>
+                </select>
+              </div>
+              <p id="debug-detail" class="hint" aria-live="polite"></p>
+              <div id="debug-incidents" hidden>
+                <p class="hint">Pressione F10 no jogo para registrar até 30 s antes e 5 s depois do problema. Até três registros por execução.</p>
+                <label><input id="debug-png" type="checkbox"><span>Incluir imagens do jogo no ZIP (podem mostrar nomes de jogadores)</span></label>
+              </div>
+              <p id="debug-update" class="hint" hidden>Atualize a build do jogo para registrar problemas com F10.</p>
+              <p id="debug-scope" class="fine"></p>
             </div>
           </div>
           <div class="card statusbar">

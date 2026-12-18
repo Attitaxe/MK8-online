@@ -147,6 +147,13 @@ def prepare(runtime):
                        '        // Continuous controller events must not starve window/input requests.\n'
                        '        unsigned events = 0;\n'
                        '        while (events++ < 64 && SDL_WaitEventTimeout(&e, events == 1 ? 16 : 0)) {')
+        text = replace(text, '    rt_window_icon(window);', '''    rt_window_icon(window);
+    extern void mk8_pc_startup(SDL_Window *);
+    mk8_pc_startup(window);''')
+        if 'mk8_pick_present_mode(' in text:
+            call = '    VkPresentModeKHR chosen = mk8_pick_present_mode(m, n, '
+            text = replace(text, call, '    extern const char *mk8_present_request(const char *);\n' + call + 'mk8_present_request(')
+            text = replace(text, ');  // MK8 (present_mode.py)', '));  // MK8 (present_mode.py)')
         cursor = (ROOT / 'runtime/mk8/ui/fullscreen_cursor.inc').read_text(encoding='utf-8')
         text = replace(text, 'int ui_run(void) {', cursor + '\nint ui_run(void) {')
         text = replace(text, '    ui_window_init();',
@@ -204,6 +211,14 @@ def prepare(runtime):
                        'bool hidden = game_overlay_captured() || mk8_settings_page_active();')
         text += '\n' + (ROOT / 'runtime/mk8/ui/controller_pointer.inc').read_text(encoding='utf-8')
         path.write_text(text,encoding='utf-8')
+    audio = runtime / 'services/audio.c'
+    if audio.is_file():
+        text = audio.read_text(encoding='utf-8')
+        text = replace(text, '#include "../settings.h"', '#include "../settings.h"\nextern SDL_AudioStream *mk8_open_output(const SDL_AudioSpec *);')
+        for stream in ('r', 'a'):
+            text = replace(text, f'{stream}->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);',
+                           f'{stream}->stream = mk8_open_output(&spec);')
+        audio.write_text(text, encoding='utf-8')
     # Windows runtime defaults to binary I/O; explicitly translate CRLF in user INIs.
     settings = runtime / 'settings.c'
     if settings.is_file():
@@ -334,6 +349,9 @@ void settings_load(void) {''')
     bool dualsense_hd;
     bool dualsense_verified;  // Launcher state for this process only. Never persisted.
     bool rumble_automatic;
+    bool reduce_menu_motion;
+    int monitor, presentation;
+    unsigned audio_output;
 } Settings;
 bool mk8_bloom_enabled(void);
 void mk8_set_bloom(bool enabled);
@@ -352,10 +370,24 @@ void settings_load(void) {''')
             mk8_set_bloom(*val != '0' || val[1 + strspn(val + 1, " \t")]);
         else if (!strcmp(key, "auto_hide_cursor"))
             __atomic_store_n(&g_settings.auto_hide_cursor, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
+        else if (!strcmp(key, "reduce_menu_motion"))
+            g_settings.reduce_menu_motion = !strcmp(val,"1");
+        else if (!strcmp(key, "monitor") || !strcmp(key, "presentation") || !strcmp(key, "audio_output")) {
+            char *end;
+            unsigned long long v = strtoull(val,&end,10);
+            if (*val >= '0' && *val <= '9' && !*end) {
+                if (!strcmp(key,"monitor")) g_settings.monitor = v<=32 ? (int)v : 0;
+                else if (!strcmp(key,"presentation")) g_settings.presentation = v<=3 ? (int)v : 0;
+                else g_settings.audio_output = v<=0xffffffffu ? (unsigned)v : 0;
+            }
+        }
         else if (!strcmp(key, "home_opens_menu"))
             __atomic_store_n(&g_settings.home_opens_menu, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "volume"))''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "bloom = %d\\n", mk8_bloom_enabled());\n    fprintf(f, "auto_hide_cursor = %d\\n", __atomic_load_n(&g_settings.auto_hide_cursor, __ATOMIC_RELAXED));\n    fprintf(f, "home_opens_menu = %d\\n", __atomic_load_n(&g_settings.home_opens_menu, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
+        original = replace(original, '    fprintf(f, "volume =', r'''    fprintf(f, "monitor = %d\npresentation = %d\naudio_output = %u\nreduce_menu_motion = %d\n",
+            g_settings.monitor, g_settings.presentation, g_settings.audio_output, g_settings.reduce_menu_motion);
+    fprintf(f, "volume =''')
         original = replace(original, '    bool tip_key = false, aspect_key = false;',
                            '    bool tip_key = false, aspect_key = false;\n    int legacy_rumble = -1;\n    bool has_rumble = false;\n    int rumble = -1;')
         original = replace(original, '        else if (!strcmp(key, "volume"))', '''        else if (!strcmp(key, "controller_vibration"))
@@ -442,7 +474,7 @@ bool settings_ahead_fast''')
     marker = '    bool fs = g_settings.fullscreen;'
     # These rows edit the shared catalog fields, so every Menu theme shows the same label and value.
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)->label, &g_settings.split_screen_60fps, false,
-               "Target 60 FPS per view with 3-4 players.");
+               "Target 60 FPS per view with 3-8 players.");
     mk8_video_toggle(MK8_MENU_FRAME_SKIPPING, mk8_menu_option(MK8_MENU_FRAME_SKIPPING)->help);
 ''' + marker)
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)->label, &g_settings.bloom, true, "Add a glow around bright objects.");

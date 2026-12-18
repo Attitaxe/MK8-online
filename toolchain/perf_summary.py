@@ -9,11 +9,14 @@ and finding which course stutters, how often and why needed LARECOMP_VK_PROF. Th
   shader compile; the first seconds of a course are counted apart (loading).
 """
 
+from pathlib import Path
+
 FRAME = '    if (prev_present > 0 && now - prev_present > max_gap) max_gap = now - prev_present;\n'
 # (weak references: a test that compiles device.c without perf_summary.c still links)
 FRAME_NEW = FRAME + ('    {  // MK8 (toolchain/perf_summary.py): the session and course frame time summary\n'
                      '        extern void mk8_perf_frame(double gap_s, const char *level) __attribute__((weak));\n'
                      '        extern const char *game_level_name(void);\n'
+                     '        incident_tick(total_frames, (uint64_t)(now * 1000.0 + 0.5), prev_present > 0 ? (now - prev_present) * 1000 : 0, game_level_name());\n'
                      '        if (mk8_perf_frame) mk8_perf_frame(prev_present > 0 ? now - prev_present : 0, game_level_name());\n'
                      '    }\n')
 EXIT = 'static void quick_exit_handler(void) {\n'
@@ -34,6 +37,14 @@ def replace(text, old, new, count=1):
 def prepare(runtime):
     device = runtime/'nvn/vulkan/device.c'
     text = device.read_text(encoding='utf-8')
+    header = Path(__file__).resolve().parents[1]/'runtime/mk8/graphics/incident.h'
+    (device.parent/'mk8_incident.h').write_bytes(header.read_bytes())
+    counter = 'static uint64_t frames, total_frames, g_frame_counter;'
+    text = replace(text, counter, '#include "mk8_incident.h"\n' + counter)
+    shot = '            g_window_shot_request[0] = 0;\n        }'
+    text = replace(text, shot, shot + """
+        if (incident_mark(total_frames + 1, !shot && !req, shot_path, sizeof shot_path,
+                          g_vk.sc_extent.width, g_vk.sc_extent.height)) req = true;""")
     text = replace(text, FRAME, FRAME_NEW)
     device.write_text(replace(text, EXIT, EXIT_NEW), encoding='utf-8')
     execute = runtime/'nvn/vulkan/exec.c'
