@@ -1,10 +1,14 @@
 #include "gameinput_v0.h"
 #include "steam_motion_windows.h"
 #include <SDL3/SDL.h>
+#include <cfgmgr32.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { max_players = 4, gamepad_kind = 0x40000, connected = 1, enumerate_existing = 2 };
+// One slot per seat: 5-8 player sessions (#261) track up to eight Windows controllers, other sessions four as before.
+enum { max_players = 8, gamepad_kind = 0x40000, connected = 1, enumerate_existing = 2 };
+extern int mk8_eight_players(void);
+static int tracked_players(void) { return mk8_eight_players() ? max_players : 4; }
 static HMODULE library;
 static GI *input;
 static uint64_t subscription;
@@ -92,12 +96,18 @@ static void CALLBACK device_changed(uint64_t token, void *ctx, GIDevice *device,
             }
             goto done;
         }
-        if (!devices[i] && empty < 0) empty = i;
+        if (!devices[i] && empty < 0 && i < tracked_players()) empty = i;
     }
     if ((status & connected) && empty >= 0) {
         device->v->retain(device);
         devices[empty] = device;
         InterlockedIncrement(&device_count);
+    }
+    {
+        const GIInfoPrefix *info = device->v->info(device);
+        fprintf(stderr, "[input] Windows GameInput %s %04x:%04x (%s)\n", status & connected ? "lists" : "lost",
+                info ? info->vendor : 0, info ? info->product : 0,
+                !(status & connected) || empty >= 0 ? "tracked" : "no free slot");
     }
 done:
     ReleaseSRWLockExclusive(&device_lock);
@@ -109,6 +119,65 @@ static bool SDLCALL watch_devices(void *ctx, SDL_Event *event) {
         event->type == SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED)
         InterlockedExchange(&dirty, 1);
     return true;
+}
+
+// Which controllers SDL itself reports, and through which Windows backend (the path names it: XInput#n, a RawInput
+// HID path, WGI...). Reports of a controller that cannot join start here.
+static void log_sdl_gamepad(const char *what, SDL_JoystickID id) {
+    if (SDL_IsJoystickVirtual(id)) return;
+    const char *path = SDL_GetGamepadPathForID(id);
+    fprintf(stderr, "[input] SDL gamepad %s: %s (%04x:%04x) %s\n", what, SDL_GetGamepadNameForID(id),
+            SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id), path ? path : "");
+}
+
+static bool SDLCALL log_devices(void *ctx, SDL_Event *event) {
+    if (event->type == SDL_EVENT_GAMEPAD_ADDED) log_sdl_gamepad("added", event->gdevice.which);
+    return true;
+}
+
+// An XInput-class controller's HID interface carries "IG_". Valve's virtual pads (28de:11ff, which Steam Input
+// presents in place of the controllers it manages) are XInput-class too, but the game sees them, so they are left out.
+static bool physical_xinput_interface(const WCHAR *path) {
+    return (wcsstr(path, L"IG_") || wcsstr(path, L"ig_")) && !wcsstr(path, L"VID_28DE") && !wcsstr(path, L"vid_28de");
+}
+
+// Physical XInput-class controllers Windows has, counted through the configuration manager.
+// (Loaded like GameInput.dll, so the tests that build this file alone need no extra import library.)
+static int windows_xinput_controllers(void) {
+    GUID hid = {0x4d1e55b2, 0xf16f, 0x11cf, {0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30}};  // GUID_DEVINTERFACE_HID
+    HMODULE cm = LoadLibraryExW(L"cfgmgr32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    CONFIGRET (WINAPI *list_size)(PULONG, LPGUID, DEVINSTID_W, ULONG) =
+        cm ? (void *)GetProcAddress(cm, "CM_Get_Device_Interface_List_SizeW") : NULL;
+    CONFIGRET (WINAPI *list_get)(LPGUID, DEVINSTID_W, PZZWSTR, ULONG, ULONG) =
+        cm ? (void *)GetProcAddress(cm, "CM_Get_Device_Interface_ListW") : NULL;
+    ULONG size = 0;
+    if (!list_size || !list_get || list_size(&size, &hid, NULL, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS ||
+        size < 2) {
+        if (cm) FreeLibrary(cm);
+        return 0;
+    }
+    WCHAR *list = SDL_calloc(size, sizeof(WCHAR));
+    int count = 0;
+    if (list && list_get(&hid, NULL, list, size, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) == CR_SUCCESS)
+        for (WCHAR *p = list; *p; p += wcslen(p) + 1) count += physical_xinput_interface(p);
+    SDL_free(list);
+    FreeLibrary(cm);
+    return count;
+}
+
+// (#261) Inside a process Steam started for an app with Steam Input on, Steam's overlay hides the controllers it
+// manages from RawInput, XInput and GameInput, and the app's Steam Input configuration may present none in their
+// place. The configuration manager still lists them: the difference is how many controllers cannot join. Only
+// counted when the game sees fewer gamepads than the seats it asks for (`seats`).
+int mk8_steam_hidden_controllers(int seats) {
+    if (!GetModuleHandleW(L"gameoverlayrenderer64.dll")) return 0;
+    int visible = 0, count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    for (int i = 0; ids && i < count; ++i) visible += !mk8_steam_pad_deferred(ids[i]);
+    SDL_free(ids);
+    if (visible >= seats) return 0;
+    int hidden = windows_xinput_controllers() - visible;
+    return hidden > 0 ? hidden : 0;
 }
 
 static Sint16 stick(float value) {
@@ -180,7 +249,7 @@ static void watch_mirror(Pad *p, uint32_t buttons) {
         if (!p->hits[j]) p->first_set[j] = buttons;
         else if (buttons != p->first_set[j]) p->distinct[j] = true;
         if (++p->hits[j] < mirror_hits || !p->distinct[j]) continue;
-        for (int k = 0; k < max_players; ++k) {
+        for (int k = 0; k < tracked_players(); ++k) {
             if (mirrors[k]) continue;
             p->device->v->retain(p->device);
             mirrors[k] = p->device;
@@ -343,7 +412,8 @@ void mk8_poll_steam_gamepads(void) {
         if (anonymous) {
             if (!endpoint(ids[n])) {
                 SteamEndpoint *ep = endpoint(0);
-                if (ep && (ep->pad = SDL_OpenGamepad(ids[n]))) ep->id = ids[n];
+                // (1-4 player sessions keep four endpoints, like the GameInput slots)
+                if (ep && ep - endpoints < tracked_players() && (ep->pad = SDL_OpenGamepad(ids[n]))) ep->id = ids[n];
             }
             continue;
         }
@@ -503,17 +573,31 @@ static void stop_input(void) {
 
 // SDL's default Windows backend reads Xbox-class controllers through XInput, which has four user slots: with 5-8
 // players only four such controllers ever appeared. RawInput lists every one; WGI supplies their separate triggers and
-// rumble beyond the four XInput slots. Normal 1-4 player sessions keep the default backends.
+// rumble beyond the four XInput slots. Normal 1-4 player sessions keep the default backends. An environment variable
+// such as SDL_JOYSTICK_RAWINPUT=0 left by another game must not take the extra players away again.
 void mk8_select_joystick_backends(bool eight_players) {
     if (!eight_players) return;
-    SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "1");
-    SDL_SetHint(SDL_HINT_JOYSTICK_WGI, "1");
+    SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_RAWINPUT, "1", SDL_HINT_OVERRIDE);
+    SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_WGI, "1", SDL_HINT_OVERRIDE);
 }
 
 bool mk8_init_window_input(void) {
     extern int mk8_eight_players(void);
     mk8_select_joystick_backends(mk8_eight_players() != 0);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return false;
+    {
+        int count = 0;
+        SDL_JoystickID *ids = SDL_GetGamepads(&count);
+        fprintf(stderr, "[input] SDL joystick backends: RawInput %d, WGI %d, XInput %d; %d gamepad(s)\n",
+                SDL_GetHintBoolean(SDL_HINT_JOYSTICK_RAWINPUT, false), SDL_GetHintBoolean(SDL_HINT_JOYSTICK_WGI, false),
+                SDL_GetHintBoolean(SDL_HINT_XINPUT_ENABLED, true), count);
+        for (int i = 0; ids && i < count; ++i) log_sdl_gamepad("present", ids[i]);
+        SDL_free(ids);
+        SDL_AddEventWatch(log_devices, NULL);
+        if (GetModuleHandleW(L"gameoverlayrenderer64.dll"))
+            fprintf(stderr, "[input] Steam overlay loaded; Windows lists %d XInput-class controller(s)\n",
+                    windows_xinput_controllers());
+    }
     if (input || (!SDL_getenv("SteamAppId") && !SDL_getenv("SteamGameId"))) return true;
     if (!steam_motion_enabled) {
         steam_motion_enabled = true;

@@ -15,7 +15,8 @@ static SDL_JoystickID *virtual_ids(int *count) {
 #undef SDL_GetGamepads
 
 // 5-8 player sessions select RawInput and WGI before SDL starts; normal sessions keep SDL's defaults.
-int mk8_eight_players(void) { return 0; }
+static int eight_players;
+int mk8_eight_players(void) { return eight_players; }
 static void check_joystick_backends(void) {
     bool raw = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_RAWINPUT, false), wgi = SDL_GetHintBoolean(SDL_HINT_JOYSTICK_WGI, false);
     mk8_select_joystick_backends(false);
@@ -394,6 +395,63 @@ int main(void) {
     device_changed(0,NULL,&friend_pad.device,0,0,connected);
     mk8_poll_steam_gamepads();
     assert(!xbox.refs && !friend_pad.refs && !pads[0].id && !pads[2].id);
+
+    // (#261) Six controllers that only GameInput reaches. A normal session keeps four, as before; a 5-8 player
+    // session gives every one its own SDL gamepad, and each reads only its own controller.
+    Device six[6];
+    for (int i = 0; i < 6; ++i)
+        six[i] = (Device){.device={&methods},.info={.size=sizeof(GIInfoPrefix),.vendor=0x2dc8,.product=0x3100+i}};
+    for (int round = 0; round < 2; ++round) {
+        eight_players = round;
+        for (int i = 0; i < 6; ++i) device_changed(0,NULL,&six[i].device,0,connected,0);
+        mk8_poll_steam_gamepads();
+        int expected = round ? 6 : 4;
+        for (int i = 0; i < 6; ++i) {
+            assert(i < expected ? pads[i].id && pads[i].device == &six[i].device && six[i].refs == 2 : !six[i].refs);
+            for (int j = 0; j < i; ++j) assert(!pads[i].id || pads[i].id != pads[j].id);
+        }
+        if (round) {
+            SDL_Gamepad *opened[6];
+            for (int i = 0; i < 6; ++i) assert((opened[i] = SDL_OpenGamepad(pads[i].id)));
+            for (int pressed = 0; pressed < 6; ++pressed) {
+                six[pressed].state.buttons = 1u << 2;  // A (SDL south)
+                SDL_UpdateJoysticks();
+                for (int i = 0; i < 6; ++i)
+                    assert(SDL_GetGamepadButton(opened[i], SDL_GAMEPAD_BUTTON_SOUTH) == (i == pressed));
+                six[pressed].state.buttons = 0;
+            }
+            for (int i = 0; i < 6; ++i) SDL_CloseGamepad(opened[i]);
+        }
+        for (int i = 0; i < 6; ++i) device_changed(0,NULL,&six[i].device,0,0,connected);
+        mk8_poll_steam_gamepads();
+        for (int i = 0; i < 6; ++i) assert(!six[i].refs && !pads[i].id);
+    }
+    // Five anonymous Steam/XInput endpoints: a normal session opens four, as before; 5-8 players open each one.
+    desc.vendor_id = 0x045e;
+    desc.product_id = 0x028e;
+    for (int round = 0; round < 2; ++round) {
+        eight_players = round;
+        SDL_JoystickID anonymous[5];
+        for (int i = 0; i < 5; ++i) assert((anonymous[i] = SDL_AttachVirtualJoystick(&desc)));
+        InterlockedExchange(&dirty,1);
+        mk8_poll_steam_gamepads();
+        int open = 0;
+        for (int i = 0; i < max_players; ++i) open += endpoints[i].pad != NULL;
+        assert(open == (round ? 5 : 4) && !endpoints[4 + round].pad);
+        for (int i = 0; i < 5; ++i) assert(SDL_DetachVirtualJoystick(anonymous[i]));
+        InterlockedExchange(&dirty,1);
+        mk8_poll_steam_gamepads();
+        for (int i = 0; i < max_players; ++i) assert(!endpoints[i].pad);
+    }
+    eight_players = 0;
+    // (#261) Steam's own virtual pads are XInput-class but visible to the game: only physical ones count as hidden.
+    assert(physical_xinput_interface(L"\\\\?\\hid#vid_045e&pid_028e&ig_00#3&1a2b&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+    assert(physical_xinput_interface(L"\\\\?\\HID#VID_2DC8&PID_3106&IG_00#8&2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+    assert(!physical_xinput_interface(L"\\\\?\\hid#vid_28de&pid_11ff&ig_00#3&9&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+    assert(!physical_xinput_interface(L"\\\\?\\HID#VID_28DE&PID_11FF&IG_01#3&9&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+    assert(!physical_xinput_interface(L"\\\\?\\hid#vid_057e&pid_2009#7&1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+    // Without Steam's overlay nothing is hidden.
+    assert(!mk8_steam_hidden_controllers(8));
 #endif
     SDL_CloseGamepad(p1); SDL_CloseGamepad(p2);
     SDL_Quit();

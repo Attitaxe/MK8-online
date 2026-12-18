@@ -15,6 +15,7 @@ static _Atomic Uint64 mk8_lan_heartbeat;
 static bool mk8_lan_clear_second;
 static _Atomic unsigned mk8_applet_roster;
 static int mk8_applet_row;
+static int mk8_applet_hidden;  // controllers Steam Input keeps from the game (#261), counted when the editor opens
 static Uint64 mk8_applet_notice_at, mk8_applet_held, mk8_applet_exit_deadline;
 
 void menu_notice(const char *, double);
@@ -179,6 +180,12 @@ void mk8_edit_pump(void) {
             mk8_lan_clear_second = mk8_lan_enrolling;
             mk8_applet_exit_deadline = 0;
             mk8_applet_row = -2;
+#ifdef _WIN32
+            extern int mk8_steam_hidden_controllers(int seats);
+            mk8_applet_hidden = mk8_steam_hidden_controllers(players);
+            if (mk8_applet_hidden)
+                LOG("[hid] %d controller(s) hidden by Steam Input; the game cannot see them\n", mk8_applet_hidden);
+#endif
             mk8_applet_notice_at = SDL_GetTicks()+400;
             mk8_applet_resync = true;
             return;
@@ -231,9 +238,11 @@ void mk8_edit_pump(void) {
     }
     if (mk8_controller_layout_available() && mk8_applet_row<0 && now<mk8_applet_notice_at) return;
     if (row != mk8_applet_row || now >= mk8_applet_notice_at) {
-        char prompt[168];
-        if (row < players) SDL_snprintf(prompt,sizeof prompt,"Player %d of %d: press L + R or SL + SR to join.\n%sEsc or P1 Back: cancel.",
-            row+1, players, mk8_editor.keyboard < 0 ? "Enter: use keyboard.   " : "");
+        char prompt[320];
+        if (row < players) SDL_snprintf(prompt,sizeof prompt,"Player %d of %d: press L + R or SL + SR to join.\n%sEsc or P1 Back: cancel.%s",
+            row+1, players, mk8_editor.keyboard < 0 ? "Enter: use keyboard.   " : "",
+            mk8_applet_hidden ? "\nSteam Input is hiding controllers from the game. Disable Steam Input for this game in Steam, "
+                                "or play without Steam." : "");
         else SDL_snprintf(prompt,sizeof prompt,"%d players ready. P1 Confirm: OK.",players);
         menu_notice(prompt,2);
         mk8_applet_row = row;
