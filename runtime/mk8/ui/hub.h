@@ -63,7 +63,8 @@ static void mk8_online_start_notice() {
     if (infinity) mk8_infinity_status(nullptr, account, sizeof account);
     bool named = infinity ? *account != 0 : nextendo_username(account, sizeof account);
     snprintf(message, sizeof message, "%s%s%s  ·  Mii: %s",
-             infinity ? hub_text("Jogando no Infinity", "Playing on Infinity", "Jugando en Infinity")
+             infinity && mk8_menu_rustendo() ? hub_text("Jogando no Rustendo", "Playing on Rustendo", "Jugando en Rustendo")
+             : infinity ? hub_text("Jogando no Infinity", "Playing on Infinity", "Jugando en Infinity")
                       : hub_text("Jogando via Nextendo", "Playing on Nextendo", "Jugando en Nextendo"),
              named ? "  ·  " : "", named ? account : "", mii);
     menu_notice(message, 7);

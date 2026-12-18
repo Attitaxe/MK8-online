@@ -168,7 +168,7 @@ static void stock_rows() {
     saved=true; select_row("Yes, quit to Desktop"); assert(native_exits==1);
     mk8_native_rows_open(MENU_ACCOUNT); connection=false; mk8_native_rows_pump(1);
     read_only("Infinity"); assert(!strcmp(stock_row("Infinity").value,"Offline"));
-    assert(!strcmp(stock_row("Infinity").help,"Use Play on Infinity in the launcher."));
+    assert(!strcmp(stock_row("Infinity").help,"Use Start game in the launcher."));
     play_session.connected=play_session.signed_in=true; strcpy(play_session.username,"Kart_1"); mk8_native_rows_pump(1);
     read_only("Infinity"); assert(!strcmp(stock_row("Infinity").value,"Kart_1"));
     play_session={}; nextendo_game(true); mk8_native_rows_pump(1);

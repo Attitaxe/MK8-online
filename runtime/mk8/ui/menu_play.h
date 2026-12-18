@@ -17,11 +17,12 @@ void mk8_menu_play_session(Mk8PlaySession *out);
 
 static const Mk8MenuLabel mk8_play_back = {"Back to game", "Voltar ao jogo", "Volver al juego"};
 static const Mk8OnlineLabel mk8_play_open_online = {{"Open Nextendo", "Abrir Nextendo", "Abrir Nextendo"},
-    {"Open Infinity", "Abrir Infinity", "Abrir Infinity"}};
+    {"Open Infinity", "Abrir Infinity", "Abrir Infinity"}, {"Open Rustendo", "Abrir Rustendo", "Abrir Rustendo"}};
 static const Mk8OnlineLabel mk8_play_active = {{"Nextendo active","Nextendo ativo","Nextendo activo"},
-    {"Infinity active","Infinity ativo","Infinity activo"}};
+    {"Infinity active","Infinity ativo","Infinity activo"}, {"Rustendo active","Rustendo ativo","Rustendo activo"}};
 static const Mk8OnlineLabel mk8_play_signed_out = {{"signed out of Nextendo","sem login Nextendo","sin sesión en Nextendo"},
-    {"not on Infinity","fora do Infinity","fuera de Infinity"}};
+    {"not on Infinity","fora do Infinity","fuera de Infinity"},
+    {"not on Rustendo","fora do Rustendo","fuera de Rustendo"}};
 static const Mk8OnlineLabel mk8_play_unavailable = {
     {"Nextendo is unavailable.","Nextendo indisponível.","Nextendo no está disponible."},
     {"Use Start game in the launcher.","Use Iniciar jogo no launcher.","Usa Iniciar juego del launcher."}};

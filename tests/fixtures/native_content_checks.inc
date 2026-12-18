@@ -36,8 +36,8 @@ static void check_native_pages() {
             assert(*error && ImTextCountCharsFromUtf8(error,nullptr)<=40);
         }
         for (auto label : {mk8_nx_refresh_interval,mk8_nx_invites,mk8_play_unavailable})
-            for (auto text : {label.nextendo,label.infinity})
-                assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,text),nullptr)<=40);
+            for (auto text : {label.nextendo,label.infinity,label.rustendo})
+                if (text.en) assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,text),nullptr)<=40);
     }
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags|=ImGuiBackendFlags_HasGamepad;
@@ -87,7 +87,7 @@ static void check_native_pages() {
     visible("Back in the game, select Online Play."); visible("Account: Test racer"); visible("Nextendo active");
     click("Back to game"); assert(closed);
     online=false;
-    visible("Local session"); visible("Account: Test racer"); visible("Online: use Start game.");
+    visible("Local session"); visible("Account: Test racer"); visible("Nextendo is unavailable.");
     memset(state.username,'W',sizeof state.username-1);
     state.username[sizeof state.username-1]=0;
     Mk8PlaySession session;
@@ -129,9 +129,9 @@ static void check_infinity_pages() {
     bool connected,account_available;
     set_variable("MK8_NEXTENDO_TEST","0");
     online=false; seconds=1;
-    visible("Use Play on Infinity in the launcher."); visible("Account: not on Infinity");
+    visible("Use Start game in the launcher."); visible("Account: not on Infinity");
     assert(native_frame().find("Open Infinity")==std::string::npos);
-    press(ImGuiKey_E); visible("Use Play on Infinity in the launcher.");
+    press(ImGuiKey_E); visible("Use Start game in the launcher.");
     assert(native_frame().find("Nextendo")==std::string::npos);
 
     infinity=true; ++seconds;
@@ -155,6 +155,12 @@ static void check_infinity_pages() {
     press(ImGuiKey_Q); visible("Infinity active"); visible("Account: Kart_1");
     visible("Back in the game, select Online Play.");
     click("Open Infinity"); visible("1 players online"); press(ImGuiKey_Escape);
+    // A Rustendo game: the same network base, named Rustendo (the launcher sets RECOMP_RUSTENDO_NAT only for it).
+    set_variable("RECOMP_RUSTENDO_NAT","nat.example.net"); ++seconds;
+    visible("Rustendo active"); visible("Account: Kart_1");
+    assert(native_frame().find("Infinity")==std::string::npos);
+    click("Open Rustendo"); visible("1 players online"); press(ImGuiKey_Escape);
+    set_variable("RECOMP_RUSTENDO_NAT","");
     infinity=false;
     set_variable("MK8_NEXTENDO_TEST","1");
 }

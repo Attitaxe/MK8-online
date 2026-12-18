@@ -628,7 +628,7 @@ static void check_play_routes(void) {
     assert(open_sounds==opens && decide_sounds==confirms+1);
     assert(!strcmp(rendered_labels[1],"Back to game") && !strcmp(rendered_labels[2],"Open Nextendo"));
     assert(strstr(rendered[0],"Local session") && strstr(rendered[0],"4.0.1"));
-    assert(!strcmp(rendered[5],"Account: offline") && strstr(rendered_labels[5],"base game"));
+    assert(!strcmp(rendered[5],"Account: signed out of Nextendo") && strstr(rendered_labels[5],"base game"));
     finger=true; tx=640; ty=526; sample(0); finger=false; sample(0);
     assert(focus==0 && decide_sounds==confirms+1);
     test_session=(Mk8PlaySession){.connected=true,.signed_in=true,.modded=true,.username="Player"};
