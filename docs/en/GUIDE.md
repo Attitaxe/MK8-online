@@ -141,7 +141,7 @@ Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements
 
 **Choosing player 1:** at the title screen, press a button on the controller you want. A key, mouse click or tap selects the keyboard (**K** on the keyboard also works). Press **SL** or **SR** for a sideways Joy-Con. With one left and one right Joy-Con, a face button selects the pair; with several halves connected, hold **L** on the left half and **R** on the right half you want to pair, then release both. Return to the title to choose again.
 
-**Adding players:** on the way to character selection, **Controller assignment** highlights the first empty slot. Press **L + R** on a controller, **SL + SR** on a sideways Joy-Con, or **Enter** on an available keyboard to join. **Cancel**, **Esc** or P1's Back button cancels; when everyone has joined, P1 confirms with **OK**.
+**Adding players:** on the way to character selection, **Controller assignment** highlights the first empty slot. Press **L + R** on a controller, **SL + SR** on a sideways Joy-Con, or **Enter** on an available keyboard to join. **Cancel**, **Esc** or P1's Back button cancels; when everyone has joined, P1 confirms with **OK**. With five to eight players, the screen opens on the first visit from the title even when every controller is already connected: P1 stays, and the other players join again in the order they press **L + R**. Return to the title to choose the order again.
 
 **Reassigning:** at character selection with two to four local players, press **+** on P1's controller (or the mapped Start key, or click **−/+**) to open the controller menu. Select a row to assign a spare controller or swap two players, then **Apply**.
 
