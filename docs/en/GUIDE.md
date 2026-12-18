@@ -125,6 +125,8 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
 
+**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** turns on frame skipping, which in a race draws the views every other frame only while the PC falls behind, so the game keeps its speed. **Light** also turns Bloom off. A preset only fills in Bloom, Anti-aliasing, Anisotropic filtering and Frame skipping; resolution, upscaling and display stay as they are, and karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
+
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 
 **Frame generation (experimental, off by default):** interpolates one image between real frames while the game stays at 60 Hz. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.

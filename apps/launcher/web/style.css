@@ -702,3 +702,8 @@ dialog#online-notice.online-notice { width:min(40rem, 94vw); max-height:92vh; ov
 }
 .play-spark:nth-child(3n) { width: 2px; height: 2px; }
 .play-spark:nth-child(5n) { width: 6px; height: 6px; }
+/* Graphics preset (Original / Médio / Leve) above the Video options it fills in. */
+.graphics-preset { display: grid; gap: .35rem; margin: .25rem 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.graphics-preset span { font-weight: 700; }
+.graphics-preset select { width: 100%; max-width: 22rem; background: var(--bg); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--control-radius); padding: .6rem; font: inherit; }
+.graphics-preset .hint { margin: 0; }

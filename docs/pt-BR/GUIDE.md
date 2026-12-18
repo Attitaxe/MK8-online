@@ -125,6 +125,8 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 
+**Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** liga Pular quadros, que numa corrida desenha as vistas a cada dois quadros só enquanto o PC atrasa, e o jogo mantém a velocidade. **Leve** também desliga o Bloom. Um perfil só preenche Bloom, Suavização de bordas, Filtragem anisotrópica e Pular quadros; resolução, ampliação e tela ficam como estão, e karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
+
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
 **Geração de quadros (experimental, desligada por padrão):** interpola uma imagem entre quadros reais, mantendo o jogo a 60 Hz. Exige monitor de alta frequência e folga na GPU, e não elimina engasgos de shaders.

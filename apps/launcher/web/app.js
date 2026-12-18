@@ -359,6 +359,44 @@ function updateRangeValue(input) {
   input.setAttribute("aria-valuetext", percentage);
 }
 
+// Graphics presets over options that already exist. Original is the game as it is; Médio skips frames in a race only
+// when the PC falls behind (game speed stays right); Leve also turns bloom off. Resolution and display are never part
+// of a preset, and karts, items and the HUD are drawn as always.
+const graphicsPresets = {
+  original: { bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
+  medium: { bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+  light: { bloom: "0", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+};
+const settingInput = (key) => document.querySelector(`[data-key="${key}"]`);
+const settingValue = (input) => input.type === "checkbox" ? (input.checked ? "1" : "0") : input.value;
+function showGraphicsPreset() {
+  const select = $("graphics-preset");
+  if (!select) return;
+  const matches = (values) => Object.entries(values).every(([key, value]) => {
+    const input = settingInput(key);
+    return input && settingValue(input) === value;
+  });
+  select.value = Object.keys(graphicsPresets).find((name) => matches(graphicsPresets[name])) || "custom";
+}
+function applyGraphicsPreset(name) {
+  const values = graphicsPresets[name];
+  if (!values) return showGraphicsPreset();
+  for (const [key, value] of Object.entries(values)) {
+    const input = settingInput(key);
+    if (!input || input.disabled) continue;
+    if (input.type === "checkbox") input.checked = value === "1";
+    else input.value = value;
+    input.dataset.previous = input.value;
+  }
+  updateGraphics();
+  markSettingsDirty();
+  showGraphicsPreset();
+}
+document.addEventListener("change", (event) => {
+  if (event.target?.dataset?.key in graphicsPresets.original) showGraphicsPreset();
+});
+window.addEventListener("gamesettingsloaded", showGraphicsPreset);
+
 function markSettingsDirty() {
   settingsDirty = true;
   updateSettingsLock();
@@ -402,6 +440,28 @@ async function loadGameSettings(force = false) {
       const title = document.createElement(group.binding ? "summary" : "h2");
       i18n.text(title, group.title);
       card.append(title);
+      if (group.fields.some((field) => field.key === "bloom")) {
+        const preset = document.createElement("label");
+        preset.className = "graphics-preset";
+        const caption = document.createElement("span");
+        i18n.text(caption, "Qualidade gráfica");
+        const select = document.createElement("select");
+        select.id = "graphics-preset";
+        for (const [value, text] of [["original", "Original (como o jogo)"], ["medium", "Médio"], ["light", "Leve"],
+          ["custom", "Personalizado"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.disabled = value === "custom";
+          i18n.text(option, text);
+          select.append(option);
+        }
+        select.onchange = () => applyGraphicsPreset(select.value);
+        const hint = document.createElement("small");
+        hint.className = "hint";
+        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda) e o Leve desliga o bloom. A resolução e a tela não mudam.");
+        preset.append(caption, select, hint);
+        card.append(preset);
+      }
       if (group.fields.some((field) => field.key === "split_screen_60fps")) {
         const note = document.createElement("p");
         note.id = "video-runtime-upgrade";

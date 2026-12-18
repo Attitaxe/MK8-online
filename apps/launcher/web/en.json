@@ -2234,5 +2234,11 @@
   "Iniciar jogo entra no online do Rustendo. Para jogar sem internet, use Iniciar offline na seta.": "Start game plays online on Rustendo. To play without internet, use Start offline from the arrow.",
   "Conta Rustendo: {0}": "Rustendo account: {0}",
   "Entre no Rustendo para jogar.": "Sign in to Rustendo to play.",
-  "Servidor online": "Online server"
+  "Servidor online": "Online server",
+  "Qualidade gráfica": "Graphics quality",
+  "Original (como o jogo)": "Original (as the game)",
+  "Médio": "Medium",
+  "Leve": "Light",
+  "Personalizado": "Custom",
+  "Médio e Leve deixam o jogo mais leve em PCs fracos: pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda) e o Leve desliga o bloom. A resolução e a tela não mudam.": "Medium and Light make the game lighter on weaker PCs: they skip frames in a race when the PC falls behind (the game's speed does not change), and Light turns bloom off. Resolution and display do not change."
 }
