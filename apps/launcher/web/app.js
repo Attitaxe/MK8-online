@@ -359,13 +359,15 @@ function updateRangeValue(input) {
   input.setAttribute("aria-valuetext", percentage);
 }
 
-// Graphics presets over options that already exist. Original is the game as it is; Médio skips frames in a race only
-// when the PC falls behind (game speed stays right); Leve also turns bloom off. Resolution and display are never part
-// of a preset, and karts, items and the HUD are drawn as always.
+// Graphics presets over options that already exist. Original is the game as it is. On weak GPUs the pixels drawn per
+// frame set the frame rate (docs/en/log/performance.md: Intel UHD 620, 38 -> 57 FPS at 75%), so Médio draws at 75%
+// and Leve at 50% of the screen, enlarged with FSR 1: the window, fullscreen and the screen's resolution stay as they
+// are. Both skip frames in a race only while the PC falls behind (game speed stays right); Leve also turns bloom off.
+// Karts, items and the HUD are drawn as always.
 const graphicsPresets = {
-  original: { bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
-  medium: { bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "1" },
-  light: { bloom: "0", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+  original: { resolution: "match", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
+  medium: { resolution: "75%", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+  light: { resolution: "50%", upscaler: "fsr1", bloom: "0", antialias: "off", anisotropy: "0", frame_skipping: "1" },
 };
 const settingInput = (key) => document.querySelector(`[data-key="${key}"]`);
 const settingValue = (input) => input.type === "checkbox" ? (input.checked ? "1" : "0") : input.value;
@@ -458,7 +460,7 @@ async function loadGameSettings(force = false) {
         select.onchange = () => applyGraphicsPreset(select.value);
         const hint = document.createElement("small");
         hint.className = "hint";
-        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda) e o Leve desliga o bloom. A resolução e a tela não mudam.");
+        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.");
         preset.append(caption, select, hint);
         card.append(preset);
       }

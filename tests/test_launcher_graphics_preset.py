@@ -1,4 +1,4 @@
-"""Graphics presets in Settings > Video: they fill in existing options and never touch resolution or display."""
+"""Graphics presets in Settings > Video: they fill in existing options; the window and fullscreen stay as they are."""
 import json
 import os
 import subprocess
@@ -51,28 +51,29 @@ class GraphicsPresetTests(unittest.TestCase):
             "(key) => { const i = document.querySelector(`[data-key=\"${key}\"]`);"
             " return i.type === 'checkbox' ? (i.checked ? '1' : '0') : i.value; }", key)
 
-    def test_presets_fill_in_the_video_options_and_keep_the_resolution(self):
+    def test_presets_fill_in_the_video_options_and_keep_the_display(self):
         page = self.page
         preset = page.locator("#graphics-preset")
         expect(preset).to_have_value("original")
         expect(page.locator(".graphics-preset")).to_contain_text("Graphics quality")
-        resolution, display = self.value("resolution"), self.value("fullscreen")
+        display, aspect = self.value("fullscreen"), self.value("aspect")
+        keys = ("resolution", "upscaler", "bloom", "antialias", "anisotropy", "frame_skipping")
 
+        # Lighter presets draw fewer pixels and enlarge them with FSR 1 (what helps a weak GPU, performance log).
         preset.select_option("light")
-        self.assertEqual([self.value(k) for k in ("bloom", "antialias", "anisotropy", "frame_skipping")],
-                         ["0", "off", "0", "1"])
+        self.assertEqual([self.value(k) for k in keys], ["50%", "fsr1", "0", "off", "0", "1"])
         preset.select_option("medium")
-        self.assertEqual([self.value(k) for k in ("bloom", "frame_skipping")], ["1", "1"])
-        self.assertEqual((self.value("resolution"), self.value("fullscreen")), (resolution, display))
+        self.assertEqual([self.value(k) for k in keys], ["75%", "fsr1", "1", "off", "0", "1"])
+        self.assertEqual((self.value("fullscreen"), self.value("aspect")), (display, aspect))
 
         # Changing an option by hand shows which preset it now matches, or Custom.
+        page.locator('[data-key="resolution"]').select_option("50%")
         page.locator('[data-key="bloom"]').uncheck()
         expect(preset).to_have_value("light")
         page.locator('[data-key="antialias"]').select_option("smaa")
         expect(preset).to_have_value("custom")
         preset.select_option("original")
-        self.assertEqual([self.value(k) for k in ("bloom", "antialias", "anisotropy", "frame_skipping")],
-                         ["1", "off", "0", "0"])
+        self.assertEqual([self.value(k) for k in keys], ["match", "fsr1", "1", "off", "0", "0"])
 
 
 if __name__ == "__main__":

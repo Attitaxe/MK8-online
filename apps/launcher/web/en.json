@@ -2240,5 +2240,5 @@
   "Médio": "Medium",
   "Leve": "Light",
   "Personalizado": "Custom",
-  "Médio e Leve deixam o jogo mais leve em PCs fracos: pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda) e o Leve desliga o bloom. A resolução e a tela não mudam.": "Medium and Light make the game lighter on weaker PCs: they skip frames in a race when the PC falls behind (the game's speed does not change), and Light turns bloom off. Resolution and display do not change."
+  "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.": "Medium and Light make the game lighter on weaker PCs: they draw the game at 75% or 50% of the resolution and enlarge it with FSR 1, without changing the screen's resolution. They also skip frames in a race when the PC falls behind (the game's speed does not change), and Light turns bloom off."
 }
