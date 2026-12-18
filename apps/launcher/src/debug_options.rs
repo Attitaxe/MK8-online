@@ -3,6 +3,62 @@ use mk8_manifest::{load, save, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::SystemTime};
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub id: u64,
+    pub screenshots: bool,
+}
+
+impl Capture {
+    pub fn folder(self) -> String {
+        format!("debug-{:016x}", self.id)
+    }
+}
+
+// Only the launcher owns the temporary files. Never collect earlier sessions by scanning the disk.
+pub struct Incidents {
+    pub capture: Capture,
+    pub dir: std::path::PathBuf,
+}
+
+impl Incidents {
+    pub fn new(local: &Path, screenshots: bool) -> Result<Self> {
+        let parent = local.join("user-no-mii");
+        plain(&parent)?;
+        fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+        if crate::installer::free_gib(&parent).is_none_or(|n| n < 4.25) {
+            return Err("Espaço insuficiente para a depuração. Libere pelo menos 4,25 GiB.".into());
+        }
+        let capture = Capture {
+            id: u64::from_le_bytes(mk8_transport::random()),
+            screenshots,
+        };
+        let dir = parent.join(capture.folder());
+        #[cfg(unix)]
+        use std::os::unix::fs::DirBuilderExt;
+        let builder = &mut fs::DirBuilder::new();
+        #[cfg(unix)]
+        builder.mode(0o700);
+        builder.create(&dir).map_err(|e| e.to_string())?;
+        Ok(Self { capture, dir })
+    }
+}
+
+impl Drop for Incidents {
+    fn drop(&mut self) {
+        if plain(&self.dir).is_err() {
+            return;
+        }
+        for i in 1..=3 {
+            for ext in ["log", "png"] {
+                let _ = fs::remove_file(self.dir.join(format!("incident-{i}.{ext}")));
+            }
+        }
+        let _ = fs::remove_dir(&self.dir);
+    }
+}
+
 /// Only the game supervisor applies these flags. Keep high-volume dumps and recordings opt-in elsewhere.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

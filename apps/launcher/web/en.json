@@ -2132,5 +2132,9 @@
   "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo.": "Counts controller reads and lists buttons used by Player 2 in each interval.",
   "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.": "Applies to the next launch only. May affect performance. Create the report before closing the launcher.",
   "Depuração ativa. Gere o relatório antes de fechar o launcher.": "Debug mode is active. Create the report before closing the launcher.",
-  "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente.": "The report includes debug details from the last run. Create the ZIP before closing the launcher or starting another game."
+  "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente.": "The report includes debug details from the last run. Create the ZIP before closing the launcher or starting another game.",
+  "Pressione F10 no jogo para registrar até 30 s antes e 5 s depois do problema. Até três registros por execução.": "Press F10 in game to save up to 30 seconds before and 5 seconds after a problem. Up to three incidents per launch.",
+  "Incluir imagens do jogo no ZIP (podem mostrar nomes de jogadores)": "Include game screenshots in the ZIP (may show player names)",
+  "Atualize a build do jogo para registrar problemas com F10.": "Update the game build to capture incidents with F10.",
+  "Espaço insuficiente para a depuração. Libere pelo menos 4,25 GiB.": "Debug mode requires at least 4.25 GiB of free space."
 }

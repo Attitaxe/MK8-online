@@ -6,6 +6,10 @@
 
 The launcher holds the profile in memory until the supervisor confirms game startup. The supervisor sets the selected flags without changing recording preferences. In `report.json`, `launcher.debug` identifies the profile, requested flags, physical memory, available logical CPUs and the GPU detected by the launcher. The game may use a different GPU. For current game logs over 4 MiB, reports reserve 64 KiB for startup and the remaining budget for the tail. Original logs are unchanged.
 
+Full and runtime-only builds advertise `incident_capture_supported`. With a profile active, F10 marks the next presented frame. Each `incident-N.log` records time, frame ID, frame gap, cumulative compile count and inferred course. History spans up to 30 s (4,096 frames), followed by 5 s. A missing `end` can indicate an incomplete timeline. Reports read up to three incidents from the current launch's randomized folder. With consent they also include `incident-N.png` of the game window. Capture accepts up to 3840 × 2160 pixels in total. Reports skip links, images missing the signature or end marker and images over 10 MiB.
+
+On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 Ti Laptop, the ZIP included three complete timelines with images at frames 2201, 3101 and 3901. A separate menu run with screenshots unchecked produced one timeline without an image.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.

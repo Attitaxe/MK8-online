@@ -6,6 +6,10 @@
 
 O launcher guarda o perfil na memória até o supervisor confirmar o início do jogo. O supervisor ativa as variáveis do perfil sem alterar as preferências de captura. O campo `launcher.debug` de `report.json` identifica o perfil e as variáveis solicitadas, a memória física, os processadores lógicos disponíveis e a GPU detectada pelo launcher. A GPU usada pelo jogo pode ser outra. Nos logs atuais do jogo com mais de 4 MiB, o relatório reserva 64 KiB para o início e o restante para o final. Os arquivos originais não são alterados.
 
+As builds completas e as de runtime anunciam `incident_capture_supported`. Com um perfil ativo, F10 marca o próximo quadro apresentado. Cada `incident-N.log` registra horário, quadro, intervalo entre quadros, total acumulado de compilações e pista inferida. O histórico cobre até 30 s (4.096 quadros), seguido de 5 s. Sem `end`, o registro pode estar incompleto. O relatório lê até três registros da pasta aleatória da execução atual. Com autorização, inclui também `incident-N.png` da janela do jogo. A captura aceita até 3840 × 2160 pixels no total. O relatório ignora links, imagens sem assinatura ou marcador final e imagens acima de 10 MiB.
+
+No Windows, MK8 4.0.1, Mario Kart Stadium, primeira volta, 1280 × 720, RTX 5070 Ti Laptop, o ZIP incluiu três registros completos com imagens nos quadros 2201, 3101 e 3901. Com a opção desmarcada, outro teste no menu gerou um registro sem imagem.
+
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
 No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.

@@ -2,7 +2,7 @@
 //!
 //! The report holds the tail of each log, the build manifests and a summary of the launcher state.
 //! It never includes saves, game files or keys. The user profile path and the account name are replaced
-//! before anything is written, and the report stays on the machine until the user sends it.
+//! in text. Optional game screenshots are unredacted. Reports stay local until the user sends them.
 use mk8_manifest::Result;
 use serde_json::{json, Value};
 use std::{
@@ -278,6 +278,7 @@ pub fn create(
     runtime: Option<&Path>,
     reason: &str,
     summary: Value,
+    incidents: Option<&crate::debug_options::Incidents>,
 ) -> Result<PathBuf> {
     let reports = folder(local);
     crate::debug_options::plain(&reports)?;
@@ -291,7 +292,7 @@ pub fn create(
     );
     let stage = reports.join(format!("{name}.partial"));
     fs::create_dir(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
-    let result = fill(local, runtime, &stage, reason, summary).and_then(|files| {
+    let result = fill(local, runtime, &stage, reason, summary, incidents).and_then(|files| {
         let zip = reports.join(format!("{name}.zip"));
         let mut cmd = crate::archive_command()?;
         cmd.arg("-a")
@@ -332,12 +333,32 @@ pub fn create(
     result
 }
 
+// Never follow links or attach an incomplete readback while the game is still writing.
+fn incident_image(path: &Path) -> Option<Vec<u8>> {
+    const LIMIT: u64 = 10 << 20;
+    crate::debug_options::plain(path).ok()?;
+    if !path.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .ok()?
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (bytes.len() <= LIMIT as usize
+        && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        && bytes.ends_with(b"\0\0\0\0IEND\xaeB\x60\x82"))
+    .then_some(bytes)
+}
+
 fn fill(
     local: &Path,
     runtime: Option<&Path>,
     stage: &Path,
     reason: &str,
     summary: Value,
+    incidents: Option<&crate::debug_options::Incidents>,
 ) -> Result<Vec<String>> {
     let mut files = Vec::new();
     let mut sources: Vec<(String, PathBuf)> = vec![
@@ -371,6 +392,24 @@ fn fill(
         }
     }
     let mut included = Vec::new();
+    if let Some(session) = incidents {
+        for i in 1..=3 {
+            let log = format!("incident-{i}.log");
+            let path = session.dir.join(&log);
+            if !path.is_file() || crate::debug_options::plain(&path).is_err() {
+                continue;
+            }
+            sources.push((log, path));
+            if session.capture.screenshots {
+                let name = format!("incident-{i}.png");
+                if let Some(bytes) = incident_image(&session.dir.join(&name)) {
+                    fs::write(stage.join(&name), bytes).map_err(|e| e.to_string())?;
+                    included.push(name.clone());
+                    files.push(name);
+                }
+            }
+        }
+    }
     for (name, path) in sources {
         let keep_start = summary.get("debug").is_some()
             && matches!(name.as_str(), "game.log" | "mk8drecomp.log");
@@ -440,6 +479,33 @@ fn prune(reports: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incident_files_are_session_scoped_and_images_require_consent() {
+        let local = std::env::temp_dir().join(format!("mk8-incidents-{}", std::process::id()));
+        fs::create_dir_all(&local).unwrap();
+        let mut session = crate::debug_options::Incidents::new(&local, false).unwrap();
+        fs::write(session.dir.join("incident-1.log"), "marker").unwrap();
+        let image = session.dir.join("incident-1.png");
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\0IEND\xaeB\x60\x82";
+        fs::write(&image, png).unwrap();
+        let stage = local.join("stage");
+        fs::create_dir(&stage).unwrap();
+        let collect = |s: &crate::debug_options::Incidents| {
+            fill(&local, None, &stage, "manual", json!({}), Some(s)).unwrap()
+        };
+        let files = collect(&session);
+        assert!(files.iter().any(|f| f == "incident-1.log"));
+        assert!(!files.iter().any(|f| f.ends_with(".png")));
+        session.capture.screenshots = true;
+        fs::write(&image, &png[..8]).unwrap();
+        assert!(!collect(&session).iter().any(|f| f.ends_with(".png")));
+        fs::write(&image, png).unwrap();
+        assert!(collect(&session).iter().any(|f| f == "incident-1.png"));
+        drop(session);
+        assert!(!image.exists());
+        fs::remove_dir_all(local).unwrap();
+    }
 
     #[test]
     fn oversized_debug_log_keeps_startup_and_tail() {
@@ -570,7 +636,14 @@ mod tests {
         )
         .unwrap();
         fs::write(runtime.join("private-save.bin"), "never include").unwrap();
-        let zip = create(&local, Some(&runtime), "test", json!({"build":"idle"})).unwrap();
+        let zip = create(
+            &local,
+            Some(&runtime),
+            "test",
+            json!({"build":"idle"}),
+            None,
+        )
+        .unwrap();
         assert!(zip.is_file());
         assert_eq!(
             download(&local, zip.to_str()).unwrap(),

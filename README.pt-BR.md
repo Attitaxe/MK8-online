@@ -114,7 +114,7 @@ Os créditos do projeto estão no fim da página **Suporte**.
 
 Revise o ZIP antes de compartilhá-lo. Desde a 0.8.0, os relatórios incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
 
-Para investigar um problema recorrente, escolha um perfil em **Suporte → Modo de depuração** antes de iniciar o jogo. Ele vale para uma única execução.
+Para investigar um problema recorrente, escolha um perfil em **Suporte → Modo de depuração** antes de iniciar o jogo. Ele vale para uma única execução. Em versões compatíveis, pressione **F10** ao observar o problema e aguarde cinco segundos antes de gerar o relatório.
 
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
 

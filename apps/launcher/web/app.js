@@ -1812,11 +1812,14 @@ const debugDetails = {
   performance: "Registra memória de vídeo, uso de texturas e travamentos.",
   controllers: "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo."
 };
-debugProfile.onchange = () => {
+const debugPng = $("debug-png");
+debugPng.onchange = debugProfile.onchange = () => {
   const profile = debugProfile.value || null;
   if (busy) return refresh();
   debugProfile.disabled = true;
-  return action(() => api("debug-profile", profile).catch(async error => {
+  const selection = profile ? { profile, screenshots: debugPng.checked } : null;
+  debugPng.disabled = true;
+  return action(() => api("debug-profile", selection).catch(async error => {
     await refresh();
     throw error;
   }));
@@ -1921,6 +1924,10 @@ async function refreshStatus() {
   const profile = (gamePid ? status.last_debug : status.next_debug) || "";
   if (debugProfile.value !== profile) debugProfile.value = profile;
   debugProfile.disabled = !!gamePid;
+  $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
+  $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
+  debugPng.checked = !!status.debug_screenshots;
+  debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
   i18n.text($("debug-detail"), debugDetails[profile]);
   const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
     : !profile && status.last_debug ? "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente."

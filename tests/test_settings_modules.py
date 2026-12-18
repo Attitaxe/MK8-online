@@ -348,6 +348,31 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertEqual(page.evaluate("api('status')")['next_debug'], value or None)
         self.assertEqual(path.read_text(), prefs)
 
+    def test_incident_images_require_a_compatible_runtime_and_explicit_opt_in(self):
+        page = self.page
+        candidate = {'schema':2,'identity':'test','profile':'mk8d-smm2-experimental','gameplay_verified':False,
+                     'executable':{'path':'old.exe','sha256':'0'*64,'bytes':1},'files':{},
+                     'data_root':str(self.local),'shader_root':str(self.local)}
+        path = self.local/'candidate.json'
+        path.write_text(json.dumps(candidate))
+        page.locator('[data-tab="support"]').click()
+        profile = page.locator('#debug-profile')
+        photo = page.locator('#debug-png')
+        profile.select_option('graphics')
+        expect(page.locator('#debug-update')).to_be_visible()
+        expect(photo).to_be_hidden()
+        candidate['incident_capture_supported'] = True
+        path.write_text(json.dumps(candidate))
+        page.evaluate('refresh()')
+        expect(photo).to_be_visible()
+        expect(photo).not_to_be_checked()
+        photo.check()
+        expect(photo).to_be_enabled()
+        self.assertTrue(page.evaluate("api('status')")['debug_screenshots'])
+        profile.select_option('')
+        expect(photo).to_be_hidden()
+        self.assertFalse(page.evaluate("api('status')")['debug_screenshots'])
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'

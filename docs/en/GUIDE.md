@@ -266,7 +266,12 @@ The **Use imported fonts** switch selects the console fonts. Turn it off to use 
 
 Under **Support → Debug mode**, choose a profile before starting the game. **General** logs thread state during prolonged waits. **Performance** also logs video memory and texture usage. **Graphics** adds render target details during long shader waits. **Controls** counts controller reads and records which buttons Player 2 used in each interval.
 
-Debug mode can affect performance. It applies to one launch and requires no rebuild. Choose **Disabled** to cancel. Reproduce the problem and create the report before closing the launcher or starting another game. The ZIP includes hardware information and the profile used. These profiles do not enable audio, screenshot or input sequence recording.
+Debug mode can affect performance. It applies to one launch. Choose **Disabled** to cancel. If the launcher asks for an update to use **F10**, prepare the game again once. Switching profiles requires no rebuild. Keep at least 4.25 GiB free.
+
+1. To include a game window screenshot, check the option before playing. It defaults to off. Capturing an image may briefly pause the game and can show player names without redaction.
+2. Press **F10** as soon as you notice the problem. The timeline includes up to 30 seconds of prior history (limited to 4,096 frames) and the following five seconds. The optional image shows the next presented frame. If the game stops presenting frames, use the launcher's hang report.
+3. Keep playing for five seconds. Further presses during that interval are ignored. You can mark up to three incidents per launch.
+4. Create the report before closing the launcher or starting another game. Review the ZIP before sharing it. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
 
 In **Support → Create report**, create a diagnostic ZIP and attach it to an [issue](https://github.com/Vnnc1/MK8-online/issues) with your CPU/GPU, launcher version, what you did and what happened. For multiplayer, attach reports from **both** PCs. Reports include game, build, tool and DLC logs; personal paths and account names are redacted, and saves and keys are excluded. Review attachments before sharing. Never post ROMs, console keys or private files.
 
