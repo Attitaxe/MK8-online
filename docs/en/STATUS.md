@@ -43,7 +43,7 @@ The Game files step offers packages and an already extracted folder as separate 
 
 The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs ZIP mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result.
 
-New CTGP imports preserve cup icon colors, play custom course music directly from the matching stream, and restore localized course names and the console badges for retro tracks. Existing packs can be reimported without replacing their saves. **Video → Frame skipping** works in solo and split-screen races and defaults to Off.
+New CTGP imports preserve cup icon colors, play custom course music directly from the matching stream, and restore localized course names and the console badges for retro tracks. Existing packs can be reimported without replacing their saves. **Video → Frame skipping** works in solo and split-screen races and defaults to Off. The race scheduler now detects sustained alternating delays such as 23/17 ms.
 
 CTGP pack revision 4 uses each custom course's sound bank when available and shares the generic race effects. In the added cups layout, DS Rainbow Road uses the native six-channel music event.
 

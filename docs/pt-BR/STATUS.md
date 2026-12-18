@@ -44,7 +44,7 @@ A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas sep
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
 
-Novas importações do CTGP preservam as cores das copas, reproduzem as músicas diretamente do stream correspondente e recuperam os nomes localizados e os rótulos dos consoles das pistas retrô. Pacotes existentes podem ser importados novamente sem substituir seus saves. **Vídeo → Pular quadros** funciona em corridas solo e em tela dividida e começa desativado.
+Novas importações do CTGP preservam as cores das copas, reproduzem as músicas diretamente do stream correspondente e recuperam os nomes localizados e os rótulos dos consoles das pistas retrô. Pacotes existentes podem ser importados novamente sem substituir seus saves. **Vídeo → Pular quadros** funciona em corridas solo e em tela dividida e começa desativado. O agendador da corrida agora detecta atrasos alternados persistentes, como 23/17 ms.
 
 A revisão 4 do pacote CTGP usa o banco de sons de cada pista personalizada quando disponível e mantém os efeitos compartilhados de corrida. No layout de copas acrescentadas, DS Rainbow Road usa o evento nativo de música de seis canais.
 

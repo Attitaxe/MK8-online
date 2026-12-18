@@ -54,6 +54,7 @@ unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned int
     // Called by the race renderer's scheduler on the game thread.
     static uint64_t previous, active_scheduler, probe_at;
     static unsigned late, active_interval;
+    static unsigned samples, misses, window_ns;
     static uint32_t active_views;
     static bool reduced;
     if (!__atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED) ||
@@ -70,6 +71,7 @@ unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned int
         active_scheduler = scheduler;
         active_interval = interval;
         active_views = views;
+        samples = misses = window_ns = 0;
         late = 0;
         reduced = false;
         return 0;
@@ -86,7 +88,14 @@ unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned int
     // Ignore a single missed frame and allow for a little jitter around 16.67 ms.
     if (elapsed > 18000000) ++late;
     else if (late) --late;
-    if (late < 4) return 0;
+    // Alternating slow and fast frames can cancel every late vote at 50 Hz.
+    // Cap individual stalls so one hitch cannot dominate the average.
+    window_ns += elapsed > 25000000 ? 25000000u : (unsigned)elapsed;
+    misses += elapsed > 18000000;
+    if (++samples < 8 && late < 4) return 0;
+    bool behind = late >= 4 || (misses >= 4 && window_ns > 8 * 18000000);
+    samples = misses = window_ns = 0;
+    if (!behind) return 0;
     reduced = true;
     probe_at = now + 2000000000ull;
     return interval * 2;

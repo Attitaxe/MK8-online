@@ -169,6 +169,20 @@ int main(int argc, char **argv) {
         now_ns += 16666667;
         assert(mk8_frame_skip_cadence(0x100, 8, 2) == (i == 119 ? 0 : 4));
     }
+    // A 60 Hz pair with uneven pacing and one isolated stall must not lower the rate.
+    now_ns += 16666667;
+    assert(mk8_frame_skip_cadence(0x200, 1, 1) == 0);
+    for (unsigned i = 0; i < 16; ++i) {
+        now_ns += i == 0 ? 60000000 : ((i & 1) ? 13333333 : 20000000);
+        assert(mk8_frame_skip_cadence(0x200, 1, 1) == 0);
+    }
+    // Alternating 23/17 ms averages 50 Hz even though every other frame is on time.
+    now_ns += 16666667;
+    assert(mk8_frame_skip_cadence(0x300, 1, 1) == 0);
+    for (unsigned i = 0; i < 8; ++i) {
+        now_ns += (i & 1) ? 17000000 : 23000000;
+        assert(mk8_frame_skip_cadence(0x300, 1, 1) == (i == 7 ? 2 : 0));
+    }
     for (unsigned views = 1; views <= 8; ++views) {
         for (unsigned stock = 1; stock <= 2; ++stock) {
             now_ns += 16666667;
