@@ -11,7 +11,7 @@ def prepare_stock_rows(runtime):
     declarations.write_text(replace(declarations.read_text(encoding='utf-8'), signature,
                                     signature + '\nvoid opt_heading(const char *title);'), encoding='utf-8')
     rows = ui/'option_rows.mm'
-    text = '#include "native_rows_host.h"\n' + rows.read_text(encoding='utf-8')
+    text = '#include "menu_language.h"\n#include "native_rows_host.h"\n' + rows.read_text(encoding='utf-8')
     for signature, code in (
         ('void opt_begin(const char *id, float scale)', 'g_next_disabled=false; ImGui::PushID(id); return;'),
         ('void opt_end(void)', 'ImGui::PopID(); return;'),
@@ -30,15 +30,57 @@ def prepare_stock_rows(runtime):
         g_next_disabled=g_held=false;
         return mk8_collect_row(ImGui::GetID(label),label,value.c_str(),desc,enabled,arrows,upper);
     }''')
+    # Keep the original ID for focus and text entry, and never translate user mod names.
+    marker = '    ImGui::PushID(label);'
+    text = text.replace(marker,marker+'\n    if (upper) label=mk8_setting_title(mk8_menu_language(),label);',1)
     rows.write_text(text,encoding='utf-8')
 
     menu = ui/'menu.mm'
     text = '#include "native_rows_host.h"\n' + menu.read_text(encoding='utf-8')
+    marker = 'void opt_heading(const char *t) {'
+    text = replace(text,marker,marker+'\n    t=mk8_setting_title(mk8_menu_language(),t);')
+    # Keep the existing widgets, including provider choices and live shader progress.
+    start = text.index('    opt_heading("Display");')
+    end = text.index('    opt_end();', start)
+    video = text[start:end]
+    text = replace(text, 'static void tab_display(void) {', 'static void tab_display(int section = -1) {')
+    blocks = [
+        ('INTERFACE', '    opt_heading("Display");'),
+        ('VIDEO', '    mk8_video_choice(MK8_MENU_ASPECT,'),
+        ('GAMEPLAY', '    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)'),
+        ('ADVANCED', '    mk8_video_toggle(MK8_MENU_FRAME_SKIPPING,'),
+        ('GRAPHICS', '    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)'),
+        ('GAMEPLAY', '    int distance = mk8_settings_camera_distance();'),
+        ('VIDEO', '    bool fs = g_settings.fullscreen;'),
+        ('INTERFACE', '    mk8_video_toggle(MK8_MENU_SHOW_FPS,'),
+        ('VIDEO', '    mk8_video_toggle(MK8_MENU_AUTO_HIDE_CURSOR,'),
+        ('GRAPHICS', '    opt_heading("Rendering");'),
+        ('GAMEPLAY', '    opt_heading("Game");'),
+        ('ADVANCED', '    {   // the shader compile-ahead'),
+    ]
+    offsets = [video.index(marker) for _, marker in blocks] + [len(video)]
+    if offsets != sorted(offsets):
+        raise ValueError('Unexpected video control order')
+    grouped = []
+    for i, (group, _) in enumerate(blocks):
+        part = video[offsets[i]:offsets[i+1]]
+        grouped.append(f'    if (section < 0 || section == MENU_{group}) {{\n{part}    }}\n')
+    text = replace(text, video, ''.join(grouped))
+    for title in ('Display', 'Rendering', 'Game', 'Shaders'):
+        marker = f'opt_heading("{title}");'
+        text = replace(text, marker, 'if (section < 0) ' + marker)
+    start = text.index('    opt_heading("System language");')
+    end = text.index('    opt_heading("Controls");',start)
+    language = text[start:end].replace('choice(language.label,', 'choice(mk8_setting_title(mk8_menu_language(),language.label),')
+    text = replace(text,text[start:end],'')
+    marker = 'static void tab_display(int section = -1) {'
+    text = replace(text, marker, 'static void mk8_language_options() {\n' + language + '}\n' + marker)
+    marker = '    opt_begin("##video", scale);'
+    text = replace(text,marker,marker+'\n    if (section == MENU_INTERFACE || section < 0) mk8_language_options();')
     text = replace(text,'#include "mk8_hub.h"','#include "mk8_hub.h"\n#include "native_rows.inc"')
     text = replace(text,'if (!open && !kbd && !g_settings.show_fps','if (!open && !kbd && !mk8_native_rows_active() && !g_settings.show_fps')
     text = replace(text,'    ImGui::NewFrame();','    ImGui::NewFrame();\n    if (!kbd && mk8_native_rows_active()) mk8_native_rows_pump(scale);')
     text = replace(text,'void menu_toggle(void) { if (!g_open.load()', 'void menu_toggle(void) { if (mk8_collecting_rows()) return; if (!g_open.load()')
-    text = replace(text,'mk8_quit_consumed_back=ask &&','mk8_quit_consumed_back=!mk8_collecting_rows() && ask &&')
     # The same game keyboard can clear a search filter. Stock name entry continues to require a nonempty name.
     sig = 'extern "C" int menu_keyboard_run(const char *initial, int max_len, char *out, int cap)'
     text = replace(text,sig+' {','extern "C" void nvn_represent(void);\nstatic int mk8_keyboard_run(const char *initial,int max_len,char *out,int cap,bool allow_empty) {')
@@ -49,97 +91,33 @@ def prepare_stock_rows(runtime):
                    'static int mk8_native_text_keyboard(const char *initial,int max_len,char *out,int cap) { return mk8_keyboard_run(initial,max_len,out,cap,true); }\n\n'+marker)
     menu.write_text(text,encoding='utf-8')
 
-    mods = ui/'mods_page.mm'
-    text = mods.read_text(encoding='utf-8')
-    marker = 'bool mods_page_used_back(void)'
-    text = replace(text,marker,'''static void mod_info(const char *label,const char *value,const char *help,bool upper) {
-    opt_disable_next();
-    opt_action(label,value,help,upper);
-}
-''' + marker)
-    # Only these option rows discard activation. File selection and download cancellation stay interactive.
-    for first_arg,count in (
-        ('g_note',1), ('"By"',2), ('"Category"',2), ('"Licence"',2), ('"Game files"',1),
-        ('"Code patches"',1), ('usermods_crash_note()',1), ('"None yet"',1), ('"Downloads"',1),
-        ('"File"',1), ('"Not for this game"',1), ('msg[0] ? msg : "Nothing found"',1),
-    ):
-        call='opt_action('+first_arg+','
-        if text.count(call)!=count:
-            raise ValueError('Unexpected number of mod information rows: '+first_arg)
-        text=text.replace(call,'mod_info('+first_arg+',')
-    text = replace(text,'static bool back_pressed(void) {','static bool back_pressed(void) {\n    if (mk8_collecting_rows()) return false;')
-    text = replace(text,'extern "C" bool mk8_mods_detail_back(void) {','''extern "C" unsigned mk8_mods_depth(void) {
-    return g_page==1 && g_mod>=0 ? (g_ask_remove ? 2 : 1) : g_page==2 && g_gb!=0 ? 1 : 0;
-}
-extern "C" bool mk8_mods_detail_back(void) {''')
-    text = replace(text,'    opt_action(msg, val, st == GB_BUSY', '    if (st!=GB_BUSY) opt_disable_next();\n    bool selected=opt_action(msg, val, st == GB_BUSY')
-    text = replace(text,'st == GB_BUSY && ImGui::IsItemClicked()', 'st == GB_BUSY && (mk8_collecting_rows() ? selected : ImGui::IsItemClicked())')
-    text = replace(text,'if (ImGui::IsItemFocused() && !list[i].details)', 'if (!mk8_collecting_rows() && ImGui::IsItemFocused() && !list[i].details)')
-    text = replace(text,'if (!have) gb_details(id);','if (!have || !m.details) gb_details(id);')
-    text = replace(text,'    if (g_mod >= 0) { page_mod(g_mod); return; }','''    if (g_mod >= 0) {
-        UserMod target;
-        if (!mk8_collecting_rows() || !usermods_get(g_mod,&target)) { page_mod(g_mod); return; }
-        ImGui::PushID(target.id); page_mod(g_mod); ImGui::PopID();
-        return;
-    }''')
-    text = replace(text,'            ImGui::PushID(i);','            ImGui::PushID(m.id);')
-    marker = 'static void page_mod(int i) {'
-    text = replace(text,marker,'''static void confirm_remove(int i,const UserMod &m) {
-    if (opt_action("Yes, remove it",m.name,"Deletes the mod's files from this device.")) {
-        usermods_remove(i); g_mod=-1; g_ask_remove=false;
-    } else if (mk8_collecting_rows() && opt_button("Cancel","Keep the mod installed.")) g_ask_remove=false;
-}
-''' + marker)
-    text = replace(text,'''    } else if (opt_button("Yes, remove it", "Deletes the mod's files from this device.")) {
-        usermods_remove(i);
-        g_mod = -1, g_ask_remove = false;
-    }''','    } else confirm_remove(i,m);')
-    text = replace(text,'    opt_section(m.name);','''    if (!mk8_collecting_rows()) opt_section(m.name);
-    else {
-        mod_info("Mod",m.name,desc,false);
-        if (g_ask_remove) {
-            confirm_remove(i,m);
-            return;
-        }
-    }''')
-    mods.write_text(text.replace('opt_section(', 'opt_heading('),encoding='utf-8')
-
-
 def prepare(runtime):
     header = ROOT/'runtime/mk8/ui/menu_exit.h'
     (runtime/'ui/menu_exit.h').write_bytes(header.read_bytes())
     menu = runtime / 'ui/menu.mm'
     text = menu.read_text(encoding='utf-8')
     start = text.index('static void tab_quit(float scale, bool in_game) {')
-    end = text.index('    const char *lost', start)
-    original = text[start:end]
-    marker = '    if (ask && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))'
-    if original.count(marker) != 1:
-        raise ValueError('Quit confirmation Back handling changed')
-    text = replace(text, original, """#include "menu_exit.h"
-static int mk8_quit_choice;
-static bool mk8_quit_save_failed;
-static bool mk8_quit_consumed_back;
-static bool mk8_quit_detail_back(void) {
-    bool pending=mk8_quit_choice!=0 || mk8_quit_consumed_back;
-    mk8_quit_choice=0; mk8_quit_consumed_back=mk8_quit_save_failed=false;
-    return pending;
-}
-static void tab_quit(float scale, bool in_game) {
-    int &ask=mk8_quit_choice;
-    mk8_quit_consumed_back=ask && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false) || ImGui::IsKeyPressed(ImGuiKey_Escape,false));
-    if (mk8_quit_consumed_back) ask=0;
-    if (!ask) mk8_quit_save_failed=false;
-""")
-    text = replace(text, 'if (opt_action(ask == 3 ?', 'if (mk8_menu_exit_ready(opt_action(ask == 3 ?')
-    text = replace(text, 'if (opt_action("Cancel", "", "Stays where you are.")) ask = 0;',
-                   'if (opt_action("Cancel", "", "Stays where you are.")) { ask=0; mk8_quit_consumed_back=true; }')
-    text = replace(text, 'ask == 1 ? d1 : d2)) {\n            settings_save();',
-                   'ask == 1 ? d1 : d2), mk8_quit_save_failed)) {')
-    text = replace(text, '''    opt_section("About");
-    opt_action("Version", app_version(), "This program's version (and build number, in an app). Please include it "
-               "in bug reports.", false);
-''', '')
+    end = text.index('static void tab_about(void) {', start)
+    quit_page = (ROOT/'runtime/mk8/ui/quit_page.inc').read_text(encoding='utf-8')
+    text = replace(text, text[start:end], '#include "menu_exit.h"\n' + quit_page + '\n')
+    # The quick-exit handler bypasses exit() on both hosts after saving the GPU cache.
+    # Windows permits the foreground game to hand focus back to its own launcher.
+    terminate = """int code = mk8_quit_status();
+    if (code == 81) {
+        const char *value = getenv("MK8_LAUNCHER_QUIT");
+        unsigned long pid = value ? strtoul(value, NULL, 10) : 0;
+        if (pid && pid != ASFW_ANY) AllowSetForegroundWindow(pid);
+    }
+    TerminateProcess(GetCurrentProcess(), code)"""
+    for name, old, new in (
+        ('platform/windows.c', 'TerminateProcess(GetCurrentProcess(), 0)', terminate),
+        ('platform/linux.c', '_exit(0)', '_exit(mk8_quit_status())'),
+    ):
+        platform = runtime/name
+        marker = 'void plat_terminate(void) { '
+        source = replace(platform.read_text(encoding='utf-8'), marker + old,
+                         'extern int mk8_quit_status(void);\n' + marker + new)
+        platform.write_text(source, encoding='utf-8')
     start = text.index('// "v0.5.3" and, in an app bundle')
     end = text.index('#include "menu_exit.h"',start)
     text = text[:start] + text[end:]
@@ -147,28 +125,12 @@ static void tab_quit(float scale, bool in_game) {
 
     mods = runtime / 'ui/mods_page.mm'
     text = mods.read_text(encoding='utf-8')
-    marker = 'static bool g_ask_remove;'
-    text = replace(text, marker, marker + """
-extern "C" bool mk8_mods_detail_back(void) {
-    if (g_page==1 && g_mod>=0) {
-        if (g_ask_remove) g_ask_remove=false;
-        else g_mod=-1;
-        return true;
-    }
-    if (g_page==2 && g_gb) { g_gb=0; return true; }
-    return false;
-}""")
-    for original in ('g_mod = -1, g_ask_remove = false, g_back_used = true;', 'g_gb = 0, g_back_used = true;'):
-        text = replace(text, 'if (back_pressed()) { '+original+' return; }',
-                       'if (back_pressed() && mk8_mods_detail_back()) { g_back_used=true; return; }')
-    for action in ('g_mod = -1, g_ask_remove = false;', 'g_gb = 0;'):
-        marker = '"Back to the list (B).", false)) { ' + action
-        text = replace(text, marker, marker + ' g_back_used=true;')
+    # Keep the pinned online rows. MK8 uses the launcher to install and delete mods.
+    start = text.index('static bool g_back_used;')
+    end = text.index('// The Online tab', start)
+    installed = (ROOT/'runtime/mk8/ui/installed_mods.inc').read_text(encoding='utf-8')
+    text = text[:start] + installed + text[end:]
     text = replace(text, '#include "option_rows.h"', '#include "option_rows.h"\n#include "menu_exit.h"')
-    text = replace(text, '    if (opt_button("Restart the game to apply",',
-                   '    static bool failed;\n    if (mk8_menu_exit_ready(opt_button("Restart the game to apply",')
-    text = replace(text, 'since your last save is lost."))\n        rt_request_reboot(2), menu_close();',
-                   'since your last save is lost."), failed))\n        rt_request_reboot(2), menu_close();')
     mods.write_text(text,encoding='utf-8')
 
     online = runtime/'ui/online_rows.mm'

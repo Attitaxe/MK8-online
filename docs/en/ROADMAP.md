@@ -6,6 +6,14 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use · **[next]** planned after this release.
 
+## 0.8.1 release
+
+- **[validation] Rustendo between homes.** Sign-in and play from the launcher work; a friend's room doesn't reach the game yet.
+- **[validation] Graphics presets on other weak GPUs.** Measured on an Intel UHD 620 only; confirm Medium and Light on other integrated and older GPUs.
+- **[validation] 5.1 audio** on real surround setups.
+- **[visible] Full game speed at 1x on weak GPUs.** The race advances one step per frame, so a GPU that can't draw 60 FPS slows the race. Frame skipping draws the scene every other frame, but a skipped frame still waits for the GPU; Medium is the answer today.
+- **[next] Cheaper end of frame.** Screen-wide copies at the end of each frame cost ~1.3 ms each on the UHD 620; check which ones the game never reads.
+
 ## 0.8.0 release
 
 - **[validation] Infinity between two homes.** **Start game** plays online on Infinity (beta). Two instances on one PC raced on a local server, directly and through its relay. Still needed: a race between two homes through the official server, Room ID and friends across homes, the relay over the internet and Linux.
@@ -13,7 +21,7 @@ Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but c
 - **[validation] 5–8 player split-screen.** Scripted inputs reached an eight-player race; physical controllers are still pending.
 - **[visible] Dolphin Shoals shader pauses.** The first build of the water shaders can pause the race for 2–5 s on a cold cache.
 - **[visible] Slow exit after the window closes.** The game can keep rendering for several seconds while it waits for the GPU and saves the pipeline cache.
-- **[next] Online service.** Infinity (beta) is the service to test in 0.8.0. Rustendo, our own server, is in development as an alternative. Both are in beta; whether MK8-online keeps one or offers both depends on these tests.
+- **[next] Online service.** Both servers stay: Infinity (official server in São Paulo, Brazil) and Rustendo, our own server in Germany, still experimental. The launcher recommends the one that answers faster from each player's connection.
 - **[next] Weaker PCs and player settings.** Keep cutting CPU and GPU cost on 2-core CPUs, integrated graphics and older GPUs, and give players more graphics and performance settings to tune for their own PC.
 - **[next] Vulkan 1.2.** Support for GPUs and drivers that only offer Vulkan 1.2 is in progress; 0.8.0 still needs Vulkan 1.3. Other compatibility and portability work (hardware, drivers, systems) will be reviewed over time.
 

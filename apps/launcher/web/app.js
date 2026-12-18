@@ -161,7 +161,23 @@ async function saveGameFileConfig() {
   if (fieldNames.every(key => $(key).value.trim() === snapshot[key])) installationFilesDirty = false;
   return result;
 }
+// After a launcher update the game must be rebuilt before it can be used: only these tabs stay open meanwhile.
+const OUTDATED_BUILD_TABS = new Set(["install", "support"]);
+let buildOutdated = false;
+function setBuildOutdated(outdated) {
+  if (outdated === buildOutdated) return;
+  buildOutdated = outdated;
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    const blocked = outdated && !OUTDATED_BUILD_TABS.has(button.dataset.tab);
+    button.disabled = blocked;
+    if (blocked) button.title = i18n.t("Atualize a build do jogo para liberar esta aba.");
+    else button.removeAttribute("title");
+  });
+  const current = document.querySelector("[data-tab].active")?.dataset.tab;
+  if (outdated && !OUTDATED_BUILD_TABS.has(current)) showTab("install");
+}
 function showTab(name) {
+  if (buildOutdated && !OUTDATED_BUILD_TABS.has(name)) name = "install";
   if ($(name).hidden) main.scrollTop = 0;
   document.querySelectorAll("[data-tab]").forEach((item) => {
     const selected = item.dataset.tab === name;
@@ -219,6 +235,7 @@ function graphicsReady(mode) {
   return caps.amd && (mode !== "fsr4" || caps.rdna4) && caps.versions.includes(mode === "fsr3" ? "3.1.6" : "4.1.2");
 }
 async function loadGraphics() {
+  if (window.mk8Platform === "linux") return window.mk8Fsr.load();
   clearTimeout(graphicsTimer);
   const request = ++graphicsRequest;
   const data = await api("graphics");
@@ -259,7 +276,12 @@ function updateGraphics() {
   $("graphics-linux-fsr").hidden = window.mk8Platform !== "linux";
   if (window.mk8Platform === "linux") {
     for (const option of scaler.options) if (vendorModes[option.value]) option.hidden = option.disabled = true;
-    panel.hidden = true;
+    const version = window.mk8Fsr.upscaling;
+    const requested = version === "3.1.6" || version === "4.1.2";
+    i18n.text($("graphics-gpu"), requested
+      ? `FSR ${version} selecionado no launcher. A opção acima é usada se o FSR não estiver disponível.` : "");
+    $("graphics-active").textContent = graphicsResult;
+    $("graphics-install-row").hidden = true;
     return;
   }
   const mode = scaler.value, vendor = vendorModes[mode], caps = graphicsCaps;
@@ -337,6 +359,46 @@ function updateRangeValue(input) {
   input.setAttribute("aria-valuetext", percentage);
 }
 
+// Graphics presets over options that already exist. Original is the game as it is. On weak GPUs the pixels drawn per
+// frame set the frame rate (docs/en/log/performance.md: Intel UHD 620, 38 -> 57 FPS at 75%), so Médio draws at 75%
+// and Leve at 50% of the screen, enlarged with FSR 1: the window, fullscreen and the screen's resolution stay as they
+// are. Both skip frames in a race only while the PC falls behind (game speed stays right); Leve also turns bloom off.
+// Karts, items and the HUD are drawn as always.
+const graphicsPresets = {
+  original: { resolution: "match", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
+  medium: { resolution: "75%", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+  light: { resolution: "50%", upscaler: "fsr1", bloom: "0", antialias: "off", anisotropy: "0", frame_skipping: "1" },
+};
+const settingInput = (key) => document.querySelector(`[data-key="${key}"]`);
+const settingValue = (input) => input.type === "checkbox" ? (input.checked ? "1" : "0") : input.value;
+function showGraphicsPreset() {
+  const select = $("graphics-preset");
+  if (!select) return;
+  const matches = (values) => Object.entries(values).every(([key, value]) => {
+    const input = settingInput(key);
+    return input && settingValue(input) === value;
+  });
+  select.value = Object.keys(graphicsPresets).find((name) => matches(graphicsPresets[name])) || "custom";
+}
+function applyGraphicsPreset(name) {
+  const values = graphicsPresets[name];
+  if (!values) return showGraphicsPreset();
+  for (const [key, value] of Object.entries(values)) {
+    const input = settingInput(key);
+    if (!input || input.disabled) continue;
+    if (input.type === "checkbox") input.checked = value === "1";
+    else input.value = value;
+    input.dataset.previous = input.value;
+  }
+  updateGraphics();
+  markSettingsDirty();
+  showGraphicsPreset();
+}
+document.addEventListener("change", (event) => {
+  if (event.target?.dataset?.key in graphicsPresets.original) showGraphicsPreset();
+});
+window.addEventListener("gamesettingsloaded", showGraphicsPreset);
+
 function markSettingsDirty() {
   settingsDirty = true;
   updateSettingsLock();
@@ -351,6 +413,11 @@ function changedGameSettings() {
     if (kind === "volume") {
       if (Number(input.value) !== Math.round(Number(previous) * 100))
         patch[key] = String(Number(input.value) / 100);
+      continue;
+    }
+    if (key === "audio_channels") {
+      // Preserve F1 Auto (0) until the user changes the switch.
+      if (input.checked !== (previous !== "1")) patch[key] = input.checked ? "2" : "1";
       continue;
     }
     const value = input.type === "checkbox" ? input.checked ? "1" : "0"
@@ -375,6 +442,28 @@ async function loadGameSettings(force = false) {
       const title = document.createElement(group.binding ? "summary" : "h2");
       i18n.text(title, group.title);
       card.append(title);
+      if (group.fields.some((field) => field.key === "bloom")) {
+        const preset = document.createElement("label");
+        preset.className = "graphics-preset";
+        const caption = document.createElement("span");
+        i18n.text(caption, "Qualidade gráfica");
+        const select = document.createElement("select");
+        select.id = "graphics-preset";
+        for (const [value, text] of [["original", "Original (como o jogo)"], ["medium", "Médio"], ["light", "Leve"],
+          ["custom", "Personalizado"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.disabled = value === "custom";
+          i18n.text(option, text);
+          select.append(option);
+        }
+        select.onchange = () => applyGraphicsPreset(select.value);
+        const hint = document.createElement("small");
+        hint.className = "hint";
+        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.");
+        preset.append(caption, select, hint);
+        card.append(preset);
+      }
       if (group.fields.some((field) => field.key === "split_screen_60fps")) {
         const note = document.createElement("p");
         note.id = "video-runtime-upgrade";
@@ -432,11 +521,12 @@ async function loadGameSettings(force = false) {
         const label = document.createElement("label");
         const caption = document.createElement("span");
         i18n.text(caption, field.label);
-        const input = document.createElement(field.kind === "select" ? "select" : "input");
+        const kind = field.key === "audio_channels" ? "bool" : field.kind;
+        const input = document.createElement(kind === "select" ? "select" : "input");
         input.dataset.key = field.key;
-        input.dataset.kind = field.kind;
+        input.dataset.kind = kind;
         input.dataset.choices = field.choices || "";
-        if (field.kind === "select") {
+        if (kind === "select") {
           for (const [value, text] of field.options || data.choices[field.choices]) {
             const option = document.createElement("option");
             option.value = value;
@@ -444,7 +534,7 @@ async function loadGameSettings(force = false) {
             else i18n.text(option, text);
             input.append(option);
           }
-        } else if (field.kind === "bool") {
+        } else if (kind === "bool") {
           input.type = "checkbox";
           label.className = "settings-check";
         } else if (field.kind === "percentage" || field.kind === "volume") {
@@ -604,7 +694,8 @@ async function loadGameSettings(force = false) {
       input.dataset.automatic = String(data.rumble_automatic);
       delete input.dataset.edited;
     }
-    if (input.type === "checkbox") input.checked = value !== "0";
+    if (input.dataset.key === "audio_channels") input.checked = value !== "1";
+    else if (input.type === "checkbox") input.checked = value !== "0";
     else {
       if (input.tagName === "SELECT" && !Array.from(input.options).some((option) => option.value === value)) {
         const option = document.createElement("option");
@@ -1413,21 +1504,81 @@ let previousSession = null;
 let lastSteamError = null;
 let steamData = null;
 let onlineService = "steam";
+// Which online server Start game enters, chosen on the Play page: the faster one (server_latency.rs) until the player
+// picks. Both stay usable; the Online tab keeps the accounts.
+let playNetwork = null;
+try { playNetwork = localStorage.getItem("mk8-play-network"); } catch { /* storage refused: the faster one */ }
+if (playNetwork !== "infinity" && playNetwork !== "rustendo") playNetwork = null;
+let latencyInfo = null;
+let rustendoInfo = null;
+const chosenNetwork = () => playNetwork || (latencyInfo?.best === "rustendo" ? "rustendo" : "infinity");
 function chooseOnline(service) {
   onlineService = service;
-  for (const name of ["infinity", "steam"]) {
+  for (const name of ["infinity", "rustendo", "steam"]) {
     const selected = name === service;
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
   if (service === "steam") loadSteam();
+  else if (service === "rustendo") loadRustendo();
   else loadInfinity();
 }
 $("online-infinity").onclick = () => chooseOnline("infinity");
+$("online-rustendo").onclick = () => chooseOnline("rustendo");
+
+// Rustendo: the browser signs in, then Rustendo is asked for a game; meanwhile the page asks again every 2 s (asking
+// is also what starts the game once Rustendo gave one, so it goes on while connecting, on any tab).
+let rustendoTimer = null;
+let rustendoConnecting = false;
+async function loadRustendo() {
+  clearTimeout(rustendoTimer);
+  if (!rustendoConnecting && ($("session").hidden || onlineService !== "rustendo")) return;
+  let info;
+  try {
+    info = await api("rustendo/state");
+  } catch {
+    i18n.text($("rustendo-profile"), "Não foi possível consultar o Rustendo.");
+    // Keep asking while a game is on its way: asking is what starts it.
+    if (rustendoConnecting) rustendoTimer = setTimeout(loadRustendo, 2000);
+    return;
+  }
+  const signingIn = info.signing_in;
+  rustendoConnecting = info.connecting;
+  rustendoInfo = info;
+  renderPlayServer();
+  renderStartButton();
+  $("rustendo-login").hidden = signingIn || info.signed_in;
+  $("rustendo-reopen").hidden = !signingIn;
+  $("rustendo-cancel").hidden = !signingIn;
+  $("rustendo-play").hidden = signingIn || !info.signed_in;
+  $("rustendo-play").disabled = info.connecting;
+  $("rustendo-logout").hidden = signingIn || !info.signed_in;
+  i18n.text($("rustendo-profile"),
+    signingIn ? "Conclua o login no navegador."
+    : info.connecting ? "Conectando ao Rustendo…"
+    : info.signed_in ? `Jogando como: ${info.name}` : "Você não entrou no Rustendo.");
+  i18n.text($("rustendo-error"), info.error || "");
+  $("rustendo-error").hidden = !info.error;
+  if (signingIn || info.connecting) rustendoTimer = setTimeout(loadRustendo, info.connecting ? 1000 : 2000);
+}
+async function rustendoCommand(command) {
+  await api(`rustendo/${command}`, {});
+  await loadRustendo();
+  return viewOnly;
+}
+for (const command of ["login", "reopen", "cancel", "logout"])
+  $(`rustendo-${command}`).onclick = () => action(() => rustendoCommand(command));
+$("rustendo-play").onclick = () => {
+  choosePlayNetwork("rustendo");
+  return action(() => withPilot("session", () => rustendoCommand("play")));
+};
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);
-  else if (detail === "play") loadInfinity();
+  else if (detail === "play") {
+    loadInfinity();
+    if (chosenNetwork() === "rustendo") refreshRustendo();
+  }
 });
 
 let infinityLoading = false;
@@ -1518,6 +1669,7 @@ function renderInfinity(info) {
     }
     const button = steamButton("Usar este servidor", async () => {
       await infinityCommand("server", { endpoint: server.endpoint });
+      choosePlayNetwork("infinity");
       showTab("play");
       return viewOnly;
     }, true);
@@ -1533,10 +1685,50 @@ function renderInfinity(info) {
   $("infinity-community-servers").replaceChildren(...community.map(row));
 }
 // The server Start game enters on Infinity. Nothing without an account: Start game opens the sign-in.
+function choosePlayNetwork(name) {
+  playNetwork = name;
+  try { localStorage.setItem("mk8-play-network", name); } catch { /* optional preference */ }
+  renderPlayServer();
+  if (name === "rustendo") refreshRustendo();
+}
+for (const button of $("play-network").querySelectorAll("[data-network]"))
+  button.onclick = () => choosePlayNetwork(button.dataset.network);
+async function refreshRustendo() {
+  rustendoInfo = await api("rustendo/state").catch(() => rustendoInfo);
+  renderPlayServer();
+}
+function renderPlayNetwork(hidden) {
+  const box = $("play-network"), chosen = chosenNetwork();
+  box.hidden = hidden;
+  for (const button of box.querySelectorAll("[data-network]")) {
+    const name = button.dataset.network, ms = latencyInfo?.[`${name}_ms`];
+    button.setAttribute("aria-checked", String(name === chosen));
+    const label = button.querySelector(".play-network-ms");
+    label.textContent = ms != null ? `${ms} ms` : "";
+    label.classList.toggle("best", latencyInfo?.best === name);
+  }
+}
 function renderPlayServer() {
   const info = infinityInfo;
   const offline = !canStartGame && !gamePid || ctgpOffline || steamSession;
+  const rustendo = chosenNetwork() === "rustendo" && !info?.play;
+  // (no switching while a game, a line on Infinity or a Rustendo connection is under way)
+  renderPlayNetwork(offline || !!gamePid || !!info?.play || rustendoConnecting);
   $("play-beta").hidden = offline || !!gamePid;
+  i18n.text($("play-beta"), rustendo
+    ? "Iniciar jogo entra no online do Rustendo. Para jogar sem internet, use Iniciar offline na seta."
+    : "Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.");
+  i18n.text($("play-server-change"), rustendo ? "Conta Rustendo" : "Trocar servidor");
+  if (rustendo) {
+    const r = rustendoInfo;
+    $("play-server").hidden = offline || !!gamePid;
+    $("play-server-error").hidden = !r?.error || offline;
+    i18n.text($("play-server-error"), r?.error || "");
+    i18n.text($("play-server-name"), r?.connecting ? "Conectando ao Rustendo…"
+      : r?.signed_in ? `Conta Rustendo: ${r.name}` : "Você não entrou no Rustendo.");
+    $("play-server-change").hidden = !!r?.connecting;
+    return;
+  }
   // A line being waited in stays in view: Start game leaves it.
   $("play-server").hidden = !info?.play && (!info?.name || offline || !!info.game);
   $("play-server-error").hidden = !info?.play_error || offline;
@@ -1555,7 +1747,28 @@ function openInfinity() {
   showTab("session");
   return viewOnly;
 }
-$("play-server-change").onclick = openInfinity;
+function openRustendo() {
+  onlineService = "rustendo";
+  showTab("session");
+  return viewOnly;
+}
+$("play-server-change").onclick = () => chosenNetwork() === "rustendo" ? openRustendo() : openInfinity();
+// Starts the game on Rustendo, or opens its sign-in. Asking Rustendo again is what starts the game (loadRustendo).
+async function playRustendo() {
+  const info = await api("rustendo/state");
+  rustendoInfo = info;
+  renderPlayServer();
+  if (!info.signed_in) {
+    notice("Entre no Rustendo para jogar.");
+    return openRustendo();
+  }
+  return withPilot("play", async () => {
+    rustendoConnecting = true;
+    await api("rustendo/play", {});
+    await loadRustendo();
+    return viewOnly;
+  });
+}
 // Starts the game on the selected server, or opens what is missing: the sign-in, or the choice of a server.
 async function playInfinity() {
   let info;
@@ -1712,7 +1925,7 @@ function renderStartButton() {
   // While a seat on an Infinity server is being taken, that game is the one that starts; in a line, Start game leaves it.
   const play = !gamePid && infinityInfo?.play;
   const inLine = !!play && play.position > 0;
-  const entering = !gamePid && (infinityPending || !!play) && !inLine;
+  const entering = !gamePid && (infinityPending || !!play || rustendoConnecting) && !inLine;
   const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
     : entering ? "Iniciando jogo…" : inLine ? "Sair da fila" : "Iniciar jogo");
   const start = $("play-main");
@@ -1739,6 +1952,50 @@ async function playAction(label, fn) {
   }
 }
 
+function playSparkles() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const rect = $("play-main").getBoundingClientRect();
+  const burst = document.createElement("div");
+  burst.setAttribute("aria-hidden", "true");
+  burst.style.cssText = "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999";
+  document.body.append(burst);
+  setTimeout(() => burst.remove(), 850);
+  for (let i = 0; i < 18; i++) {
+    const dot = document.createElement("span");
+    dot.className = "play-spark";
+    dot.style.left = rect.left + rect.width * (i + Math.random()) / 18 + "px";
+    dot.style.top = rect.top + rect.height * (.2 + Math.random() * .6) + "px";
+    burst.append(dot);
+    const x = Math.random() * 54 - 27;
+    const y = (i % 4 ? -1 : 1) * (34 + Math.random() * 50);
+    dot.animate([
+      { opacity: 0, transform: "scale(.2)" },
+      { opacity: 1, transform: `translate(${x / 2}px, ${y / 3}px) scale(1.2)`, offset: .22 },
+      { opacity: .35, offset: .48 },
+      { opacity: .85, offset: .62 },
+      { opacity: 0, transform: `translate(${x}px, ${y}px) scale(.2)` },
+    ], { duration: 460 + Math.random() * 240, delay: Math.random() * 90, easing: "ease-out" });
+  }
+}
+
+function playShimmer() {
+  const audio = new AudioContext();
+  setTimeout(() => audio.close().catch(() => {}), 750);
+  const start = audio.currentTime;
+  [1046.5, 1568, 2093, 2637].forEach((frequency, i) => {
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    const t = start + i * .046;
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(.035 / (i + 1), t + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + .32);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(t);
+    tone.stop(t + .33);
+  });
+}
+
 $("play-main").onclick = () => {
   showPlayOptions(false);
   if (gamePid) {
@@ -1749,8 +2006,17 @@ $("play-main").onclick = () => {
     });
   }
   if (infinityInfo?.play) return action(() => infinityCommand("leave"));
+  if (!busy && !launchPending && !infinityPending) {
+    // Optional feedback must never interrupt launch.
+    try { playSparkles(); } catch {}
+    try { playShimmer(); } catch {}
+  }
   if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
-  // (BETA) Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
+  if (chosenNetwork() === "rustendo" && !infinityInfo?.play) {
+    if (busy || launchPending || rustendoConnecting) return;
+    return action(playRustendo);
+  }
+  // Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
   if (busy || launchPending || infinityPending) return;
   infinityPending = true;
   renderStartButton();
@@ -1804,6 +2070,27 @@ $("update-portable").onclick = () =>
     $("portable-update-saved").hidden = false;
     return result;
   });
+const debugProfile = $("debug-profile");
+const debugDetails = {
+  "": "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.",
+  general: "Registra o estado das threads quando o jogo demora a responder.",
+  graphics: "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.",
+  performance: "Registra memória de vídeo, uso de texturas e travamentos.",
+  controllers: "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo."
+};
+const debugPng = $("debug-png");
+debugPng.onchange = debugProfile.onchange = () => {
+  const profile = debugProfile.value || null;
+  if (busy) return refresh();
+  debugProfile.disabled = true;
+  const selection = profile ? { profile, screenshots: debugPng.checked } : null;
+  debugPng.disabled = true;
+  return action(() => api("debug-profile", selection).catch(async error => {
+    await refresh();
+    throw error;
+  }));
+};
+
 $("open-reports").onclick = () => action(() => api("open", { what: "reports" }));
 for (const folder of ["data", "saves", "save-backups", "mods"]) {
   $("open-" + folder).onclick = () => action(() => api("open", { what: folder }));
@@ -1896,10 +2183,23 @@ function refresh() {
 }
 async function refreshStatus() {
   const status = await api("status");
+  setBuildOutdated(!!status.candidate_outdated);
   ctgpOffline = !!status.ctgp?.enabled;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
+  const profile = (gamePid ? status.last_debug : status.next_debug) || "";
+  if (debugProfile.value !== profile) debugProfile.value = profile;
+  debugProfile.disabled = !!gamePid;
+  $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
+  $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
+  debugPng.checked = !!status.debug_screenshots;
+  debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
+  i18n.text($("debug-detail"), debugDetails[profile]);
+  const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
+    : !profile && status.last_debug ? "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente."
+    : "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.";
+  i18n.text($("debug-scope"), scope);
   // Windows installs the verified AMD/NVIDIA components (Graphics); Linux builds them on the FSR page.
   const platformChanged = window.mk8Platform !== status.platform;
   window.mk8Platform = status.platform;
@@ -2060,6 +2360,109 @@ async function refreshStatus() {
   }
   return status;
 }
+/* Community vote (paused, kept for future polls; the bot's src/vote runs them in Discord). To bring it back, uncomment
+   this block, #vote-dialog and the banner in index.html, and call voteAtStartup() instead of onlineAtStartup().
+// Community vote on the default online server (Infinity or Rustendo): offered at startup after the first online game,
+// open from Online. The vote happens in Discord, one per account (community_vote.rs); the launcher only links there.
+const voteDialog = $("vote-dialog");
+let voteInfo = null;
+function renderVote(info) {
+  voteInfo = info;
+  i18n.text($("vote-banner-state"), info.opened ? "Você já abriu a votação no Discord." : "");
+}
+async function openVote() {
+  renderVote(await api("vote"));
+  if (!voteDialog.open) voteDialog.showModal();
+}
+function openDiscord(url) {
+  if (window.__TAURI_INTERNALS__ || $("community-links").dataset.native === "true") return api("community/link", { url });
+  window.open(url, "_blank", "noopener"); // (the web preview)
+  return Promise.resolve();
+}
+async function voteAtStartup() {
+  const info = await api("vote").catch(() => null);
+  if (!info?.played) return; // (an older or stand-in API without the vote)
+  renderVote(info);
+  if (info.notice && !document.querySelector("dialog[open]")) {
+    onlineNotice.showModal();
+    return; // (the vote can wait for the next start)
+  }
+  if ($("step-build").dataset.state !== "done") return;
+  if (info.prompt && !document.querySelector("dialog[open]")) voteDialog.showModal();
+}
+$("vote-open").onclick = () => openVote().catch((error) => notice(error.message, true));
+$("vote-later").onclick = async () => {
+  voteDialog.close();
+  if (!voteInfo?.opened) await api("vote/snooze", {}).then(renderVote).catch(() => {});
+};
+$("vote-invite").onclick = () => openDiscord(voteInfo?.invite || "https://discord.gg/Ge6uuhhd7s").catch((error) => notice(error.message, true));
+$("vote-poll").onclick = async () => {
+  try {
+    await openDiscord(voteInfo.poll);
+    renderVote(await api("vote/opened", {}));
+    voteDialog.close();
+  } catch (error) {
+    notice(error.message, true);
+  }
+};
+*/
+// Once per launcher version: online play has two servers, and the launcher suggests the one that answers faster.
+const onlineNotice = $("online-notice");
+function noticeSeen() {
+  api("vote/notice", {}).catch(() => {});
+}
+onlineNotice.addEventListener("close", noticeSeen);
+$("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
+// Which server answers faster from here (server_latency.rs): only a suggestion, both stay open. Shown in Online and in
+// the startup notice, and as a notification once per new suggestion.
+const serverNames = { infinity: "Infinity", rustendo: "Rustendo" };
+function adviceSentences(info) {
+  const i = info.infinity_ms, r = info.rustendo_ms;
+  return [
+    i != null && r != null ? `Da sua conexão, o Infinity respondeu em ${i} ms e o Rustendo em ${r} ms.`
+      : `Da sua conexão, só o ${serverNames[info.best]} respondeu.`,
+    { infinity: "O Infinity deve funcionar melhor para você.", rustendo: "O Rustendo deve funcionar melhor para você.",
+      both: "Os dois devem funcionar de forma parecida para você." }[info.best],
+    "Em geral, quem joga da América do Sul fica melhor no Infinity, e quem joga da Europa, no Rustendo. Você pode usar os dois.",
+  ];
+}
+function renderAdvice(element, info) {
+  element.hidden = !info?.best;
+  if (!info?.best) return;
+  element.replaceChildren(...adviceSentences(info).map((sentence) => {
+    const span = document.createElement("span");
+    i18n.text(span, sentence);
+    return span;
+  }));
+}
+let latencyTimer = null;
+async function checkServers() {
+  clearTimeout(latencyTimer);
+  const info = await api("servers/latency").catch(() => null);
+  if (!info) return;
+  if (!info.measured) {
+    latencyTimer = setTimeout(checkServers, 1500);
+    return;
+  }
+  latencyInfo = info;
+  renderPlayServer();
+  renderAdvice($("server-advice-text"), info);
+  $("server-advice").hidden = !info.best;
+  renderAdvice($("online-notice-advice"), info);
+  if (info.best && info.new) {
+    // (the startup notice already shows it)
+    if (!onlineNotice.open) notice(info.best === "both"
+      ? "Infinity e Rustendo respondem de forma parecida da sua conexão. Você pode usar os dois; veja a aba Online."
+      : `Servidor recomendado para a sua conexão: ${serverNames[info.best]}. Você pode usar os dois; veja a aba Online.`);
+    api("servers/advised", { best: info.best }).catch(() => {});
+  }
+  latencyTimer = setTimeout(checkServers, 30 * 60 * 1000);
+}
+async function onlineAtStartup() {
+  const info = await api("vote").catch(() => null); // (the startup notice is kept with the paused vote's state)
+  if (info?.notice && !document.querySelector("dialog[open]")) onlineNotice.showModal();
+  checkServers();
+}
 (async () => {
   try {
     await i18n.ready;
@@ -2079,6 +2482,7 @@ async function refreshStatus() {
     else if (["install", "settings", "play", "miis", "session", "support", "fsr"].includes(linkedTab)) showTab(linkedTab);
     else if (!pendingPilotPlay && $("step-build").dataset.state === "done") showTab("play");
     i18n.text($("update-state"), "Versão instalada: " + status.version);
+    onlineAtStartup();
     if (status.updates.configured) api("update/check", {}).then(renderUpdate).catch(() => {});
     else i18n.append($("update-state"), ". Atualizações automáticas não configuradas nesta edição.");
   } catch (error) {

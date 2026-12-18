@@ -50,6 +50,22 @@ bool mk8_split_race_full_speed(void) {
     return normal_full_rate && (players == 3 || players == 4);
 }
 
+// Views with a player in them. The renderer keeps four view slots even in a solo race; an empty slot has no cached
+// image, so a doubled cadence would mark it "draw" on every off turn and render views nobody sees. Only views below
+// this count take the reduced cadence; the others keep the game's own state.
+static uint32_t skip_views;
+
+static uint32_t race_screens(uint32_t views) {
+    uint64_t rules = race_rules();
+    if (!rules) return views;
+    uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
+    return players && players <= views ? players : views;
+}
+
+int mk8_frame_skip_view(uint32_t index) {
+    return index < __atomic_load_n(&skip_views, __ATOMIC_RELAXED);
+}
+
 unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned interval) {
     // Called by the race renderer's scheduler on the game thread.
     static uint64_t previous, active_scheduler, probe_at;
@@ -89,5 +105,6 @@ unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned int
     if (late < 4) return 0;
     reduced = true;
     probe_at = now + 2000000000ull;
+    __atomic_store_n(&skip_views, race_screens(views), __ATOMIC_RELAXED);
     return interval * 2;
 }

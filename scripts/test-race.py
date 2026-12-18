@@ -16,6 +16,18 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / 'local'
 PERF = re.compile(r'\[vk\] t=([\d.]+) frame (\d+) ([\d.]+) fps max (\d+)ms')
 
+COURSE = re.compile(r'\[mk8:perf\] course (\w+): (\d+) frames')
+
+
+def course_rows(text):
+    """Courses the runtime went through, in order, with their frame counts.
+
+    The runtime prints one summary line when a course is left (and at exit), so a
+    complete race shows the circuit once and the next course after it. A window that
+    ends during the first race shows only the menu and a partial circuit.
+    """
+    return [(name, int(frames)) for name, frames in COURSE.findall(text)]
+
 
 # The 4.0.1 cup screen in Time Trial: two rows of six cups, then the cup's four tracks in a row.
 CUPS = ('mushroom', 'flower', 'star', 'special', 'egg', 'crossing',
@@ -156,6 +168,11 @@ def run(args):
     shutil.copytree(source / 'save', data / 'save')
     ini = (source / 'mk8d.ini').read_text(encoding='utf-8')
     ini = re.sub(r'^frame_gen\s*=.*$', 'frame_gen = off', ini, flags=re.M)
+    for key, value in args.set:  # the session's copy only: the player's settings stay as they are
+        line = f'{key} = {value}'
+        ini, found = re.subn(rf'^{re.escape(key)}\s*=.*$', lambda _: line, ini, flags=re.M)
+        if not found:
+            ini = ini.rstrip('\n') + '\n' + line + '\n'
     (data / 'mk8d.ini').write_text(ini, encoding='utf-8')
     if args.cache_from:
         shutil.copytree(args.cache_from, data / 'cache')
@@ -193,7 +210,7 @@ def run(args):
             resources = '\\\\' + resources[8:] if resources.startswith('\\\\?\\UNC\\') else resources[4:]
         env.update(MK8_EXPERIMENTAL_NO_MII='0', MK8_MII_RESOURCE_DIR=resources)
     (session / 'run.json').write_text(json.dumps({
-        'candidate': candidate['identity'], 'mode': args.mode, 'options': args.env,
+        'candidate': candidate['identity'], 'mode': args.mode, 'options': args.env, 'settings': args.set,
         'course': args.course, 'cup': args.cup, 'track': args.track,
         'input': env.get('LARECOMP_INPUT'), 'last_frame': None if args.interactive else args.last_frame,
         'interactive': args.interactive,
@@ -210,10 +227,17 @@ def run(args):
             stderr=subprocess.STDOUT,
         )
         wait_capture(child, args.timeout, log)
-    rows = PERF.findall(log.read_text(encoding='utf-8', errors='replace'))
+    log_text = log.read_text(encoding='utf-8', errors='replace')
+    rows = PERF.findall(log_text)
     print(f'Exit {child.returncode}, {monotonic() - started:.1f}s', flush=True)
     for elapsed, frame, fps, peak in rows[-8:]:
         print(f'{elapsed}s | frame {frame} | {fps} FPS | max {peak} ms')
+    courses = course_rows(log_text)
+    if courses:
+        print('Courses: ' + ', '.join(f'{name} ({frames} frames)' for name, frames in courses), flush=True)
+        record = json.loads((session / 'run.json').read_text(encoding='utf-8'))
+        record['courses'] = [{'name': name, 'frames': frames} for name, frames in courses]
+        (session / 'run.json').write_text(json.dumps(record, indent=2), encoding='utf-8')
     if child.returncode or (not args.interactive and not (session / f'frame-{args.last_frame:05d}.png').is_file()):
         raise SystemExit('Candidate failed to reach the final capture; inspect game.log')
 
@@ -221,7 +245,8 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
-    parser.add_argument('--last-frame', type=int)
+    parser.add_argument('--last-frame', type=int,
+                        help='stop at this frame; the default is a start smoke, a complete race takes about 15000')
     parser.add_argument('--shots', type=int, default=2)
     parser.add_argument('--shot-step', type=int, default=400)
     parser.add_argument('--timeout', type=int)
@@ -238,6 +263,8 @@ if __name__ == '__main__':
     parser.add_argument('--cup', choices=CUPS, default='mushroom', help='Time Trial cup (with --track)')
     parser.add_argument('--track', type=int, choices=range(4), help='Track 0-3 of --cup (overrides --course)')
     parser.add_argument('--env', action='append', default=[], type=lambda x: x.split('=', 1))
+    parser.add_argument('--set', action='append', default=[], type=lambda x: [part.strip() for part in x.split('=', 1)],
+                        help='Override a game setting (mk8d.ini key=value) in the session copy, e.g. resolution=1')
     parser.add_argument('--candidate', type=Path, help='candidate.json of another data folder (e.g. a fresh build)')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()

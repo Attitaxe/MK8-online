@@ -25,6 +25,7 @@ static std::mutex rows_lock;
 static int rows_group=-1;
 static unsigned rows_epoch,rows_revision,rows_depth;
 static bool rows_back_requested;
+static unsigned mod_parent_id;
 static Mk8RowAction rows_action;
 static std::vector<Mk8CapturedRow> rows_published;
 static thread_local bool rows_collecting;
@@ -38,7 +39,7 @@ static bool render_exit;
 bool mk8_collecting_rows() { return rows_collecting; }
 static void reset_rows_locked(int group) {
     ++rows_epoch; ++rows_revision; rows_group=group; rows_depth=0; rows_back_requested=false;
-    rows_action={}; rows_published.clear();
+    mod_parent_id=0; rows_action={}; rows_published.clear();
 }
 extern "C" void mk8_native_rows_open(int group) {
     if (group!=MENU_ACCOUNT && group!=MENU_MODS && group!=MENU_QUIT) group=-1;
@@ -57,6 +58,14 @@ extern "C" bool mk8_native_rows_get(int i,unsigned revision,Mk8NativeRow *out) {
     if (!out || revision!=rows_revision || i<0 || (size_t)i>=rows_published.size()) return false;
     *out=rows_published[i].display;
     return true;
+}
+// Reordering and a pending restart can both change the original list index.
+extern "C" int mk8_native_mod_return_row(unsigned revision) {
+    std::lock_guard<std::mutex> lock(rows_lock);
+    if (rows_group==MENU_MODS && revision==rows_revision && !rows_depth && mod_parent_id)
+        for (size_t i=0;i<rows_published.size();++i)
+            if (rows_published[i].id==mod_parent_id) return (int)i;
+    return -1;
 }
 extern "C" bool mk8_native_rows_back(void) {
     std::lock_guard<std::mutex> lock(rows_lock);
@@ -79,6 +88,7 @@ extern "C" bool mk8_native_rows_activate(int i,unsigned revision,int step) {
         lock.lock();
         if (rows_revision!=revision || rows_action.index>=0 || rows_back_requested) return false;
     }
+    if (rows_group==MENU_MODS && !rows_depth) mod_parent_id=action.expected.id;
     rows_action=action;
     return true;
 }
@@ -169,9 +179,11 @@ static void mk8_native_rows_pump(float scale) {
         else if (online_rows_available()) tab_online();
         else {
             auto lang=mk8_menu_language();
-            const Mk8PlaySession local{};
-            mk8_collect_row(0,"Nextendo",mk8_menu_text(lang,"Offline","Offline","Sin conexión"),
-                mk8_menu_play_text(lang,&local,PLAY_INSTRUCTION),false,false);
+            Mk8PlaySession session{};
+            mk8_menu_play_session(&session);
+            mk8_collect_row(0,mk8_menu_label(lang,mk8_menu_page(MENU_NEXTENDO)),
+                session.connected ? session.username : mk8_menu_text(lang,"Offline","Offline","Sin conexión"),
+                mk8_menu_play_text(lang,&session,PLAY_INSTRUCTION),false,false);
         }
     };
     visit();

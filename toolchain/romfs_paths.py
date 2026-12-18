@@ -35,10 +35,74 @@ static char g_overlay'''),
         ('    snprintf(g_overlay', '    int length = snprintf(g_overlay'),
         ('? "\\n" : "");', '? "\\n" : "");\n    if (length < 0 || (size_t)length >= sizeof g_overlay) FATAL("[mk8:mods] overlay paths too long\\n");'),
     ])
+    # Both the launcher and the game use the last enabled layer for each file.
+    adapt('usermods.h', [
+        ('void usermods_move(', 'bool usermods_move('),
+        ('int usermods_conflicts(', '''enum { MK8_PRESET_READ, MK8_PRESET_SAVE, MK8_PRESET_LOAD, MK8_PRESET_NAME=48 };
+bool mk8_mod_preset(int slot, int action, char name[MK8_PRESET_NAME]);
+int mk8_shared_mods(int i, int *indices, int cap);
+int usermods_conflicts('''),
+        ('bool usermods_remove(int i);              // deletes its folder', ''),
+        ('void usermods_set_enabled(', 'bool usermods_set_enabled('),
+    ], omit=('// On / off. Turning one on', 'void usermods_set_enabled('))
     adapt('usermods.c', [
+        ('static void save_ini(void);', 'static bool save_ini(void);'),
+        ('static void save_ini(void) {', '#include <SDL3/SDL_filesystem.h>\nstatic bool save_ini(void) {'),
+        ('    if (!f) return;\n    fputs("# The installed', '    if (!f) return false;\n    fputs("# The installed'),
+        ('    fclose(f);\n    remove(INI);\n    rename(INI ".tmp", INI);', """    bool ok = !ferror(f);
+    if (fclose(f)) ok = false;
+    if (ok && SDL_RenamePath(INI ".tmp", INI)) return true;
+    SDL_RemovePath(INI ".tmp");
+    return false;"""),
+        ('    remove(USERMODS_DIR "/.crashed");\n    if (any) save_ini(), LOG(',
+         '    if (!any || save_ini()) remove(USERMODS_DIR "/.crashed");\n    if (any) LOG('),
+        ('int usermods_conflicts(', (header.parent/'mod_presets.inc').read_text(encoding='utf-8') + """bool usermods_set_enabled(int i, bool on, char *turned_off, size_t cap) {
+    if (turned_off && cap) turned_off[0] = 0;
+    pthread_mutex_lock(&g_lock);
+    ensure_scanned();
+    bool ok = i >= 0 && i < g_n;
+    if (ok && g_e[i].m.enabled != on) {
+        g_e[i].m.enabled = on;
+        ok = save_ini();
+        if (!ok) g_e[i].m.enabled = !on;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return ok;
+}
+bool usermods_move(int i, int delta) {
+    pthread_mutex_lock(&g_lock);
+    ensure_scanned();
+    bool ok = i >= 0 && i < g_n && (delta == 1 || delta == -1) && i + delta >= 0 && i + delta < g_n;
+    if (ok) {
+        int j = i + delta;
+        Entry t = g_e[i];
+        g_e[i] = g_e[j], g_e[j] = t;
+        ok = save_ini();
+        if (!ok) g_e[j] = g_e[i], g_e[i] = t;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return ok;
+}
+// Use indices, since display names may repeat or contain commas.
+int mk8_shared_mods(int i, int *indices, int cap) {
+    pthread_mutex_lock(&g_lock);
+    ensure_scanned();
+    int n = 0;
+    for (int k = 0; i >= 0 && i < g_n && k < g_n && n < cap; k++)
+        if (k != i && g_e[k].m.enabled && share_a_file(&g_e[i], &g_e[k])) indices[n++] = k;
+    pthread_mutex_unlock(&g_lock);
+    return n;
+}
+int usermods_conflicts("""),
         ('#include "rt.h"', '#include "rt.h"\n#include "hle.h"'),
         ('static char g_started[4096];', 'static char g_started[MAX_MODS * (sizeof g_e[0].m.id + 33) + 1];'),
         ('static bool g_started_set;', '''static bool g_started_set;
+bool mk8_active_romfs_mods(void) {
+    pthread_mutex_lock(&g_lock);
+    bool active = g_started_set && g_started[0];
+    pthread_mutex_unlock(&g_lock);
+    return active;
+}
 RT_ON_RESET(installed_mods_reset) {
     pthread_mutex_lock(&g_lock);
     g_scanned = false;
@@ -47,7 +111,7 @@ RT_ON_RESET(installed_mods_reset) {
 }'''),
         ('    if (g_n >= MAX_MODS || find_id(id) >= 0) return;', '''    if (!*id || *id == '#' || !strcmp(id, ".") || !strcmp(id, "..") || strpbrk(id, "/\\\\:=\\r\\n") ||
         strlen(id) >= sizeof g_e[0].m.id || g_n >= MAX_MODS || find_id(id) >= 0) return;'''),
-    ])
+    ], omit=('void usermods_set_enabled(', 'int usermods_conflicts('))
     # Videos open by path, outside the RomFS index: serve a mod's or pack's copy like every other file.
     adapt('hle/movie.c', [
         ('    snprintf(host, sizeof host, "%s/%s", g_romfs_dir, rel ? rel : "");',

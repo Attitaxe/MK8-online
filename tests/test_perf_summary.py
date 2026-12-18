@@ -79,6 +79,96 @@ class PerfSummaryTests(unittest.TestCase):
         average = float(re.search(r'([\d.]+) fps average', session).group(1))
         self.assertTrue(40 < average < 50, session)
 
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+    def test_incident_history_is_bounded_and_game_images_are_optional(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out/'net').mkdir()
+            (out/'nvn/vulkan').mkdir(parents=True)
+            (out/'net/mk8_social.h').write_bytes((ROOT/'runtime/mk8/net/social.h').read_bytes())
+            (out/'nvn/vulkan/incident.h').write_bytes((ROOT/'runtime/mk8/graphics/incident.h').read_bytes())
+            (out/'driver.c').write_text(r"""
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdatomic.h>
+static uint64_t ticks;
+#define SDL_GetTicks() ticks
+#define LOG(...) printf(__VA_ARGS__)
+#include "nvn/vulkan/incident.h"
+_Atomic uint64_t mk8_perf_compiles;
+int main(int argc, char **argv) {
+    char path[128] = "";
+    assert(!mk8_incident_request());
+    if (argc > 1 && !strcmp(argv[1], "disabled")) {
+        incident_tick(1, 1, 0, "CourseA");
+        incident_tick(2, 6000, 150, "CourseA");
+        assert(incident_count == 0 && !hitch_timeline.log[0]);
+        return 0;
+    }
+    _putenv_s("MK8_INCIDENT_DIR", ".");
+    if (argc > 1) {
+        incident_tick(1, 1, 0, "Gu_Menu");
+        incident_tick(2, 6000, 150, "Gu_Menu");
+        incident_tick(3, 6100, 100, "CourseA");
+        incident_tick(4, 10900, 140, "CourseA");
+        incident_tick(5, 13000, 2000, "CourseA");
+        incident_tick(6, 17000, 160, "CourseA");
+        incident_tick(7, 18100, 100.00000001, "CourseA");
+        incident_mark(8, false, path, sizeof path, 1280, 720);
+        incident_tick(8, 18300, 200, "CourseA");
+        assert(!hitch_timeline.log[0]);
+        mk8_perf_compiles = 2;
+        ticks = 18500;
+        incident_tick(9, ticks, 200, "CourseA");
+        assert(hitch_timeline.start == ticks && incident_id == 0);
+        _putenv_s("MK8_INCIDENT_PNG","1");
+        assert(mk8_incident_request());
+        ticks += 10;
+        assert(incident_mark(10, true, path, sizeof path, 1280, 720));
+        for (; ticks <= 23600; ticks += 10) incident_tick(ticks/10, ticks, 10, "CourseA");
+        incident_tick(2400, 24000, 400, "CourseA");
+        assert(!hitch_timeline.start && incident_id == 1);
+        return 0;
+    }
+    for (ticks = 0; ticks < 50000; ticks += 10)
+        incident_tick(ticks/10, ticks, 10, "CourseA");
+    for (int i=1; i<=4; ++i) {
+        assert(mk8_incident_request());
+        if (i==2) _putenv_s("MK8_INCIDENT_PNG","1");
+        assert(incident_mark(ticks/10, i!=3, path, sizeof path, 1280, 720) == (i==2));
+        if (i==2) assert(!strcmp(path,"./incident-2.png"));
+        for (int j=0; j<=500; ++j, ticks+=10) {
+            incident_tick(ticks/10, ticks, 10, "CourseB");
+            if (j==100) assert(mk8_incident_request());
+        }
+    }
+    return 0;
+}
+""", encoding='utf-8')
+            exe = out/'incident.exe'
+            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+                            str(out/'driver.c'),'-o',str(exe)], env=compiler_env(), check=True)
+            env = compiler_env()
+            for key in ('MK8_INCIDENT_DIR','MK8_INCIDENT_PNG'):
+                env.pop(key, None)
+            subprocess.run([str(exe), 'disabled'], cwd=out, env=env, check=True, timeout=15)
+            subprocess.run([str(exe)], cwd=out, env=env, check=True, timeout=15)
+            self.assertEqual(len(list(out.glob('incident-*.log'))), 3)
+            lines = (out/'incident-1.log').read_text().splitlines()
+            self.assertIn('screenshot_requested=0', lines[0])
+            self.assertTrue(lines[2].startswith('-30000 2000 '))
+            self.assertTrue(lines[-2].startswith('5000 5500 '))
+            self.assertEqual(lines[-1], 'end')
+            self.assertFalse((out/'hitch.log').exists())
+            subprocess.run([str(exe), 'auto'], cwd=out, env=env, check=True, timeout=15)
+            hitch = (out/'hitch.log').read_text().splitlines()
+            self.assertIn('frame=9 ticks_ms=18500 gap_ms=200.00 compile_delta=2', hitch[0])
+            self.assertIn('0 9 200.00 2 CourseA', hitch)
+            self.assertTrue(hitch[-2].startswith('5000 '))
+            self.assertEqual(hitch[-1], 'end')
+            self.assertEqual((out/'incident-1.log').read_text().splitlines()[-1], 'end')
+
     def test_changed_boundaries_are_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             vulkan = Path(folder)/'nvn/vulkan'

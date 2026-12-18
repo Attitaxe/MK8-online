@@ -10,7 +10,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.8.0-ef795d)
+![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.8.1-ef795d)
 ![Estado](https://img.shields.io/badge/Estado-Teste_p%C3%BAblico-e6a23c)
 ![Plataformas](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
 ![Gráficos](https://img.shields.io/badge/Gr%C3%A1ficos-Vulkan-AC162C)
@@ -30,13 +30,15 @@ O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Delu
 
 - **Build nativa:** o jogo roda como executável nativo de Windows ou Linux, sem emulador.
 - **Launcher guiado:** instalação, build do jogo, atualizações, desinstalação e relatórios de diagnóstico, em inglês, português do Brasil e espanhol. As ferramentas herdam o idioma selecionado no launcher; idiomas sem suporte usam inglês.
+- A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora.
 - **Criador de Mii:** seu Mii aparece nos retratos, nas roupas, no piloto e no minimapa do jogo. Na prévia, o corpo toca as animações do próprio jogo e mostra a altura e o porte escolhidos. A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página do WebKit falhar, o launcher recarrega a página uma vez e desativa o WebGL até fechar a janela. Alterações não salvas podem ser perdidas.
-- **Multijogador:** **Iniciar jogo** entra no online do **Infinity**, em **beta**: espere bugs e quedas. Escolha **Iniciar offline** pela seta para jogar sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. O **Rustendo** chega em breve.
-- **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, filtragem anisotrópica até 16x, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial online com um jogador local. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS.
+- **Multijogador:** **Iniciar jogo** entra no online do **Infinity**. Escolha **Iniciar offline** pela seta para jogar sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** joga no nosso próprio servidor, ainda **experimental**. O launcher recomenda o servidor que responde mais rápido da sua conexão; os dois continuam liberados.
+- **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, filtragem anisotrópica até 16x, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial online com um jogador local. A iluminação agora acompanha as mudanças de resolução interna do jogo em Ice Ice Outpost. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS. No Linux, selecione FSR 3 ou 4 na página FSR. As configurações mostram a alternativa e o último método informado pelo jogo.
 - **Seletor de câmera:** Cada jogador local começa em terceira pessoa. Abra as estatísticas do kart ou pause o jogo e incline o analógico direito para um dos lados para escolher terceira pessoa, primeira pessoa (veículo) ou primeira pessoa (personagem). Com um Joy-Con na horizontal, pressione o analógico para avançar para a próxima vista. Clicar no painel de câmera também avança a vista daquele jogador.
-- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. **Sair** fica no menu principal do F1. Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
-- **Pular quadros:** ative nos ajustes de vídeo para reutilizar vistas quando a renderização da corrida atrasa. Funciona no modo solo e em tela dividida e começa desativado.
-- **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica nos ajustes de vídeo.
+- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. As ações do F1 nativo têm um degradê branco com destaque dourado no centro ao selecionar. O seletor de categoria é mais alto que as opções abaixo dele. O F1 inclui medição da zona morta, câmera do primeiro jogador, taxas de quadros e três perfis de mods. Abra **F1 → Mods** para ativar ou desativar mods RomFS, mudar a ordem e conferir qual tem prioridade nos arquivos em comum. **F1 → Sair** permite reiniciar o jogo, voltar ao launcher aberto ou fechar as duas janelas. Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
+- **Pular quadros:** ative em F1 → Ajustes → Avançado para reutilizar vistas quando a renderização da corrida atrasa. Funciona no modo solo e em tela dividida e começa desativado.
+- **F1 nativo:** escolha monitor, apresentação e dispositivo de áudio. No launcher, ative a opção experimental 5.1 Surround em Ajustes → Áudio. O renderizador estéreo original é usado por padrão e quando os seis canais estão indisponíveis. O F1 também oferece Automático, que solicita 5.1 quando a SDL informa seis canais ou mais. Feche e reabra o jogo para aplicar essas opções. Em Interface, reduza as animações do menu.
+- **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica em F1 → Ajustes → Tela.
 - **Música das pistas:** desligue a opção nos ajustes de áudio para silenciar as faixas e a música da Superestrela, mantendo os efeitos sonoros.
 - **Conteúdo extra:** DLC Booster Course Pass opcional e pacote de pistas CTGP Deluxe experimental, ambos a partir dos seus arquivos, além de mods de RomFS que você mesmo instala (texturas, modelos, músicas). Por padrão, o launcher adiciona 16 copas do CTGP com nomes localizados para as pistas e rótulos dos consoles.
 - **DSU:** Controles XInput podem receber movimento de um servidor DSU local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles).
@@ -47,10 +49,10 @@ Desde a 0.8.0, o launcher indica os tamanhos encontrado e esperado dos arquivos 
 
 | Plataforma | Pacote |
 | --- | --- |
-| Windows x64 | [Instalador](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-setup.exe) · [ZIP portátil](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.tar.gz) · [Guia Linux](docs/pt-BR/LINUX.md) |
+| Windows x64 | [Instalador](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-setup.exe) · [ZIP portátil](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-windows-x64-portable.zip) |
+| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz) · [Guia Linux](docs/pt-BR/LINUX.md) |
 
-[Versão pública 0.8.0](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.0) · [Notas da versão 0.8.0](docs/releases/0.8.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+[Versão pública 0.8.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.1) · [Notas da versão 0.8.1](docs/releases/0.8.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação.
 
@@ -76,7 +78,7 @@ O launcher salva automaticamente os caminhos dos pacotes e das chaves em **Arqui
 1. Execute o instalador e escolha as pastas do aplicativo e dos dados. Não é preciso ser administrador.
 2. Em **Instalar → Arquivos do jogo**, escolha **Pacotes do jogo** para extrair o jogo base e a atualização 4.0.1 com as chaves do console, ou **Pasta já extraída** para o launcher conferir o executável, os recursos e os metadados da 4.0.1.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam e compila o jogo na mesma operação. A primeira build leva cerca de 30 minutos. O jogo lê os recursos diretamente da pasta de uma nova importação de pacotes.
-4. Crie um Mii ou importe um arquivo `.charinfo` em **Perfil Mii**. **Iniciar jogo** entra no online do Infinity (beta, com login em **Online → Infinity**); **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. Ao abrir um perfil salvo com a biblioteca de peças instalada, o launcher prepara os modelos que faltam para o jogo. Se o jogo estiver aberto durante a preparação dos modelos Mii, feche-o e reabra **Perfil Mii** para tentar novamente. Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas.
+4. Crie um Mii ou importe um arquivo `.charinfo` em **Perfil Mii**. **Iniciar jogo** entra no online do Infinity (com login em **Online → Infinity**); **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. Ao abrir um perfil salvo com a biblioteca de peças instalada, o launcher prepara os modelos que faltam para o jogo. Se o jogo estiver aberto durante a preparação dos modelos Mii, feche-o e reabra **Perfil Mii** para tentar novamente. Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas.
 
 Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicada. O launcher confere o `control.nacp` antes de preparar a build.
 
@@ -102,6 +104,8 @@ Se uma instalação do Booster Course Pass falhar na verificação, desative-a e
 
 **Atualizando?** Use **Suporte → Atualizar agora** numa instalação comum ou **Baixar ZIP portátil** numa cópia portátil no Windows. Mantenha a pasta de dados e rode **Atualizar a build** se o launcher pedir. O launcher reaproveita uma biblioteca de jogo compatível ou faz a compilação completa automaticamente. Se faltar a chave inglesa com um menu personalizado do CTGP, abra **Instalar → Preparar jogo → Ferramentas**. O [guia do usuário](docs/pt-BR/GUIDE.md) cobre gráficos, controles, jogo online, DLC, CTGP, modo portátil e solução de problemas.
 
+**Resolução interna.** Em 2×, o jogo renderiza em 3840×2160 mesmo em uma janela de 1080p. A última sessão nas configurações mostra os tamanhos de entrada e saída da etapa final de exibição.
+
 ## Estado do projeto
 
 O MK8-online está em **teste público**. Ele chega ao menu e completa copas inteiras, e já houve corridas online, mas tem defeitos conhecidos e **não está qualificado**: `gameplay_verified` e `multiplayer_verified` continuam `false`. No PC de referência (RX 580), os trechos de corrida medidos ficam em torno de 60 FPS. Os engasgos de shaders no primeiro uso e o crescimento da VRAM entre pistas continuam em aberto.
@@ -113,6 +117,8 @@ O MK8-online está em **teste público**. Ele chega ao menu e completa copas int
 Os créditos do projeto estão no fim da página **Suporte**.
 
 Revise o ZIP antes de compartilhá-lo. Desde a 0.8.0, os relatórios incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
+
+Para investigar um problema recorrente, escolha um perfil em **Suporte → Modo de depuração** antes de iniciar o jogo. Ele vale para uma única execução. Em versões compatíveis, pressione **F10** ao observar o problema e aguarde cinco segundos antes de gerar o relatório. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
 
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
 

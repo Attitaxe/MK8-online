@@ -50,8 +50,8 @@ class MenuAudioTests(unittest.TestCase):
             root = Path(folder)
             runtime = prepare_host_sources(ROOT / "upstream/smm2recomp/recomp", root / "host")
             hub = (runtime / "ui/mk8_hub.h").read_text(encoding="utf-8")
-            start = hub.index("if (settings_page == MENU_QUICK) {") + len("if (settings_page == MENU_QUICK) {")
-            quick = hub[start:hub.index("ImGui::TextWrapped", start)]
+            start = hub.index("auto quick_settings = [&]() {") + len("auto quick_settings = [&]() {")
+            quick = hub[start:hub.index("    };", start)]
             menu = (runtime / "ui/menu.mm").read_text(encoding="utf-8")
             start = menu.index("static void tab_audio(")
             audio = menu[start:menu.index("\n}", start) + 2]
@@ -61,6 +61,7 @@ class MenuAudioTests(unittest.TestCase):
             source = root / "menu.cpp"
             source.write_text(r'''
 #include "settings_catalog.h"
+#include <cmath>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -75,7 +76,8 @@ int input_pad_family(void) { return 0; }
 static bool g_want_fullscreen_apply;
 static int seen[MK8_MENU_FIELD_COUNT],edit,shown;
 static bool g_held;
-static const char *tr(const char *en,const char *,const char *) { return en; }
+#include "ui/menu_language.h"
+static const Mk8MenuLanguage language=MK8_MENU_EN;
 static void toggle(const char *label,bool *value) {
     for(int id=0;id<MK8_MENU_FIELD_COUNT;id++) {
         const Mk8MenuOption *o=mk8_menu_option(id);
@@ -92,12 +94,19 @@ static bool number(const char *label,int *value,int lo,int hi) {
 }
 enum { ImGuiSliderFlags_AlwaysClamp=1 };
 namespace ImGui {
+struct Space { float x; };
+static Space GetContentRegionAvail() { return {800}; }
 static float GetFontSize() { return 34; }
 static void SetNextItemWidth(float) {}
 static bool Checkbox(const char *label,bool *value) { toggle(label,value); return false; }
 static bool SliderInt(const char *label,int *value,int lo,int hi,const char *,int flags) {
     assert(flags&ImGuiSliderFlags_AlwaysClamp); return number(label,value,lo,hi);
 }
+}
+static void mk8_video_choice(Mk8MenuField id,const char *) {
+    assert(id==MK8_MENU_AUDIO_CHANNELS);
+    assert(mk8_menu_option(id)->default_index==1 && mk8_menu_option(id)->count==3);
+    ++seen[id];
 }
 static void opt_begin(const char *,float) {}
 static void opt_heading(const char *label) { assert(!strcmp(label,"Sound")); }

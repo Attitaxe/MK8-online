@@ -10,10 +10,16 @@ pub struct Request {
     pub local: PathBuf,
     #[serde(default)]
     pub browser_language: String,
+    #[serde(default)]
+    pub debug_profile: Option<crate::debug_options::Profile>,
+    #[serde(default)]
+    pub capture: Option<crate::debug_options::Capture>,
     pub install: Installation,
     pub network: Option<(String, u8)>,
     pub username: String,
     pub candidate: bool,
+    #[serde(default)]
+    pub launcher_pid: Option<u32>,
     #[cfg(target_os = "linux")]
     #[serde(default)]
     pub steam_shortcut: Option<SteamShortcut>,
@@ -26,6 +32,9 @@ pub struct Request {
     pub skip_romfs_mods: bool,
     #[serde(default)]
     pub infinity: Option<crate::infinity::Seat>,
+    /// Rustendo online play: what Rustendo gave for this game (crate::rustendo).
+    #[serde(default)]
+    pub rustendo: Option<crate::rustendo::Session>,
 }
 
 #[cfg(windows)]
@@ -120,6 +129,10 @@ pub fn run() -> Result<i32> {
         Some(seat) => {
             Some(crate::infinity::Infinity::new(&request.local).keep(seat, &request.local)?)
         }
+        None => None,
+    };
+    let rustendo = match request.rustendo.take() {
+        Some(session) => Some(crate::rustendo::Files::new(&session, &request.local)?),
         None => None,
     };
     #[cfg(target_os = "linux")]
@@ -229,7 +242,18 @@ pub fn run() -> Result<i32> {
     }
     #[cfg(windows)]
     let _renhdrum = crate::renhdrum::configure(&request.local, &request.install);
-    if let Some(seat) = &seat {
+    let discord =
+        crate::discord::configured_id().filter(|_| crate::discord::enabled(&request.local));
+    std::env::set_var(
+        "MK8_DISCORD_RACE",
+        if discord.is_some() { "1" } else { "0" },
+    );
+    let online: Option<&[(&'static str, std::ffi::OsString)]> = match (&seat, &rustendo) {
+        (Some(seat), _) => Some(seat.environment()),
+        (None, Some(files)) => Some(files.environment()),
+        (None, None) => None,
+    };
+    if let Some(environment) = online {
         for key in [
             "RECOMP_NET_HOSTS",
             "RECOMP_NET_TLS_TRUST",
@@ -237,8 +261,38 @@ pub fn run() -> Result<i32> {
         ] {
             std::env::remove_var(key);
         }
-        for (key, value) in seat.environment() {
+        for (key, value) in environment {
             std::env::set_var(key, value);
+        }
+        // Steam rooms leave Steam's test application (480) in this environment, and Steam's shader recorder then
+        // treats the game as that one. Infinity uses nothing of Steam.
+        #[cfg(windows)]
+        {
+            for key in [
+                "SteamAppId",
+                "SteamGameId",
+                "ENABLE_VK_LAYER_VALVE_steam_fossilize_1",
+            ] {
+                std::env::remove_var(key);
+            }
+            std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
+        }
+    }
+    // The supervisor is a separate process. Direct launches keep normal exit codes.
+    if let Some(pid) = request.launcher_pid {
+        std::env::set_var("MK8_LAUNCHER_QUIT", pid.to_string());
+    } else {
+        std::env::remove_var("MK8_LAUNCHER_QUIT");
+    }
+    std::env::remove_var("MK8_INCIDENT_DIR");
+    std::env::remove_var("MK8_INCIDENT_PNG");
+    if let Some(profile) = request.debug_profile {
+        profile.enable();
+        if let Some(capture) = request.capture {
+            std::env::set_var("MK8_INCIDENT_DIR", capture.folder());
+            if capture.screenshots {
+                std::env::set_var("MK8_INCIDENT_PNG", "1");
+            }
         }
     }
     let mut game = launch(
@@ -250,7 +304,9 @@ pub fn run() -> Result<i32> {
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
-    crate::discord::start(game.id(), &request.local);
+    if let Some(id) = discord {
+        crate::discord::start(game.id(), &request.local, id);
+    }
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }

@@ -268,7 +268,7 @@ done:
 Mk8DualSense *mk8_ds_open(const char *path) {
     if (!path || !*path || InterlockedCompareExchange(&exiting, 0, 0)) return NULL;
     if (!GetEnvironmentVariableW(L"MK8_RENHDRUM_DLL", NULL, 0)) {
-        const char *why = getenv("MK8_RENHDRUM_FAILED") ? "Download or verification failed" : "Quit to Desktop and reopen via launcher to install";
+        const char *why = getenv("MK8_RENHDRUM_FAILED") ? "Download or verification failed" : "Reopen the game from the launcher to install";
         fprintf(stderr, "[RenHDrum] %s; using SDL.\n", why);
         return NULL;
     }

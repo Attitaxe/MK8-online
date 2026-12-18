@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 //! A player's place on a game server. The Identity Provider signs a token for that one server, the server gives a seat
 //! or a place in line for it, and the seat's ticket signs the game in. The server frees a seat nobody asks about, so
 //! the process that waits for the game keeps it ([`Keeper`]), also after the launcher's window is closed.
@@ -145,12 +147,7 @@ impl Seat {
 
     fn update(&mut self, view: &Value) {
         let ticket = view["ticket"]["token"].as_str().unwrap_or("");
-        // The runtime takes a ticket of up to 399 characters.
-        let usable = ticket.len() < 400
-            && ticket
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
-        self.ticket = if usable { ticket } else { "" }.to_owned();
+        self.ticket = if usable_ticket(ticket) { ticket } else { "" }.to_owned();
         self.position = view["position"].as_u64().unwrap_or(0);
         self.wait_ms = view["nextPollMs"].as_u64().unwrap_or(0);
     }
@@ -210,8 +207,8 @@ pub fn lost(code: &str) -> bool {
     matches!(code, "SESSION_NOT_FOUND" | "UNAUTHORIZED")
 }
 
-/// What the game reads: the ticket, again at every sign-in, the certificates and the player's friends. And what it
-/// shows those friends.
+/// What the game reads: the ticket, again at every sign-in, the certificates, the player's friends and the server's
+/// rooms. And what it writes: what it shows those friends, and the course it races on.
 struct Files {
     folder: PathBuf,
 }
@@ -233,6 +230,14 @@ impl Files {
         self.folder.join("shown")
     }
 
+    fn status(&self) -> PathBuf {
+        self.folder.join("status")
+    }
+
+    fn race(&self) -> PathBuf {
+        self.folder.join("race")
+    }
+
     fn write(path: &Path, text: &str) -> std::io::Result<()> {
         let mut options = fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
@@ -248,6 +253,9 @@ impl Files {
             self.friends(),
             self.friends().with_extension("new"),
             self.shown(),
+            self.status(),
+            self.status().with_extension("new"),
+            self.race(),
         ] {
             let _ = fs::remove_file(file);
         }
@@ -296,6 +304,8 @@ impl Keeper {
             ("RECOMP_NET_ID_TOKEN_FILE", files.ticket().into()),
             ("RECOMP_INFINITY_FRIENDS", files.friends().into()),
             ("RECOMP_INFINITY_SHOWN", files.shown().into()),
+            ("RECOMP_INFINITY_STATUS", files.status().into()),
+            ("RECOMP_INFINITY_RACE", files.race().into()),
         ];
         let current = Arc::new(Mutex::new(seat.clone()));
         let presence = Arc::new(Mutex::new(None));
@@ -306,6 +316,8 @@ impl Keeper {
             presence: presence.clone(),
             friends: files.friends(),
             shown: files.shown(),
+            status: files.status(),
+            race: files.race(),
         };
         let (stop_friends, friends_stopped) = channel();
         let friends = std::thread::spawn(move || watch.run(&friends_stopped));
@@ -372,6 +384,17 @@ impl Drop for Keeper {
         }
         self.files.remove();
     }
+}
+
+/// A game ticket the runtime takes (also Rustendo's, crate::rustendo): the runtime reads up to 2047 bytes of
+/// RECOMP_NET_ID_TOKEN_FILE and passes them on whole (net/token.c), so a JWT or base64 token (`+/=`) fits; spaces and
+/// quotes would not survive the file.
+pub(crate) fn usable_ticket(ticket: &str) -> bool {
+    !ticket.is_empty()
+        && ticket.len() < 2048
+        && ticket
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.+/=~".contains(&b))
 }
 
 #[cfg(test)]

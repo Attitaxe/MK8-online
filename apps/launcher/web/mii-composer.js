@@ -136,8 +136,14 @@ function chooseMotion(value){
   if(value!=='auto')play(value);
   if(stage&&!stage.running)tick();
 }
-async function loadBodies(){
-  if(!stage)return;
+// Loads the game's body once it can; a failure (game not prepared yet) is retried when the screen opens again.
+let bodiesLoading=null;
+function loadBodies(){
+  if(!stage||bodies)return Promise.resolve();
+  bodiesLoading??=readBodies().finally(()=>{bodiesLoading=null;});
+  return bodiesLoading;
+}
+async function readBodies(){
   try{
     const response=await fetch('/api/mii/body',{headers:{'X-MK8-Token':token}});
     if(!response.ok)throw Error((await response.json()).error);
@@ -498,10 +504,14 @@ async function autoLibrary(){
   if(!previewStart)previewStart=startPreview();
   await previewStart;
   if(el('miis').hidden)return;
+  if(bodyRetry&&stage&&!bodies){bodyRetry=false;loadBodies();}
   if(libraryReady)return prepareForGame({onlyMissing:true});
   await downloadLibrary();
 }
 el('mii-library-download').onclick=downloadLibrary;
+// Without a body (the game was not prepared yet), leaving the screen lets the next visit ask again.
+let bodyRetry=false;
+window.addEventListener('launchertabchange',({detail})=>{if(detail!=='miis'&&previewStart&&!bodies)bodyRetry=true;});
 window.addEventListener('launchertabchange',autoLibrary);
 el('mii-library-browse').onclick=async()=>{
   try{

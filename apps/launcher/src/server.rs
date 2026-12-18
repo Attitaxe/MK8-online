@@ -77,6 +77,10 @@ pub struct App {
     game_started: Option<SystemTime>,
     offline_play: bool,
     game_exit: Option<String>,
+    next_debug: Option<crate::debug_options::Profile>,
+    next_screenshots: bool,
+    incidents: Option<crate::debug_options::Incidents>,
+    last_debug: Option<crate::debug_options::Profile>,
     username: String,
     browser_language: String,
     // The pending preparation's preference for a runtime update.
@@ -98,6 +102,13 @@ pub struct App {
     resources_detail: String,
     mii_download: crate::mii_download::Download,
     infinity: crate::infinity::Infinity,
+    rustendo: crate::rustendo::Rustendo,
+    /// The community vote on the default online server.
+    vote: crate::community_vote::Vote,
+    /// Which online server answers faster from here (only a suggestion: both stay open).
+    latency: crate::server_latency::Latency,
+    /// What Rustendo gave for the game starting now (taken by start_game).
+    rustendo_next: Option<crate::rustendo::Session>,
     /// The Infinity server the last game started on.
     infinity_server: Option<String>,
     mod_import: setup::Setup,
@@ -196,6 +207,21 @@ fn valid_username(name: &str) -> bool {
         && !name.chars().any(char::is_control)
 }
 
+#[derive(Debug, PartialEq)]
+enum QuitDestination {
+    Launcher,
+    Desktop,
+}
+
+// Reserved by runtime/mk8/ui/quit_page.inc for supervised, windowed sessions only.
+fn quit_destination(windowed: bool, code: Option<i32>) -> Option<QuitDestination> {
+    match (windowed, code) {
+        (true, Some(81)) => Some(QuitDestination::Launcher),
+        (true, Some(82)) => Some(QuitDestination::Desktop),
+        _ => None,
+    }
+}
+
 impl App {
     pub fn new(
         root: PathBuf,
@@ -220,6 +246,10 @@ impl App {
             .unwrap_or_else(|| "Jogador".into());
         Self {
             infinity: crate::infinity::Infinity::new(&local),
+            rustendo: crate::rustendo::Rustendo::new(&local),
+            vote: crate::community_vote::Vote::new(&local),
+            latency: crate::server_latency::Latency::new(&local),
+            rustendo_next: None,
             root,
             local,
             portable_home: None,
@@ -239,6 +269,10 @@ impl App {
             game_started: None,
             offline_play: false,
             game_exit: None,
+            next_debug: None,
+            next_screenshots: false,
+            incidents: None,
+            last_debug: None,
             username,
             browser_language: String::new(),
             prepare_after_setup: None,
@@ -643,6 +677,9 @@ impl App {
             return Err("Aguarde a preparação.".into());
         }
         let install = self.installation();
+        if install.is_none() && self.candidate_outdated() {
+            return Err(OUTDATED_BUILD.into());
+        }
         let net = if online {
             let gateway = self.gateway.as_ref().ok_or("Crie ou entre em uma sala")?;
             if !gateway.connected() {
@@ -661,6 +698,11 @@ impl App {
         };
         let infinity_server = infinity.as_ref().map(|seat| seat.server.clone());
         let started = SystemTime::now();
+        let incidents = self
+            .next_debug
+            .filter(|_| install.incident_capture_supported)
+            .map(|_| crate::debug_options::Incidents::new(&self.local, self.next_screenshots))
+            .transpose()?;
         let (child, runtime_pid) = crate::game_session::spawn(&crate::game_session::Request {
             root: self.root.clone(),
             local: self.local.clone(),
@@ -670,12 +712,19 @@ impl App {
             steam_shortcut: crate::game_session::steam_shortcut(),
             username: pilot,
             candidate,
+            launcher_pid: self.window.as_ref().map(|_| std::process::id()),
             browser_language: self.browser_language.clone(),
+            debug_profile: self.next_debug,
+            capture: incidents.as_ref().map(|s| s.capture),
             auto_lan: play.and_then(PendingPlay::auto_lan).map(str::to_owned),
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
             skip_romfs_mods,
             infinity,
+            rustendo: self.rustendo_next.take(),
         })?;
+        self.last_debug = self.next_debug.take();
+        self.incidents = incidents;
+        self.next_screenshots = false;
         let pid = child.id();
         self.game_exit = None;
         self.game = Some(child);
@@ -714,8 +763,26 @@ impl App {
             self.start_game(false, None, false, Some(seat.clone()))
                 .map(|_| ())
         });
-        if let Err(error) = started {
-            self.infinity.give_back(seat, error);
+        match started {
+            Ok(()) => self.vote.played("infinity"),
+            Err(error) => self.infinity.give_back(seat, error),
+        }
+    }
+
+    /// Starts the game once Rustendo gave one (see Rustendo::play).
+    fn poll_rustendo(&mut self) {
+        let Some(session) = self.rustendo.take_ready() else {
+            return;
+        };
+        let started = self.check_infinity().and_then(|()| {
+            self.rustendo_next = Some(session);
+            let started = self.start_game(false, None, false, None).map(|_| ());
+            self.rustendo_next = None;
+            started
+        });
+        match started {
+            Ok(()) => self.vote.played("rustendo"),
+            Err(error) => self.rustendo.fail(error),
         }
     }
 
@@ -1022,6 +1089,30 @@ impl App {
             })
             .unwrap_or_else(|| "transport-fixture-v1".into())
     }
+    /// The launcher version recorded by the last finished build (`built-with.json`).
+    fn built_with_version(&self) -> Option<String> {
+        load::<Value>(&self.local.join("built-with.json"))
+            .ok()
+            .and_then(|v| v["version"].as_str().map(str::to_owned))
+    }
+    fn stamp_built_with(&self, build_state: &str) {
+        if build_state == "candidate"
+            && self.built_with_version().as_deref() != Some(update::CURRENT)
+        {
+            let _ = save(
+                &self.local.join("built-with.json"),
+                &json!({ "version": update::CURRENT }),
+            );
+        }
+    }
+    /// A candidate build made by another launcher version (or before builds were stamped): its runtime does not match
+    /// this launcher, so it must be rebuilt before it can be played.
+    fn candidate_outdated(&mut self) -> bool {
+        let state = self.build.poll().state;
+        self.stamp_built_with(&state);
+        self.local.join("candidate.json").is_file()
+            && self.built_with_version().as_deref() != Some(update::CURRENT)
+    }
     fn candidate(&self) -> Option<Installation> {
         load::<Installation>(&self.local.join("candidate.json"))
             .ok()
@@ -1044,6 +1135,22 @@ impl App {
             self.game = None;
             self.game_runtime_pid = None;
             let started = self.game_started.take();
+            if let Some(destination) = quit_destination(self.window.is_some(), exit.code()) {
+                self.finish_game(std::process::ExitStatus::default());
+                if let Some(window) = self.window.as_ref().and_then(|parent| parent.get()) {
+                    match destination {
+                        QuitDestination::Launcher => {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                        QuitDestination::Desktop => {
+                            let _ = window.close();
+                        }
+                    }
+                }
+                return;
+            }
             self.finish_game(exit);
             if let Some(started) = started.filter(|_| !exit.success() && self.game.is_none()) {
                 let mods = mod_diagnosis::crashed_since(&self.local, started);
@@ -1099,12 +1206,21 @@ impl App {
             if let Some(reason) = &detail {
                 shown = format!("{shown}. {reason}");
             }
-            let summary = json!({"game_exit": exit.to_string(), "game_exit_detail": detail, "build": self.build.poll().state});
+            let mut summary = json!({"game_exit": exit.to_string(), "game_exit_detail": detail, "build": self.build.poll().state});
             let install = self.installation().or_else(|| self.candidate());
             let runtime = install.as_ref().and_then(|i| i.executable.path.parent());
-            self.last_report = report::create(&self.local, runtime, "game-exit", summary)
-                .ok()
-                .map(|p| p.display().to_string());
+            if let Some(profile) = self.last_debug {
+                summary["debug"] = profile.report();
+            }
+            self.last_report = report::create(
+                &self.local,
+                runtime,
+                "game-exit",
+                summary,
+                self.incidents.as_ref(),
+            )
+            .ok()
+            .map(|p| p.display().to_string());
         }
         self.game_exit = Some(shown.clone());
         shown
@@ -1158,19 +1274,9 @@ impl App {
         let build = self.build.poll();
         self.finish_optional_dlc(&build.state);
         let build = self.build.poll();
-        let built_with = self.local.join("built-with.json");
-        if build.state == "candidate"
-            && load::<Value>(&built_with)
-                .ok()
-                .and_then(|v| v["version"].as_str().map(str::to_owned))
-                != Some(update::CURRENT.to_owned())
-        {
-            let _ = save(&built_with, &json!({ "version": update::CURRENT }));
-        }
+        self.stamp_built_with(&build.state);
         let candidate_exists = self.local.join("candidate.json").is_file();
-        let candidate_version = load::<Value>(&built_with)
-            .ok()
-            .and_then(|v| v["version"].as_str().map(str::to_owned));
+        let candidate_version = self.built_with_version();
         let install = self.installation();
         let candidate = self.candidate();
         let runtime_upgrade = candidate.as_ref().is_some_and(|game| {
@@ -1240,6 +1346,25 @@ impl App {
             .or_else(|| self.steam_room.as_ref().map(|room| room.code.clone()))
             .or(p2p_code);
         let mut status = json!({"dlc":dlc,"dlc_import":self.dlc_import.status(),"ctgp":ctgp,"ctgp_import":self.ctgp_import.status(),"mii_preparation":mii_preparation,"package_import":package_import,"import_ready":package_import && imported.is_dir(),"room_menu":self.room_menu,"setup":self.setup.status(),"tools":self.tools,"tools_ready":self.tools.iter().all(|c|c["ok"]==true),"native_dialogs":self.window.is_some(),"build":build,"candidate":candidate_exists,"candidate_stale":candidate_stale,"candidate_version":candidate_version,"game_exit":self.game_exit,"installed":install.is_some(),"profile":install.as_ref().map(|i|&i.profile),"gameplay_verified":install.as_ref().is_some_and(|i|i.gameplay_verified),"game_pid":self.game.as_ref().map(|c|c.id()),"session":{"hosting":self.host.is_some(),"internet_available":relay::url().is_some(),"room_code":room_code,"stun_endpoint":self.host.as_ref().and_then(|h|h.stun_endpoint.map(|e|e.to_string())),"steam_available":steam_status.dll_found,"steam_active":self.steam_room.is_some(),"steam_lobby_id":self.steam_room.as_ref().map(|r|r.lobby_id.to_string()),"steam_persona":steam_status.persona,"steam_ready":steam_status.ready,"steam_invites":self.steam_invites.len(),"steam_error":self.steam_error,"pending_play":self.pending_play.map(|play| play.role),"steam_auto_join":self.steam_auto_join,"relay":self.host.as_ref().map(|h|h.address.to_string()),"participants":self.host.as_ref().map(|h|h.connected()).unwrap_or(0),"connected":self.gateway.as_ref().is_some_and(|g|g.connected()),"slot":self.gateway.as_ref().map(|g|g.slot),"bridge_port":self.gateway.as_ref().map(|g|g.local_addr.port()),"diagnostic_only":install.is_none() && self.candidate().is_none()},"checks":mk8_installer::inspect(&paths),"files":game_files(&self.config, package_import && imported.is_dir()),"upstream":"Runtime local","root":self.root,"version":update::CURRENT,"updates":{"configured":update::repository().is_some(),"installable":update::installable(self.portable_home.is_some())},"last_report":self.last_report,"data_dir":self.local,"windowed":self.window.is_some(),"platform":std::env::consts::OS});
+        // (the launcher refuses to start a build made by another version, and the UI keeps only Install and Support open)
+        status["candidate_outdated"] = json!(
+            candidate_exists
+                && install.is_none()
+                && candidate_version.as_deref() != Some(update::CURRENT)
+        );
+        status["incident_capture_supported"] = json!(install
+            .as_ref()
+            .or(candidate.as_ref())
+            .is_some_and(|game| game.incident_capture_supported));
+        status["next_debug"] = json!(self.next_debug);
+        status["last_debug"] = json!(self.last_debug);
+        status["debug_screenshots"] = json!(if self.game.is_some() {
+            self.incidents
+                .as_ref()
+                .is_some_and(|s| s.capture.screenshots)
+        } else {
+            self.next_screenshots
+        });
         status["portable"] = json!(self.portable_home.as_ref().map(|home| json!({
             "folder": home.parent(),
             "external_data": !self.local.starts_with(home),
@@ -1301,6 +1426,31 @@ impl App {
                 settings["stick_deadzone_supported"] = json!(self.stick_deadzone_supported());
                 settings["course_music_supported"] = json!(self.course_music_supported());
                 Ok(settings)
+            }
+            ("POST", "/api/debug-profile") => {
+                self.poll_game();
+                if self.game.is_some() {
+                    return Err("Feche o jogo ou aguarde a operação atual.".into());
+                }
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Selection {
+                    profile: crate::debug_options::Profile,
+                    screenshots: bool,
+                }
+                let (profile, screenshots) = if body.trim_start().starts_with('{') {
+                    let selected: Selection =
+                        serde_json::from_str(body).map_err(|e| e.to_string())?;
+                    (Some(selected.profile), selected.screenshots)
+                } else {
+                    (
+                        serde_json::from_str(body).map_err(|e| e.to_string())?,
+                        false,
+                    )
+                };
+                self.next_debug = profile;
+                self.next_screenshots = screenshots;
+                Ok(json!({}))
             }
             ("GET", "/api/debug-options") => Ok(json!(crate::debug_options::read(&self.local)?)),
             ("GET", "/api/fonts") => crate::fonts::status(&self.local),
@@ -1589,11 +1739,16 @@ impl App {
             ("GET", "/api/fsr/log") => Ok(json!({
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
-            ("GET", "/api/status") => Ok(self.status()),
+            ("GET", "/api/status") => {
+                // Polled by every page: a game Rustendo gave starts even when its tab is closed.
+                self.poll_rustendo();
+                Ok(self.status())
+            }
             // `brief` is the Play page: it does not ask for servers without an account.
             ("GET", "/api/infinity/state" | "/api/infinity/brief") => {
                 self.poll_game();
                 self.poll_infinity();
+                self.poll_rustendo();
                 let mut status = self.infinity.status(path.ends_with("state"));
                 status["game"] = json!(self.game.is_some());
                 let connected = self
@@ -1642,6 +1797,51 @@ impl App {
             }
             ("POST", "/api/infinity/logout") => {
                 self.infinity.logout()?;
+                Ok(json!({}))
+            }
+            ("GET", "/api/rustendo/state") => {
+                self.poll_game();
+                self.poll_rustendo();
+                Ok(self.rustendo.status())
+            }
+            ("POST", "/api/rustendo/login") => {
+                self.rustendo.login(self.window.is_some())?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/reopen") => {
+                self.rustendo.reopen()?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/cancel") => {
+                self.rustendo.cancel();
+                Ok(json!({}))
+            }
+            ("POST", "/api/rustendo/logout") => {
+                self.rustendo.logout()?;
+                Ok(json!({}))
+            }
+            ("GET", "/api/servers/latency") => Ok(self.latency.status()),
+            ("POST", "/api/servers/advised") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.latency.advised(value["best"].as_str().unwrap_or(""))?;
+                Ok(self.latency.status())
+            }
+            ("GET", "/api/vote") => Ok(self.vote.status()),
+            ("POST", "/api/vote/opened") => {
+                self.vote.opened();
+                Ok(self.vote.status())
+            }
+            ("POST", "/api/vote/notice") => {
+                self.vote.notice_seen();
+                Ok(self.vote.status())
+            }
+            ("POST", "/api/vote/snooze") => {
+                self.vote.snooze();
+                Ok(self.vote.status())
+            }
+            ("POST", "/api/rustendo/play") => {
+                self.check_infinity()?; // (Rustendo plays through the runtime's Infinity network base)
+                self.rustendo.play();
                 Ok(json!({}))
             }
             ("GET", "/api/config") => Ok(serde_json::to_value(&self.config).unwrap()),
@@ -2370,7 +2570,16 @@ impl App {
                 }
                 let install = self.installation().or_else(|| self.candidate());
                 let runtime = install.as_ref().and_then(|i| i.executable.path.parent());
-                let path = report::create(&self.local, runtime, "manual", summary)?;
+                if let Some(profile) = self.last_debug {
+                    summary["debug"] = profile.report();
+                }
+                let path = report::create(
+                    &self.local,
+                    runtime,
+                    "manual",
+                    summary,
+                    self.incidents.as_ref(),
+                )?;
                 self.last_report = Some(path.display().to_string());
                 Ok(
                     json!({"path":path,"message":"Relatório de logs criado. Envie o arquivo .zip junto com a descrição do problema."}),
@@ -2426,6 +2635,7 @@ impl App {
                             | "https://discord.gg/Ge6uuhhd7s"
                             | crate::infinity::DISCORD
                             | crate::infinity::PRIVACY
+                            | crate::community_vote::POLL
                     ) && !CREDIT_PROFILES.contains(&link)
                     {
                         return Err("Link da comunidade inválido.".into());
@@ -2654,8 +2864,12 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     });
 }
 
+/// Refusal shown when the launcher was updated but the game was not rebuilt with it.
+const OUTDATED_BUILD: &str =
+    "O launcher foi atualizado depois que o jogo foi preparado. Atualize a build antes de jogar.";
+
 /// GitHub profiles linked from the Play screen credits (the only other pages the launcher opens).
-const CREDIT_PROFILES: [&str; 8] = [
+const CREDIT_PROFILES: [&str; 9] = [
     "https://github.com/Vnnc1",
     "https://github.com/PlugNChug",
     "https://github.com/tbarnavon",
@@ -2664,6 +2878,7 @@ const CREDIT_PROFILES: [&str; 8] = [
     "https://github.com/lorenzo-zurini",
     "https://github.com/mitch030504",
     "https://github.com/Gohanlevi7",
+    "https://github.com/sx-nn",
 ];
 
 /// "classic" is the orange/black theme; the former blue one is "blue".
@@ -2699,7 +2914,23 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
-    for mut req in server.incoming_requests() {
+    loop {
+        // A minimized webview may stop requesting status while the game is running.
+        let mut req = if app.window.is_some() && app.game.is_some() {
+            match server.recv_timeout(Duration::from_millis(250)) {
+                Ok(Some(req)) => req,
+                Ok(None) => {
+                    app.poll_game();
+                    continue;
+                }
+                Err(_) => break,
+            }
+        } else {
+            match server.recv() {
+                Ok(req) => req,
+                Err(_) => break,
+            }
+        };
         let host = req
             .headers()
             .iter()
@@ -3266,6 +3497,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("mk8-failed-game-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        app.last_debug = Some(crate::debug_options::Profile::Performance);
         let fatal = "SDL_Vulkan_CreateSurface: VK_KHR_win32_surface extension is not enabled";
         fs::write(
             root.join("game.log"),
@@ -3287,6 +3519,7 @@ mod tests {
         assert!(extracted.status.success());
         let report: Value = serde_json::from_slice(&extracted.stdout).unwrap();
         assert_eq!(report["launcher"]["game_exit_detail"], fatal);
+        assert_eq!(report["launcher"]["debug"]["profile"], "performance");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -3327,13 +3560,13 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    fn discord_presence_requires_opt_in_and_survives_restart() {
+    fn discord_presence_is_on_by_default_and_survives_restart() {
         let root = std::env::temp_dir().join(format!("mk8-discord-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let app = || App::new(root.clone(), root.clone(), Config::default(), None);
         let endpoint = "/api/discord-presence";
         let read = || app().handle(&Method::Get, endpoint, "").unwrap()["enabled"].clone();
-        assert_eq!(read(), false);
+        assert_eq!(read(), true); // (on by default: no choice saved yet)
         assert!(app()
             .handle(&Method::Post, endpoint, r#"{"enabled":"yes"}"#)
             .is_err());
@@ -3343,7 +3576,11 @@ mod tests {
             assert_eq!(read(), flag);
             assert_eq!(crate::discord::enabled(&root), flag);
         }
+        // Turning it off survives a restart; a damaged choice file falls back to the default.
+        assert!(!crate::discord::enabled(&root));
         fs::write(root.join("discord-presence.json"), "broken").unwrap();
+        assert!(crate::discord::enabled(&root));
+        fs::write(root.join("discord-presence.json"), "x".repeat(64)).unwrap();
         assert!(!crate::discord::enabled(&root));
         fs::remove_dir_all(root).unwrap();
     }
@@ -3440,6 +3677,23 @@ mod tests {
         fn recv(&self, _: i32, _: &mut [u8]) -> Option<(usize, u64)> {
             None
         }
+    }
+
+    #[test]
+    fn only_explicit_windowed_quit_actions_redirect_the_launcher() {
+        assert_eq!(
+            quit_destination(true, Some(81)),
+            Some(QuitDestination::Launcher)
+        );
+        assert_eq!(
+            quit_destination(true, Some(82)),
+            Some(QuitDestination::Desktop)
+        );
+        for code in [None, Some(0), Some(1), Some(-1073740791)] {
+            assert_eq!(quit_destination(true, code), None);
+        }
+        assert_eq!(quit_destination(false, Some(81)), None);
+        assert_eq!(quit_destination(false, Some(82)), None);
     }
 
     fn test_shell(windows: &str, unix: &str) -> std::process::Command {
@@ -3624,6 +3878,32 @@ mod tests {
     }
 
     #[test]
+    fn a_build_from_another_launcher_version_cannot_be_played() {
+        let root = std::env::temp_dir().join(format!("mk8-outdated-build-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        // No build yet: nothing to block.
+        assert!(!app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], false);
+        save(&root.join("candidate.json"), &json!({"schema":2})).unwrap();
+        // A build from before versions were recorded, then one from another version.
+        assert!(app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], true);
+        save(&root.join("built-with.json"), &json!({"version":"0.0.1"})).unwrap();
+        assert!(app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], true);
+        save(
+            &root.join("built-with.json"),
+            &json!({"version":update::CURRENT}),
+        )
+        .unwrap();
+        assert!(!app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], false);
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn matching_prebuilt_host_does_not_vouch_for_an_old_guest() {
         let root = std::env::temp_dir().join(format!("mk8-guest-upgrade-{}", std::process::id()));
         fs::create_dir_all(root.join("prebuilt/host")).unwrap();
@@ -3794,6 +4074,7 @@ mod tests {
             native_menu_palettes: false,
             split_screen_60fps_supported: false,
             bloom_supported: false,
+            incident_capture_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
             dualsense_hd_supported: false,

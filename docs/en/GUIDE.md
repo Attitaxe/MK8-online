@@ -15,7 +15,8 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [Controllers](#controllers)
 - [In-game menu and settings](#in-game-menu-and-settings)
 - [Infinity account](#infinity-account)
-- [Rustendo (coming soon)](#rustendo-coming-soon)
+- [Rustendo account](#rustendo-account)
+- [Which server to use](#which-server-to-use)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
 - [CTGP Deluxe course pack](#ctgp-deluxe-course-pack)
@@ -40,7 +41,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account), still in **beta**: without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account): without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -54,11 +55,11 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 
 ## Discord Rich Presence
 
-Discord Rich Presence is off by default. Under **Settings → Launcher settings**, turn on **Discord Rich Presence** to show **Playing MK8 Online** with the project icon, the game title and elapsed time. Changes apply the next time you start the game. Open Discord desktop and allow activity sharing. If the switch is unavailable, `MK8_DISCORD_APP_ID` was set to `0` or to an invalid value.
+Discord Rich Presence is on by default: while you play, Discord shows **Playing MK8 Online** with the project icon, the game title and elapsed time. To hide it, turn off **Discord Rich Presence** under **Settings → Launcher settings**. Changes apply the next time you start the game. Open Discord desktop and allow activity sharing. If the switch is unavailable, `MK8_DISCORD_APP_ID` was set to `0` or to an invalid value.
 
 ## Updating, portable mode and uninstalling
 
-**Updating:** use **Support → Update now** for an installed copy. Your data folder and saves are kept. If **Prepare game** offers **Update the build**, choose it to install any missing tools and update the runtime. A compatible game library is reused. The launcher does a full preparation when the library or its build receipt is missing or incompatible. A full preparation records compatibility for later updates.
+**Updating:** use **Support → Update now** for an installed copy. Your data folder and saves are kept. Updating the launcher does not update the game: the game is rebuilt from your files by each launcher version. Until you choose **Update the build** under **Prepare game**, only **Install** and **Support** stay open and the game does not start. The update installs any missing tools and updates the runtime. A compatible game library is reused. The launcher does a full preparation when the library or its build receipt is missing or incompatible. A full preparation records compatibility for later updates.
 
 **Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Steam rooms still need the launcher.
 
@@ -112,7 +113,7 @@ Open **Settings → In-game settings → Image**. Original 16:9 is the default. 
 | FSR 4.1.2 | Optional component, compatible RDNA 4 GPUs |
 | DLSS Super Resolution | Optional component, compatible RTX GPUs |
 
-Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Video** lists the same methods; reopen the game through the launcher to load a different temporal provider.
+Optional components are downloaded from the vendor after you accept their terms in the launcher. The panel shows the method and dimensions reported by the game; actual input dimensions can be rounded to fit the game's render targets. If a provider is rejected, the game falls back to built-in scaling. In game, **F1 → Settings → Graphics** lists the same methods; reopen the game through the launcher to load a different temporal provider.
 
 On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC from the vendor SDK on the launcher's **FSR** page after you accept the license. Open that page from the sidebar or the link below the upscaler in Video settings, then select **Upscaling → Version**. To test temporal upscaling by itself, turn **Frame generation** off and restart the game.
 
@@ -124,6 +125,8 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
 
+**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. On an Intel UHD 620 this took a race from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both also turn on frame skipping, which in a race draws every other frame only while the PC falls behind, so the game keeps its speed; Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
+
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 
 **Frame generation (experimental, off by default):** interpolates one image between real frames while the game stays at 60 Hz. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.
@@ -134,7 +137,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 SDL-compatible controllers, the keyboard and Switch controllers are supported. Steam Input can stay enabled for Spacewar when playing solo or in a Steam room; an idle virtual Steam controller leaves the player slot free for a physical controller detected through Windows GameInput.
 
-Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 0%, which preserves the existing response. You can change it in the launcher or in the F1 menu during play.
+Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 10%. You can change it in the launcher or in the F1 menu during play.
 
 **Choosing player 1:** at the title screen, press a button on the controller you want. A key, mouse click or tap selects the keyboard (**K** on the keyboard also works). Press **SL** or **SR** for a sideways Joy-Con. With one left and one right Joy-Con, a face button selects the pair; with several halves connected, hold **L** on the left half and **R** on the right half you want to pair, then release both. Return to the title to choose again.
 
@@ -159,7 +162,7 @@ The analog stick dead zone defaults to 10%. **Rumble intensity** defaults to 25%
 DualSense HD Rumble is off by default. The launcher downloads the library only after you enable it.
 
 1. Connect the DualSense with a USB data cable. Keep its playback device enabled in Windows. Leave your usual speakers or headphones selected for game audio.
-2. In **Settings → In-game settings → Controls**, turn on **DualSense HD Rumble (USB)**, save and start the game. If you enable it in **F1 → Controls** during play and see **Pending**, close the menu to save. Choose **F1 → Quit → Quit to Desktop**, then open the game from the launcher. **Restart the Game** stays in the same process and leaves setup pending.
+2. In **Settings → In-game settings → Controls**, turn on **DualSense HD Rumble (USB)**, save and start the game. If you enable it in **F1 → Controls** during play and see **Pending**, close the menu to save. Choose **F1 → Quit → Return to Launcher**, then start the game again. **Restart Game** stays in the same process and leaves setup pending.
 3. On the first enabled start, the launcher downloads [RenHDrum 0.8.0](THIRD_PARTY.md) from GitHub (about 1 MB) and verifies its size and SHA-256. It reuses the verified copy offline and across game rebuilds. The launcher can stay open.
 
 **Pending** and **Setup failed** both keep standard rumble at its usual 25% default. **On** means the launcher verified RenHDrum for this session. The default then becomes 50% for DualSense USB HD. A saved slider value, including 0%, always takes priority. If setup fails, leave the option selected, quit to desktop and start the game through the launcher with internet access to retry. Once the library is loaded, switch HD off and on in F1 to compare both modes during the same session. Turning it off leaves the cache in place.
@@ -176,19 +179,31 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 Native is the default in-game menu theme. Neon pairs violet with teal, Glacier uses ice blue, and Ember pairs copper with burgundy. All three use the game’s panels and cursors. In-game notices follow the selected colors.
 
-Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
+Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Home should stay with the system (on Steam it opens Steam's own menu, for example to quit the game), turn off **Controls → Home opens settings**; Back + Start still opens the menu. In **Settings → Interface → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. The optional **native settings menu** adds a wrench entry to the game's main menu.
+**Resume** returns directly to the game. **Online** shows the current session and launcher shortcuts when available. **Settings** groups options under Quick settings, Display, Graphics, Audio, Controls, Gameplay, Interface and Advanced. Changes save automatically. Some settings take effect on restart. **Quit** asks before restarting or leaving the game.
+
+**Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
+
+**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 
 In the launcher, **In-game settings** covers video, audio, button icons, and input bindings. Select a binding and press the new input on the corresponding device. **Launcher settings** lets you change the color scheme or enable **Rounded corners**. In-game settings share `user-no-mii/mk8d.ini` with the F1 menu. **Play → Language** offers separate choices for Spanish (Spain), Spanish (Latin America), and Portuguese (Portugal). **Save settings** applies changes on the next start. **Reload from game** reads values saved by the F1 menu. Settings cannot be saved while the game or a preparation is using the data.
 
+In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
+
+Under **Controls → Calibrate sticks**, release both sticks on the first gamepad and select **Start**. After half a second the game samples peak radial drift for two seconds, rounds up and adds one percentage point. Select **Apply** to set the shared dead zone for all gamepads. Retry if the result exceeds 50% or there were too few samples.
+
+**Gameplay → P1 camera** shares the first player's pause-menu view for this session. **Advanced** shows rendered FPS, mean frame time and output FPS including generated frames. These readings refresh once per second with the menu open and do not measure simulation speed.
+
+**Controls → Controller test** shows buttons, triggers and sticks on the first SDL gamepad. Inputs still navigate the menu. **Interface → Reduce menu motion** skips F1 page slides and selection pulses.
+
 **Video → Auto-hide cursor** is on by default. In fullscreen, the pointer hides after two seconds of inactivity. Mouse activity, opening the F1 menu, or leaving fullscreen restores it.
 
 ## Infinity account
 
-**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. Infinity is in **testing (beta)**: InfinityMP runs the official server, in South America. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
+**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. InfinityMP runs the official server, in São Paulo, Brazil. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
 
 1. Choose **Sign in with Discord** and finish in your browser. Check that the page shows the same code as the launcher.
 2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.
@@ -196,16 +211,31 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 
 After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Start game** takes your place there, or puts you in line when it is full (the button then reads **Leave the line**), and starts the game; then choose **Online Play** in the game. **Start offline**, from the arrow, needs no account.
 
-> [!WARNING]
-> Online play on Infinity is a **beta** and still in testing. Expect bugs, disconnects and races that don't finish. If something fails, use **Start offline** and report the problem in the [project issues](https://github.com/Vnnc1/MK8-online/issues).
+> [!NOTE]
+> If something fails online, use **Start offline** and report the problem in the [project issues](https://github.com/Vnnc1/MK8-online/issues).
 
 To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
 
+In an Infinity session, choose **F1 → Online → Open Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
+
+In a Rustendo session, **F1 → Online** shows your player name. Choose **Open Rustendo** to check your friends. Rustendo does not list rooms here.
+
 You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
-## Rustendo (coming soon)
+## Rustendo account
 
-**Online** shows **Rustendo** marked **COMING SOON**. It can't be opened yet. Until then, play online on Infinity or in Steam rooms.
+Rustendo is our own online server, still **experimental**: expect bugs and disconnects. Its server is in Falkenstein, Germany. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
+
+1. Open **Online → Rustendo** and choose **Sign in to Rustendo**. The sign-in opens in your browser; if you closed it, choose **Open the browser again**.
+2. Once you are signed in, choose **Play on Rustendo**.
+
+Your Rustendo friends show up in the game, but joining a friend's room from the friends list doesn't work yet. **Sign out of Rustendo** forgets the account on this computer. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
+
+## Which server to use
+
+Both servers stay open, and you can use either. The launcher measures in the background how fast each game server answers from your connection (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) and recommends one: in **Online**, in the notice the first time a new launcher version opens, and as a notification when the recommendation changes. In general, players in South America do better on Infinity, and players in Europe on Rustendo; North America has no server of its own yet. A race connects the players directly, so the distance between players matters most in a race; the server's distance matters when finding and joining rooms.
+
+The measurement only opens a connection to each game server; it sends no data about you. The launcher measures again every 30 minutes while it is open.
 
 ## Steam rooms with friends
 
@@ -263,6 +293,17 @@ By default, dialogs use substitute fonts (Segoe UI before Arial on Windows). To 
 The **Use imported fonts** switch selects the console fonts. Turn it off to use the system font and keep the imported files. Changes apply on the next launch. Combined `shared_font.bin` dumps and firmware archives are not accepted.
 
 ## Reporting a problem
+
+Under **Support → Debug mode**, choose a profile before starting the game. **General** logs thread state during prolonged waits. **Performance** also logs video memory and texture usage. **Graphics** adds render target details during long shader waits. **Controls** counts controller reads and records which buttons Player 2 used in each interval.
+
+Debug mode can affect performance. It applies to one launch. Choose **Disabled** to cancel. If the launcher asks for an update to use **F10**, prepare the game again once. Switching profiles requires no rebuild. Keep at least 4.25 GiB free.
+
+1. To include a game window screenshot, check the option before playing. It defaults to off. Capturing an image may briefly pause the game and can show player names without redaction.
+2. Press **F10** as soon as you notice the problem. The timeline includes up to 30 seconds of prior history (limited to 4,096 frames) and the following five seconds. The optional image shows the next presented frame. If the game stops presenting frames, use the launcher's hang report.
+3. Keep playing for five seconds. Further presses during that interval are ignored. You can mark up to three incidents per launch.
+4. Create the report before closing the launcher or starting another game. Review the ZIP before sharing it. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
+
+With the updated runtime, the first qualifying gap between frames over 100 ms and under two seconds on a course automatically creates `hitch.log`. The detector waits five seconds after course entry or a pause of at least two seconds. It skips the menu identified as Gu_Menu and active manual captures. This log uses the same timeline without an image and leaves all three F10 slots available. Use F10 for visual problems that do not affect frame timing.
 
 In **Support → Create report**, create a diagnostic ZIP and attach it to an [issue](https://github.com/Vnnc1/MK8-online/issues) with your CPU/GPU, launcher version, what you did and what happened. For multiplayer, attach reports from **both** PCs. Reports include game, build, tool and DLC logs; personal paths and account names are redacted, and saves and keys are excluded. Review attachments before sharing. Never post ROMs, console keys or private files.
 

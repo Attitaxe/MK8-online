@@ -24,7 +24,7 @@ typedef struct {
     uint64_t join_buttons[4], join_plus[2], symbol_help, symbol_dialog, symbol_parts[5][SYMBOL_COUNT], shown_symbols[5];
     uint64_t title_label, scrollbar, dialog, dialog_buttons[2], dialog_animations[2], dialog_labels[3];
     uint64_t dialog_cursor, cursor_animation, back_animation, back_icon;
-    uint64_t held_pulse, theme_panels[3];
+    uint64_t held_pulse, theme_panels[3], row_fills[SETTINGS_VISIBLE+1], row_focus;
     int shown_theme;
     bool menu_cursor_active, play_layout, nextendo_layout, visible, reset_motion;
 } MenuPanes;
@@ -52,14 +52,15 @@ static Mk8PlaySession play_session;
 static enum MenuLevel menu_level;
 static _Atomic bool exit_menu;
 
-static void menu_cursor(Cpu *c,bool show);
-static const enum Mk8MenuGroup category_groups[]={MENU_VIDEO,MENU_AUDIO,MENU_CONTROLS,MENU_QUICK,MENU_ACCOUNT,MENU_MODS,MENU_QUIT};
+static void menu_cursor(Cpu *c,bool show,int y);
+static const enum Mk8MenuGroup category_groups[]={MENU_VIDEO,MENU_AUDIO,MENU_CONTROLS,MENU_QUICK,MENU_GRAPHICS,MENU_GAMEPLAY,MENU_INTERFACE,MENU_ADVANCED,MENU_ACCOUNT,MENU_MODS,MENU_QUIT};
 static bool settings_from_service;
 static int painted_depth=-1, slide_direction;
 static uint64_t slide_at,pulse_at,pulse_pane;
 static bool incoming;
 static unsigned rich_revision,rich_depth,rich_count;
 static unsigned parent_focus[4],parent_offset[4];
+static bool mods_page_open(void) { return menu_level==MENU_OPTIONS && category==MENU_MODS && !mk8_nextendo_enabled(); }
 static bool quit_page(void) { return menu_level==MENU_OPTIONS && category==MENU_QUIT; }
 static bool rich_category(void) { return menu_level==MENU_OPTIONS && category>=SETTINGS_CATEGORIES; }
 static uint64_t previous;
@@ -186,7 +187,140 @@ static bool registered_page(uint64_t manager,uint64_t page,uint64_t vtable,unsig
 }
 
 // Evaluated on the hash-checked 4.0.1 UI tick. Other threads see only the published decision.
-static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
+// 4.0.1 main+0x86f074 counts occupied slots at +180, types 0 and 2
+// together at +184 and each type separately from +188 (stride 4).
+static unsigned race_humans(uint64_t rules) {
+    unsigned grid=LD32(rules+0x180), humans=LD32(rules+0x184);
+    unsigned local=LD32(rules+0x188), remote=LD32(rules+0x190);
+    if (!local || local>8 || remote>12 || humans!=local+remote || humans>grid || grid>12)
+        return 0;
+    return humans;
+}
+
+// Values 0..3 are the native race modes. A zero course distinguishes
+// these status-only messages from races and 0 0 0 clears the activity.
+enum { RPC_MENU=4, RPC_FRIEND=5, RPC_WORLD=6 };
+
+// 4.0.1 main+0x8b3e90 and +0x8bdc8c share the root at the relocation
+// +0x1306e70 -> +0x135bb20. Service 3 is the same one used by auto_lan_menu.
+static unsigned online_presence(uint64_t manager,uint64_t end) {
+    uint64_t root=LD64(MAIN_BASE+0x135bb20);
+    if(!race_heap(root,0x18,end) || LD64(root+0x10)!=manager) return 0;
+    uint64_t services=LD64(root+8);
+    if(!race_heap(services,0x38,end)) return 0;
+    uint64_t service=LD64(services+0x30);
+    if(!race_heap(service,0x38,end) || LD64(service)!=MAIN_BASE+0x1265cf0) return 0;
+    uint64_t state=LD64(service+0x30);
+    if(!race_heap(state,0x1fb0,end) || LD8(state+0x1f99)) return 0;
+    // Native InternetMode labels at main+0x38671c..0x386978.
+    unsigned mode=LD32(state+0x1fac);
+    if(mode==1) return RPC_FRIEND;
+    return mode==0 && !LD8(state+0x1f98) ? RPC_WORLD : 0;
+}
+
+static unsigned menu_presence(uint64_t manager,uint64_t end,bool main_menu) {
+    if(!race_heap(manager,0xb60,end)) return 0;
+    uint64_t pages=LD64(manager+0xb58), registry=LD64(manager+0x30);
+    unsigned n=LD32(manager+0xb50);
+    if(n>32 || !race_heap(pages,n*8,end)) return 0;
+    bool waiting=false;
+    for(unsigned i=0;i<n;i++) {
+        uint64_t p=LD64(pages+i*8);
+        if(!race_heap(p,0x128,end) || LD32(p+0x120)!=4 || LD64(p+0x20)!=manager) continue;
+        unsigned id=LD32(p+0xe8);
+        if(id>0x50 || !race_heap(registry,(id+1)*8,end) || LD64(registry+id*8)!=p) continue;
+        // WiFi_FriendLobby / FriendRule. The friend list itself is not a room.
+        if(id==0x4f || id==0x50) return RPC_FRIEND;
+        // WiFi_Matching through Roulette, plus the lobby chat list.
+        if((id>=0x44 && id<=0x4b) || id==0x4e) waiting=true;
+    }
+    return waiting ? online_presence(manager,end) : main_menu ? RPC_MENU : 0;
+}
+
+// 4.0.1 main+0x854394 resolves the online service through context slot 7.
+// +0x847aa4 maintains the 12 player records. +0x82423c clears the key on
+// departure. Count occupied seats even before a player has cast a vote.
+static unsigned lobby_humans(uint64_t end) {
+    uint64_t app=LD64(MAIN_BASE+0x1358c70);
+    if(app!=MAIN_BASE+0x133ebd0) return 0;
+    uint64_t context=LD64(app+0x28);
+    if(!race_heap(context,0x1d0,end)) return 0;
+    uint64_t online=LD64(context+0x1c8);
+    if(!race_heap(online,0x4da,end) || LD32(online+0x348)!=1 || !LD8(online+0x4d9)) return 0;
+    uint64_t room=LD64(online+0x220);
+    if(!race_heap(room,0x3f8,end) || LD8(room+0x193)) return 0;
+
+    unsigned humans=0;
+    for(unsigned i=0;i<12;i++) {
+        uint64_t slot=room+0x1b8+i*0x30;
+        uint64_t key=LD64(slot);
+        if(!key) continue;
+        // Compare the full player key as in +0x849a98. Two players on
+        // one system can share the first word. Never publish identifiers.
+        for(unsigned j=0;j<i;j++) {
+            uint64_t prev=room+0x1b8+j*0x30;
+            if(LD64(prev)==key && LD16(prev+8)==LD16(slot+8)) return 0;
+        }
+        humans++;
+    }
+    return humans;
+}
+
+// The supervisor owns game.log. Publish only numeric IDs and expire stale
+// activity if this UI callback stops. Keep the disabled path cheap.
+typedef struct {
+    unsigned mode,course,humans;
+    uint64_t heartbeat,seen;
+} RacePresence;
+
+// Standings, Next Round and loading take well under a minute, and the load
+// from the lobby roulette into a race takes seconds. Pages this tick cannot
+// identify (course or character select, title) last longer, so the hold ends.
+#define RPC_RACE_HOLD_NS 60000000000ull
+#define RPC_LOBBY_HOLD_NS 20000000000ull
+
+static bool presence_changed(RacePresence *last,uint64_t now,unsigned mode,unsigned course,unsigned humans) {
+    // Without a race or page signal, repeat the last race or lobby values for
+    // a bounded time, never a pointer into the previous scene. Then clear.
+    bool detected=mode || course;
+    if(!detected) {
+        uint64_t hold=last->course ? RPC_RACE_HOLD_NS :
+            last->mode==RPC_FRIEND || last->mode==RPC_WORLD ? RPC_LOBBY_HOLD_NS : 0;
+        if(hold && now-last->seen<hold) {
+            mode=last->mode;
+            course=last->course;
+            humans=last->humans;
+        } else if(!last->mode && !last->course) return false;
+    }
+    uint64_t seen=detected ? now : last->seen;
+    if(mode==last->mode && course==last->course && humans==last->humans && now<last->heartbeat) {
+        last->seen=seen;
+        return false;
+    }
+    *last=(RacePresence){mode,course,humans,now+30000000000ull,seen};
+    return true;
+}
+
+static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main_menu) {
+    static int enabled=-1;
+    if (enabled<0) {
+        const char *value=getenv("MK8_DISCORD_RACE");
+        enabled=value && !strcmp(value,"1");
+    }
+    if (!enabled) return;
+    static uint64_t next;
+    static RacePresence last;
+    uint64_t now=plat_now_ns();
+    if(now<next) return;
+    next=now+1000000000ull;
+    unsigned mode=rules ? LD32(rules+8) : menu_presence(manager,end,main_menu);
+    unsigned humans=rules ? race_humans(rules) : 0;
+    if(!rules && (mode==RPC_FRIEND || mode==RPC_WORLD)) humans=lobby_humans(end);
+    if(presence_changed(&last,now,mode,rules ? LD32(rules+0x1a0) : 0u,humans))
+        LOG("[mk8:race:v1] %u %u %u\n",last.mode,last.course,last.humans);
+}
+
+static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {
     uint64_t app=LD64(MAIN_BASE+0x1358c70);
     if(app!=MAIN_BASE+0x133ebd0) return false;
     uint64_t end=HEAP_BASE+kernel_heap_size(), node=LD64(app+0x20);
@@ -202,7 +336,7 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
     // MK8's local-player accessor (MAIN+0x86f154), including its alternate count for kind 4.
     uint32_t kind=LD32(rules+8);
     uint32_t players=LD32(rules+(kind==4 ? 0x19c : 0x188));
-    if(players<1 || players>4) return false;
+    if(players<1 || players>8) return false;
     // The race scene stays loaded under the standings and the following Next Round menu.
     if(race_heap(manager,0xb60,end)) {
         unsigned n=LD32(manager+0xb50);
@@ -216,10 +350,14 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported) {
                (id==0x72 && type==MAIN_BASE+0x1288038)) return false;
         }
     }
+    if(kind<=3 && race_heap(rules,0x1a4,end)) *presence=rules;
+    if(players>4) return false;
     *camera_supported=(kind==0 || (kind==1 && LD8(rules+0x27)<=1) || (kind==2 && players==1) ||
                        (kind==3 && LD32(rules+0xc)<=4 && LD8(rules+0x27)<=1));
     return players;
 }
+
+#include "infinity_race.h"
 
 bool mk8_settings_shared_race(void) { return atomic_load(&race_players) >= 2; }
 bool mk8_settings_solo_race(void) { return atomic_load(&race_players) == 1; }
@@ -774,18 +912,18 @@ static void enter_settings_category(Cpu *c,unsigned group);
 static void settings_tips(Cpu *c) {
     bool stock_back=tips.source==MK8_TIP_NINTENDO && !strcmp(tips.label[MK8_TIP_BACK],"B");
     call(c,0x70008ade74ull,panes->back_icon,stock_back,0,0,0);
-    static const struct TipAction category_tips[]={{MK8_TIP_CONFIRM,"Category"},{MK8_TIP_DOWN,"Options"},{MK8_TIP_BACK,"Back"}};
-    static const struct TipAction save[]={{MK8_TIP_CONFIRM,"OK"},{MK8_TIP_BACK,"Cancel"}};
-    static const struct TipAction reset[]={{MK8_TIP_CONFIRM,"Reset"},{MK8_TIP_BACK,"Cancel"}};
-    struct TipAction row_tips[]={{MK8_TIP_CONFIRM,"Change"},{MK8_TIP_BACK,"Back"}};
+    Mk8MenuLanguage lang=mk8_menu_language();
+    const struct TipAction category_tips[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Category","Categoria","Categoría")},{MK8_TIP_DOWN,mk8_menu_text(lang,"Options","Opções","Opciones")},{MK8_TIP_BACK,mk8_menu_text(lang,"Back","Voltar","Volver")}};
+    const struct TipAction save[]={{MK8_TIP_CONFIRM,"OK"},{MK8_TIP_BACK,mk8_menu_text(lang,"Cancel","Cancelar","Cancelar")}};
+    const struct TipAction reset[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Reset","Redefinir","Restablecer")},{MK8_TIP_BACK,mk8_menu_text(lang,"Cancel","Cancelar","Cancelar")}};
+    struct TipAction row_tips[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Change","Alterar","Cambiar")},{MK8_TIP_BACK,mk8_menu_text(lang,"Back","Voltar","Volver")}};
     const char *help=NULL;
     char range[40];
-    if(exiting) help="Saving settings...";
-    else if(mk8_settings_values_saved()<0) help="Save failed. Check folder; Back retries.";
-    else if(mk8_settings_values_capturing()) help="Waiting for a new binding...";
+    if(exiting) help=mk8_menu_text(lang,"Saving settings...","Salvando ajustes...","Guardando ajustes...");
+    else if(mk8_settings_values_saved()<0) help=mk8_menu_text(lang,"Save failed. Check folder; Back retries.","Erro ao salvar. Voltar tenta de novo.","Error al guardar. Atrás reintenta.");
+    else if(mk8_settings_values_capturing()) help=mk8_menu_text(lang,"Waiting for a new binding...","Aguardando novo comando...","Esperando un nuevo control...");
     if(help) { action_tips(c,help,NULL,0,""); return; }
     if(menu_level!=MENU_OPTIONS || (quit_page() && !focus)) {
-        Mk8MenuLanguage lang=mk8_menu_language();
         struct TipAction actions[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Select","Selecionar","Elegir")},
             {MK8_TIP_BACK,menu_level==MENU_HOME ? mk8_menu_text(lang,"Close","Fechar","Cerrar") : mk8_menu_text(lang,"Back","Voltar","Volver")}};
         const char *description=menu_level==MENU_PLAY_ACTIONS ? mk8_menu_play_text(lang,&play_session,PLAY_INSTRUCTION) : NULL;
@@ -797,16 +935,16 @@ static void settings_tips(Cpu *c) {
         action_tips(c,description,actions+(detail ? 1 : 0),detail ? 1 : 2,""); return;
     }
     if(editing) {
-        snprintf(range,sizeof range,"Enter a value from %d to %d.",edit_min,edit_max);
-        help=invalid ? range : tips.source==MK8_TIP_KEYBOARD ? "Type a value or use the arrow keys." : "Up/down: 1   Left/right: 10";
+        snprintf(range,sizeof range,mk8_menu_text(lang,"Enter a value from %d to %d.","Digite um valor de %d a %d.","Introduce un valor de %d a %d."),edit_min,edit_max);
+        help=invalid ? range : tips.source==MK8_TIP_KEYBOARD ? mk8_menu_text(lang,"Type a value or use the arrow keys.","Digite um valor ou use as setas.","Escribe un valor o usa las flechas.") : mk8_menu_text(lang,"Up/down: 1   Left/right: 10","Cima/baixo: 1   Lados: 10","Arriba/abajo: 1   Lados: 10");
         action_tips(c,help,save,2,""); return;
     }
-    if(reset_confirm) { action_tips(c,"Reset these bindings?",reset,2,""); return; }
+    if(reset_confirm) { action_tips(c,mk8_menu_text(lang,"Reset these bindings?","Redefinir os comandos?","¿Restablecer los controles?"),reset,2,""); return; }
     if(!focus) {
-        const char *help=NULL;
+        const char *help=mk8_menu_text(lang,"Changes save automatically.","Os ajustes são salvos automaticamente.","Los ajustes se guardan automáticamente.");
         if(!settings_from_service && tips.source>=MK8_TIP_NINTENDO && tips.source<=MK8_TIP_GENERIC)
             help=mk8_menu_text(mk8_menu_language(),"Bumpers switch sections.","Use os ombros para mudar de seção.","Los botones superiores cambian de sección.");
-        action_tips(c,help,category_tips,3,"Select a category or setting."); return;
+        action_tips(c,help,category_tips,3,mk8_menu_text(lang,"Select a category or setting.","Selecione uma categoria ou ajuste.","Elige una categoría o ajuste.")); return;
     }
     if(rich_category()) {
         Mk8NativeRow row={0};
@@ -816,33 +954,42 @@ static void settings_tips(Cpu *c) {
         return;
     }
     Mk8Setting row=selected();
-    if(row.kind==SETTING_NUMBER) row_tips[0].verb="Edit";
-    if(row.kind==SETTING_BINDING) row_tips[0].verb="Remap";
-    if(row.kind==SETTING_RESET) row_tips[0].verb="Reset";
+    if(row.kind==SETTING_NUMBER) row_tips[0].verb=mk8_menu_text(lang,"Edit","Editar","Editar");
+    if(row.kind==SETTING_ACTION) row_tips[0].verb=mk8_menu_text(lang,"Select","Selecionar","Elegir");
+    if(row.kind==SETTING_BINDING) row_tips[0].verb=mk8_menu_text(lang,"Remap","Remapear","Reasignar");
+    if(row.kind==SETTING_RESET) row_tips[0].verb=mk8_menu_text(lang,"Reset","Redefinir","Restablecer");
     unsigned first=row.enabled && row.kind!=SETTING_INFO ? 0 : 1;
     action_tips(c,row.help,row_tips+first,2-first,"");
 }
 
 static void controller_place(Cpu *c,uint64_t pane,float x,float y);
-static void pane_scale(uint64_t pane,float scale) {
+static void pane_scale_xy(uint64_t pane,float scale,float height_scale) {
     heap(pane,0x60);
     memcpy((void *)(uintptr_t)(pane+0x48),&scale,sizeof scale);
-    memcpy((void *)(uintptr_t)(pane+0x4c),&scale,sizeof scale);
+    memcpy((void *)(uintptr_t)(pane+0x4c),&height_scale,sizeof height_scale);
     ST8(pane+0x58,LD8(pane+0x58)|0x10);
 }
 
+static void pane_scale(uint64_t pane,float scale) {
+    pane_scale_xy(pane,scale,scale);
+}
+
 static void pulse_slot(Cpu *c,unsigned slot) {
-    if(slot>SETTINGS_VISIBLE) return;
+    if(slot>SETTINGS_VISIBLE || mk8_reduce_menu_motion()) return;
     if(pulse_pane) pane_scale(pulse_pane,1);
     char name[24]; snprintf(name,sizeof name,"L_SettingsRow%u",slot);
     pulse_pane=find(c,panes->root,name); pulse_at=plat_now_ns();
     pane_scale(pulse_pane,1.025f);
 }
 
-static void row_ink(uint64_t pane,bool actionable) {
+static void row_opacity(uint64_t pane,uint8_t alpha) {
     heap(pane,0x60);
-    ST8(pane+0x59,actionable ? 255 : 155);
+    ST8(pane+0x59,alpha);
     ST8(pane+0x58,LD8(pane+0x58)|2);
+}
+
+static void row_ink(uint64_t pane,bool actionable) {
+    row_opacity(pane,actionable ? 255 : 155);
 }
 
 static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
@@ -853,10 +1000,27 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
     visible(c,panes->root,"L_SettingsRow5",true);
     controller_place(c,find(c,panes->root,"L_SettingsRow5"),0,-155);
     call(c,0x700044ee50ull,panes->rows[5],1,0,0,0);
-    row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
     visible(c,panes->rows[5]+0x30,"L_Btn_LR",false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_content_label),mk8_menu_play_text(lang,&play_session,PLAY_CONTENT));
     text(c,panes->labels[5],line);
+    if(!mk8_nextendo_enabled() && !play_session.infinity) {
+        text(c,panes->values[5],mk8_menu_text(lang,"CONNECTION OPTIONS","OPÇÕES DE CONEXÃO","OPCIONES DE CONEXIÓN"));
+        // Row four is outside the three possible actions. Keep it out of navigation.
+        visible(c,panes->root,"L_SettingsRow4",true);
+        controller_place(c,find(c,panes->root,"L_SettingsRow4"),0,play_count==3 ? -114 : -70);
+        controller_place(c,panes->labels[4],-200,0);
+        controller_place(c,panes->values[4],0,0);
+        call(c,0x700044ee50ull,panes->rows[4],1,0,0,0);
+        visible(c,panes->rows[4]+0x30,"L_Btn_LR",false);
+        row_opacity(panes->labels[4],215);
+        row_opacity(panes->values[4],215);
+        row_opacity(panes->labels[5],205);
+        row_opacity(panes->values[5],255);
+        text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
+        text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
+        return;
+    }
+    row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
     snprintf(line,sizeof line,"%s: %s",mk8_menu_label(lang,mk8_play_account_label),mk8_menu_play_text(lang,&play_session,PLAY_ACCOUNT));
     // The status column has room for 30 units. Keep an ellipsis clear of UTF-16 surrogate pairs.
     uint16_t *label=(uint16_t *)(uintptr_t)(c->sp+128);
@@ -878,11 +1042,12 @@ static void enter_settings_category(Cpu *c,unsigned group) {
     if(menu_level!=MENU_OPTIONS) settings_from_service=nextendo_page();
     if(rich_category()) mk8_native_rows_close();
     menu_level=MENU_OPTIONS;
-    category=group==MENU_QUICK ? SETTINGS_QUICK : group<=MENU_CONTROLS ? group-MENU_VIDEO : group;
+    for(category=0;category<MENU_QUIT && category_groups[category]!=group;category++) {}
     focus=offset=rich_depth=rich_revision=rich_count=0;
     if(rich_category()) mk8_native_rows_open(group);
 }
 
+extern int mk8_native_mod_return_row(unsigned revision);
 static void refresh_rich_rows(void) {
     unsigned depth;
     int count=mk8_native_rows_count(&rich_revision,&depth);
@@ -895,6 +1060,10 @@ static void refresh_rich_rows(void) {
         } else {
             focus=depth<sizeof parent_focus/sizeof *parent_focus ? parent_focus[depth] : 0;
             offset=depth<sizeof parent_offset/sizeof *parent_offset ? parent_offset[depth] : 0;
+            if(category==MENU_MODS && !depth) {
+                int index=mk8_native_mod_return_row(rich_revision);
+                if(index>=0) focus=(unsigned)index+1;
+            }
         }
         rich_depth=depth;
     }
@@ -907,7 +1076,7 @@ static unsigned option_count(void) {
 
 static unsigned menu_action_count(void) {
     if(nextendo_page()) return menu_level==MENU_ROOM_DETAILS ? room_detail_row_count() : service_count;
-    return menu_level==MENU_HOME ? mk8_home_count() : play_count;
+    return menu_level==MENU_HOME ? mk8_home_count(mk8_nextendo_enabled()) : play_count;
 }
 static void paint_theme(Cpu *c) {
     int selected = mk8_settings_variant();
@@ -918,32 +1087,46 @@ static void paint_theme(Cpu *c) {
     panes->shown_theme=selected;
 }
 
+static void row_fill(Cpu *c,uint64_t panel,bool show,int y,int pitch) {
+    if(!panel) return; // Older prepared layouts have no gradients.
+    if(show) {
+        // The private layout supplies a 58-unit gradient. Reserve two units for the divider.
+        pane_scale_xy(panel,1.f,(pitch-2)/58.f);
+        controller_place(c,panel,0,y);
+    }
+    call(c,0x70008ade74ull,panel,show,0,0,0);
+}
+
 static void paint(Cpu *c) {
     paint_theme(c);
     bool options=menu_level==MENU_OPTIONS,play=menu_level==MENU_PLAY_ACTIONS;
-    bool rooms=nextendo_page(),quit=quit_page();
+    bool rooms=nextendo_page(),standalone=quit_page() || mods_page_open();
     if(panes->play_layout!=play || panes->nextendo_layout!=rooms) {
         // Play borrows the category heading and last row for read-only session details.
         controller_place(c,find(c,panes->root,"L_SettingsRow0"),0,play || rooms ? 174 : 150);
         visible(c,panes->rows[0]+0x30,"L_Btn_LR",!play && !rooms);
         pane_scale(panes->values[0],play || rooms ? .70f : 1.f);
+        bool online=play && !mk8_nextendo_enabled() && !play_session.infinity;
+        pane_scale(panes->labels[4],online ? .82f : 1.f);
+        pane_scale(panes->values[4],online ? .82f : 1.f);
         pane_scale(panes->labels[5],play ? .66f : 1.f);
-        pane_scale(panes->values[5],play ? .66f : 1.f);
-        controller_place(c,panes->values[5],play ? -418 : 0,0);
-        if(play) controller_place(c,panes->labels[5],220,0);
+        pane_scale(panes->values[5],online ? .76f : play ? .66f : 1.f);
+        if(online) controller_place(c,panes->values[5],-195,play_count==3 ? 77 : 130);
+        else controller_place(c,panes->values[5],play ? -418 : 0,0);
+        if(play) controller_place(c,panes->labels[5],online ? 0 : 220,0);
         panes->play_layout=play; panes->nextendo_layout=rooms;
     }
-    const char *category_name=options && !quit ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
+    const char *category_name=options && !standalone ? mk8_menu_label(mk8_menu_language(),mk8_menu_groups[category_groups[category]]) : NULL;
     const char *heading=menu_level==MENU_HOME ? mk8_menu_text(mk8_menu_language(),"Menu","Menu","Menú") :
-        mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? MENU_PLAY : quit ? MENU_EXIT : MENU_SETTINGS]);
-    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_nx_room : mk8_nx_views[menu_level==MENU_FRIENDS]);
+        mk8_menu_label(mk8_menu_language(),mk8_menu_pages[play ? (mk8_nextendo_enabled() ? MENU_PLAY : MENU_ONLINE) : mods_page_open() ? MENU_INSTALLED : quit_page() ? MENU_EXIT : MENU_SETTINGS]);
+    if(rooms) heading=mk8_menu_label(mk8_menu_language(),menu_level==MENU_ROOM_DETAILS ? mk8_online_label(mk8_nx_room) : mk8_nx_views[menu_level==MENU_FRIENDS]);
     if(panes->title_label) text(c,panes->title_label,heading);
     uint64_t shown_revision=mk8_settings_values_revision();
     unsigned count=options ? option_count() :
         menu_action_count();
     unsigned first=options ? 1 : 0;
     if(!count && !rich_category()) FATAL("[mk8:settings] settings catalogue unavailable\n");
-    if(quit && count && !focus) focus=1;
+    if(standalone && count && !focus) focus=1;
     if(focus>=count+first) focus=count+first-1;
     if(focus>=first && focus-first<offset) offset=focus-first;
     if(focus>=offset+SETTINGS_VISIBLE+first) offset=focus-SETTINGS_VISIBLE-first+1;
@@ -952,24 +1135,47 @@ static void paint(Cpu *c) {
     visible(c,panes->root,"L_SettingsHint",true);
     visible(c,panes->root,"L_SettingsRow0",category_name || play || rooms);
     if(category_name) text(c,panes->values[0],category_name);
+    // Older prepared layouts lack the divider above the first option.
+    uint64_t top_line=call(c,0x70008ad8e8ull,panes->rows[0]+0x30,string(c,"W_Line_T"),0,0,0);
+    if(top_line) {
+        controller_place(c,top_line,0,-59);
+        row_opacity(top_line,105);
+        call(c,0x70008ade74ull,top_line,category_name && count,0,0,0);
+    }
+    bool enabled[SETTINGS_VISIBLE+1]={category_name || (rooms && menu_level!=MENU_ROOM_DETAILS)};
+    int y[SETTINGS_VISIBLE+1]={rooms ? 174 : 150};
+    int pitch=category_name || play || rooms ? 60 : 70;
+    int heading_pitch=category_name ? 72 : pitch; // 70 units plus the category divider.
+    bool arrows=false;
     call(c,((!play && !rooms && focus==0) || (rooms && service_header)) ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[0],1,0,0,0);
+    // The layout has more rows, with placeholder text, for the controller page of 5-8 players.
+    for(unsigned i=SETTINGS_VISIBLE+1;i<=CONTROLLER_MAX_ROWS;i++) {
+        char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
+        visible(c,panes->root,name,false);
+    }
     for (unsigned i=1;i<=SETTINGS_VISIBLE;i++) {
         char name[32]; snprintf(name,sizeof name,"L_SettingsRow%u",i);
         bool shown=offset+i<=count; visible(c,panes->root,name,shown);
         if(!shown) continue;
-        controller_place(c,find(c,panes->root,name),0,options && !quit ? 60-(int)(i-1)*60 : play || rooms ? 100-(int)(i-1)*60 : 145-(int)(i-1)*70);
+        y[i]=(category_name ? 60 : play || rooms ? 100 : 145)-(int)(i-1)*pitch;
+        controller_place(c,find(c,panes->root,name),0,y[i]);
         // The value pane sits 195 units right of center and holds up to 49 UTF-16 units.
         controller_place(c,panes->values[i],0,0);
-        if(rooms) { draw_nextendo_row(c,i,offset+i-1); continue; }
+        if(rooms) {
+            enabled[i]=menu_level!=MENU_ROOM_DETAILS && service_rows[offset+i-1].enabled;
+            draw_nextendo_row(c,i,offset+i-1);
+            continue;
+        }
         controller_place(c,panes->labels[i],options ? -245 : 0,0);
         if(!options) {
+            enabled[i]=true;
             unsigned index=offset+i-1;
             Mk8MenuLabel label;
             if(play) {
                 enum PlayAction action=play_actions[index];
-                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_play_open_nextendo :
+                label=action==PLAY_RESUME ? mk8_play_back : action==PLAY_NEXTENDO ? mk8_online_label(mk8_play_open_online) :
                     mk8_menu_launcher_actions[action-PLAY_MII].label;
-            } else label=mk8_menu_pages[mk8_home_pages[mk8_home_item(index)]];
+            } else label=mk8_menu_page(mk8_home_page(index,mk8_nextendo_enabled()));
             text(c,panes->labels[i],mk8_menu_label(mk8_menu_language(),label)); text(c,panes->values[i],"");
             row_ink(panes->labels[i],true);
             call(c,index==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
@@ -979,12 +1185,14 @@ static void paint(Cpu *c) {
         if(rich_category()) {
             Mk8NativeRow row={0};
             mk8_native_rows_get(offset+i-1,rich_revision,&row);
+            enabled[i]=row.enabled;
             bool paired=row.value[0]!=0;
             if(!paired) controller_place(c,panes->values[i],-195,0);
             list_text(c,panes->labels[i],paired ? row.label : "",24);
             list_text(c,panes->values[i],paired ? row.value : row.label,paired ? 26 : 49);
             call(c,offset+i==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
             row_ink(panes->labels[i],row.enabled); row_ink(panes->values[i],row.enabled);
+            if(offset+i==focus) arrows=row.adjustable;
             visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && row.adjustable);
             continue;
         }
@@ -995,12 +1203,28 @@ static void paint(Cpu *c) {
             char value[32];
             snprintf(value,sizeof value,replace_number ? "[%s]" : "%s_",number);
             text(c,panes->values[i],value);
-        } else text(c,panes->values[i],reset_confirm && offset+i==focus ? "Confirm reset?" : row.value);
+        } else if(row.kind==SETTING_CHOICE) list_text(c,panes->values[i],row.value,20);
+        else text(c,panes->values[i],reset_confirm && offset+i==focus ? mk8_menu_text(mk8_menu_language(),"Confirm reset?","Redefinir?","¿Restablecer?") : row.value);
         call(c,offset+i==focus ? 0x700044ed20ull : 0x700044ee50ull,panes->rows[i],1,0,0,0);
         bool actionable=row.enabled && row.kind!=SETTING_INFO;
+        enabled[i]=actionable;
         row_ink(panes->labels[i],actionable); row_ink(panes->values[i],actionable);
-        visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && (row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER));
+        bool adjustable=row.kind==SETTING_CHOICE || row.kind==SETTING_NUMBER;
+        if(offset+i==focus) arrows=adjustable;
+        visible(c,panes->rows[i]+0x30,"L_Btn_LR",row.enabled && adjustable);
     }
+    bool heading_selected=(rooms && service_header) || (options && focus==0);
+    unsigned slot=heading_selected ? 0 : focus-offset+(options ? 0 : 1);
+    for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+        row_fill(c,panes->row_fills[i],enabled[i],y[i],i ? pitch : heading_pitch);
+        uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+        if(i) controller_place(c,line,0,-pitch/2);
+        row_opacity(line,105);
+        call(c,0x70008ade74ull,line,enabled[i],0,0,0);
+    }
+    bool highlight=slot<=SETTINGS_VISIBLE && enabled[slot];
+    int focus_y=slot<=SETTINGS_VISIBLE ? y[slot] : 0;
+    row_fill(c,panes->row_focus,highlight,focus_y,slot ? pitch : heading_pitch);
     if(play) draw_play_info(c,mk8_menu_language());
     if(rooms) draw_nextendo_header(c);
     if(panes->scrollbar) {
@@ -1009,7 +1233,9 @@ static void paint(Cpu *c) {
         for(unsigned i=0;i<5;i++) memcpy(&c->v[i],&args[i],sizeof(float));
         call(c,0x7000451ff4ull,panes->scrollbar,0,0,0,0);
     }
-    menu_cursor(c,!options && menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header));
+    // Service lists allow scrolling through read-only friends with the cursor.
+    bool cursor=options ? focus!=0 && highlight && !arrows : menu_level!=MENU_ROOM_DETAILS && !(rooms && service_header);
+    menu_cursor(c,cursor,focus_y);
     settings_tips(c);
     last_revision=shown_revision;
     LOG("[mk8:settings] category=%s focus=%u offset=%u\n",category_name ? mk8_menu_groups[category_groups[category]].en : heading,focus,offset);
@@ -1038,7 +1264,7 @@ static void draw(Cpu *c) {
         refresh_rich_rows();
         if(!quit_page()) depth+=(int)rich_depth;
     }
-    if(painted_depth>=0 && painted_depth!=depth && active && !entering && !exiting && !restart_prompt) {
+    if(!mk8_reduce_menu_motion() && painted_depth>=0 && painted_depth!=depth && active && !entering && !exiting && !restart_prompt) {
         slide_direction=depth>painted_depth ? 1 : -1;
         slide_at=plat_now_ns(); incoming=false; painted_depth=depth;
         return; // Keep the outgoing rows until they have left the viewport.
@@ -1330,17 +1556,17 @@ static void controller_cursor_scale(Cpu *c,float scale) {
 
 static void position_cursor(Cpu *c,float x,float y,bool row) {
     // Keep the four native corners apart; shrinking the cursor bounds alone makes them cross.
-    float scale=row ? .5f : 1.f;
+    float scale=row ? .54f : 1.f;
     controller_cursor_scale(c,scale);
     float position[3]={x,y,0};
-    float size[2]={row ? 1700 : 370,158};
+    float size[2]={row ? 850.f/scale : 370,row ? 79.f/scale : 158};
     memcpy((void *)(uintptr_t)(c->sp+320),size,sizeof size);
     call(c,0x7000443404ull,panes->dialog_cursor,c->sp+320,0,0,0);
     memcpy((void *)(uintptr_t)(c->sp+320),position,sizeof position);
     call(c,0x70008adff0ull,panes->dialog_cursor+0x30,c->sp+320,0,0,0);
 }
 
-static void menu_cursor(Cpu *c,bool show) {
+static void menu_cursor(Cpu *c,bool show,int y) {
     if(!panes->dialog_cursor) return;
     if(panes->menu_cursor_active!=show) {
         static const char *const dialog_parts[]={"L_SettingsDialog","L_SettingsQuestion","L_SettingsYes","L_SettingsNo"};
@@ -1354,7 +1580,7 @@ static void menu_cursor(Cpu *c,bool show) {
             call(c,0x70008ad300ull,panes->cursor_animation,1,0,0,0);
         } else position_cursor(c,0,-195,false);
     }
-    if(show) position_cursor(c,0,(menu_level==MENU_PLAY_ACTIONS || nextendo_page()) ? 100-(int)(focus-offset)*60 : 145-(int)(focus-offset)*70,true);
+    if(show) position_cursor(c,0,y,true);
 }
 
 static void controller_highlight(Cpu *c) {
@@ -1659,7 +1885,17 @@ static void controller_layout(Cpu *c,bool required) {
         if(show) controller_draw(c,state,listening,names,false);
         return;
     }
-    if(show) stock_cursors(c,SAVE_CURSORS);
+    if(show) {
+        stock_cursors(c,SAVE_CURSORS);
+        row_fill(c,panes->row_focus,false,0,0);
+        for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+            row_fill(c,panes->row_fills[i],false,0,0);
+            uint64_t line=find(c,panes->rows[i]+0x30,"W_Line_B");
+            if(i) controller_place(c,line,0,-30);
+            row_opacity(line,255);
+            call(c,0x70008ade74ull,line,1,0,0,0);
+        }
+    }
     stock_cursors(c,show ? HIDE_CURSORS : RESTORE_CURSORS);
     if(!show) text(c,panes->title_label,"Settings");
     visible(c,panes->root,"L_SettingsRow0",!show);
@@ -1706,7 +1942,10 @@ static void controller_layout(Cpu *c,bool required) {
 }
 
 static void dialog_draw(Cpu *c,bool instant) {
-    static const char *messages[]={"Some settings require a restart.\nRestart now?","Yes","No"};
+    Mk8MenuLanguage lang=mk8_menu_language();
+    const char *messages[]={
+        mk8_menu_text(lang,"Some settings require a restart.\nRestart now?","Alguns ajustes exigem reinício.\nReiniciar agora?","Algunos ajustes requieren reiniciar.\n¿Reiniciar ahora?"),
+        mk8_menu_text(lang,"Yes","Sim","Sí"),mk8_menu_text(lang,"No","Não","No")};
     if(panes->symbol_dialog) {
         hide_symbol(c,4);
         hint_box(c,panes->dialog_labels[1],0,-5,900,160);
@@ -1726,7 +1965,7 @@ static void finish_return(Cpu *c,uint64_t page,uint64_t b) {
     (void)page;
     end_motion(c);
     mk8_native_rows_close();
-    menu_cursor(c,false);
+    menu_cursor(c,false,0);
     visible(c,panes->root,"N_Settings",false);
     panes->visible=false;
     if(panes->dialog) visible(c,panes->root,"N_SettingsPopup",false);
@@ -1781,13 +2020,14 @@ static void finish_play_action(Cpu *c) {
         if(exiting) { exit_from=0; return; }
     } else if(action==PLAY_ENTER) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
+        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
         play_actions[0]=PLAY_RESUME; play_count=1;
-        if(mk8_nextendo_enabled()) play_actions[play_count++]=PLAY_NEXTENDO;
+        // A game that was not started on Infinity can't join it.
+        if(mk8_nextendo_enabled() || play_session.infinity) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
-        mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
     } else if(action==PLAY_LEAVE) {
-        menu_level=MENU_HOME; focus=MENU_PLAY; offset=0;
+        menu_level=MENU_HOME; focus=mk8_nextendo_enabled() ? HOME_PLAY : HOME_NEXTENDO; offset=0;
     } else if(action==PLAY_NEXTENDO) {
         enter_service(MENU_PLAY_ACTIONS,MENU_ROOMS);
     } else {
@@ -1795,7 +2035,7 @@ static void finish_play_action(Cpu *c) {
         if(launcher->available()) launcher->open();
     }
     // The Decide animation collapses the chevrons. Re-arm them even when staying on Play.
-    menu_cursor(c,false); appear(c,1); draw(c);
+    menu_cursor(c,false,0); appear(c,1); draw(c);
 }
 
 void mk8_settings_page_build(uint64_t page) { top=page; overlay_wrench=false; }
@@ -1807,6 +2047,12 @@ static void build_widgets(Cpu *c,uint64_t page) {
     static const char *const panel_names[]={"P_Neon","P_Glacier","P_Ember"};
     for (unsigned i=0; i<3; ++i)
         panes->theme_panels[i]=call(c,0x70008ad8e8ull,panes->root,string(c,panel_names[i]),0,0,0);
+    for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) {
+        char name[24];
+        snprintf(name,sizeof name,"N_RowFill%u",i);
+        panes->row_fills[i]=call(c,0x70008ad8e8ull,panes->root,string(c,name),0,0,0);
+    }
+    panes->row_focus=call(c,0x70008ad8e8ull,panes->root,string(c,"N_RowFocus"),0,0,0);
     panes->shown_theme=-1;
     uint64_t title=attach(c,page,panes->root,"L_SettingsTitle");
     panes->title_label=find(c,title,"T_Title_00"); text(c,panes->title_label,"Settings");
@@ -2077,7 +2323,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
         else if(elapsed>=160000000ull || exit_from==0) {
             if(result==2) finish_return(c,page,b);
             else if(result==3) {
-                menu_cursor(c,false);
+                menu_cursor(c,false,0);
                 exiting=false; restart_prompt=true; restart_yes=false; back=false; restart_pressed=false; restart_fade_at=0;
                 reveal_pane(c,"N_SettingsPopup",1);
                 visible(c,panes->root,"N_SettingsPopup",true); dialog_draw(c,true);
@@ -2191,19 +2437,21 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                     if(index<count) { focus=index; confirm=true; }
                 }
             }
+            enum Mk8MenuPage destination=play ? MENU_PLAY : mk8_home_page(focus,mk8_nextendo_enabled());
             if(close && menu_level==MENU_HOME) start_exit(c,false);
-            else if((play && (close || confirm)) || (menu_level==MENU_HOME && focus==MENU_PLAY && confirm)) {
+            else if(confirm && destination==MENU_RESUME) begin_play_action(c,PLAY_RESUME);
+            else if((play && (close || confirm)) || (!play && (destination==MENU_PLAY || destination==MENU_ONLINE) && confirm)) {
                 // Move the pointer selection before its confirmation pulse.
                 if(focus!=old_focus) draw(c);
                 begin_play_action(c,play ? (close ? PLAY_LEAVE : play_actions[focus]) : PLAY_ENTER);
             } else {
-                if(close) { menu_level=MENU_HOME; focus=mk8_home_slot(HOME_SETTINGS); offset=0; }
+                if(close) { menu_level=MENU_HOME; focus=mk8_home_row(MENU_SETTINGS,mk8_nextendo_enabled()); offset=0; }
                 else if(confirm) {
                     pulse_slot(c,focus-offset+1);
-                    unsigned item=mk8_home_item(focus);
-                    if(item==HOME_SETTINGS) enter_settings_category(c,MENU_QUICK);
-                    else if(item==HOME_NEXTENDO) enter_service(MENU_HOME,MENU_ROOMS);
-                    else if(item==HOME_EXIT) enter_settings_category(c,MENU_QUIT);
+                    if(destination==MENU_SETTINGS) enter_settings_category(c,MENU_QUICK);
+                    else if(destination==MENU_NEXTENDO) enter_service(MENU_HOME,MENU_ROOMS);
+                    else if(destination==MENU_INSTALLED) enter_settings_category(c,MENU_MODS);
+                    else if(destination==MENU_EXIT) enter_settings_category(c,MENU_QUIT);
                 }
                 if(close || confirm || old_focus!=focus) {
                     if(close) menu_back_feedback(c);
@@ -2221,17 +2469,17 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
             }
         }
         unsigned count=option_count();
-        bool quit=quit_page();
-        unsigned first_focus=quit && count ? 1 : 0;
+        bool standalone=quit_page() || mods_page_open();
+        unsigned first_focus=standalone && count ? 1 : 0;
         if(mk8_settings_values_capturing()) { previous=b; touched=touch; if(last_revision!=mk8_settings_values_revision()) draw(c); *c=saved; return; }
         int scroll=atomic_exchange(&wheel,0);
         if(!editing && !reset_confirm && scroll) { int next=(int)focus+scroll; focus=next<(int)first_focus ? first_focus : next>(int)count ? count : (unsigned)next; change=true; }
         if (touch && !touched) {
-            int row_top=quit ? 180 : 270, row_pitch=quit ? 70 : 60;
+            int row_top=standalone ? 180 : 270, row_pitch=standalone ? 70 : 60;
             if (x>=20 && x<=340 && y>=600 && y<=680) close=true;
             if(reset_confirm && focus>offset && focus<=offset+SETTINGS_VISIBLE && x>650 && x<1010 &&
                y>=270+(int)(focus-offset-1)*60 && y<=330+(int)(focus-offset-1)*60) confirm=true;
-            if(!quit && !editing && !reset_confirm && x>=200 && x<=1080 && y>=175 && y<=245) {
+            if(!standalone && !editing && !reset_confirm && x>=200 && x<=1080 && y>=175 && y<=245) {
                 focus=0; change=true;
                 if(x<=270) direction=-1; else if(x>=1010) direction=1; else confirm=true;
             }
@@ -2252,7 +2500,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
         else {
             // Bumpers change section from any normal options row. A modal consumes its own input.
             uint64_t bumpers=b&(3ull<<6);
-            if (!quit && !close && (edge&bumpers) && bumpers!=(3ull<<6) && !settings_from_service && !(rich_category() && rich_depth)) {
+            if (!standalone && !close && (edge&bumpers) && bumpers!=(3ull<<6) && !settings_from_service && !(rich_category() && rich_depth)) {
                 focus=0;
                 direction=bumpers==(1ull<<6) ? -1 : 1;
                 confirm=false;
@@ -2272,12 +2520,13 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(row.enabled && confirm && row.kind!=SETTING_INFO) pulse_slot(c,focus-offset);
                 if(row.enabled && confirm && row.kind==SETTING_NUMBER) { begin_number(row); change=true; }
                 else if(row.enabled && confirm && row.kind==SETTING_RESET) { reset_confirm=true; change=true; }
-                else if(row.enabled && confirm && row.kind==SETTING_BINDING) change|=post(SETTINGS_ACTIVATE,row.id,0);
+                else if(row.enabled && confirm && (row.kind==SETTING_BINDING || row.kind==SETTING_ACTION)) change|=post(SETTINGS_ACTIVATE,row.id,0);
                 else if(row.enabled && (direction || confirm) && row.kind==SETTING_CHOICE) change|=post(SETTINGS_STEP,row.id,direction ? direction : 1);
                 else if(row.enabled && direction && row.kind==SETTING_NUMBER) change|=post(SETTINGS_STEP,row.id,direction);
-            } else if(!quit && (direction || confirm)) {
+            } else if(!standalone && (direction || confirm)) {
                 if(confirm) pulse_slot(c,0);
-                unsigned group=(category_groups[category]+(direction<0 ? MENU_SETTINGS_GROUP_COUNT-1 : 1))%MENU_SETTINGS_GROUP_COUNT;
+                unsigned groups=mk8_nextendo_enabled() ? MENU_SETTINGS_GROUP_COUNT : MENU_ACCOUNT;
+                unsigned group=(category_groups[category]+(direction<0 ? groups-1 : 1))%groups;
                 enter_settings_category(c,group); change=true;
             }
         }
@@ -2287,7 +2536,7 @@ void mk8_settings_page_tick(uint64_t page, bool open) {
                 if(!rich_category() || !mk8_native_rows_back()) {
                     if(rich_category()) mk8_native_rows_close();
                     if(settings_from_service) return_to_service();
-                    else { menu_level=MENU_HOME; focus=mk8_home_slot(quit ? HOME_EXIT : HOME_SETTINGS); offset=0; }
+                    else { focus=mk8_home_row(mods_page_open() ? MENU_INSTALLED : quit_page() ? MENU_EXIT : MENU_SETTINGS,mk8_nextendo_enabled()); menu_level=MENU_HOME; offset=0; }
                 }
                 menu_back_feedback(c); draw(c);
             }
@@ -2331,7 +2580,7 @@ static bool select_panes(MenuPanes *next,uint64_t fader,uint64_t mount,bool sele
             panes->held_pulse=0; panes->reset_motion=false;
         }
         if(panes->visible && (!active || panes!=next)) {
-            menu_cursor(c,false);
+            menu_cursor(c,false,0);
             visible(c,panes->root,"N_Settings",false);
             if(panes->dialog) visible(c,panes->root,"N_SettingsPopup",false);
             panes->visible=false;
@@ -2343,7 +2592,7 @@ static bool select_panes(MenuPanes *next,uint64_t fader,uint64_t mount,bool sele
         draw(c); appear(c,reveal);
         visible(c,panes->root,"N_Settings",true);
         if(restart_prompt) {
-            menu_cursor(c,false); reveal_pane(c,"N_SettingsPopup",1);
+            menu_cursor(c,false,0); reveal_pane(c,"N_SettingsPopup",1);
             visible(c,panes->root,"N_SettingsPopup",true); dialog_draw(c,true);
         }
         panes->visible=true;
@@ -2365,7 +2614,9 @@ void mk8_settings_page_frame(uint64_t manager) {
     }
     mk8_title_input_phase(title_input);
     bool camera_supported=false;
-    unsigned players=race_scene_players(manager,&camera_supported);
+    uint64_t presence=0;
+    unsigned players=race_scene_players(manager,&camera_supported,&presence);
+    infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);
         camera_hide_pointers();
@@ -2381,7 +2632,11 @@ void mk8_settings_page_frame(uint64_t manager) {
     if(!layout && mk8_settings_layout_unavailable() && atomic_exchange(&requested,false))
         mk8_menu_request_overlay();
     unsigned joining=mk8_controller_join_players();
-    if(!layout && !owner && !top) { mk8_settings_values_context(false); return; }
+    if(!layout && !owner && !top) {
+        race_presence(presence,manager,end,false);
+        mk8_settings_values_context(false);
+        return;
+    }
     heap(manager,0xb60);
     unsigned count=LD32(manager+0xb50);
     if(count>32) FATAL("[mk8:settings] unexpected active page count\n");
@@ -2408,6 +2663,7 @@ void mk8_settings_page_frame(uint64_t manager) {
             if(type==MAIN_BASE+0x1278940 && id==0x2e) drivers=4;
         }
     }
+    race_presence(presence,manager,end,main_menu);
     mk8_settings_values_context(main_menu);
     if(!layout && (!owner || !mk8_controller_layout_available())) {
         controller_entry_players=0;

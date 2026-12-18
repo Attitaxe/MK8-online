@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! MK8-online Launcher: a native Tauri window over the local API server.
 //! `--headless` (or the older `--no-browser`) keeps only the server, for tests.
+mod community_vote;
 mod console;
 mod debug_options;
 #[cfg(debug_assertions)]
 mod debug_web;
 mod discord;
+mod discord_race;
 mod fonts;
 mod fsr;
 mod game_session;
@@ -34,7 +36,9 @@ mod relay;
 mod renhdrum;
 mod report;
 mod romfs_mods;
+mod rustendo;
 mod server;
+mod server_latency;
 mod setup;
 mod startup;
 mod title_art;

@@ -15,7 +15,8 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Controles](#controles)
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
 - [Conta Infinity](#conta-infinity)
-- [Rustendo (em breve)](#rustendo-em-breve)
+- [Conta Rustendo](#conta-rustendo)
+- [Qual servidor usar](#qual-servidor-usar)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
 - [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
@@ -40,7 +41,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity), ainda em **beta**: sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity): sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -54,11 +55,11 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 ## Discord Rich Presence
 
-O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para mostrar **Jogando MK8 Online** com o ícone do projeto, o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, `MK8_DISCORD_APP_ID` foi definido como `0` ou com um valor inválido.
+O Discord Rich Presence vem ativado: enquanto você joga, o Discord mostra **Jogando MK8 Online** com o ícone do projeto, o título do jogo e o tempo de partida. Para esconder, desative **Discord Rich Presence** em **Configurações → Configurações do launcher**. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, `MK8_DISCORD_APP_ID` foi definido como `0` ou com um valor inválido.
 
 ## Atualização, modo portátil e desinstalação
 
-**Atualizar:** use **Suporte → Atualizar agora** numa instalação comum. A pasta de dados e os saves são mantidos. Se **Preparar jogo** oferecer **Atualizar a build**, escolha essa opção para instalar as ferramentas que faltam e atualizar o runtime. Uma biblioteca de jogo compatível é reaproveitada. O launcher faz a preparação completa se a biblioteca ou o recibo de compilação estiver ausente ou incompatível. A preparação completa registra a compatibilidade para atualizações futuras.
+**Atualizar:** use **Suporte → Atualizar agora** numa instalação comum. A pasta de dados e os saves são mantidos. Atualizar o launcher não atualiza o jogo: cada versão do launcher recompila o jogo a partir dos seus arquivos. Até você escolher **Atualizar a build** em **Preparar jogo**, só **Instalar** e **Suporte** ficam abertos e o jogo não inicia. A atualização instala as ferramentas que faltam e atualiza o runtime. Uma biblioteca de jogo compatível é reaproveitada. O launcher faz a preparação completa se a biblioteca ou o recibo de compilação estiver ausente ou incompatível. A preparação completa registra a compatibilidade para atualizações futuras.
 
 **Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Salas Steam continuam pelo launcher.
 
@@ -112,7 +113,7 @@ Abra **Configurações → Configurações do jogo → Imagem**. Original 16:9 �
 | FSR 4.1.2 | Componente opcional, GPUs RDNA 4 compatíveis |
 | DLSS Super Resolution | Componente opcional, GPUs RTX compatíveis |
 
-Os componentes opcionais são baixados do fabricante depois que você aceita os termos no launcher. O painel mostra o método e as dimensões informados pelo jogo; a resolução real pode ser arredondada para os alvos de renderização. Se um provedor for recusado, o jogo usa a ampliação integrada. No jogo, **F1 → Ajustes → Vídeo** mostra a mesma lista; reabra o jogo pelo launcher para carregar outro provedor temporal.
+Os componentes opcionais são baixados do fabricante depois que você aceita os termos no launcher. O painel mostra o método e as dimensões informados pelo jogo; a resolução real pode ser arredondada para os alvos de renderização. Se um provedor for recusado, o jogo usa a ampliação integrada. No jogo, **F1 → Ajustes → Gráficos** mostra a mesma lista; reabra o jogo pelo launcher para carregar outro provedor temporal.
 
 No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilados no seu PC a partir do SDK do fabricante, na aba **FSR** do launcher, depois que você aceita a licença. Abra essa aba pela barra lateral ou pelo atalho abaixo do seletor de ampliação nas configurações de vídeo e escolha a **Versão** em **Ampliação**. Para testar a ampliação temporal separadamente, desative a **Geração de quadros** e reinicie o jogo.
 
@@ -124,6 +125,8 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 
+**Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** desenha o jogo em 75% da tela e **Leve** em 50%, ampliados com AMD FSR 1; janela, tela cheia e a resolução da tela ficam como estão. Numa Intel UHD 620 isso levou uma corrida de 38 para 57 FPS; sombras menores ou Bloom desligado não mudaram nada lá. Os dois também ligam Pular quadros, que numa corrida desenha a cada dois quadros só enquanto o PC atrasa, e o jogo mantém a velocidade; o Leve também desliga o Bloom. Karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
+
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
 **Geração de quadros (experimental, desligada por padrão):** interpola uma imagem entre quadros reais, mantendo o jogo a 60 Hz. Exige monitor de alta frequência e folga na GPU, e não elimina engasgos de shaders.
@@ -134,7 +137,7 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 Controles compatíveis com a SDL, teclado e controles do Switch são suportados. A Entrada Steam pode ficar ativada para o Spacewar no solo ou numa sala Steam; um controle virtual inativo da Steam deixa a vaga livre para o controle físico detectado pelo GameInput do Windows.
 
-Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão de 0% preserva a resposta anterior. A opção fica no launcher e no menu F1 durante o jogo.
+Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
 **Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Uma tecla, um clique ou um toque seleciona o teclado (**K** também funciona). Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
 
@@ -159,7 +162,7 @@ A zona morta dos analógicos começa em 10%. A **intensidade da vibração** com
 A vibração HD do DualSense vem desligada. O launcher só baixa a biblioteca depois que você ativa a opção.
 
 1. Conecte o DualSense com um cabo USB de dados. Mantenha o dispositivo de reprodução do controle habilitado no Windows. Continue usando os alto-falantes ou fones habituais para o som do jogo.
-2. Em **Configurações → Configurações do jogo → Controles**, ative **Vibração HD do DualSense (USB)**, salve e inicie o jogo. Se ativar a opção em **F1 → Controles** durante a partida e aparecer **Pendente**, feche o menu para salvar. Escolha **F1 → Sair → Sair do jogo** e abra o jogo pelo launcher. **Reiniciar o jogo** mantém o mesmo processo e a instalação continua pendente.
+2. Em **Configurações → Configurações do jogo → Controles**, ative **Vibração HD do DualSense (USB)**, salve e inicie o jogo. Se ativar a opção em **F1 → Controles** durante a partida e aparecer **Pendente**, feche o menu para salvar. Escolha **F1 → Sair → Voltar ao launcher** e abra o jogo novamente. **Reiniciar jogo** mantém o mesmo processo e a instalação continua pendente.
 3. Na primeira abertura com a opção ligada, o launcher baixa o [RenHDrum 0.8.0](THIRD_PARTY.md) do GitHub (cerca de 1 MB) e confere o tamanho e o SHA-256. A cópia verificada funciona sem internet e continua disponível após atualizar a build do jogo. O launcher pode permanecer aberto.
 
 Nos estados **Pendente** e **Falha na instalação**, a vibração padrão continua com a intensidade inicial de 25%. **Ligado** indica que o launcher verificou o RenHDrum para esta sessão. A intensidade inicial da vibração HD do DualSense via USB passa a 50%. Um valor salvo, inclusive 0%, sempre tem prioridade. Se a instalação falhar, mantenha a opção selecionada, saia do jogo e abra-o novamente pelo launcher com acesso à internet. Depois que a biblioteca carregar, desligue e ligue a vibração HD no F1 para comparar os modos na mesma sessão. Desligar a opção mantém a cópia local.
@@ -176,13 +179,25 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 
 O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Glacial usa azul e Brasa combina cobre e vinho. As três variações usam os painéis e cursores do jogo. Os avisos também acompanham as cores escolhidas.
 
-Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Vídeo → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
+Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Interface → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
+**Continuar** volta diretamente ao jogo. **Online** mostra a sessão atual e os atalhos disponíveis do launcher. **Ajustes** reúne Rápidos, Tela, Gráficos, Áudio, Controles, Jogabilidade, Interface e Avançado. Os ajustes são salvos automaticamente. Alguns só entram em vigor ao reiniciar. **Sair** pede confirmação para reiniciar ou sair do jogo.
+
+**Mods → Perfis de mods** guarda a ordem e a seleção em três perfis locais. Escolha o perfil, digite um nome opcional e confirme **Salvar seleção atual**. O perfil inclui todos os mods, mesmo durante uma busca. **Carregar perfil** exige as mesmas pastas de mods. Se alguma mudou, a seleção é preservada. O perfil não inclui os arquivos dos mods.
+
+**F1 → Mods** lista os mods instalados em ordem de carregamento. Busque por nome, autor ou categoria. Abra um mod e selecione o nome para ativá-lo ou desativá-lo. Use esquerda ou direita em **Ordem de carga** para mudar sua posição na lista completa, mesmo com a busca ativa. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Volte à lista e confirme **Reiniciar para aplicar** após salvar seu progresso. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 
 No launcher, **Configurações** reúne vídeo, áudio, ícones dos botões, ordem dos controles e mapeamento de teclado e controle. O arquivo `user-no-mii/mk8d.ini` é o mesmo do menu F1. **Jogar → Idioma** oferece as opções Espanhol (Espanha), Espanhol (América Latina) e Português (Portugal). **Salvar configurações** aplica as alterações no próximo início. **Recarregar do jogo** lê os valores gravados pelo menu F1. Não é possível salvar enquanto o jogo ou uma preparação usa os dados.
+
+No **F1 → Ajustes** nativo, escolha o monitor e a apresentação em **Tela** e a saída em **Áudio**. Feche o jogo e abra pelo launcher para aplicar. O número do monitor segue a ordem do SDL e pode mudar ao reconectar as telas. Saídas de áudio com nomes iguais compartilham uma opção. Se a saída não estiver disponível, o jogo tenta a padrão. A apresentação automática preserva a preferência por Mailbox. VSync usa FIFO. Imediato pode causar cortes na imagem. Modos indisponíveis usam FIFO. `LARECOMP_VK_PRESENT` tem prioridade.
+
+Em **Controles → Calibrar analógicos**, solte os dois analógicos do primeiro controle e selecione **Iniciar**. Após meio segundo, o jogo mede o maior desvio radial por dois segundos e sugere um ponto percentual acima do valor arredondado para cima. Selecione **Aplicar** para mudar a zona morta de todos os controles. Se o valor ultrapassar 50% ou faltarem amostras, repita a medição.
+
+**Jogabilidade → Câmera P1** usa a mesma seleção do menu de pausa para o primeiro jogador durante a sessão. **Avançado** mostra a taxa de renderização, o tempo médio por quadro e a taxa de saída com quadros gerados. Os valores são atualizados a cada segundo enquanto o menu está aberto e não medem a velocidade da simulação.
+
+**Controles → Teste de controle** mostra botões, gatilhos e analógicos do primeiro controle SDL. Os comandos continuam navegando no menu. **Interface → Reduzir animações** desativa os deslizes de página e os pulsos de seleção do F1.
 
 **Vídeo → Ocultar cursor automaticamente** vem ativado. Em tela cheia, o ponteiro some após dois segundos de inatividade. Usar o mouse, abrir o menu F1 ou sair da tela cheia faz o ponteiro voltar.
 
@@ -190,7 +205,7 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 ## Conta Infinity
 
-**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. O Infinity está em **teste (beta)**: o servidor oficial é mantido pelo InfinityMP, na América do Sul. Relate problemas nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues) e diga se jogou por conexão direta ou pelo relay.
+**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. O servidor oficial é mantido pelo InfinityMP, em São Paulo, Brasil. Relate problemas nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues) e diga se jogou por conexão direta ou pelo relay.
 
 1. Escolha **Entrar com o Discord** e conclua no navegador. Confira se a página mostra o mesmo código do launcher.
 2. Aceite as regras. O login coloca você no servidor do Infinity no Discord, e sua conta do Discord precisa ter pelo menos 7 dias.
@@ -198,16 +213,31 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Iniciar jogo** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (o botão passa a mostrar **Sair da fila**), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar offline**, pela seta, não precisa de conta.
 
-> [!WARNING]
-> O online pelo Infinity está em **beta** e ainda em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, use **Iniciar offline** e relate o problema nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues).
+> [!NOTE]
+> Se algo falhar, use **Iniciar offline** e relate o problema nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues).
 
 Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
 
+Em uma sessão do Infinity, escolha **F1 → Online → Abrir Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
+
+Em uma sessão do Rustendo, **F1 → Online** mostra seu nome de jogador. Escolha **Abrir Rustendo** para ver seus amigos. O Rustendo não lista salas nesse menu.
+
 Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
-## Rustendo (em breve)
+## Conta Rustendo
 
-A página **Online** mostra o **Rustendo** marcado como **EM BREVE**. Ele ainda não pode ser aberto. Até lá, jogue online pelo Infinity ou pelas salas da Steam.
+O Rustendo é o nosso próprio servidor online, ainda **experimental**: pode ter bugs e quedas. O servidor fica em Falkenstein, Alemanha. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
+
+1. Abra **Online → Rustendo** e escolha **Entrar no Rustendo**. O login abre no navegador; se você o fechou, escolha **Abrir o navegador de novo**.
+2. Depois de entrar, escolha **Jogar no Rustendo**.
+
+Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela lista de amigos ainda não funciona. **Sair do Rustendo** esquece a conta neste computador. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
+
+## Qual servidor usar
+
+Os dois servidores continuam liberados, e você pode usar qualquer um. O launcher mede em segundo plano quanto cada servidor de jogo demora para responder da sua conexão (o Infinity em São Paulo, Brasil; o Rustendo em Falkenstein, Alemanha) e recomenda um: na aba **Online**, no aviso da primeira vez que uma nova versão do launcher abre e em uma notificação quando a recomendação muda. Em geral, quem joga da América do Sul fica melhor no Infinity, e quem joga da Europa, no Rustendo; a América do Norte ainda não tem servidor próprio. A corrida liga os jogadores direto entre si, então a distância entre vocês pesa mais na corrida; a distância até o servidor pesa ao achar e entrar em salas.
+
+A medição só abre uma conexão com cada servidor de jogo e não envia dados sobre você. O launcher mede de novo a cada 30 minutos enquanto está aberto.
 
 ## Salas Steam com amigos
 
@@ -265,6 +295,17 @@ Por padrão, os diálogos usam fontes substitutas (Segoe UI antes de Arial no Wi
 O interruptor **Usar fontes importadas** seleciona as fontes do console. Desligue para usar a fonte do sistema e manter os arquivos importados. As mudanças valem no próximo início. `shared_font.bin` e arquivos de firmware não são aceitos.
 
 ## Relatar um problema
+
+Em **Suporte → Modo de depuração**, escolha um perfil antes de iniciar o jogo. **Geral** registra threads em esperas prolongadas. **Desempenho** também registra memória de vídeo e texturas. **Gráficos** acrescenta detalhes dos alvos de renderização em esperas longas por shaders. **Controles** conta leituras e registra os botões usados pelo jogador 2 em cada intervalo.
+
+A depuração pode afetar o desempenho. Vale para uma execução. Escolha **Desativado** para cancelar. Se o launcher indicar que o jogo precisa de atualização para usar **F10**, prepare-o novamente uma vez. Trocar de perfil dispensa recompilação. Mantenha pelo menos 4,25 GiB livres.
+
+1. Se quiser incluir uma imagem da janela do jogo, marque a opção antes de jogar. Ela vem desmarcada. A captura pode causar uma breve pausa e mostrar nomes de jogadores sem ocultá-los.
+2. Pressione **F10** assim que perceber o problema. O registro inclui até 30 segundos anteriores (limite de 4.096 quadros) e cinco segundos seguintes. A imagem opcional mostra o próximo quadro apresentado. Se o jogo parar de apresentar quadros, use o relatório de travamento do launcher.
+3. Aguarde cinco segundos com o jogo em execução. Nesse intervalo, novas solicitações são ignoradas. É possível registrar até três incidentes por execução.
+4. Gere o relatório antes de fechar o launcher ou iniciar outra partida. Confira o ZIP antes de compartilhá-lo. Ele inclui o perfil usado e dados de hardware. O modo não grava vídeo, áudio ou sequências de comandos nem envia o relatório automaticamente.
+
+Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e abaixo de 2 s durante uma pista gera `hitch.log` automaticamente. O detector aguarda cinco segundos após a entrada na pista ou uma pausa de pelo menos dois segundos. Ignora o menu identificado como Gu_Menu e as capturas manuais em andamento. Esse registro usa o mesmo histórico, sem imagem, e preserva os três registros de F10. Use F10 para problemas visuais que não afetam o tempo entre quadros.
 
 Em **Suporte → Gerar relatório**, crie o ZIP de diagnóstico e anexe a uma [issue](https://github.com/Vnnc1/MK8-online/issues) com CPU/GPU, versão do launcher, o que você fez e o que aconteceu. Para multijogador, anexe relatórios dos **dois** PCs. Os relatórios incluem logs do jogo, da build, das ferramentas e do DLC; caminhos pessoais e nomes de conta são ocultados, e saves e chaves ficam de fora. Revise os anexos antes de compartilhar. Nunca publique ROMs, chaves do console ou arquivos privados.
 

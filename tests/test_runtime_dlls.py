@@ -70,5 +70,14 @@ class RuntimeDllsTest(unittest.TestCase):
                     os.environ['SystemRoot'] = previous
 
 
+    def test_retired_dlls_name_a_pinned_msys2_archive(self):
+        # The pinned FFmpeg imports libx265-217.dll, which the live MSYS2 index no longer lists.
+        module = load_script()
+        self.assertIn('libx265-217.dll', module.RETIRED)
+        for name, (filename, expected) in module.RETIRED.items():
+            self.assertEqual(name, name.lower())
+            self.assertTrue(filename.startswith('mingw-w64-ucrt-x86_64-') and filename.endswith('-any.pkg.tar.zst'))
+            self.assertRegex(expected, r'^[0-9a-f]{64}$')
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 """The notice MK8's Online Play shows without a network: how this build plays with others.
 
 Upstream's notice (runtime/ui/online_rows.mm) asks SMM2 players to sign in to its community service (Nextendo
-Network). MK8 4.0.1's Online Play works when the launcher starts the game on an Infinity server (Start game, in beta); races with
+Network). MK8 4.0.1's Online Play works when the launcher starts the game on an Infinity server (Start game); races with
 friends can also go through a room of the MK8-online launcher and the game's own LAN Play. CTGP starts offline and gets its own notice.
 """
 
@@ -10,11 +10,11 @@ OLD = '''        snprintf(t, sizeof t, "You're offline. The game needs its onlin
 '''
 NEW = '''        (void)menu;  // MK8 (toolchain/online_notice.py): Online Play works only when the launcher starts the game on Infinity.
         snprintf(t, sizeof t, "%s", mk8_menu_text(mk8_menu_language(),
-                 "To play online, close the game and open it again with Start game in the launcher (Infinity, in beta). "
+                 "To play online, close the game and open it again with Start game in the launcher (Infinity). "
                  "For LAN races, join a room in the MK8-online launcher, then in Wireless Play hold L + R and press the left stick.",
-                 "Para jogar online, feche o jogo e abra de novo pelo Iniciar jogo do launcher (Infinity, em beta). "
+                 "Para jogar online, feche o jogo e abra de novo pelo Iniciar jogo do launcher (Infinity). "
                  "Para correr via LAN, entre numa sala do launcher e, no Wireless Play, segure L + R e aperte o analógico esquerdo.",
-                 "Para jugar en línea, cierra el juego y ábrelo de nuevo con Iniciar juego en el launcher (Infinity, en beta). "
+                 "Para jugar en línea, cierra el juego y ábrelo de nuevo con Iniciar juego en el launcher (Infinity). "
                  "Para carreras por LAN, entra en una sala del launcher y, en Wireless Play, mantén L + R y pulsa el stick izquierdo."));
 '''
 SIGNED_IN = "    if (nextendo_signed_in() && net_backend_setting() != NET_BACKEND_NEXTENDO)"

@@ -66,6 +66,7 @@ HARNESS = r'''
 static uint64_t now_ns;
 uint64_t plat_now_ns(void) { return now_ns; }
 unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);
+int mk8_frame_skip_view(uint32_t);
 const char *const g_tunic_colours[N_TUNIC_COLOURS] = {0};
 const char *const g_heart_colours[N_HEART_COLOURS] = {0};
 void rt_log(const char *fmt, ...) { (void)fmt; }
@@ -180,6 +181,19 @@ int main(int argc, char **argv) {
             now_ns += 16666667;
             assert(mk8_frame_skip_cadence(0x100, views, stock) == stock * 2);
         }
+    }
+    // Only views with a player take the doubled cadence: a solo race keeps four view slots, three of them empty.
+    LD32(rules + 8) = 0;
+    for (unsigned players = 1; players <= 5; ++players) {
+        LD32(rules + 0x188) = players;
+        now_ns += 200000000;
+        assert(mk8_frame_skip_cadence(0x100, 4, 1) == 0);
+        for (unsigned i = 0; i < 4; ++i) {
+            now_ns += 25000000;
+            assert(mk8_frame_skip_cadence(0x100, 4, 1) == (i == 3 ? 2 : 0));
+        }
+        for (unsigned view = 0; view < 4; ++view)
+            assert(mk8_frame_skip_view(view) == (view < (players <= 4 ? players : 4)));
     }
     eight_players = 1;
     LD32(rules + 0x19c) = 4;

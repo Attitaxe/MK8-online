@@ -532,3 +532,43 @@ Translation cache hits skip the translator lock. Heap bounds are set at renderer
 ## Draw and upload costs (#357)
 
 The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.
+
+## Lighter graphics at 1080p on the Intel UHD 620 — 2026-12-18
+
+Goal: a lighter game at 1080p without lowering the resolution. Same PC (i3-10110U, Intel UHD 620), Mario Kart Stadium Time Trial, frames 1500–4300, the warm-up run's shader cache copied into each run, FSR 1, `scripts/test-race.py --set` (new: overrides a setting in the session copy only).
+
+| Run | Mean FPS (frames) | Course average | Game speed | 1% low |
+| --- | --- | --- | --- | --- |
+| 1x (1080p), original | 36.4 | 38.0 | 63% | 23 |
+| 1x, shadow maps at 50% | 36.1 | — | — | — |
+| 1x, shadow maps at 25% | 35.9 | — | — | — |
+| 1x, bloom off | 34.7 | 36.7 | 61% | 21 |
+| 1x, Light preset (bloom off + frame skipping) | 35.7 | 36.9 | 61% | 22 |
+| 75% internal, FSR 1 | 58.1 | 57.0 | 95% | 28 |
+| 50% internal, FSR 1 | 59.1 | 58.7 | 98% | 51 |
+
+- The shadow maps (one 2048×2048 depth target, format `0x34`, and a 1024×1024 two-layer one, `0x32`) were drawn smaller as scalable targets of their own factor. No gain, and no visible change on the kart's shadow at 25%: the experiment was removed.
+- Bloom and frame skipping are within run-to-run noise. Even the menu runs at 33 FPS at 1x: this GPU is limited by the pixels drawn per frame, so the internal resolution is what changes the frame rate. At 75% the image keeps karts, items, HUD and minimap sharp; text on billboards is softer.
+
+## Frame skipping in solo races skipped one view and drew three — 2026-12-18
+
+The race renderer keeps four view slots even in a solo race. With Video → Frame skipping on, the scheduler doubled the cadence of every slot; on an off turn the player's view reused its cached image (state 1), but the three empty slots have no cache and became "draw" (state 2), so the option drew three views nobody sees. A temporary per-view trace showed `v0 cache … state 1 | v1-v3 cache 0 state 2`. `mk8_frame_skip_view` now limits the doubled cadence to views with a player (the race rules' screen count, the same field the split-screen cadence reads); empty slots keep the game's own state.
+
+Same PC (Intel UHD 620), Mario Kart Stadium Time Trial at 1x (1080p), warm cache, runs alternated to cancel thermal drift:
+
+| Frame skipping | Course average | Game speed |
+| --- | --- | --- |
+| On | 36.9 | 61% |
+| Off | 30.5 | 51% |
+| On | 37.9 | 63% |
+| Off | 30.5 | 51% |
+
+Every other frame now takes 0.7 ms of translation instead of ~17 ms, but still ~20 ms in total: the GPU still runs the screen-wide post-processing (bloom, composition, the 640×360 copy the stadium screens read) and catches up on the previous frame. Race images showed the kart, items, HUD and minimap intact. Default Off is unchanged.
+
+### Further frame skipping at 1x, and the Medium preset — 2026-12-18
+
+What the GPU still does on a skipped tick: 3–4 screen-wide passes (composition to 1080p, the HDR copy, the 640×360 copy the stadium screens read, HUD, final copy), about 5 ms, against ~65 passes and ~1,200 draws on a drawn tick. A skipped tick still takes 16–22 ms: it waits for the previous drawn tick on the GPU, and never goes under the 60 Hz present. MK8 also lowers its own scene resolution under load (1695×953, 1582×890 and 1440×810 seen in one race).
+
+Experiment, not kept: drawing the solo view one tick in three while behind (alternated runs, frame skipping on, 1x): 41.6 and 40.2 FPS (69% and 67% game speed) against 37.9 and 36.9 (63% and 61%) for one in two, with the scene updating ~15–20 times a second. Skipping the screen-wide passes too would save at most ~5 ms per two ticks. At 1x this GPU cannot hold full game speed.
+
+Medium preset (75% internal, FSR 1) on the same race: frame skipping off 52.8 FPS (88% game speed, 1% low 41); on 58.1 FPS (97%, 1% low 36).

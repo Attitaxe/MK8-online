@@ -25,16 +25,17 @@
   launcher.append(presenceRow);
   const presence = get('launcher-discord');
   api('discord-presence').then(({ enabled, available }) => {
-    presence.checked = enabled;
-    presence.disabled = !available && !enabled;
+    // On by default; without an application ID the presence never runs, so the switch shows it off and locked.
+    presence.checked = enabled && available;
+    presence.disabled = !available;
     i18n.text(get('discord-hint'), available
-      ? 'Mostra o jogo e o tempo de partida no Discord a partir da próxima partida.'
+      ? 'A partir da próxima partida, mostra no Discord o tempo de jogo, o menu e o total de jogadores humanos locais e remotos nas salas e corridas. Durante a corrida, mostra também o modo e a pista.'
       : 'Indisponível nesta versão.');
     presence.onchange = async () => {
       presence.disabled = true;
       try { await api('discord-presence', { enabled: presence.checked }); }
       catch (error) { presence.checked = !presence.checked; notice(error.message, true); }
-      finally { presence.disabled = !available && !presence.checked; }
+      finally { presence.disabled = !available; }
     };
   }).catch(error => notice(error.message, true));
 
@@ -130,6 +131,7 @@
     ahead_fast: 'Usa todos os núcleos da CPU para preparar shaders na próxima abertura.',
     volume: 'Ajusta o volume geral do jogo.',
     reverb: 'Mantém o efeito de eco do ambiente do jogo.',
+    audio_channels: 'Se tiver problemas de áudio, tente desativar esta opção.',
     movie_audio: 'Reproduz o áudio dos vídeos do jogo.',
     mute_in_background: 'Silencia o jogo quando outra janela está em foco.',
     course_music: 'Desligue para correr só com os efeitos.',
@@ -166,6 +168,17 @@
         input.setAttribute('aria-labelledby', caption.id);
         const copy = document.createElement('span');
         copy.className = 'config-option-copy'; copy.append(caption);
+        if (input.dataset.key === 'audio_channels') {
+          const badge = document.createElement('span');
+          badge.className = 'service-badge config-experimental';
+          i18n.text(badge, 'Experimental');
+          badge.id = input.id + '-experimental';
+          input.setAttribute('aria-labelledby', caption.id + ' ' + badge.id);
+          const heading = document.createElement('span');
+          heading.className = 'config-option-heading';
+          heading.append(caption, badge);
+          copy.append(heading);
+        }
         for (const hint of [...label.children].filter(child => child.tagName === 'SMALL')) copy.append(hint);
         if (hints[input.dataset.key]) {
           const hint = document.createElement('small');
@@ -293,7 +306,7 @@
     const hd = byKey('dualsense_hd');
     const hint = get('config-field-dualsense_hd-hint');
     if (hd && hint) i18n.text(hint, hd.checked
-      ? 'Se o jogo estiver aberto, escolha Sair do jogo. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.'
+      ? 'Se o jogo estiver aberto, escolha Voltar ao launcher. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.'
       : hints.dualsense_hd);
     for (const button of form.querySelectorAll('.binding-button')) {
       const input = button.previousElementSibling;

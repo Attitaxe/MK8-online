@@ -2,6 +2,18 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Internal resolution at presentation (#390)
+
+On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.
+
+At 1× the image stayed at 1920×1080. At 4× with Bilinear, the final pass received 7680×4320 for a 3840×2160 window. The 2× run passed 3840×2160 to the final display step. At 50%, the existing 0.2 scale increments rounded down to 768×432 and FSR 1 ran. The tests cover presentation on the port. An original console capture was unavailable.
+
+## Ice Ice Outpost lighting (#374) — 2026-12-17
+
+In MK8 4.0.1, single-player 100cc VS, the lamp at the left bend in the second ice tunnel lost its light to the right of column 768 in a 1280×720 window. On Ubuntu 24.04, GTX 1650 SUPER, Match resolution and FSR 1, the same preview (host `635f03310620`) rendered the lamp correctly at a guest resolution of 1920×1080. Limiting the test process to one CPU during the race triggered the game's dynamic resolution. At frame 5880 the lighting viewport was 953×536, but the scissor ended at 572×322. The vertical edge was visible before final upscaling.
+
+`toolchain/scene_scale.py` now scales the single-level R16F depth copy and two-layer B10G11R11 light array at the observed near-16:9 scene sizes from 720×405 through 1920×1080. The compiled selector matched the scene at all 698 sizes from the trace, up from one. The test in `tests/test_scene_scale.py` runs on Windows and Linux. The isolated host rebuild (`9ec21609bc41`) passed the game-library check. Under the same CPU limit the 945×531 guest viewport and both textures fit the 567×319 pass at frame 5880. The lamp remained lit across the old boundary at frame 6040. The route and racer matched, but item and traffic differences shifted the turn. No original-console or Intel GPU comparison was available.
+
 ## Parallel translation test harnesses (#345) — 2026-12-15
 
 On Ubuntu 24.04 under WSL at `b4d01ee6`, the texture lock test passed Zig's Windows arguments to Clang and the transient ring test lacked the compute retirement callback. Both now use the host compiler helper. The ring fixture checks that the callback receives the completed submission number when a chunk is reused. On Windows with Vulkan and VMA headers, the occlusion test also needed the helper to invoke Zig with its cc subcommand. All three harnesses passed on both systems without runtime changes.
@@ -98,6 +110,10 @@ How it works (`toolchain/anisotropy.py`):
 Because samplers are cached, the option applies the next time the game starts. In F1 it can only be changed outside races, with the same restart notice as the other options of that kind.
 
 The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
+
+## Linux FSR selection and fallback (#396)
+
+Settings separates the FSR selection from the latest result in `game.log`. F1 labels the fallback when the launcher requests a provider. The browser test simulates a 4.1.2 request and an FSR 1 result. Activation on the reported GPU remains unverified.
 
 ## Linux FSR looked unavailable with frame generation on (#273)
 
@@ -410,7 +426,7 @@ The profile showed hundreds of waits for compute results every two-second interv
 27. Blown-out exposure got worse with speed: immediate mode ~1/7 at 29 FPS (116–122) against 3/4 (171–174) and 5/8 with `MK8_ZERO_NEW_TARGETS=1` (177–184) at ~53 FPS. Ruled out: skipped draws (≈4490 per run, equal in good and blown-out runs), conditional rendering (no `[cond]`), frame generation (off), clock resolution (QPC). Cause still unknown; depends on timing and is fixed at the start of the scene.
 28. Subtle flicker of the lights (the "MARIO KART STADIUM" sign), clean boot 174, 60 consecutive frames with the camera still: only the sign region alternates between ~87 and ~105 luminance (glow on/off) with no fixed pattern; screen stable (~83). Pink dots around the letters. An all-black frame only appeared with `LARECOMP_DEBUG_FRAMES` (diagnostic artifact). Pending hypothesis: the game toggles the effect according to the GPU time counters; not testable while the runs blow out.
 
-Validation after boots 235–240: `python scripts/test-race.py grand-prix` and `python scripts/test-race.py time-trial --last-frame 4400` use a copy of the save and profile, write options, log and captures to `local/race-*` and end at the requested frame. The image and arrival at the correct mode still need to be checked in the captures. For long tests, use `--last-frame 16000 --timeout 450`. Captures can add more than 200 ms to the presentation time.
+Validation after boots 235–240: `python scripts/test-race.py grand-prix` and `python scripts/test-race.py time-trial --last-frame 4400` use a copy of the save and profile, write options, log and captures to `local/race-*` and end at the requested frame. The image and arrival at the correct mode still need to be checked in the captures. For long tests, use `--last-frame 16000 --timeout 450`. Captures can add more than 200 ms to the presentation time. The session's `run.json` now records the course sequence with frame counts (`courses`) and the script prints it, so the run itself shows whether the window covered only the start or a complete race (the first race ended at frame 14857 in the measurement on the test PC).
 
 - The runtime now requests precise occlusion counting when Vulkan offers `occlusionQueryPrecise`. `MK8_OCCLUSION_APPROXIMATE=1` allows the comparison. The Grand Prix still showed blown-out exposure with precise counting. In Time Trials with deferred compute, two captures were clean, ~59 FPS and 6.655 s on the stopwatch in ~6.905 s real.
 - A Grand Prix test crashed at startup during `MapMemory` (SVC 0x04), when copying 0x19000 bytes to a destination not yet prepared. The runtime now validates the ranges and prepares the destination before the copy. The repetition reached the scoreboard after three laps and captured frame 16,000 in `local/race-grand-prix-pipaxa0k`. Average of ~53 FPS between frames 3075 and 13463, with a blown-out image throughout the race.

@@ -30,6 +30,7 @@ class PackagePayloadTests(unittest.TestCase):
                 'toolchain/castle_blur.py',
                 'runtime/mk8/support/settings_values.h',
                 'runtime/mk8/support/settings_values.c',
+                'runtime/mk8/support/mod_presets.inc',
                 'runtime/mk8/support/settings_page.c',
                 'runtime/mk8/support/ultrawide.c',
                 'runtime/mk8/ui/settings_controls.inc',

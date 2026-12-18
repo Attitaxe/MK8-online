@@ -480,7 +480,7 @@ def finish(config, local, executable=None):
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
                  'cups_supported': True, 'temporal_upscaling_supported': True,
                  'romfs_long_paths_supported': True, 'infinity_supported': guest_has_infinity_friends(files), 'live_settings_supported': True,
-                 'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True,
+                 'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True, 'incident_capture_supported': True,
                  'controller_vibration_supported': True, 'dualsense_hd_supported': WINDOWS, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
                  'menu_themes_supported': True, 'menu_light_themes_supported': False, 'native_menu_palettes': True}
     if generated.get('guest_key') == generated['identity']:
@@ -539,6 +539,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['native_menu_palettes'] = True
     candidate['split_screen_60fps_supported'] = guest_has_split_screen_hook(candidate['files'])
     candidate['bloom_supported'] = True
+    candidate['incident_capture_supported'] = True
     candidate['controller_vibration_supported'] = True
     candidate['dualsense_hd_supported'] = WINDOWS
     candidate['rumble_intensity_supported'] = True

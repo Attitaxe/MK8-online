@@ -417,6 +417,7 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertEqual(candidate['files']['settings-common-layout'], pipeline.file_record(common_layout))
             self.assertFalse(candidate['split_screen_60fps_supported'])
             self.assertTrue(candidate['bloom_supported'])
+            self.assertTrue(candidate['incident_capture_supported'])
             self.assertTrue(candidate['controller_vibration_supported'])
             self.assertEqual(candidate['dualsense_hd_supported'], WINDOWS)
             self.assertTrue(candidate['rumble_intensity_supported'])

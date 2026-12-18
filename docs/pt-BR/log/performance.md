@@ -606,3 +606,43 @@ Acertos no cache dispensam a trava do tradutor. Os limites do heap são definido
 ## Custos de desenho e envio (#357)
 
 O renderizador pula buscas de sombras irrelevantes e descarta intervalos sem interseção antes de consultar as páginas marcadas. O envio de vídeo reutiliza o buffer pendente e preserva o quadro anterior se o aumento falhar. Vértices acima do limite continuam usando cópias temporárias. A segunda importação proposta misturava deslocamentos e endereços absolutos e não conferia o retorno da vinculação. O catálogo opcional de pipelines agora aceita 8192 receitas.
+
+## Gráficos mais leves em 1080p na Intel UHD 620 — 2026-12-18
+
+Objetivo: jogo mais leve em 1080p sem baixar a resolução. Mesmo PC (i3-10110U, Intel UHD 620), Contra o Relógio no Mario Kart Stadium, quadros 1500–4300, cache de shaders da corrida de aquecimento copiado para cada corrida, FSR 1, `scripts/test-race.py --set` (novo: muda uma configuração só na cópia da sessão).
+
+| Corrida | FPS médio (quadros) | Média da pista | Velocidade do jogo | 1% low |
+| --- | --- | --- | --- | --- |
+| 1x (1080p), original | 36,4 | 38,0 | 63% | 23 |
+| 1x, mapas de sombra em 50% | 36,1 | — | — | — |
+| 1x, mapas de sombra em 25% | 35,9 | — | — | — |
+| 1x, bloom desligado | 34,7 | 36,7 | 61% | 21 |
+| 1x, perfil Leve (sem bloom + pular quadros) | 35,7 | 36,9 | 61% | 22 |
+| 75% interna, FSR 1 | 58,1 | 57,0 | 95% | 28 |
+| 50% interna, FSR 1 | 59,1 | 58,7 | 98% | 51 |
+
+- Os mapas de sombra (um alvo de profundidade 2048×2048, formato `0x34`, e um 1024×1024 de duas camadas, `0x32`) foram desenhados menores como alvos escaláveis com fator próprio. Sem ganho e sem mudança visível na sombra do kart em 25%: o experimento foi removido.
+- Bloom e pular quadros ficam dentro da variação entre corridas. Até o menu roda a 33 FPS em 1x: esta GPU é limitada pelos pixels desenhados por quadro, então é a resolução interna que muda a taxa de quadros. Em 75% a imagem mantém karts, itens, HUD e minimapa nítidos; o texto dos painéis fica mais suave.
+
+## Pular quadros em corrida solo pulava uma vista e desenhava três — 2026-12-18
+
+O renderizador de corrida mantém quatro espaços de vista mesmo numa corrida solo. Com Vídeo → Pular quadros ligado, o agendador dobrava o ritmo de todos os espaços; no turno pulado a vista do jogador reaproveitava a imagem guardada (estado 1), mas os três espaços vazios não têm imagem guardada e passavam a "desenhar" (estado 2), então a opção desenhava três vistas que ninguém vê. Um registro temporário por vista mostrou `v0 cache … state 1 | v1-v3 cache 0 state 2`. `mk8_frame_skip_view` agora limita o ritmo dobrado às vistas com jogador (a contagem de telas das regras da corrida, o mesmo campo que o ritmo de tela dividida lê); espaços vazios mantêm o estado do próprio jogo.
+
+Mesmo PC (Intel UHD 620), Contra o Relógio no Mario Kart Stadium em 1x (1080p), cache aquecido, corridas alternadas para anular o aquecimento:
+
+| Pular quadros | Média da pista | Velocidade do jogo |
+| --- | --- | --- |
+| Ligado | 36,9 | 61% |
+| Desligado | 30,5 | 51% |
+| Ligado | 37,9 | 63% |
+| Desligado | 30,5 | 51% |
+
+Um quadro a cada dois agora leva 0,7 ms de tradução em vez de ~17 ms, mas ainda ~20 ms no total: a GPU ainda faz o pós-processamento de tela cheia (bloom, composição, a cópia 640×360 que os telões leem) e termina o quadro anterior. As imagens da corrida mostraram kart, itens, HUD e minimapa intactos. O padrão Desligado não muda.
+
+### Pular mais quadros em 1x, e o perfil Médio — 2026-12-18
+
+O que a GPU ainda faz num turno pulado: 3–4 passes de tela cheia (composição para 1080p, a cópia HDR, a cópia 640×360 que os telões leem, HUD, cópia final), cerca de 5 ms, contra ~65 passes e ~1.200 desenhos num turno desenhado. Um turno pulado ainda leva 16–22 ms: espera o turno desenhado anterior na GPU, e nunca fica abaixo da apresentação a 60 Hz. O MK8 também baixa a resolução da própria cena sob carga (1695×953, 1582×890 e 1440×810 vistos numa corrida).
+
+Experimento, não mantido: desenhar a vista solo um turno a cada três quando atrasa (corridas alternadas, pular quadros ligado, 1x): 41,6 e 40,2 FPS (69% e 67% da velocidade) contra 37,9 e 36,9 (63% e 61%) para um a cada dois, com a cena atualizando ~15–20 vezes por segundo. Pular também os passes de tela cheia economizaria no máximo ~5 ms a cada dois turnos. Em 1x esta GPU não mantém a velocidade total do jogo.
+
+Perfil Médio (75% interna, FSR 1) na mesma corrida: pular quadros desligado 52,8 FPS (88% da velocidade, 1% low 41); ligado 58,1 FPS (97%, 1% low 36).

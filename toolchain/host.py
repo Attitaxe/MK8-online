@@ -261,6 +261,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     if text.count(event) != 1:
         raise ValueError('First-person toggle event boundary changed upstream')
     text = text.replace(event, event + '''
+    if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_F10) {
+        extern bool mk8_incident_request(void) __attribute__((weak));
+        if (mk8_incident_request && mk8_incident_request()) return;
+    }
     if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_F8) {
         extern const char *mk8_switch_first_person(void);
         const char *mode = mk8_switch_first_person();
@@ -449,6 +453,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_nextendo(runtime)
     from infinity import prepare as prepare_infinity
     prepare_infinity(runtime)
+    from tls_poll import prepare as prepare_tls_poll
+    prepare_tls_poll(runtime)
+    from rustendo import prepare as prepare_rustendo
+    prepare_rustendo(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline
@@ -523,6 +531,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_snapshot_memory(runtime)
     from depth_clamp import prepare as prepare_depth_clamp
     prepare_depth_clamp(runtime)
+    from amd_equal_tol import prepare as prepare_amd_equal_tol
+    prepare_amd_equal_tol(runtime)
     from pipeline_key_cache import prepare as prepare_pipeline_key_cache
     prepare_pipeline_key_cache(runtime)
     from pipe_memo import prepare as prepare_pipe_memo  # (after pipeline_key_cache: its LOOKUP anchor is the post-cache text)
@@ -607,6 +617,7 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_language.h', hub.with_name('menu_language.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_play.h', hub.with_name('menu_play.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_nextendo.h', hub.with_name('menu_nextendo.h'))
+    shutil.copyfile(ROOT/'runtime/mk8/ui/menu_infinity.h', hub.with_name('menu_infinity.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_amiibo.h', hub.with_name('menu_amiibo.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_launcher_actions.h', hub.with_name('menu_launcher_actions.h'))
     boundary = 'static bool g_drew;  // the last menu_render drew (menu_redraw draws it again)'
@@ -637,7 +648,7 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     boundary = '    const uint8_t *ov_img = game_overlay_image(&ov_w, &ov_h, &ov_full, &ov_seq);'
     if text.count(boundary) != 1:
         raise ValueError('Nextendo startup notice boundary changed')
-    text = text.replace(boundary, '    mk8_nextendo_start_notice();\n' + boundary)
+    text = text.replace(boundary, '    mk8_online_start_notice();\n' + boundary)
     boundary = '    if (open) {\n        // dim the game behind the menu'
     if text.count(boundary) != 1:
         raise ValueError('MK8 hub render boundary changed')
@@ -844,7 +855,7 @@ def build_host(source, output, workers=None, game_library=None):
         # Export only the shared runtime ABI used by the generated game code.
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
-        exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
+        exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view'])
         from eight_players import EXPORTS as eight_player_exports
         exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',

@@ -79,7 +79,7 @@ jobs:
           PYTHONPATH: tests
         run: >-
           python -m unittest -v test_pipeline test_import_mk8 test_dlc test_import_mod test_package_payload
-          test_runtime_windows_paths test_vulkan_loader_shim
+          test_runtime_windows_paths test_vulkan_loader_shim test_discord_assets
       - uses: actions/download-artifact@v4
         with:
           name: windows-ffmpeg

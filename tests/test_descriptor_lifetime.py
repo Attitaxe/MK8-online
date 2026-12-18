@@ -97,7 +97,7 @@ void mk8_texture_readback(NvnTexture *t, const NvnTextureView *view, const int32
 ''' + queue + sync_hook + r'''
 typedef struct { int ncolor; NvnTexture *color[8], *depth; } RtState;
 typedef struct { NvnDescPool *tpool, *spool; RtState rt; } ExecState;
-static ExecState st;
+static _Thread_local ExecState st;
 ''' + state_helpers + r'''
 static bool apply_pool(ExecState *s, const CmdRec *r) {
     switch (r->op) {
@@ -227,6 +227,28 @@ static void queued(void) {
     pr = calloc(1, sizeof *pr); pr->kind = MK8_Q_PRESENT; mk8_q_put(pr, NULL, 0); mk8_q_drain();
     assert(destroyed == 1 && !mk8_desc_live && !mk8_desc_dead);
 }
+static void *bind_and_exit(void *cmd) {
+    apply_pool(&st, cmd);
+    st.rt.depth = texture();
+    mk8_publish_bindings();
+    mk8_publish_bindings(); // same owner, no extra retain
+    return NULL;
+}
+static void reset_other_thread(void) {
+    for (int i = 0; i < 2; ++i) {
+        uint64_t guest[4] = {0}; create_pool(guest, 16, false);
+        CmdRec *r = record_pool((void *)(uintptr_t)guest[0]);
+        pthread_t thread; assert(!pthread_create(&thread, NULL, bind_and_exit, r));
+        pthread_join(thread, NULL);
+        mk8_free_list((void *)r);
+        st.rt.depth = texture();
+        mk8_publish_bindings();
+        mk8_reset_all_bindings();
+        mk8_executor_owners_reset();
+        mk8_descriptors_reset(); collect();
+        assert(!mk8_desc_live && destroyed == 2 * (i + 1));
+    }
+}
 static void state_bindings(void) {
     uint64_t guest[4] = {0}; create_pool(guest, 16, false);
     NvnDescPool *p = (void *)(uintptr_t)guest[0];
@@ -272,6 +294,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "concurrent")) concurrent();
     else if (!strcmp(argv[1], "queued")) queued();
     else if (!strcmp(argv[1], "bindings")) state_bindings();
+    else if (!strcmp(argv[1], "thread-reset")) reset_other_thread();
     else if (!strcmp(argv[1], "present")) present_queue();
     else if (!strcmp(argv[1], "last-presented")) last_presented();
     else if (!strcmp(argv[1], "synchronous")) synchronous();
@@ -317,6 +340,9 @@ int main(int argc, char **argv) {
 
     def test_finalization_behind_blocked_translation(self):
         self.run_case('queued')
+
+    def test_reset_releases_bindings_after_submitter_exits(self):
+        self.run_case('thread-reset')
 
     def test_executor_bindings_own_but_prefetch_borrows(self):
         self.run_case('bindings')
