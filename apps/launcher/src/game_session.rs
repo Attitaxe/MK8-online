@@ -242,6 +242,12 @@ pub fn run() -> Result<i32> {
     }
     #[cfg(windows)]
     let _renhdrum = crate::renhdrum::configure(&request.local, &request.install);
+    let discord =
+        crate::discord::configured_id().filter(|_| crate::discord::enabled(&request.local));
+    std::env::set_var(
+        "MK8_DISCORD_RACE",
+        if discord.is_some() { "1" } else { "0" },
+    );
     let online: Option<&[(&'static str, std::ffi::OsString)]> = match (&seat, &rustendo) {
         (Some(seat), _) => Some(seat.environment()),
         (None, Some(files)) => Some(files.environment()),
@@ -298,7 +304,9 @@ pub fn run() -> Result<i32> {
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
-    crate::discord::start(game.id(), &request.local);
+    if let Some(id) = discord {
+        crate::discord::start(game.id(), &request.local, id);
+    }
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }

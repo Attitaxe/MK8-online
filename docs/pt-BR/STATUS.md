@@ -1,5 +1,7 @@
 # Estado do projeto
 
+A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram o modo e a pista. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
+
 O modo de depuração do launcher oferece quatro perfis para uma execução. Os relatórios manuais e de falha incluem os dados de hardware disponíveis e os diagnósticos solicitados. [Como usar](GUIDE.md#relatar-um-problema). Com o runtime atualizado, **F10** registra até três incidentes por execução. A inclusão de imagens do jogo é opcional. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
 
 A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).

@@ -140,7 +140,9 @@ bool mk8_settings_values_main_menu(void) { return in_main; }
 void mk8_settings_values_context(bool value) { in_main=value; }
 uint64_t plat_now_ns(void) { return now; }
 Cpu *kernel_current_cpu(void) { return &cpu; }
+static uint64_t rpc_root;
 uint64_t test_read(uint64_t p) {
+    if(p==MAIN_BASE+0x135bb20) return rpc_root;
     if(p==MAIN_BASE+0x1358c70) return game_root;
     if(p==MAIN_BASE+0x133ebd0+0x20) return root_node;
     if(p==MAIN_BASE+0x133ebd0+0x28) return root_context;
@@ -739,6 +741,11 @@ static void check_shared_race(uint64_t manager) {
     // A lobby can advance while its settings page is open and the render queue is full.
     assert(mk8_settings_page_active());
     ST32(scene+0x184,4); ST32(rules+8,1); ST32(rules+0x188,2);
+    ST32(rules+0x180,12); ST32(rules+0x184,5); ST32(rules+0x190,3);
+    assert(race_humans(rules)==5); // split-screen + remote, seven CPUs
+    ST32(rules+0x190,0); assert(!race_humans(rules));
+    ST32(rules+0x184,2); assert(race_humans(rules)==2);
+    ST32(rules+0x180,1); assert(!race_humans(rules));
     ST32(rules+0x1a0,27); now+=1000000000;
     assert(!raced_course(race)); // nothing is written before a race
     int cancels=cancel_sounds;
@@ -1331,7 +1338,84 @@ static void check_controller_footer(uint64_t manager) {
     assert(last_edit==MK8_EDIT_CANCEL);
     native_style=true;
 }
+static void check_lobby_humans(void) {
+    uint64_t end=HEAP_BASE+sizeof memory, online=HEAP_BASE+1024, room=HEAP_BASE+4096;
+    game_root=MAIN_BASE+0x133ebd0;
+    root_context=HEAP_BASE+8;
+    ST64(root_context+0x1c8,online);
+    ST64(online+0x220,room);
+    ST32(online+0x348,1); ST8(online+0x4d9,1);
+    assert(!lobby_humans(end));
+    uint64_t first=room+0x1b8, second=first+0x30, last=first+11*0x30;
+    ST64(first,1); ST32(first+0x18,UINT32_MAX); // no vote yet
+    assert(lobby_humans(end)==1);
+    ST64(second,1); ST8(second+9,1); ST64(last,2);
+    assert(lobby_humans(end)==3);
+    ST64(first,0); assert(lobby_humans(end)==2);
+    ST64(first,1); ST8(second+9,0); assert(!lobby_humans(end));
+    for(unsigned i=0;i<12;i++) ST64(first+i*0x30,i+1);
+    assert(lobby_humans(end)==12);
+    ST8(online+0x4d9,0); assert(!lobby_humans(end));
+    ST8(online+0x4d9,1); ST64(online+0x220,end-8); assert(!lobby_humans(end));
+    game_root=root_context=0;
+    memset(memory,0,sizeof memory);
+}
+
+static void check_presence_pages(void) {
+    RacePresence last={0};
+    const uint64_t sec=1000000000ull;
+    assert(presence_changed(&last,0,0,27,2));
+    // A real sample refreshes the hold even when logging is suppressed.
+    assert(!presence_changed(&last,4*sec,0,27,2));
+    for(unsigned t=5;t<=119;t++) {
+        bool changed=presence_changed(&last,t*sec,0,0,0);
+        assert(changed==(t==30 || t==49));
+        assert(last.mode==0);
+        assert(last.course==(t<49 ? 27u : 0u));
+        assert(last.humans==(t<49 ? 2u : 0u));
+    }
+
+    last=(RacePresence){0};
+    assert(!presence_changed(&last,0,0,0,0));
+    assert(presence_changed(&last,sec,0,27,2));
+    assert(!presence_changed(&last,4*sec,0,27,2));
+    assert(!presence_changed(&last,30*sec,0,0,0));
+    assert(presence_changed(&last,31*sec,0,0,0));
+    assert(last.mode==0 && last.course==27 && last.humans==2);
+    assert(presence_changed(&last,32*sec,0,28,2));
+    assert(presence_changed(&last,33*sec,RPC_WORLD,0,3));
+    assert(presence_changed(&last,34*sec,RPC_WORLD,0,4));
+    assert(presence_changed(&last,35*sec,1,28,4));
+    assert(presence_changed(&last,36*sec,RPC_MENU,0,0));
+    assert(!last.course && !last.humans);
+
+    uint64_t m=HEAP_BASE, pages=m+3104, registry=m+3200, p=m+4096, end=m+32768;
+    uint64_t services=m+4800, service=m+4904, state=m+5000;
+    rpc_root=m+4704;
+    ST64(rpc_root+8,services); ST64(rpc_root+0x10,m);
+    ST64(services+0x30,service); ST64(service,MAIN_BASE+0x1265cf0); ST64(service+0x30,state);
+    ST64(m+0x30,registry); ST64(m+0xb58,pages); ST32(m+0xb50,1); ST64(pages,p);
+    ST64(p+0x20,m); ST32(p+0x120,4);
+    assert(menu_presence(m,end,true)==RPC_MENU);
+    for(unsigned id=0x44;id<=0x50;id++) {
+        ST32(p+0xe8,id); ST64(registry+id*8,p);
+        bool friend_only=id>=0x4f, browser=id==0x4c || id==0x4d;
+        ST32(state+0x1fac,0); ST8(state+0x1f98,0);
+        assert(menu_presence(m,end,false)==(browser ? 0 : friend_only ? RPC_FRIEND : RPC_WORLD));
+        ST8(state+0x1f98,1);
+        assert(menu_presence(m,end,false)==(friend_only ? RPC_FRIEND : 0));
+        ST32(state+0x1fac,1);
+        assert(menu_presence(m,end,false)==(browser ? 0 : RPC_FRIEND));
+        ST64(registry+id*8,0);
+        assert(!menu_presence(m,end,false));
+    }
+    rpc_root=0;
+    memset(memory,0,sizeof memory);
+}
+
 int main(void) {
+    check_lobby_humans();
+    check_presence_pages();
     uint64_t title_manager=HEAP_BASE+20000,title_page=HEAP_BASE+25000;
     ST64(title_manager+0xc68,title_page);
     ST64(title_page,MAIN_BASE+0x127cb38);

@@ -44,11 +44,25 @@ No teste de regressão no navegador, abrir Jogar deixou de solicitar um contexto
 
 ## Discord Rich Presence - 2026-12-16
 
+O runtime mantém a corrida visível durante a classificação e o carregamento por até 45 segundos após a última detecção da corrida. Uma nova corrida, sala ou menu tem prioridade. A leitura ocorre a cada segundo e o log registra mudanças e uma confirmação a cada 30 segundos. A confirmação não prolonga o prazo. Ao expirar, o runtime envia um único registro com zeros para limpar a corrida. O launcher também limpa os detalhes após 45 segundos sem atualização.
+
+O Discord usa o horário inicial da sessão para mostrar o tempo decorrido. A primeira sala mostra a primeira contagem disponível. Ao voltar à sala, o supervisor oculta a contagem anterior e consulta a lista após 15 e 30 segundos. As duas consultas continuam mesmo se a próxima corrida começar. Cada consulta substitui a contagem exibida apenas quando há um número válido diferente. Entre as consultas, a contagem da corrida permanece fixa. Sem mudanças, não envia atualizações.
+
+Friendroom e Worldwide usam as vagas ocupadas na sala da versão 4.0.1 (main+0x847aa4), sem reutilizar a corrida anterior. Apenas o total sai do runtime. A contagem fica oculta se a lista estiver vazia, inativa ou com duplicatas. Falta validar em uma partida real.
+
+Durante a corrida, o supervisor mostra “Modo • Pista.” acima de “🟢 2 Players.”. As páginas ativas do menu e do WiFi selecionam “In menu”, “Waiting Friendroom.” ou “Waiting Worldwide.”. As páginas compartilhadas conferem InternetMode e a opção regional antes de indicar Worldwide. Testes sintéticos cobrem esses estados. Falta conferir em salas reais.
+
+A segunda linha usa 🟠 para um jogador humano, 🟢 para 2 a 11 e 🔴 para 12. Sem contagem disponível, a segunda linha fica oculta. A seleção de modo mantém “In menu” até detectar uma sala ou corrida.
+
 O launcher salva a preferência separadamente em `discord-presence.json`. Se a preferência estiver ausente ou inválida, o compartilhamento fica desativado. Para testar, defina `MK8_DISCORD_APP_ID` com o ID numérico público do aplicativo do Discord antes de abrir o launcher. Não é necessário fornecer token ou segredo.
 
-O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1582500193318863001`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; a atividade continua mostrando "Mario Kart 8 Deluxe" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
+O aplicativo do próprio projeto no Discord, **MK8 Online** (ID `1572322889800351754`), passou a ser o padrão, então a opção funciona sem configuração. O ícone é o logo do launcher, o 8 em forma de pista, enviado como o asset `mk8_online_logo` com o texto "MK8 Online"; sem estado reconhecido a atividade mostra "In menu" e o tempo de partida. `MK8_DISCORD_APP_ID` substitui o padrão, e `0` ou um valor inválido desliga a presença. O ID de aplicativo é público, não é segredo. Conferido ao vivo no Discord para desktop no Windows, com o mesmo handshake e a mesma atividade que o launcher envia.
 
-O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título fixo e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
+O supervisor do jogo abre uma conexão IPC local com o Discord após iniciar o jogo e tenta se reconectar a cada 15 segundos após uma desconexão. Fechar a janela do launcher mantém a sessão ativa. A conexão termina quando o supervisor sai. A atividade inclui o ID do processo do jogo, um título e o horário de início. Nomes de jogadores, códigos de sala e caminhos de arquivos ficam de fora.
+
+Com o compartilhamento ativo, o ciclo de configurações da versão 4.0.1 registra modo, pista e total de humanos como números no log da sessão. O supervisor só usa nomes conhecidos. Os detalhes da corrida somem ao sair ou após 45 segundos sem atualização. Os nomes identificam as pistas originais mesmo quando um mod as substitui.
+
+Em main+0x86f074, o guest agrupa os tipos 0 e 2 em rules+0x184. O runtime confere esse total com os contadores local e remoto em +0x188 e +0x190 e com o tamanho da grade em +0x180. No Windows, Mario Kart Stadium registrou Grand Prix e Time Trials com um humano em cada teste. Uma grade sintética de 12 pilotos com dois jogadores locais e três remotos indicou cinco humanos. Falta verificar uma partida entre PCs.
 
 ## Relatórios, idioma e verificações em segundo plano — 14/12/2026
 

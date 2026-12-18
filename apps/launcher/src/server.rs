@@ -2855,12 +2855,12 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     });
 }
 
-/// GitHub profiles linked from the Play screen credits (the only other pages the launcher opens).
 /// Refusal shown when the launcher was updated but the game was not rebuilt with it.
 const OUTDATED_BUILD: &str =
     "O launcher foi atualizado depois que o jogo foi preparado. Atualize a build antes de jogar.";
 
-const CREDIT_PROFILES: [&str; 8] = [
+/// GitHub profiles linked from the Play screen credits (the only other pages the launcher opens).
+const CREDIT_PROFILES: [&str; 9] = [
     "https://github.com/Vnnc1",
     "https://github.com/PlugNChug",
     "https://github.com/tbarnavon",
@@ -2869,6 +2869,7 @@ const CREDIT_PROFILES: [&str; 8] = [
     "https://github.com/lorenzo-zurini",
     "https://github.com/mitch030504",
     "https://github.com/Gohanlevi7",
+    "https://github.com/sx-nn",
 ];
 
 /// "classic" is the orange/black theme; the former blue one is "blue".

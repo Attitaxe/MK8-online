@@ -1,7 +1,7 @@
 {
   "Discord Rich Presence": "Discord Rich Presence",
   "Indisponível nesta versão.": "No disponible en esta versión.",
-  "Mostra o jogo e o tempo de partida no Discord a partir da próxima partida.": "Muestra el juego y el tiempo de partida en Discord a partir del próximo inicio.",
+  "A partir da próxima partida, mostra no Discord o tempo de jogo, o menu e o total de jogadores humanos locais e remotos nas salas e corridas. Durante a corrida, mostra também o modo e a pista.": "A partir del próximo inicio, muestra en Discord el tiempo de juego, el menú y el total de jugadores humanos locales y remotos en salas y carreras. Durante la carrera también muestra el modo y el circuito.",
   "Discord Rich Presence: valor inválido.": "Discord Rich Presence: valor no válido.",
   "Ferramentas Linux ausentes: {0} Instale com: {1}": "Faltan herramientas de Linux: {0} Instala con: {1}",
   "Bibliotecas de desenvolvimento ausentes (pkg-config). Instale com: {0}": "Faltan bibliotecas de desarrollo (pkg-config). Instala con: {0}",
