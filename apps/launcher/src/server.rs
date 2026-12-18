@@ -651,6 +651,9 @@ impl App {
             return Err("Aguarde a preparação.".into());
         }
         let install = self.installation();
+        if install.is_none() && self.candidate_outdated() {
+            return Err(OUTDATED_BUILD.into());
+        }
         let net = if online {
             let gateway = self.gateway.as_ref().ok_or("Crie ou entre em uma sala")?;
             if !gateway.connected() {
@@ -1049,6 +1052,30 @@ impl App {
             })
             .unwrap_or_else(|| "transport-fixture-v1".into())
     }
+    /// The launcher version recorded by the last finished build (`built-with.json`).
+    fn built_with_version(&self) -> Option<String> {
+        load::<Value>(&self.local.join("built-with.json"))
+            .ok()
+            .and_then(|v| v["version"].as_str().map(str::to_owned))
+    }
+    fn stamp_built_with(&self, build_state: &str) {
+        if build_state == "candidate"
+            && self.built_with_version().as_deref() != Some(update::CURRENT)
+        {
+            let _ = save(
+                &self.local.join("built-with.json"),
+                &json!({ "version": update::CURRENT }),
+            );
+        }
+    }
+    /// A candidate build made by another launcher version (or before builds were stamped): its runtime does not match
+    /// this launcher, so it must be rebuilt before it can be played.
+    fn candidate_outdated(&mut self) -> bool {
+        let state = self.build.poll().state;
+        self.stamp_built_with(&state);
+        self.local.join("candidate.json").is_file()
+            && self.built_with_version().as_deref() != Some(update::CURRENT)
+    }
     fn candidate(&self) -> Option<Installation> {
         load::<Installation>(&self.local.join("candidate.json"))
             .ok()
@@ -1185,19 +1212,9 @@ impl App {
         let build = self.build.poll();
         self.finish_optional_dlc(&build.state);
         let build = self.build.poll();
-        let built_with = self.local.join("built-with.json");
-        if build.state == "candidate"
-            && load::<Value>(&built_with)
-                .ok()
-                .and_then(|v| v["version"].as_str().map(str::to_owned))
-                != Some(update::CURRENT.to_owned())
-        {
-            let _ = save(&built_with, &json!({ "version": update::CURRENT }));
-        }
+        self.stamp_built_with(&build.state);
         let candidate_exists = self.local.join("candidate.json").is_file();
-        let candidate_version = load::<Value>(&built_with)
-            .ok()
-            .and_then(|v| v["version"].as_str().map(str::to_owned));
+        let candidate_version = self.built_with_version();
         let install = self.installation();
         let candidate = self.candidate();
         let runtime_upgrade = candidate.as_ref().is_some_and(|game| {
@@ -1267,6 +1284,12 @@ impl App {
             .or_else(|| self.steam_room.as_ref().map(|room| room.code.clone()))
             .or(p2p_code);
         let mut status = json!({"dlc":dlc,"dlc_import":self.dlc_import.status(),"ctgp":ctgp,"ctgp_import":self.ctgp_import.status(),"mii_preparation":mii_preparation,"package_import":package_import,"import_ready":package_import && imported.is_dir(),"room_menu":self.room_menu,"setup":self.setup.status(),"tools":self.tools,"tools_ready":self.tools.iter().all(|c|c["ok"]==true),"native_dialogs":self.window.is_some(),"build":build,"candidate":candidate_exists,"candidate_stale":candidate_stale,"candidate_version":candidate_version,"game_exit":self.game_exit,"installed":install.is_some(),"profile":install.as_ref().map(|i|&i.profile),"gameplay_verified":install.as_ref().is_some_and(|i|i.gameplay_verified),"game_pid":self.game.as_ref().map(|c|c.id()),"session":{"hosting":self.host.is_some(),"internet_available":relay::url().is_some(),"room_code":room_code,"stun_endpoint":self.host.as_ref().and_then(|h|h.stun_endpoint.map(|e|e.to_string())),"steam_available":steam_status.dll_found,"steam_active":self.steam_room.is_some(),"steam_lobby_id":self.steam_room.as_ref().map(|r|r.lobby_id.to_string()),"steam_persona":steam_status.persona,"steam_ready":steam_status.ready,"steam_invites":self.steam_invites.len(),"steam_error":self.steam_error,"pending_play":self.pending_play.map(|play| play.role),"steam_auto_join":self.steam_auto_join,"relay":self.host.as_ref().map(|h|h.address.to_string()),"participants":self.host.as_ref().map(|h|h.connected()).unwrap_or(0),"connected":self.gateway.as_ref().is_some_and(|g|g.connected()),"slot":self.gateway.as_ref().map(|g|g.slot),"bridge_port":self.gateway.as_ref().map(|g|g.local_addr.port()),"diagnostic_only":install.is_none() && self.candidate().is_none()},"checks":mk8_installer::inspect(&paths),"files":game_files(&self.config, package_import && imported.is_dir()),"upstream":"Runtime local","root":self.root,"version":update::CURRENT,"updates":{"configured":update::repository().is_some(),"installable":update::installable(self.portable_home.is_some())},"last_report":self.last_report,"data_dir":self.local,"windowed":self.window.is_some(),"platform":std::env::consts::OS});
+        // (the launcher refuses to start a build made by another version, and the UI keeps only Install and Support open)
+        status["candidate_outdated"] = json!(
+            candidate_exists
+                && install.is_none()
+                && candidate_version.as_deref() != Some(update::CURRENT)
+        );
         status["portable"] = json!(self.portable_home.as_ref().map(|home| json!({
             "folder": home.parent(),
             "external_data": !self.local.starts_with(home),
@@ -2723,6 +2746,10 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
 }
 
 /// GitHub profiles linked from the Play screen credits (the only other pages the launcher opens).
+/// Refusal shown when the launcher was updated but the game was not rebuilt with it.
+const OUTDATED_BUILD: &str =
+    "O launcher foi atualizado depois que o jogo foi preparado. Atualize a build antes de jogar.";
+
 const CREDIT_PROFILES: [&str; 8] = [
     "https://github.com/Vnnc1",
     "https://github.com/PlugNChug",
@@ -3687,6 +3714,32 @@ mod tests {
             fs::read(root.join("dlc.json")).unwrap(),
             b"previous preference"
         );
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_build_from_another_launcher_version_cannot_be_played() {
+        let root = std::env::temp_dir().join(format!("mk8-outdated-build-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        // No build yet: nothing to block.
+        assert!(!app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], false);
+        save(&root.join("candidate.json"), &json!({"schema":2})).unwrap();
+        // A build from before versions were recorded, then one from another version.
+        assert!(app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], true);
+        save(&root.join("built-with.json"), &json!({"version":"0.0.1"})).unwrap();
+        assert!(app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], true);
+        save(
+            &root.join("built-with.json"),
+            &json!({"version":update::CURRENT}),
+        )
+        .unwrap();
+        assert!(!app.candidate_outdated());
+        assert_eq!(app.status()["candidate_outdated"], false);
         drop(app);
         fs::remove_dir_all(root).unwrap();
     }

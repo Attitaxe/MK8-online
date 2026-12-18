@@ -92,6 +92,8 @@ a { color: var(--accent); }
 .sidebar-version { margin-inline-start: .35rem; color: var(--muted); font-size: .73rem; white-space: nowrap; }
 .community-links svg { width: 21px; height: 21px; fill: currentColor; }
 .tab:hover { color: var(--text); background: var(--surface); }
+.tab:disabled { opacity: .45; cursor: not-allowed; }
+.tab:disabled:hover { color: var(--muted); background: transparent; }
 .tab.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); box-shadow: none; }
 main, #main-scrollbar { grid-area: 1 / 2; }
 main { display: flex; flex-direction: column; gap: 2rem; padding: 2.5rem clamp(1.25rem, 3vw, 3.5rem) 1rem; min-width: 0; overflow-y: auto; scrollbar-width: none; }

@@ -161,7 +161,23 @@ async function saveGameFileConfig() {
   if (fieldNames.every(key => $(key).value.trim() === snapshot[key])) installationFilesDirty = false;
   return result;
 }
+// After a launcher update the game must be rebuilt before it can be used: only these tabs stay open meanwhile.
+const OUTDATED_BUILD_TABS = new Set(["install", "support"]);
+let buildOutdated = false;
+function setBuildOutdated(outdated) {
+  if (outdated === buildOutdated) return;
+  buildOutdated = outdated;
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    const blocked = outdated && !OUTDATED_BUILD_TABS.has(button.dataset.tab);
+    button.disabled = blocked;
+    if (blocked) button.title = i18n.t("Atualize a build do jogo para liberar esta aba.");
+    else button.removeAttribute("title");
+  });
+  const current = document.querySelector("[data-tab].active")?.dataset.tab;
+  if (outdated && !OUTDATED_BUILD_TABS.has(current)) showTab("install");
+}
 function showTab(name) {
+  if (buildOutdated && !OUTDATED_BUILD_TABS.has(name)) name = "install";
   if ($(name).hidden) main.scrollTop = 0;
   document.querySelectorAll("[data-tab]").forEach((item) => {
     const selected = item.dataset.tab === name;
@@ -1939,6 +1955,7 @@ function refresh() {
 }
 async function refreshStatus() {
   const status = await api("status");
+  setBuildOutdated(!!status.candidate_outdated);
   ctgpOffline = !!status.ctgp?.enabled;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
