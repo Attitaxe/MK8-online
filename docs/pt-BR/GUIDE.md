@@ -266,6 +266,10 @@ O interruptor **Usar fontes importadas** seleciona as fontes do console. Desligu
 
 ## Relatar um problema
 
+Em **Suporte → Modo de depuração**, escolha um perfil antes de iniciar o jogo. **Geral** registra threads em esperas prolongadas. **Desempenho** também registra memória de vídeo e texturas. **Gráficos** acrescenta detalhes dos alvos de renderização em esperas longas por shaders. **Controles** conta leituras e registra os botões usados pelo jogador 2 em cada intervalo.
+
+A depuração pode afetar o desempenho. Vale para uma execução e não requer recompilação. Escolha **Desativado** para cancelar. Reproduza o problema e gere o relatório antes de fechar o launcher ou iniciar outra partida. O ZIP inclui dados de hardware e o perfil usado. Esses perfis não ativam gravações de áudio, imagens ou sequências de comandos.
+
 Em **Suporte → Gerar relatório**, crie o ZIP de diagnóstico e anexe a uma [issue](https://github.com/Vnnc1/MK8-online/issues) com CPU/GPU, versão do launcher, o que você fez e o que aconteceu. Para multijogador, anexe relatórios dos **dois** PCs. Os relatórios incluem logs do jogo, da build, das ferramentas e do DLC; caminhos pessoais e nomes de conta são ocultados, e saves e chaves ficam de fora. Revise os anexos antes de compartilhar. Nunca publique ROMs, chaves do console ou arquivos privados.
 
 A aba **Suporte** também prepara um rascunho de issue no GitHub para você revisar e publicar; nada é enviado automaticamente.

@@ -264,6 +264,10 @@ The **Use imported fonts** switch selects the console fonts. Turn it off to use 
 
 ## Reporting a problem
 
+Under **Support → Debug mode**, choose a profile before starting the game. **General** logs thread state during prolonged waits. **Performance** also logs video memory and texture usage. **Graphics** adds render target details during long shader waits. **Controls** counts controller reads and records which buttons Player 2 used in each interval.
+
+Debug mode can affect performance. It applies to one launch and requires no rebuild. Choose **Disabled** to cancel. Reproduce the problem and create the report before closing the launcher or starting another game. The ZIP includes hardware information and the profile used. These profiles do not enable audio, screenshot or input sequence recording.
+
 In **Support → Create report**, create a diagnostic ZIP and attach it to an [issue](https://github.com/Vnnc1/MK8-online/issues) with your CPU/GPU, launcher version, what you did and what happened. For multiplayer, attach reports from **both** PCs. Reports include game, build, tool and DLC logs; personal paths and account names are redacted, and saves and keys are excluded. Review attachments before sharing. Never post ROMs, console keys or private files.
 
 The **Support** tab can also prepare a GitHub issue draft for you to review and publish yourself; nothing is uploaded automatically.

@@ -715,6 +715,18 @@
                 <button id="open-reports" class="ghost" hidden>Abrir pasta</button>
               </div>
               <p id="report-path" class="hint"></p>
+              <div class="debug-mode">
+                <label for="debug-profile">Modo de depuração</label>
+                <select id="debug-profile" aria-describedby="debug-detail debug-scope" disabled>
+                  <option value="">Desativado</option>
+                  <option value="general">Geral</option>
+                  <option value="graphics">Gráficos</option>
+                  <option value="performance">Desempenho</option>
+                  <option value="controllers">Controles</option>
+                </select>
+              </div>
+              <p id="debug-detail" class="hint" aria-live="polite"></p>
+              <p id="debug-scope" class="fine"></p>
             </div>
           </div>
           <div class="card statusbar">

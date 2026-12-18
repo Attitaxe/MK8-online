@@ -2121,5 +2121,16 @@
   "EM BREVE": "PRÓXIMAMENTE",
   "O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.": "Rustendo llega pronto. Por ahora, juega en línea en Infinity o en las salas de Steam.",
   "O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.": "El juego en línea en Infinity aún está en pruebas. Espera errores, desconexiones y carreras que no terminan. Si algo falla, inicia sin conexión desde la flecha junto a Iniciar juego y reporta el problema.",
-  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Iniciar juego entra en línea en Infinity, aún en pruebas: puede tener errores y desconexiones. Para jugar sin internet, usa Iniciar sin conexión desde la flecha."
+  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Iniciar juego entra en línea en Infinity, aún en pruebas: puede tener errores y desconexiones. Para jugar sin internet, usa Iniciar sin conexión desde la flecha.",
+  "Modo de depuração": "Modo de depuración",
+  "Geral": "General",
+  "Desempenho": "Rendimiento",
+  "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.": "Elige un perfil para incluir registros más detallados e información del hardware en el informe.",
+  "Registra o estado das threads quando o jogo demora a responder.": "Registra el estado de los hilos cuando el juego deja de responder.",
+  "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.": "Registra esperas de shaders, destinos de renderizado, memoria de vídeo y bloqueos.",
+  "Registra memória de vídeo, uso de texturas e travamentos.": "Registra la memoria de vídeo, el uso de texturas y los bloqueos.",
+  "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo.": "Cuenta las lecturas de los mandos e indica qué botones usó el jugador 2 en cada intervalo.",
+  "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.": "Solo se aplica al próximo inicio del juego. Puede afectar al rendimiento. Crea el informe antes de cerrar el launcher.",
+  "Depuração ativa. Gere o relatório antes de fechar o launcher.": "Depuración activa. Crea el informe antes de cerrar el launcher.",
+  "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente.": "El informe incluye datos de depuración de la última partida. Crea el ZIP antes de cerrar el launcher o iniciar el juego de nuevo."
 }

@@ -114,6 +114,8 @@ The project credits are at the bottom of **Support**.
 
 Review the ZIP before sharing it. Since 0.8.0, reports include CTGP and FSR installation logs when available. On Linux, Python 3 can create the report if `bsdtar` is missing.
 
+To investigate a recurring problem, choose a profile under **Support → Debug mode** before starting the game. It applies to one launch.
+
 Attach a diagnostic ZIP from **Support → Create report** when reporting a bug. If the game freezes, leave it open while creating the ZIP so the launcher can request a thread snapshot ([how to report](docs/en/GUIDE.md#reporting-a-problem)). To build from source or send changes, read [CONTRIBUTING.md](CONTRIBUTING.md). AI agents should also follow [AGENTS.md](AGENTS.md).
 
 Since 0.8.0, the launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`.

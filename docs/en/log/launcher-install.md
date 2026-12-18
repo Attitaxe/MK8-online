@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Per-launch debug mode
+
+The launcher holds the profile in memory until the supervisor confirms game startup. The supervisor sets the selected flags without changing recording preferences. In `report.json`, `launcher.debug` identifies the profile, requested flags, physical memory, available logical CPUs and the GPU detected by the launcher. The game may use a different GPU. For current game logs over 4 MiB, reports reserve 64 KiB for startup and the remaining budget for the tail. Original logs are unchanged.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.

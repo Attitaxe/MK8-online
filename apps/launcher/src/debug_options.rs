@@ -3,6 +3,71 @@ use mk8_manifest::{load, save, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::SystemTime};
 
+/// Only the game supervisor applies these flags. Keep high-volume dumps and recordings opt-in elsewhere.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Profile {
+    General,
+    Graphics,
+    Performance,
+    Controllers,
+}
+
+impl Profile {
+    fn flags(self) -> &'static [&'static str] {
+        match self {
+            Self::General => &["MK8_TRACE_STALL"],
+            Self::Graphics => &[
+                "MK8_TRACE_STALL",
+                "MK8_TRACE_SHADER_TARGETS",
+                "MK8_TRACE_VRAM",
+            ],
+            Self::Performance => &["MK8_TRACE_STALL", "MK8_TRACE_VRAM"],
+            Self::Controllers => &["MK8_TRACE_PADS"],
+        }
+    }
+
+    pub fn enable(self) {
+        for key in self.flags() {
+            std::env::set_var(key, "1");
+        }
+    }
+
+    pub fn report(self) -> serde_json::Value {
+        let gpu = crate::vulkan::gpu_info();
+        serde_json::json!({
+            "profile": self, "requested_traces": self.flags(),
+            "logical_cpus_available": std::thread::available_parallelism().ok().map(|n| n.get()),
+            "physical_memory_mib": memory_mib(),
+            "launcher_gpu": gpu.map(|g| g.device_name),
+        })
+    }
+}
+
+#[cfg(windows)]
+fn memory_mib() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the structure is initialized with its required size and valid for the call.
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.ullTotalPhys >> 20)
+}
+
+#[cfg(not(windows))]
+fn memory_mib() -> Option<u64> {
+    fs::read_to_string("/proc/meminfo")
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))?
+        .split_whitespace()
+        .next()?
+        .parse::<u64>()
+        .ok()
+        .map(|kb| kb / 1024)
+}
+
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Options {

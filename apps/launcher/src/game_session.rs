@@ -10,6 +10,8 @@ pub struct Request {
     pub local: PathBuf,
     #[serde(default)]
     pub browser_language: String,
+    #[serde(default)]
+    pub debug_profile: Option<crate::debug_options::Profile>,
     pub install: Installation,
     pub network: Option<(String, u8)>,
     pub username: String,
@@ -240,6 +242,9 @@ pub fn run() -> Result<i32> {
         for (key, value) in seat.environment() {
             std::env::set_var(key, value);
         }
+    }
+    if let Some(profile) = request.debug_profile {
+        profile.enable();
     }
     let mut game = launch(
         &request.install,

@@ -329,6 +329,25 @@ class SettingsModulesTests(unittest.TestCase):
         expect(theme).to_have_value('Ember')
         self.assertFalse((self.local/'debug-options.json').exists())
 
+    def test_debug_profile_is_optional_and_preserves_legacy_options(self):
+        page = self.page
+        path = self.local/'debug-options.json'
+        prefs = '{"graphics_capture":false,"audio_recording":false}'
+        path.write_text(prefs)
+        page.locator('[data-tab="support"]').click()
+        profile = page.locator('#debug-profile')
+        expect(profile).to_have_value('')
+        for lang, label in [('en','Debug mode'), ('es','Modo de depuración'), ('pt-BR','Modo de depuração')]:
+            page.locator('#language').select_option(lang)
+            expect(profile).to_have_accessible_name(label)
+        for value in ('general', 'graphics', 'performance', 'controllers', ''):
+            with page.expect_response('**/api/debug-profile') as response:
+                profile.select_option(value)
+            self.assertTrue(response.value.ok)
+            expect(profile).to_be_enabled()
+            self.assertEqual(page.evaluate("api('status')")['next_debug'], value or None)
+        self.assertEqual(path.read_text(), prefs)
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'

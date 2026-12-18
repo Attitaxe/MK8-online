@@ -214,13 +214,23 @@ fn redact_values(value: &mut Value, clean: &impl Fn(&str) -> String) {
     }
 }
 
-fn tail(path: &Path) -> Option<String> {
+fn tail(path: &Path, keep_start: bool) -> Option<String> {
     crate::debug_options::plain(path).ok()?;
     if !path.is_file() {
         return None;
     }
     let mut file = fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
+    if keep_start && size > TAIL {
+        // Keep device and initialization details even when traces fill the report budget.
+        const START: u64 = 64 << 10;
+        let mut bytes = Vec::new();
+        (&mut file).take(START).read_to_end(&mut bytes).ok()?;
+        bytes.extend_from_slice(format!("\n[report: omitted {} bytes]\n", size - TAIL).as_bytes());
+        file.seek(SeekFrom::Start(size - TAIL + START)).ok()?;
+        file.take(TAIL - START).read_to_end(&mut bytes).ok()?;
+        return Some(String::from_utf8_lossy(&bytes).into_owned());
+    }
     file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
     let mut bytes = Vec::new();
     file.take(TAIL).read_to_end(&mut bytes).ok()?;
@@ -362,7 +372,9 @@ fn fill(
     }
     let mut included = Vec::new();
     for (name, path) in sources {
-        if let Some(text) = tail(&path) {
+        let keep_start = summary.get("debug").is_some()
+            && matches!(name.as_str(), "game.log" | "mk8drecomp.log");
+        if let Some(text) = tail(&path, keep_start) {
             let text = if name.ends_with(".json") {
                 let Ok(mut value) = serde_json::from_str::<Value>(&text) else {
                     continue;
@@ -428,6 +440,17 @@ fn prune(reports: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oversized_debug_log_keeps_startup_and_tail() {
+        let path = std::env::temp_dir().join(format!("mk8-head-tail-{}.log", std::process::id()));
+        fs::write(&path, format!("startup{}crash", "x".repeat(TAIL as usize))).unwrap();
+        let text = tail(&path, true).unwrap();
+        assert!(text.starts_with("startup") && text.ends_with("crash"));
+        assert!(text.contains("[report: omitted 12 bytes]"));
+        assert!(!tail(&path, false).unwrap().contains("startup"));
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn report_scope_and_structured_redaction() {

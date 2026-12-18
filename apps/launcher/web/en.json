@@ -2121,5 +2121,16 @@
   "EM BREVE": "COMING SOON",
   "O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.": "Rustendo is coming soon. For now, play online on Infinity or in Steam rooms.",
   "O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.": "Online play on Infinity is still being tested. Expect bugs, disconnects and races that don’t finish. If something fails, start offline from the arrow next to Start game and report the problem.",
-  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Start game joins Infinity online, still being tested: expect bugs and disconnects. To play without internet, use Start offline from the arrow."
+  "Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.": "Start game joins Infinity online, still being tested: expect bugs and disconnects. To play without internet, use Start offline from the arrow.",
+  "Modo de depuração": "Debug mode",
+  "Geral": "General",
+  "Desempenho": "Performance",
+  "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.": "Choose a profile for more detailed logs and hardware information in the report.",
+  "Registra o estado das threads quando o jogo demora a responder.": "Logs thread state when the game stalls.",
+  "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.": "Logs shader waits, render targets, video memory and stalls.",
+  "Registra memória de vídeo, uso de texturas e travamentos.": "Logs video memory, texture usage and stalls.",
+  "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo.": "Counts controller reads and lists buttons used by Player 2 in each interval.",
+  "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.": "Applies to the next launch only. May affect performance. Create the report before closing the launcher.",
+  "Depuração ativa. Gere o relatório antes de fechar o launcher.": "Debug mode is active. Create the report before closing the launcher.",
+  "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente.": "The report includes debug details from the last run. Create the ZIP before closing the launcher or starting another game."
 }

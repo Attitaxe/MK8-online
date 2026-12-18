@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Modo de depuração por execução
+
+O launcher guarda o perfil na memória até o supervisor confirmar o início do jogo. O supervisor ativa as variáveis do perfil sem alterar as preferências de captura. O campo `launcher.debug` de `report.json` identifica o perfil e as variáveis solicitadas, a memória física, os processadores lógicos disponíveis e a GPU detectada pelo launcher. A GPU usada pelo jogo pode ser outra. Nos logs atuais do jogo com mais de 4 MiB, o relatório reserva 64 KiB para o início e o restante para o final. Os arquivos originais não são alterados.
+
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
 No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.
