@@ -184,7 +184,8 @@ impl Vote {
             "sending": delivery.sending,
             "error": delivery.error,
             "open": !self.0.url.is_empty(),
-            "prompt": saved.ballot.is_none() && saved.snoozed_until <= now(),
+            // Asked at startup only once the player can vote; before that the Online tab shows the vote.
+            "prompt": eligible && saved.ballot.is_none() && saved.snoozed_until <= now(),
             "servers": SERVERS,
             "regions": REGIONS,
             "feedback_max": FEEDBACK_MAX,
@@ -378,6 +379,8 @@ mod tests {
     fn not_now_hides_the_prompt() {
         let dir = folder("snooze");
         let vote = Vote::with_url(&dir, String::new());
+        assert_eq!(vote.status()["prompt"], false, "not before an online game");
+        vote.played("infinity");
         assert_eq!(vote.status()["prompt"], true);
         vote.snooze();
         assert_eq!(vote.status()["prompt"], false);

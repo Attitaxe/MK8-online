@@ -217,7 +217,7 @@ Your Rustendo friends show up in the game, but joining a friend's room from the 
 
 ## Community vote: the default online server
 
-Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. The launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons.
+Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. After your first online game the launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons.
 
 - Play at least one online game on Infinity or Rustendo first: until then the vote is locked.
 - Choose Infinity, Rustendo or both as options, where you play from, a rating for each server you played on and, if you like, a comment on what worked and what failed.
