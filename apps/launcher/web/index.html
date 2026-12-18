@@ -595,10 +595,9 @@
           <h1>Online</h1>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
             <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span><span class="service-badge">BETA</span></button>
-            <button id="online-rustendo" type="button" disabled aria-describedby="rustendo-soon"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge service-soon">EM BREVE</span></button>
+            <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">BETA</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
-          <p id="rustendo-soon" class="hint">O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.</p>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
               <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
@@ -637,6 +636,22 @@
                 <summary id="infinity-community-title">Servidores da comunidade</summary>
                 <ul id="infinity-community-servers" class="mp-list infinity-servers"></ul>
               </details>
+            </div>
+          </section>
+          <section id="online-rustendo-panel" class="online-panel" aria-labelledby="online-rustendo" hidden>
+            <div class="online-block">
+              <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Rustendo ainda está em testes. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
+              <h2>Conta Rustendo</h2>
+              <p id="rustendo-profile" role="status"></p>
+              <p id="rustendo-error" class="field-error" role="alert" hidden></p>
+              <div class="row">
+                <button id="rustendo-login" type="button" class="primary">Entrar no Rustendo</button>
+                <button id="rustendo-reopen" type="button" hidden>Abrir o navegador de novo</button>
+                <button id="rustendo-cancel" type="button" class="ghost" hidden>Cancelar login</button>
+                <button id="rustendo-play" type="button" class="primary" hidden>Jogar no Rustendo</button>
+                <button id="rustendo-logout" type="button" hidden>Sair do Rustendo</button>
+              </div>
+              <p class="hint">Para jogar no Rustendo, crie uma conta em rustendo.network e confirme seu e-mail.</p>
             </div>
           </section>
           <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">

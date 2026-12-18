@@ -9,7 +9,7 @@ Novas entradas: acrescente no topo do arquivo do tema, uma seção por assunto, 
 | Tema | Seções |
 | --- | ---: |
 | [Versões e distribuição](releases.md) | 15 |
-| [Steam e multijogador](steam-multiplayer.md) | 12 |
+| [Steam e multijogador](steam-multiplayer.md) | 13 |
 | [Mii](mii.md) | 19 |
 | [Controles](controllers.md) | 18 |
 | [CTGP e DLC](ctgp-dlc.md) | 8 |

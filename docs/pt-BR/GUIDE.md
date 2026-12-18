@@ -15,7 +15,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Controles](#controles)
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
 - [Conta Infinity](#conta-infinity)
-- [Rustendo (em breve)](#rustendo-em-breve)
+- [Conta Rustendo](#conta-rustendo)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
 - [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
@@ -205,9 +205,14 @@ Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este s
 
 Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
-## Rustendo (em breve)
+## Conta Rustendo
 
-A página **Online** mostra o **Rustendo** marcado como **EM BREVE**. Ele ainda não pode ser aberto. Até lá, jogue online pelo Infinity ou pelas salas da Steam.
+O Rustendo é o nosso próprio servidor online, em **beta**. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
+
+1. Abra **Online → Rustendo** e escolha **Entrar no Rustendo**. O login abre no navegador; se você o fechou, escolha **Abrir o navegador de novo**.
+2. Depois de entrar, escolha **Jogar no Rustendo**.
+
+Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela lista de amigos ainda não funciona. **Sair do Rustendo** esquece a conta neste computador. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
 ## Salas Steam com amigos
 

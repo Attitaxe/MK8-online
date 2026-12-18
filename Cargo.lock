@@ -1968,6 +1968,7 @@ dependencies = [
  "mk8-manifest",
  "mk8-session",
  "mk8-transport",
+ "rand",
  "rfd",
  "serde",
  "serde_json",

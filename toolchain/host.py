@@ -449,6 +449,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_nextendo(runtime)
     from infinity import prepare as prepare_infinity
     prepare_infinity(runtime)
+    from tls_poll import prepare as prepare_tls_poll
+    prepare_tls_poll(runtime)
+    from rustendo import prepare as prepare_rustendo
+    prepare_rustendo(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline

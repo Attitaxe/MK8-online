@@ -15,7 +15,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [Controllers](#controllers)
 - [In-game menu and settings](#in-game-menu-and-settings)
 - [Infinity account](#infinity-account)
-- [Rustendo (coming soon)](#rustendo-coming-soon)
+- [Rustendo account](#rustendo-account)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
 - [CTGP Deluxe course pack](#ctgp-deluxe-course-pack)
@@ -203,9 +203,14 @@ To play on another server, choose **Change server**, then **Use this server**. T
 
 You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
-## Rustendo (coming soon)
+## Rustendo account
 
-**Online** shows **Rustendo** marked **COMING SOON**. It can't be opened yet. Until then, play online on Infinity or in Steam rooms.
+Rustendo is our own online server, in **beta**. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
+
+1. Open **Online → Rustendo** and choose **Sign in to Rustendo**. The sign-in opens in your browser; if you closed it, choose **Open the browser again**.
+2. Once you are signed in, choose **Play on Rustendo**.
+
+Your Rustendo friends show up in the game, but joining a friend's room from the friends list doesn't work yet. **Sign out of Rustendo** forgets the account on this computer. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
 ## Steam rooms with friends
 

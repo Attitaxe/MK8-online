@@ -601,12 +601,10 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 .mii-range svg { display: block; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; }
 @media(max-width:850px) { .mii-creator { grid-template-columns:1fr; } .mii-stage { position:static; } }
 /* Online */
-#online-rustendo:disabled { opacity: .7; cursor: not-allowed; }
 .online-services { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #session .online-services button { display:flex; align-items:center; justify-content:center; gap:.55rem; text-align:center; padding:.7rem .8rem; }
 #session .online-services img { flex:none; object-fit:contain; }
 .service-badge { flex:none; display:inline-block; padding:.1rem .4rem; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.06em; line-height:1.2; }
-#session .online-services .service-soon { border-color:var(--line-2); color:var(--muted); }
 .beta-note { margin:0 0 .4rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); font-size:.9rem; }
 .beta-note strong { margin-inline-end:.4rem; color:var(--accent); letter-spacing:.06em; }
 .play-beta { max-width:34rem; margin:.35rem auto 0; text-align:center; }
