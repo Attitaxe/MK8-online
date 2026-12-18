@@ -102,13 +102,20 @@ fn activity(pid: u32, start: u64, presence: Option<Presence>, room: Option<Room>
     packet
 }
 
+/// On by default: players show in Discord unless they turn it off (Settings → Launcher settings), which saves
+/// `false`. A choice file that is not a plain small file is never followed, and turns the presence off.
 pub fn enabled(local: &std::path::Path) -> bool {
     let path = local.join("discord-presence.json");
-    crate::debug_options::plain(&path).is_ok()
-        && path
-            .metadata()
-            .is_ok_and(|meta| meta.is_file() && meta.len() <= 32)
-        && mk8_manifest::load::<bool>(&path).unwrap_or(false)
+    if crate::debug_options::plain(&path).is_err() {
+        return false;
+    }
+    match path.metadata() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+        Ok(meta) if meta.is_file() && meta.len() <= 32 => {
+            mk8_manifest::load::<bool>(&path).unwrap_or(true)
+        }
+        _ => false,
+    }
 }
 
 pub fn save(local: &std::path::Path, enabled: bool) -> mk8_manifest::Result<()> {

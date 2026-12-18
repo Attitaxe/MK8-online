@@ -25,8 +25,9 @@
   launcher.append(presenceRow);
   const presence = get('launcher-discord');
   api('discord-presence').then(({ enabled, available }) => {
-    presence.checked = enabled;
-    presence.disabled = !available && !enabled;
+    // On by default; without an application ID the presence never runs, so the switch shows it off and locked.
+    presence.checked = enabled && available;
+    presence.disabled = !available;
     i18n.text(get('discord-hint'), available
       ? 'A partir da próxima partida, mostra no Discord o tempo de jogo, o menu e o total de jogadores humanos locais e remotos nas salas e corridas. Durante a corrida, mostra também o modo e a pista.'
       : 'Indisponível nesta versão.');
@@ -34,7 +35,7 @@
       presence.disabled = true;
       try { await api('discord-presence', { enabled: presence.checked }); }
       catch (error) { presence.checked = !presence.checked; notice(error.message, true); }
-      finally { presence.disabled = !available && !presence.checked; }
+      finally { presence.disabled = !available; }
     };
   }).catch(error => notice(error.message, true));
 

@@ -1048,14 +1048,14 @@ class SettingsModulesTests(unittest.TestCase):
         page.evaluate('refresh()')
         expect(page.locator('#play-game-language')).to_be_disabled()
 
-    def test_discord_presence_opt_in(self):
+    def test_discord_presence_on_by_default(self):
         page = self.page
         toggle = page.locator('#launcher-discord')
         page.locator('#config-tab-launcher').click()
         expect(page.locator('#discord-hint')).to_contain_text('jogadores humanos locais e remotos')
         expect(toggle).to_be_enabled()
-        expect(toggle).not_to_be_checked()
-        for enabled in (True, False):
+        expect(toggle).to_be_checked()
+        for enabled in (False, True):
             with page.expect_response('**/api/discord-presence') as response:
                 toggle.set_checked(enabled)
             self.assertTrue(response.value.ok)

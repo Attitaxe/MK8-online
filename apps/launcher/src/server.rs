@@ -3560,13 +3560,13 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    fn discord_presence_requires_opt_in_and_survives_restart() {
+    fn discord_presence_is_on_by_default_and_survives_restart() {
         let root = std::env::temp_dir().join(format!("mk8-discord-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let app = || App::new(root.clone(), root.clone(), Config::default(), None);
         let endpoint = "/api/discord-presence";
         let read = || app().handle(&Method::Get, endpoint, "").unwrap()["enabled"].clone();
-        assert_eq!(read(), false);
+        assert_eq!(read(), true); // (on by default: no choice saved yet)
         assert!(app()
             .handle(&Method::Post, endpoint, r#"{"enabled":"yes"}"#)
             .is_err());
@@ -3576,7 +3576,11 @@ mod tests {
             assert_eq!(read(), flag);
             assert_eq!(crate::discord::enabled(&root), flag);
         }
+        // Turning it off survives a restart; a damaged choice file falls back to the default.
+        assert!(!crate::discord::enabled(&root));
         fs::write(root.join("discord-presence.json"), "broken").unwrap();
+        assert!(crate::discord::enabled(&root));
+        fs::write(root.join("discord-presence.json"), "x".repeat(64)).unwrap();
         assert!(!crate::discord::enabled(&root));
         fs::remove_dir_all(root).unwrap();
     }
