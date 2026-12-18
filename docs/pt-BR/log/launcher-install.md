@@ -4,7 +4,7 @@
 
 ## F1 e mods instalados
 
-No Windows, o F1 nativo em 1920 × 1080 exibiu as duas salas de teste em Online → Abrir Infinity. O Rustendo usa o mesmo backend, sem o arquivo de salas do Infinity. A sessão local de teste exibiu Rustendo ativo e não ofereceu Abrir Infinity. Os testes usaram dados simulados e não acessaram os serviços reais.
+No Windows, o F1 nativo em 1920 × 1080 exibiu duas salas de teste em Online → Abrir Infinity. Em Online → Abrir Rustendo, o menu exibiu a conta de teste e explicou que o servidor não lista salas. Os testes usaram dados simulados e não acessaram os serviços reais.
 
 O teste de perfis no F1 nativo do Windows usou seis mods temporários. Salvar, desativar e restaurar Rainy Roads recuperou a seleção em `mods.ini`. A regressão rejeita perfis incompletos ou duplicados e reverte a mudança quando a gravação falha. Um controle SDL virtual com desvio radial de 5% gerou a proposta de 6%. A câmera P1 compartilha a seleção do menu de pausa. As taxas em Avançado usam os contadores da sobreposição de FPS.
 

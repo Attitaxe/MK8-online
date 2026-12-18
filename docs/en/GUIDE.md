@@ -59,7 +59,7 @@ Discord Rich Presence is off by default. Under **Settings → Launcher settings*
 
 ## Updating, portable mode and uninstalling
 
-**Updating:** use **Support → Update now** for an installed copy. Your data folder and saves are kept. If **Prepare game** offers **Update the build**, choose it to install any missing tools and update the runtime. A compatible game library is reused. The launcher does a full preparation when the library or its build receipt is missing or incompatible. A full preparation records compatibility for later updates.
+**Updating:** use **Support → Update now** for an installed copy. Your data folder and saves are kept. Updating the launcher does not update the game: the game is rebuilt from your files by each launcher version. Until you choose **Update the build** under **Prepare game**, only **Install** and **Support** stay open and the game does not start. The update installs any missing tools and updates the runtime. A compatible game library is reused. The launcher does a full preparation when the library or its build receipt is missing or incompatible. A full preparation records compatibility for later updates.
 
 **Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Steam rooms still need the launcher.
 
@@ -216,6 +216,8 @@ To play on another server, choose **Change server**, then **Use this server**. T
 
 In an Infinity session, choose **F1 → Online → Open Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
 
+In a Rustendo session, **F1 → Online** shows your player name. Choose **Open Rustendo** to check your friends. Rustendo does not list rooms here.
+
 You can only play online while you are in the Discord server. Every Infinity game on this computer shares the account, so **Sign out of Infinity** signs out of all of them. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
 ## Rustendo account
@@ -229,7 +231,7 @@ Your Rustendo friends show up in the game, but joining a friend's room from the 
 
 ## Community vote: the default online server
 
-Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. After your first online game the launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons.
+Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. After your first online game the launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons. The first time a new launcher version opens, a notice explains that online play is being tested: Infinity is closer for South America, and Rustendo for Europe and, usually, North America, which has no server of its own yet.
 
 - Play at least one online game on Infinity or Rustendo first: until then the vote is locked.
 - Choose Infinity, Rustendo or both as options, where you play from, a rating for each server you played on and, if you like, a comment on what worked and what failed.

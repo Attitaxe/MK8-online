@@ -631,7 +631,7 @@ static void check_play_routes(void) {
     assert(open_sounds==opens && decide_sounds==confirms+1);
     assert(!strcmp(rendered_labels[1],"Back to game") && !strcmp(rendered_labels[2],"Open Nextendo"));
     assert(strstr(rendered[0],"Local session") && strstr(rendered[0],"4.0.1"));
-    assert(!strcmp(rendered[5],"Account: offline") && strstr(rendered_labels[5],"base game"));
+    assert(!strcmp(rendered[5],"Account: signed out of Nextendo") && strstr(rendered_labels[5],"base game"));
     finger=true; tx=640; ty=526; sample(0); finger=false; sample(0);
     assert(focus==0 && decide_sounds==confirms+1);
     test_session=(Mk8PlaySession){.connected=true,.signed_in=true,.modded=true,.username="Player"};
@@ -1420,10 +1420,6 @@ int main(void) {
     for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
     assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
     assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
-    test_session.rustendo=true;
-    play_checked_at=0; sample(0);
-    assert(strstr(rendered[0],"Rustendo active") && !strcmp(rendered[4],"Rustendo: Online Play") && play_count==1);
-    test_session.rustendo=false;
     press(2); finish_play_pulse();
     assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
     assert(pane_float(panes->row_fills[4],0x34)==-65);

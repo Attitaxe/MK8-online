@@ -83,16 +83,24 @@ static inline bool mk8_menu_nextendo(void) {
     const char *enabled = getenv("MK8_NEXTENDO_TEST");
     return enabled && !strcmp(enabled, "1");
 }
-typedef struct { Mk8MenuLabel nextendo, infinity; } Mk8OnlineLabel;
+// A Rustendo game runs on the Infinity network base; the launcher sets RECOMP_RUSTENDO_NAT only for it (rustendo.rs).
+static inline bool mk8_menu_rustendo(void) {
+    const char *nat = getenv("RECOMP_RUSTENDO_NAT");
+    return !mk8_menu_nextendo() && nat && *nat;
+}
+// `rustendo` is set only where the text names the service; otherwise Rustendo uses the Infinity text.
+typedef struct { Mk8MenuLabel nextendo, infinity, rustendo; } Mk8OnlineLabel;
 static inline Mk8MenuLabel mk8_online_label(Mk8OnlineLabel label) {
-    return mk8_menu_nextendo() ? label.nextendo : label.infinity;
+    if (mk8_menu_nextendo()) return label.nextendo;
+    return mk8_menu_rustendo() && label.rustendo.en ? label.rustendo : label.infinity;
 }
 static inline const char *mk8_online_text(Mk8MenuLanguage language, Mk8OnlineLabel label) {
     return mk8_menu_label(language, mk8_online_label(label));
 }
 static inline Mk8MenuLabel mk8_menu_page(int page) {
-    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"};
-    return page==MENU_NEXTENDO && mk8_menu_nextendo() ? nextendo : mk8_menu_pages[page];
+    static const Mk8MenuLabel nextendo = {"Nextendo","Nextendo","Nextendo"}, rustendo = {"Rustendo","Rustendo","Rustendo"};
+    if (page != MENU_NEXTENDO) return mk8_menu_pages[page];
+    return mk8_menu_nextendo() ? nextendo : mk8_menu_rustendo() ? rustendo : mk8_menu_pages[page];
 }
 
 enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_EXIT, HOME_COUNT };

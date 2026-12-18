@@ -36,8 +36,8 @@ static void check_native_pages() {
             assert(*error && ImTextCountCharsFromUtf8(error,nullptr)<=40);
         }
         for (auto label : {mk8_nx_refresh_interval,mk8_nx_invites,mk8_play_unavailable})
-            for (auto text : {label.nextendo,label.infinity})
-                assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,text),nullptr)<=40);
+            for (auto text : {label.nextendo,label.infinity,label.rustendo})
+                if (text.en) assert(ImTextCountCharsFromUtf8(mk8_menu_label(lang,text),nullptr)<=40);
     }
     assert(!strcmp(mk8_setting_title(MK8_MENU_PT,"Game language"),"Idioma do jogo"));
     assert(!strcmp(mk8_setting_title(MK8_MENU_ES,"Show FPS"),"Mostrar FPS"));
@@ -51,9 +51,6 @@ static void check_native_pages() {
     assert(native_frame().find("Nextendo")==std::string::npos && native_frame().find("Account")==std::string::npos);
     press(ImGuiKey_E); visible("Mods");
     press(ImGuiKey_Q); press(ImGuiKey_Q); press(ImGuiKey_Q);
-    infinity_active=romfs_active=true;
-    visible("Infinity active"); visible("..."); visible("CTGP + RomFS");
-    infinity_active=romfs_active=false;
     online=true;
     click("Open Nextendo");
     online=true; visible("Check your account connection.");
@@ -120,7 +117,7 @@ static void check_native_pages() {
         }
     }
     state.state=NX_SIGNED_OUT;
-    visible("Account: offline"); visible("MK8 Deluxe 4.0.1");
+    visible("Account: signed out of Nextendo"); visible("MK8 Deluxe 4.0.1");
     click("Open Nextendo"); visible("Check your account connection.");
     press(ImGuiKey_Q); // Return to Play for the next fixture.
     online=false; // The default: no Nextendo row or button.
@@ -152,11 +149,9 @@ static void check_infinity_pages() {
     visible("Back to game");
     assert(native_frame().find("Nextendo")==std::string::npos);
 
-    infinity_active=true; ++seconds;
-    set_variable("RECOMP_RUSTENDO_NAT","127.0.0.2");
-    visible("Rustendo active");
-    assert(native_frame().find("Open Infinity")==std::string::npos);
-    set_variable("RECOMP_RUSTENDO_NAT","");
+    infinity_active=romfs_active=true; ++seconds;
+    visible("Infinity active"); visible("..."); visible("CTGP + RomFS");
+    romfs_active=false;
     click("Open Infinity");
     visible("Updating Infinity data"); // The launcher has not written it yet.
     server_says("player\tKart_1\nunlisted\n"); visible("This server does not list rooms.");
@@ -178,6 +173,14 @@ static void check_infinity_pages() {
     press(ImGuiKey_Escape); visible("Infinity active"); visible("Account: Kart_1");
     visible("Select Online Play in the game.");
     click("Open Infinity"); visible("1 players online"); press(ImGuiKey_Escape);
+    // A Rustendo game: the same network base, named Rustendo (the launcher sets RECOMP_RUSTENDO_NAT only for it).
+    set_variable("RECOMP_RUSTENDO_NAT","nat.example.net"); ++seconds;
+    server_says("player\tKart_1\nunlisted\n");
+    visible("Rustendo active"); visible("Account: Kart_1");
+    assert(native_frame().find("Infinity")==std::string::npos);
+    click("Open Rustendo"); visible("This server does not list rooms.");
+    click("Friends"); visible("Ana"); press(ImGuiKey_Escape);
+    set_variable("RECOMP_RUSTENDO_NAT","");
     infinity_active=false;
     set_variable("MK8_NEXTENDO_TEST","1");
     online=true;

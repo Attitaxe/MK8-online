@@ -12,12 +12,6 @@ uint64_t plat_now_ns(void);
 }
 #include "menu_infinity.h"
 
-// Rustendo shares the Infinity backend but has no Infinity room status file.
-static bool mk8_rustendo_session() {
-    const char *nat = getenv("RECOMP_RUSTENDO_NAT");
-    return nat && *nat && net_backend() == NET_BACKEND_INFINITY;
-}
-
 extern "C" bool mk8_active_romfs_mods(void);
 extern "C" bool mk8_mods_detail_back(void);
 extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
@@ -25,8 +19,7 @@ extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
     NxStatus account{};
     out->nextendo = online_rows_available();
     if (out->nextendo) nextendo_status(&account);
-    out->rustendo = mk8_rustendo_session();
-    out->infinity = !out->rustendo && net_backend() == NET_BACKEND_INFINITY;
+    out->infinity = net_backend() == NET_BACKEND_INFINITY;
     out->signed_in = out->infinity || (out->nextendo && account.state == NX_SIGNED_IN);
     out->connected = out->infinity || (out->signed_in && net_backend() == NET_BACKEND_NEXTENDO);
     const char *relay = getenv("LARECOMP_LAN_RELAY");
@@ -71,12 +64,11 @@ static void mk8_online_start_notice() {
     char account[64], message[256];
     const bool infinity = net_backend() == NET_BACKEND_INFINITY;
     if (!mii || !*mii || (!infinity && (!nextendo_pid() || net_backend() != NET_BACKEND_NEXTENDO))) return;
-    const bool rustendo = mk8_rustendo_session();
-    if (infinity && !rustendo) mk8_infinity_status(nullptr, account, sizeof account);
-    bool named = infinity ? !rustendo && *account != 0 : nextendo_username(account, sizeof account);
+    if (infinity) mk8_infinity_status(nullptr, account, sizeof account);
+    bool named = infinity ? *account != 0 : nextendo_username(account, sizeof account);
     snprintf(message, sizeof message, "%s%s%s  ·  Mii: %s",
-             rustendo ? hub_text("Jogando no Rustendo", "Playing on Rustendo", "Jugando en Rustendo") :
-             infinity ? hub_text("Jogando no Infinity", "Playing on Infinity", "Jugando en Infinity")
+             infinity && mk8_menu_rustendo() ? hub_text("Jogando no Rustendo", "Playing on Rustendo", "Jugando en Rustendo")
+             : infinity ? hub_text("Jogando no Infinity", "Playing on Infinity", "Jugando en Infinity")
                       : hub_text("Jogando via Nextendo", "Playing on Nextendo", "Jugando en Nextendo"),
              named ? "  ·  " : "", named ? account : "", mii);
     menu_notice(message, 7);
@@ -250,12 +242,12 @@ static void mk8_hub_draw(float scale) {
         quick_settings();
         mk8_draw_launcher_actions(language);
     } else if (page == MENU_PLAY || page == MENU_ONLINE) {
-        if (!session.nextendo) {
+        if (!session.nextendo && !session.infinity) {
             ImGui::PushTextWrapPos(0);
             ImGui::TextWrapped("%s",tr("Steam friends", "Amigos do Steam", "Amigos de Steam"));
             ImGui::TextColored(muted,"%s",tr("Join a room in the launcher, then select LAN Play.", "Entre em uma sala no launcher e selecione LAN.", "Entra en una sala del launcher y elige LAN."));
             ImGui::Spacing();
-            ImGui::TextUnformatted(session.rustendo ? "Rustendo" : "Infinity / Rustendo");
+            ImGui::TextUnformatted("Infinity / Rustendo");
             ImGui::TextColored(muted,"%s",tr("Connect in the launcher, then select Online Play.", "Conecte pelo launcher e selecione Jogo online.", "Conéctate en el launcher y elige Juego en línea."));
             ImGui::PopTextWrapPos();
             ImGui::Spacing(); ImGui::Separator();

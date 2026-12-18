@@ -4,7 +4,7 @@
 
 ## F1 and installed mods
 
-On Windows at 1920 × 1080, the native F1 menu showed both test rooms under Online → Open Infinity. Rustendo uses the same network backend without the Infinity room feed. The Rustendo test session showed Rustendo active and omitted Open Infinity. These checks used local fixtures without signing in to either service.
+On Windows at 1920 × 1080, the native F1 menu showed two test rooms under Online → Open Infinity. Online → Open Rustendo showed the test account and explained that the server does not list rooms. These checks used local fixtures without signing in to either service.
 
 Windows native F1 testing used six temporary mods. Saving a preset, disabling Rainy Roads and restoring the preset recovered its state in `mods.ini`. Regression tests cover missing and duplicate entries and rollback on a blocked write. A virtual SDL controller with 5% radial drift yielded a 6% proposal. P1 shares the pause camera selection. Advanced uses the counters from the FPS overlay.
 

@@ -183,6 +183,7 @@ class InfinityTests(unittest.TestCase):
         page = self.browser.new_page(locale="en-US")
         self.addCleanup(page.close)
         page.goto(self.url)
+        self.page = page
         page.locator('[data-tab="session"]').click()
         # Online opens on Steam: Infinity asks nothing of its services until it is chosen.
         expect(page.locator("#online-steam")).to_have_attribute("aria-pressed", "true")
@@ -316,6 +317,9 @@ class InfinityTests(unittest.TestCase):
             "menu_themes_supported": True, "menu_light_themes_supported": True, "native_menu_palettes": True,
             "infinity_supported": infinity,
             "executable": record(game), "files": files, "data_root": str(folder / "game"), "shader_root": str(folder)}))
+        # Built by this launcher: a build from another version is refused and locks the other tabs.
+        version = self.page.evaluate("api('status')")["version"]
+        (folder / "built-with.json").write_text(json.dumps({"version": version}))
 
     def wait(self, condition, seconds=20):
         until = time.monotonic() + seconds

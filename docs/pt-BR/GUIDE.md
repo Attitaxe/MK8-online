@@ -59,7 +59,7 @@ O Discord Rich Presence vem desativado. Em **Configurações → Configurações
 
 ## Atualização, modo portátil e desinstalação
 
-**Atualizar:** use **Suporte → Atualizar agora** numa instalação comum. A pasta de dados e os saves são mantidos. Se **Preparar jogo** oferecer **Atualizar a build**, escolha essa opção para instalar as ferramentas que faltam e atualizar o runtime. Uma biblioteca de jogo compatível é reaproveitada. O launcher faz a preparação completa se a biblioteca ou o recibo de compilação estiver ausente ou incompatível. A preparação completa registra a compatibilidade para atualizações futuras.
+**Atualizar:** use **Suporte → Atualizar agora** numa instalação comum. A pasta de dados e os saves são mantidos. Atualizar o launcher não atualiza o jogo: cada versão do launcher recompila o jogo a partir dos seus arquivos. Até você escolher **Atualizar a build** em **Preparar jogo**, só **Instalar** e **Suporte** ficam abertos e o jogo não inicia. A atualização instala as ferramentas que faltam e atualiza o runtime. Uma biblioteca de jogo compatível é reaproveitada. O launcher faz a preparação completa se a biblioteca ou o recibo de compilação estiver ausente ou incompatível. A preparação completa registra a compatibilidade para atualizações futuras.
 
 **Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Salas Steam continuam pelo launcher.
 
@@ -218,6 +218,8 @@ Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este s
 
 Em uma sessão do Infinity, escolha **F1 → Online → Abrir Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
 
+Em uma sessão do Rustendo, **F1 → Online** mostra seu nome de jogador. Escolha **Abrir Rustendo** para ver seus amigos. O Rustendo não lista salas nesse menu.
+
 Só é possível jogar online enquanto você estiver no servidor do Discord. Todos os jogos do Infinity neste computador usam a mesma conta, então **Sair do Infinity** sai de todos eles. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
 ## Conta Rustendo
@@ -231,7 +233,7 @@ Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela li
 
 ## Votação da comunidade: o servidor online padrão
 
-O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. Depois da sua primeira partida online, o launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras.
+O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. Depois da sua primeira partida online, o launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras. Na primeira vez que uma nova versão do launcher abre, um aviso explica que o online está em testes: o Infinity fica mais perto da América do Sul, e o Rustendo da Europa e, em geral, da América do Norte, que ainda não tem servidor próprio.
 
 - Jogue antes ao menos uma partida online no Infinity ou no Rustendo: até lá a votação fica bloqueada.
 - Escolha Infinity, Rustendo ou os dois como opção, de onde você joga, uma nota para cada servidor em que jogou e, se quiser, um comentário sobre o que funcionou e o que falhou.

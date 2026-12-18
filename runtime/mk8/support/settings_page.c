@@ -882,9 +882,7 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
         row_opacity(panes->labels[5],205);
         row_opacity(panes->values[5],255);
         text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
-        text(c,panes->values[4],play_session.rustendo
-            ? mk8_menu_text(lang,"Rustendo: Online Play","Rustendo: Jogo online","Rustendo: Juego en línea")
-            : mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
+        text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
         return;
     }
     row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
