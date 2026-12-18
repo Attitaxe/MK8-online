@@ -72,7 +72,7 @@ pub struct App {
     internet_room: Option<InternetRoom>,
     steam_room: Option<SteamRoom>,
     gateway: Option<Gateway>,
-    game: Option<Child>,
+    game: Option<mk8_build_manager::supervisor::GameProcess>,
     game_runtime_pid: Option<u32>,
     game_started: Option<SystemTime>,
     offline_play: bool,
@@ -3735,7 +3735,7 @@ mod tests {
             }
             let mut child = test_shell("exit 0", "exit 0").spawn().unwrap();
             child.wait().unwrap();
-            app.game = Some(child);
+            app.game = Some(child.into());
             app.prepare_steam_join().unwrap();
             assert!(!app.session_busy());
             assert!(app.pending_play.is_none());
@@ -3767,7 +3767,8 @@ mod tests {
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::null())
                 .spawn()
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let rejected = app.prepare_steam_join().is_err();
         let still_running = app.game.as_mut().unwrap().try_wait().unwrap().is_none();

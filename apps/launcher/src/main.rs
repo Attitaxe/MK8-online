@@ -304,6 +304,17 @@ fn main() {
         }
         return;
     }
+    if args
+        .get(1)
+        .is_some_and(|mode| mode == mk8_build_manager::supervisor::SPAWNER_MODE)
+    {
+        let code = mk8_build_manager::supervisor::run_spawner(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+        )
+        .unwrap_or(1);
+        std::process::exit(code);
+    }
     if let Some(mode) = args
         .get(1)
         .filter(|m| *m == "--task-supervisor" || *m == "--game-supervisor")
@@ -582,6 +593,12 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
         return app
             .prepare_headless(request, &mut stdout.lock())
             .map_err(|error| server::headless_text(&error).into());
+    }
+    // Before anything below can initialise Steam: the game is started through this spawner so that Steam's overlay,
+    // once in the launcher, does not follow it into the game and hide the controllers (supervisor::SPAWNER).
+    #[cfg(windows)]
+    if let Err(error) = mk8_build_manager::supervisor::start_spawner() {
+        eprintln!("MK8-online: {error}");
     }
     let direct = args.iter().any(|arg| arg == "--play");
     let needs_editor = direct

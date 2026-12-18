@@ -2,7 +2,7 @@
 use mk8_build_manager::{acquire_game, supervisor};
 use mk8_manifest::{Installation, Result};
 use serde::{Deserialize, Serialize};
-use std::{path::PathBuf, process::Child};
+use std::path::PathBuf;
 
 #[derive(Serialize, Deserialize)]
 pub struct Request {
@@ -112,8 +112,11 @@ pub fn request_close(pid: u32) -> Result<()> {
     }
 }
 
-pub fn spawn(request: &Request) -> Result<(Child, u32)> {
-    supervisor::spawn_game(request).inspect_err(|error| {
+pub fn spawn(request: &Request) -> Result<(supervisor::GameProcess, u32)> {
+    supervisor::spawn_game(request, |notice| {
+        crate::report::record_launch_notice(&request.local, notice)
+    })
+    .inspect_err(|error| {
         crate::report::record_launch_failure(
             &request.local,
             &request.install.executable.path,
