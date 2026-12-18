@@ -564,3 +564,11 @@ Same PC (Intel UHD 620), Mario Kart Stadium Time Trial at 1x (1080p), warm cache
 | Off | 30.5 | 51% |
 
 Every other frame now takes 0.7 ms of translation instead of ~17 ms, but still ~20 ms in total: the GPU still runs the screen-wide post-processing (bloom, composition, the 640×360 copy the stadium screens read) and catches up on the previous frame. Race images showed the kart, items, HUD and minimap intact. Default Off is unchanged.
+
+### Further frame skipping at 1x, and the Medium preset — 2026-12-18
+
+What the GPU still does on a skipped tick: 3–4 screen-wide passes (composition to 1080p, the HDR copy, the 640×360 copy the stadium screens read, HUD, final copy), about 5 ms, against ~65 passes and ~1,200 draws on a drawn tick. A skipped tick still takes 16–22 ms: it waits for the previous drawn tick on the GPU, and never goes under the 60 Hz present. MK8 also lowers its own scene resolution under load (1695×953, 1582×890 and 1440×810 seen in one race).
+
+Experiment, not kept: drawing the solo view one tick in three while behind (alternated runs, frame skipping on, 1x): 41.6 and 40.2 FPS (69% and 67% game speed) against 37.9 and 36.9 (63% and 61%) for one in two, with the scene updating ~15–20 times a second. Skipping the screen-wide passes too would save at most ~5 ms per two ticks. At 1x this GPU cannot hold full game speed.
+
+Medium preset (75% internal, FSR 1) on the same race: frame skipping off 52.8 FPS (88% game speed, 1% low 41); on 58.1 FPS (97%, 1% low 36).
