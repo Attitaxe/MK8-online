@@ -10,6 +10,10 @@ pub struct Request {
     pub local: PathBuf,
     #[serde(default)]
     pub browser_language: String,
+    #[serde(default)]
+    pub debug_profile: Option<crate::debug_options::Profile>,
+    #[serde(default)]
+    pub capture: Option<crate::debug_options::Capture>,
     pub install: Installation,
     pub network: Option<(String, u8)>,
     pub username: String,
@@ -273,6 +277,17 @@ pub fn run() -> Result<i32> {
         std::env::set_var("MK8_LAUNCHER_QUIT", pid.to_string());
     } else {
         std::env::remove_var("MK8_LAUNCHER_QUIT");
+    }
+    std::env::remove_var("MK8_INCIDENT_DIR");
+    std::env::remove_var("MK8_INCIDENT_PNG");
+    if let Some(profile) = request.debug_profile {
+        profile.enable();
+        if let Some(capture) = request.capture {
+            std::env::set_var("MK8_INCIDENT_DIR", capture.folder());
+            if capture.screenshots {
+                std::env::set_var("MK8_INCIDENT_PNG", "1");
+            }
+        }
     }
     let mut game = launch(
         &request.install,

@@ -219,6 +219,7 @@ function graphicsReady(mode) {
   return caps.amd && (mode !== "fsr4" || caps.rdna4) && caps.versions.includes(mode === "fsr3" ? "3.1.6" : "4.1.2");
 }
 async function loadGraphics() {
+  if (window.mk8Platform === "linux") return window.mk8Fsr.load();
   clearTimeout(graphicsTimer);
   const request = ++graphicsRequest;
   const data = await api("graphics");
@@ -259,7 +260,12 @@ function updateGraphics() {
   $("graphics-linux-fsr").hidden = window.mk8Platform !== "linux";
   if (window.mk8Platform === "linux") {
     for (const option of scaler.options) if (vendorModes[option.value]) option.hidden = option.disabled = true;
-    panel.hidden = true;
+    const version = window.mk8Fsr.upscaling;
+    const requested = version === "3.1.6" || version === "4.1.2";
+    i18n.text($("graphics-gpu"), requested
+      ? `FSR ${version} selecionado no launcher. A opção acima é usada se o FSR não estiver disponível.` : "");
+    $("graphics-active").textContent = graphicsResult;
+    $("graphics-install-row").hidden = true;
     return;
   }
   const mode = scaler.value, vendor = vendorModes[mode], caps = graphicsCaps;
@@ -1847,6 +1853,27 @@ $("update-portable").onclick = () =>
     $("portable-update-saved").hidden = false;
     return result;
   });
+const debugProfile = $("debug-profile");
+const debugDetails = {
+  "": "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.",
+  general: "Registra o estado das threads quando o jogo demora a responder.",
+  graphics: "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.",
+  performance: "Registra memória de vídeo, uso de texturas e travamentos.",
+  controllers: "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo."
+};
+const debugPng = $("debug-png");
+debugPng.onchange = debugProfile.onchange = () => {
+  const profile = debugProfile.value || null;
+  if (busy) return refresh();
+  debugProfile.disabled = true;
+  const selection = profile ? { profile, screenshots: debugPng.checked } : null;
+  debugPng.disabled = true;
+  return action(() => api("debug-profile", selection).catch(async error => {
+    await refresh();
+    throw error;
+  }));
+};
+
 $("open-reports").onclick = () => action(() => api("open", { what: "reports" }));
 for (const folder of ["data", "saves", "save-backups", "mods"]) {
   $("open-" + folder).onclick = () => action(() => api("open", { what: folder }));
@@ -1943,6 +1970,18 @@ async function refreshStatus() {
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
+  const profile = (gamePid ? status.last_debug : status.next_debug) || "";
+  if (debugProfile.value !== profile) debugProfile.value = profile;
+  debugProfile.disabled = !!gamePid;
+  $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
+  $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
+  debugPng.checked = !!status.debug_screenshots;
+  debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
+  i18n.text($("debug-detail"), debugDetails[profile]);
+  const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
+    : !profile && status.last_debug ? "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente."
+    : "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.";
+  i18n.text($("debug-scope"), scope);
   // Windows installs the verified AMD/NVIDIA components (Graphics); Linux builds them on the FSR page.
   const platformChanged = window.mk8Platform !== status.platform;
   window.mk8Platform = status.platform;

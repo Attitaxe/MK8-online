@@ -795,6 +795,29 @@ class LauncherTests(unittest.TestCase):
         finally:
             page.close()
 
+    def test_linux_fsr_selection_and_last_result_are_distinct_from_fallback(self):
+        page = self.page()
+        status = page.evaluate("api('status')")
+        status['platform'] = 'linux'
+        page.route('**/api/status', lambda route: route.fulfill(json={'ok': True, 'data': status}))
+        fsr = page.evaluate("api('fsr')")
+        fsr['platform'] = 'linux'
+        fsr['settings']['upscaling'] = '4.1.2'
+        page.route('**/api/fsr', lambda route: route.fulfill(json={'ok': True, 'data': fsr}))
+        page.route('**/api/game/log', lambda route: route.fulfill(json={
+            'ok': True, 'data': {'text': '[graphics] fsr1 1152x648 -> 1920x1080'}}))
+        page.evaluate("() => { previousGameLog = null; return refresh(); }")
+        page.evaluate("showTab('settings')")
+        page.locator("#language").select_option("en")
+        expect(page.locator('#graphics-gpu')).to_be_visible()
+        expect(page.locator('#graphics-gpu')).to_contain_text('FSR 4.1.2 selected in the launcher')
+        expect(page.locator('#graphics-active')).to_contain_text('FSR 1')
+        expect(page.locator('#graphics-install-row')).to_be_hidden()
+        expect(page.locator('[data-key="upscaler"] option:enabled')).to_have_count(2)
+        fsr['settings']['upscaling'] = 'off'
+        page.evaluate("showTab('settings')")
+        expect(page.locator('#graphics-gpu')).to_be_empty()
+
     @unittest.skipUnless(os.name != 'nt', 'The FSR page is Linux-only; Windows uses Video > Graphics (apps/launcher/web/app.js)')
     def test_fsr_terms_precede_the_managed_install(self):
         page = self.page(index=1)

@@ -18,6 +18,18 @@ Os menus nativo e alternativo compartilham cinco ações principais e oito grupo
 
 Os dois menus seguem a ordem do launcher, com prioridade do último mod para cada arquivo. Os testes cobrem arquivos em comum, falhas de gravação e substituição, restauração da ordem, reinício do jogo, mais de 32 categorias e navegação com Nextendo desativado. A exclusão fica no launcher. O teste do laço de eventos no Windows conta as consultas ao DSU junto com as demais entradas. Falta validar dentro do jogo.
 
+## Modo de depuração por execução
+
+O launcher guarda o perfil na memória até o supervisor confirmar o início do jogo. O supervisor ativa as variáveis do perfil sem alterar as preferências de captura. O campo `launcher.debug` de `report.json` identifica o perfil e as variáveis solicitadas, a memória física, os processadores lógicos disponíveis e a GPU detectada pelo launcher. A GPU usada pelo jogo pode ser outra. Nos logs atuais do jogo com mais de 4 MiB, o relatório reserva 64 KiB para o início e o restante para o final. Os arquivos originais não são alterados.
+
+As builds completas e as de runtime anunciam `incident_capture_supported`. Com um perfil ativo, F10 marca o próximo quadro apresentado. Cada `incident-N.log` registra horário, quadro, intervalo entre quadros, total acumulado de compilações e pista inferida. O histórico cobre até 30 s (4.096 quadros), seguido de 5 s. Sem `end`, o registro pode estar incompleto. O relatório lê até três registros da pasta aleatória da execução atual. Com autorização, inclui também `incident-N.png` da janela do jogo. A captura aceita até 3840 × 2160 pixels no total. O relatório ignora links, imagens sem assinatura ou marcador final e imagens acima de 10 MiB.
+
+O primeiro intervalo de apresentação acima de 100 ms e abaixo de 2 s após cinco segundos na mesma pista inferida gera `hitch.log` no diretório da sessão. Uma pausa de pelo menos 2 s reinicia a espera. A detecção ignora pista desconhecida, Gu_Menu, leitura da janela e registro manual ativo. O campo `compile_delta` mede a variação do contador de compilações no intervalo. A coincidência não confirma a causa. O registro automático usa o histórico existente e acompanha os cinco segundos seguintes, mesmo se o jogador pressionar F10 nesse período.
+
+No mesmo cenário do Windows, o runtime 66fc2cd233ed ignorou um intervalo de 404 ms na entrada da pista. Em uma build de teste separada (54bc42fb497b), uma espera deliberada de 180 ms no quadro 2800 gerou um registro de 197 ms sem novas compilações. O ZIP também continha o registro manual do quadro 2841. Ambos terminaram com `end`.
+
+No Windows, MK8 4.0.1, Mario Kart Stadium, primeira volta, 1280 × 720, RTX 5070 Ti Laptop, o ZIP incluiu três registros completos com imagens nos quadros 2201, 3101 e 3901. Com a opção desmarcada, outro teste no menu gerou um registro sem imagem.
+
 ## Extração do CPython no Windows
 
 Um relatório da versão 0.8.0 registrou 1.329 erros "Can't restore time" na etapa 1 de 3, após a verificação do SHA-256. O tar do Windows agora mantém a data e a hora da extração com `-m`, como já faz ao extrair o launcher. Outros erros de extração continuam interrompendo a instalação antes da publicação. O teste verifica a data de modificação do interpretador extraído, o reparo e a reutilização. O tipo do volume original é desconhecido.

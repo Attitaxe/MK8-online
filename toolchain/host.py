@@ -261,6 +261,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     if text.count(event) != 1:
         raise ValueError('First-person toggle event boundary changed upstream')
     text = text.replace(event, event + '''
+    if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_F10) {
+        extern bool mk8_incident_request(void) __attribute__((weak));
+        if (mk8_incident_request && mk8_incident_request()) return;
+    }
     if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_F8) {
         extern const char *mk8_switch_first_person(void);
         const char *mode = mk8_switch_first_person();

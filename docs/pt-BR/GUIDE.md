@@ -294,6 +294,17 @@ O interruptor **Usar fontes importadas** seleciona as fontes do console. Desligu
 
 ## Relatar um problema
 
+Em **Suporte → Modo de depuração**, escolha um perfil antes de iniciar o jogo. **Geral** registra threads em esperas prolongadas. **Desempenho** também registra memória de vídeo e texturas. **Gráficos** acrescenta detalhes dos alvos de renderização em esperas longas por shaders. **Controles** conta leituras e registra os botões usados pelo jogador 2 em cada intervalo.
+
+A depuração pode afetar o desempenho. Vale para uma execução. Escolha **Desativado** para cancelar. Se o launcher indicar que o jogo precisa de atualização para usar **F10**, prepare-o novamente uma vez. Trocar de perfil dispensa recompilação. Mantenha pelo menos 4,25 GiB livres.
+
+1. Se quiser incluir uma imagem da janela do jogo, marque a opção antes de jogar. Ela vem desmarcada. A captura pode causar uma breve pausa e mostrar nomes de jogadores sem ocultá-los.
+2. Pressione **F10** assim que perceber o problema. O registro inclui até 30 segundos anteriores (limite de 4.096 quadros) e cinco segundos seguintes. A imagem opcional mostra o próximo quadro apresentado. Se o jogo parar de apresentar quadros, use o relatório de travamento do launcher.
+3. Aguarde cinco segundos com o jogo em execução. Nesse intervalo, novas solicitações são ignoradas. É possível registrar até três incidentes por execução.
+4. Gere o relatório antes de fechar o launcher ou iniciar outra partida. Confira o ZIP antes de compartilhá-lo. Ele inclui o perfil usado e dados de hardware. O modo não grava vídeo, áudio ou sequências de comandos nem envia o relatório automaticamente.
+
+Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e abaixo de 2 s durante uma pista gera `hitch.log` automaticamente. O detector aguarda cinco segundos após a entrada na pista ou uma pausa de pelo menos dois segundos. Ignora o menu identificado como Gu_Menu e as capturas manuais em andamento. Esse registro usa o mesmo histórico, sem imagem, e preserva os três registros de F10. Use F10 para problemas visuais que não afetam o tempo entre quadros.
+
 Em **Suporte → Gerar relatório**, crie o ZIP de diagnóstico e anexe a uma [issue](https://github.com/Vnnc1/MK8-online/issues) com CPU/GPU, versão do launcher, o que você fez e o que aconteceu. Para multijogador, anexe relatórios dos **dois** PCs. Os relatórios incluem logs do jogo, da build, das ferramentas e do DLC; caminhos pessoais e nomes de conta são ocultados, e saves e chaves ficam de fora. Revise os anexos antes de compartilhar. Nunca publique ROMs, chaves do console ou arquivos privados.
 
 A aba **Suporte** também prepara um rascunho de issue no GitHub para você revisar e publicar; nada é enviado automaticamente.

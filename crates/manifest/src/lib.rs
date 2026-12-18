@@ -77,6 +77,9 @@ pub struct Installation {
     /// The prepared runtime can enable or suppress the bloom contribution.
     #[serde(default)]
     pub bloom_supported: bool,
+    /// The runtime accepts F10 incidents from a debug session.
+    #[serde(default)]
+    pub incident_capture_supported: bool,
     #[serde(default)]
     pub controller_vibration_supported: bool,
     #[serde(default)]
