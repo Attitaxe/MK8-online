@@ -293,7 +293,7 @@
     const hd = byKey('dualsense_hd');
     const hint = get('config-field-dualsense_hd-hint');
     if (hd && hint) i18n.text(hint, hd.checked
-      ? 'Se o jogo estiver aberto, escolha Sair do jogo. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.'
+      ? 'Se o jogo estiver aberto, escolha Voltar ao launcher. Inicie pelo launcher para baixar e verificar o RenHDrum do GitHub (~1 MB) se necessário. Se falhar, a vibração padrão continua ativa.'
       : hints.dualsense_hd);
     for (const button of form.querySelectorAll('.binding-button')) {
       const input = button.previousElementSibling;

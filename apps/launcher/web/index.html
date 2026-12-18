@@ -23,6 +23,125 @@
       <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
       <button id="notice-close" type="button" class="ghost" aria-label="Fechar aviso"><span aria-hidden="true">×</span></button>
     </div>
+    <dialog id="online-notice" class="confirmation-dialog online-notice" aria-labelledby="online-notice-title" aria-describedby="online-notice-intro">
+      <form method="dialog">
+        <h2 id="online-notice-title" tabindex="-1" autofocus><span class="service-badge">BETA</span> Online em fase de testes</h2>
+        <p id="online-notice-intro">Esta versão traz o modo online em testes, com dois servidores de focos diferentes: o Infinity e o Rustendo. Queremos a opinião de vocês para decidir como seguir com eles.</p>
+        <div class="online-notice-servers">
+          <p><img src="/service-icons/infinity.png" alt="" width="28" height="28"><span><strong>Infinity</strong> Servidor oficial em São Paulo, Brasil: latência mais baixa para a América do Sul. Entrada com o Discord.</span></p>
+          <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
+        </div>
+        <p class="vote-label">O que você precisa saber</p>
+        <ul>
+          <li>Espere bugs, quedas e partidas que não terminam. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
+          <li>A corrida liga os jogadores direto entre si: a distância entre vocês pesa mais na corrida do que a distância até o servidor.</li>
+          <li>Depois de atualizar o launcher, use Instalar → Atualizar a build antes de jogar: o online faz parte da build do jogo.</li>
+          <li>Jogue ao menos uma partida online em um dos servidores e vote na aba Online. O voto, a região e os comentários vão para o Discord da comunidade.</li>
+        </ul>
+        <p class="hint">O Infinity e o Rustendo são projetos independentes da comunidade, gratuitos e de código aberto, sem ligação com a Nintendo.</p>
+        <div class="actions">
+          <button id="online-notice-online" type="button" class="ghost">Ver o Online</button>
+          <button id="online-notice-ok" type="submit" value="ok">Entendi</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="vote-dialog" class="confirmation-dialog vote-dialog" aria-labelledby="vote-title" aria-describedby="vote-intro">
+      <form id="vote-form" method="dialog">
+        <h2 id="vote-title" tabindex="-1" autofocus>Votação: qual servidor deve ser o padrão do MK8-Online?</h2>
+        <p id="vote-intro">O Infinity e o Rustendo estão em beta e ainda não decidimos se seguimos com um deles ou se deixamos os dois como opção. Jogue nos dois, conte como foi e vote: o resultado e os comentários vão para o Discord da comunidade e definem os próximos passos.</p>
+        <div class="vote-servers">
+          <section class="vote-server" aria-labelledby="vote-infinity-title">
+            <h3 id="vote-infinity-title"><img src="/service-icons/infinity.png" alt="" width="20" height="20"> Infinity <span class="service-badge">BETA</span></h3>
+            <p class="vote-where">Servidor oficial em São Paulo, Brasil (América do Sul).</p>
+            <p class="vote-label">Prós</p>
+            <ul>
+              <li>Menor latência para quem joga na América do Sul.</li>
+              <li>Entrada com o Discord, sem e-mail nem senha.</li>
+              <li>Tem um relay para redes domésticas difíceis (NAT).</li>
+              <li>Qualquer pessoa pode abrir um servidor, e ele aparece na lista ao lado do oficial.</li>
+              <li>Salas, amigos e a pista de cada sala aparecem no menu do jogo.</li>
+            </ul>
+            <p class="vote-label">Contras</p>
+            <ul>
+              <li>Para o MK8 Deluxe só existe o servidor oficial (50 vagas); quando lota, há fila.</li>
+              <li>Mais longe para Europa, América do Norte, Ásia e Oceania.</li>
+              <li>Precisa estar no servidor do Infinity no Discord, aceitar as regras e ter uma conta do Discord com pelo menos 7 dias.</li>
+            </ul>
+          </section>
+          <section class="vote-server" aria-labelledby="vote-rustendo-title">
+            <h3 id="vote-rustendo-title"><img src="/service-icons/rustendo.png" alt="" width="20" height="20"> Rustendo <span class="service-badge">BETA</span></h3>
+            <p class="vote-where">Servidor em Falkenstein, Alemanha (Europa).</p>
+            <p class="vote-label">Prós</p>
+            <ul>
+              <li>Menor latência para quem joga na Europa; para a América do Norte, costuma ficar mais perto que o servidor do Brasil.</li>
+              <li>Conta própria em rustendo.network, sem Discord.</li>
+              <li>O site lista para o MK8 Deluxe: partidas online, busca de partidas, salas privadas com amigos e corridas e envio de fantasmas.</li>
+              <li>Código aberto (AGPL-3.0) e sem rastreamento; também atende outros jogos, como Animal Crossing.</li>
+            </ul>
+            <p class="vote-label">Contras</p>
+            <ul>
+              <li>No MK8-Online, entrar na sala de um amigo pela lista de amigos e ver as salas no menu do jogo ainda não funcionam.</li>
+              <li>Mais longe para América do Sul, Ásia e Oceania.</li>
+              <li>Precisa criar a conta e confirmar o e-mail.</li>
+              <li>O suporte ao MK8 Deluxe é recente e ainda tem poucos jogadores.</li>
+            </ul>
+          </section>
+        </div>
+        <p class="hint">Nos dois, a corrida é ligada direto entre os jogadores, como no Switch. O servidor cuida do login, das salas e da conexão: a distância até ele pesa ao achar e entrar em salas, e a distância entre os jogadores pesa na corrida. Por isso, um servidor por região (o Infinity para a América do Sul e o Rustendo para a Europa e a América do Norte) também é uma opção.</p>
+        <p id="vote-locked" class="beta-note" role="note" hidden><strong>VOTO</strong> Para votar, jogue ao menos uma partida online no Infinity ou no Rustendo.</p>
+        <fieldset id="vote-fields">
+          <legend>Qual servidor deve ser o padrão?</legend>
+          <div class="vote-choices">
+            <label><input type="radio" name="vote-server" value="infinity" required> Infinity</label>
+            <label><input type="radio" name="vote-server" value="rustendo"> Rustendo</label>
+            <label><input type="radio" name="vote-server" value="both"> Os dois, como opções</label>
+          </div>
+          <label for="vote-region">De onde você joga?</label>
+          <select id="vote-region" required>
+            <option value="">Escolha a região</option>
+            <option value="sa">América do Sul</option>
+            <option value="na">América do Norte e Central</option>
+            <option value="eu">Europa</option>
+            <option value="asia">Ásia</option>
+            <option value="oceania">Oceania</option>
+            <option value="africa">África</option>
+            <option value="other">Outra</option>
+          </select>
+          <div class="vote-ratings">
+            <label id="vote-rating-infinity-field">Nota do Infinity
+              <select id="vote-rating-infinity">
+                <option value="">Sem nota</option>
+                <option value="5">5 · Ótimo</option>
+                <option value="4">4 · Bom</option>
+                <option value="3">3 · Regular</option>
+                <option value="2">2 · Ruim</option>
+                <option value="1">1 · Péssimo</option>
+              </select>
+            </label>
+            <label id="vote-rating-rustendo-field">Nota do Rustendo
+              <select id="vote-rating-rustendo">
+                <option value="">Sem nota</option>
+                <option value="5">5 · Ótimo</option>
+                <option value="4">4 · Bom</option>
+                <option value="3">3 · Regular</option>
+                <option value="2">2 · Ruim</option>
+                <option value="1">1 · Péssimo</option>
+              </select>
+            </label>
+          </div>
+          <label for="vote-feedback">O que funcionou, o que falhou e o que devemos melhorar?</label>
+          <textarea id="vote-feedback" rows="4" maxlength="1000" placeholder="Ex.: conexão, salas, travamentos, quedas, desempenho, login…"></textarea>
+          <p class="hint">O comentário aparece no Discord da comunidade: não escreva nome, e-mail ou outros dados pessoais. Enviamos só o voto, a região, as notas, o comentário, quantas partidas você jogou em cada servidor, a versão do launcher, o idioma e o sistema. Um voto por instalação; votar de novo troca o voto.</p>
+        </fieldset>
+        <p id="vote-status" class="hint" role="status" hidden></p>
+        <p id="vote-error" class="hint error" role="alert" hidden></p>
+        <div class="row">
+          <button id="vote-later" type="button" class="ghost">Agora não</button>
+          <button id="vote-go-online" type="button" hidden>Ir para Online</button>
+          <button id="vote-submit" type="submit" class="primary">Enviar voto</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="mod-crash-dialog" class="confirmation-dialog" aria-labelledby="mod-crash-title" aria-describedby="mod-crash-detail">
       <h2 id="mod-crash-title">Falha com mods RomFS</h2>
       <p id="mod-crash-detail"></p>
@@ -593,12 +712,15 @@
         <!-- Online -->
         <section id="session" class="panel" hidden>
           <h1>Online</h1>
+          <div class="vote-banner" role="note">
+            <p><strong>Votação da comunidade</strong> Infinity ou Rustendo: qual deve ser o servidor padrão? <span id="vote-banner-state"></span></p>
+            <button id="vote-open" type="button">Votar</button>
+          </div>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
             <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span><span class="service-badge">BETA</span></button>
-            <button id="online-rustendo" type="button" disabled aria-describedby="rustendo-soon"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge service-soon">EM BREVE</span></button>
+            <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">BETA</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
-          <p id="rustendo-soon" class="hint">O Rustendo chega em breve. Por enquanto, jogue online pelo Infinity ou pelas salas da Steam.</p>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
               <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
@@ -621,7 +743,7 @@
                 <button id="infinity-logout" type="button" hidden>Sair do Infinity</button>
               </div>
               <p class="hint">O login cria sua conta e coloca você no servidor do Infinity no Discord. Para jogar, aceite as regras e continue no servidor. Sua conta do Discord precisa ter pelo menos 7 dias.</p>
-              <p class="hint" id="infinity-links"><a href="https://discord.gg/ZQqmRuD4MJ" target="_blank" rel="noopener noreferrer">Discord do Infinity</a> · <a href="https://id.anarqz.dev/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade</a></p>
+              <p class="hint" id="infinity-links"><a href="https://discord.gg/ZQqmRuD4MJ" target="_blank" rel="noopener noreferrer">Discord do Infinity</a> · <a href="https://id.infinitymp.dev/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade</a></p>
             </div>
             <div class="online-block">
               <h2>Servidores</h2>
@@ -637,6 +759,22 @@
                 <summary id="infinity-community-title">Servidores da comunidade</summary>
                 <ul id="infinity-community-servers" class="mp-list infinity-servers"></ul>
               </details>
+            </div>
+          </section>
+          <section id="online-rustendo-panel" class="online-panel" aria-labelledby="online-rustendo" hidden>
+            <div class="online-block">
+              <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Rustendo ainda está em testes. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
+              <h2>Conta Rustendo</h2>
+              <p id="rustendo-profile" role="status"></p>
+              <p id="rustendo-error" class="field-error" role="alert" hidden></p>
+              <div class="row">
+                <button id="rustendo-login" type="button" class="primary">Entrar no Rustendo</button>
+                <button id="rustendo-reopen" type="button" hidden>Abrir o navegador de novo</button>
+                <button id="rustendo-cancel" type="button" class="ghost" hidden>Cancelar login</button>
+                <button id="rustendo-play" type="button" class="primary" hidden>Jogar no Rustendo</button>
+                <button id="rustendo-logout" type="button" hidden>Sair do Rustendo</button>
+              </div>
+              <p class="hint">Para jogar no Rustendo, crie uma conta em rustendo.network e confirme seu e-mail.</p>
             </div>
           </section>
           <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">
@@ -715,6 +853,23 @@
                 <button id="open-reports" class="ghost" hidden>Abrir pasta</button>
               </div>
               <p id="report-path" class="hint"></p>
+              <div class="debug-mode">
+                <label for="debug-profile">Modo de depuração</label>
+                <select id="debug-profile" aria-describedby="debug-detail debug-scope" disabled>
+                  <option value="">Desativado</option>
+                  <option value="general">Geral</option>
+                  <option value="graphics">Gráficos</option>
+                  <option value="performance">Desempenho</option>
+                  <option value="controllers">Controles</option>
+                </select>
+              </div>
+              <p id="debug-detail" class="hint" aria-live="polite"></p>
+              <div id="debug-incidents" hidden>
+                <p class="hint">Pressione F10 no jogo para registrar até 30 s antes e 5 s depois do problema. Até três registros por execução.</p>
+                <label><input id="debug-png" type="checkbox"><span>Incluir imagens do jogo no ZIP (podem mostrar nomes de jogadores)</span></label>
+              </div>
+              <p id="debug-update" class="hint" hidden>Atualize a build do jogo para registrar problemas com F10.</p>
+              <p id="debug-scope" class="fine"></p>
             </div>
           </div>
           <div class="card statusbar">

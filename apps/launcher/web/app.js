@@ -161,7 +161,23 @@ async function saveGameFileConfig() {
   if (fieldNames.every(key => $(key).value.trim() === snapshot[key])) installationFilesDirty = false;
   return result;
 }
+// After a launcher update the game must be rebuilt before it can be used: only these tabs stay open meanwhile.
+const OUTDATED_BUILD_TABS = new Set(["install", "support"]);
+let buildOutdated = false;
+function setBuildOutdated(outdated) {
+  if (outdated === buildOutdated) return;
+  buildOutdated = outdated;
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    const blocked = outdated && !OUTDATED_BUILD_TABS.has(button.dataset.tab);
+    button.disabled = blocked;
+    if (blocked) button.title = i18n.t("Atualize a build do jogo para liberar esta aba.");
+    else button.removeAttribute("title");
+  });
+  const current = document.querySelector("[data-tab].active")?.dataset.tab;
+  if (outdated && !OUTDATED_BUILD_TABS.has(current)) showTab("install");
+}
 function showTab(name) {
+  if (buildOutdated && !OUTDATED_BUILD_TABS.has(name)) name = "install";
   if ($(name).hidden) main.scrollTop = 0;
   document.querySelectorAll("[data-tab]").forEach((item) => {
     const selected = item.dataset.tab === name;
@@ -219,6 +235,7 @@ function graphicsReady(mode) {
   return caps.amd && (mode !== "fsr4" || caps.rdna4) && caps.versions.includes(mode === "fsr3" ? "3.1.6" : "4.1.2");
 }
 async function loadGraphics() {
+  if (window.mk8Platform === "linux") return window.mk8Fsr.load();
   clearTimeout(graphicsTimer);
   const request = ++graphicsRequest;
   const data = await api("graphics");
@@ -259,7 +276,12 @@ function updateGraphics() {
   $("graphics-linux-fsr").hidden = window.mk8Platform !== "linux";
   if (window.mk8Platform === "linux") {
     for (const option of scaler.options) if (vendorModes[option.value]) option.hidden = option.disabled = true;
-    panel.hidden = true;
+    const version = window.mk8Fsr.upscaling;
+    const requested = version === "3.1.6" || version === "4.1.2";
+    i18n.text($("graphics-gpu"), requested
+      ? `FSR ${version} selecionado no launcher. A opção acima é usada se o FSR não estiver disponível.` : "");
+    $("graphics-active").textContent = graphicsResult;
+    $("graphics-install-row").hidden = true;
     return;
   }
   const mode = scaler.value, vendor = vendorModes[mode], caps = graphicsCaps;
@@ -1415,15 +1437,58 @@ let steamData = null;
 let onlineService = "steam";
 function chooseOnline(service) {
   onlineService = service;
-  for (const name of ["infinity", "steam"]) {
+  for (const name of ["infinity", "rustendo", "steam"]) {
     const selected = name === service;
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
   if (service === "steam") loadSteam();
+  else if (service === "rustendo") loadRustendo();
   else loadInfinity();
 }
 $("online-infinity").onclick = () => chooseOnline("infinity");
+$("online-rustendo").onclick = () => chooseOnline("rustendo");
+
+// Rustendo: the browser signs in, then Rustendo is asked for a game; meanwhile the page asks again every 2 s (asking
+// is also what starts the game once Rustendo gave one, so it goes on while connecting, on any tab).
+let rustendoTimer = null;
+let rustendoConnecting = false;
+async function loadRustendo() {
+  clearTimeout(rustendoTimer);
+  if (!rustendoConnecting && ($("session").hidden || onlineService !== "rustendo")) return;
+  let info;
+  try {
+    info = await api("rustendo/state");
+  } catch {
+    i18n.text($("rustendo-profile"), "Não foi possível consultar o Rustendo.");
+    // Keep asking while a game is on its way: asking is what starts it.
+    if (rustendoConnecting) rustendoTimer = setTimeout(loadRustendo, 2000);
+    return;
+  }
+  const signingIn = info.signing_in;
+  rustendoConnecting = info.connecting;
+  $("rustendo-login").hidden = signingIn || info.signed_in;
+  $("rustendo-reopen").hidden = !signingIn;
+  $("rustendo-cancel").hidden = !signingIn;
+  $("rustendo-play").hidden = signingIn || !info.signed_in;
+  $("rustendo-play").disabled = info.connecting;
+  $("rustendo-logout").hidden = signingIn || !info.signed_in;
+  i18n.text($("rustendo-profile"),
+    signingIn ? "Conclua o login no navegador."
+    : info.connecting ? "Conectando ao Rustendo…"
+    : info.signed_in ? `Jogando como: ${info.name}` : "Você não entrou no Rustendo.");
+  i18n.text($("rustendo-error"), info.error || "");
+  $("rustendo-error").hidden = !info.error;
+  if (signingIn || info.connecting) rustendoTimer = setTimeout(loadRustendo, info.connecting ? 1000 : 2000);
+}
+async function rustendoCommand(command) {
+  await api(`rustendo/${command}`, {});
+  await loadRustendo();
+  return viewOnly;
+}
+for (const command of ["login", "reopen", "cancel", "logout"])
+  $(`rustendo-${command}`).onclick = () => action(() => rustendoCommand(command));
+$("rustendo-play").onclick = () => action(() => withPilot("session", () => rustendoCommand("play")));
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
   if (detail === "session") chooseOnline(onlineService);
@@ -1804,6 +1869,27 @@ $("update-portable").onclick = () =>
     $("portable-update-saved").hidden = false;
     return result;
   });
+const debugProfile = $("debug-profile");
+const debugDetails = {
+  "": "Escolha um perfil para incluir mais detalhes nos logs e dados de hardware no relatório.",
+  general: "Registra o estado das threads quando o jogo demora a responder.",
+  graphics: "Registra esperas por shaders, alvos de renderização, memória de vídeo e travamentos.",
+  performance: "Registra memória de vídeo, uso de texturas e travamentos.",
+  controllers: "Conta leituras dos controles e indica quais botões o jogador 2 usou em cada intervalo."
+};
+const debugPng = $("debug-png");
+debugPng.onchange = debugProfile.onchange = () => {
+  const profile = debugProfile.value || null;
+  if (busy) return refresh();
+  debugProfile.disabled = true;
+  const selection = profile ? { profile, screenshots: debugPng.checked } : null;
+  debugPng.disabled = true;
+  return action(() => api("debug-profile", selection).catch(async error => {
+    await refresh();
+    throw error;
+  }));
+};
+
 $("open-reports").onclick = () => action(() => api("open", { what: "reports" }));
 for (const folder of ["data", "saves", "save-backups", "mods"]) {
   $("open-" + folder).onclick = () => action(() => api("open", { what: folder }));
@@ -1896,10 +1982,23 @@ function refresh() {
 }
 async function refreshStatus() {
   const status = await api("status");
+  setBuildOutdated(!!status.candidate_outdated);
   ctgpOffline = !!status.ctgp?.enabled;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
+  const profile = (gamePid ? status.last_debug : status.next_debug) || "";
+  if (debugProfile.value !== profile) debugProfile.value = profile;
+  debugProfile.disabled = !!gamePid;
+  $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
+  $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
+  debugPng.checked = !!status.debug_screenshots;
+  debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
+  i18n.text($("debug-detail"), debugDetails[profile]);
+  const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
+    : !profile && status.last_debug ? "O relatório inclui a depuração da última execução. Gere o ZIP antes de fechar o launcher ou iniciar o jogo novamente."
+    : "Vale só para a próxima partida iniciada neste launcher. Pode afetar o desempenho. Gere o relatório antes de fechar o launcher.";
+  i18n.text($("debug-scope"), scope);
   // Windows installs the verified AMD/NVIDIA components (Graphics); Linux builds them on the FSR page.
   const platformChanged = window.mk8Platform !== status.platform;
   window.mk8Platform = status.platform;
@@ -2060,6 +2159,108 @@ async function refreshStatus() {
   }
   return status;
 }
+// Community vote on the default online server (Infinity or Rustendo): asked once at startup, open from Online.
+// The launcher keeps the vote and sends it to the community bot (community_vote.rs).
+const voteDialog = $("vote-dialog");
+let voteInfo = null;
+function voteRegionGuess() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const [area, city = ""] = zone.split("/");
+  if (area === "America") return /Sao_Paulo|Argentina|Buenos_Aires|Santiago|Bogota|Lima|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Manaus|Fortaleza|Recife|Belem|Bahia|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Noronha|Cayenne|Paramaribo|Guyana/.test(city) ? "sa" : "na";
+  return { Europe: "eu", Asia: "asia", Australia: "oceania", Pacific: "oceania", Africa: "africa" }[area] || "";
+}
+function renderVote(info) {
+  voteInfo = info;
+  const locked = !info.eligible;
+  $("vote-locked").hidden = !locked;
+  $("vote-fields").disabled = locked || info.sending;
+  $("vote-submit").hidden = locked;
+  $("vote-go-online").hidden = !locked;
+  $("vote-rating-infinity-field").hidden = !info.played.infinity;
+  $("vote-rating-rustendo-field").hidden = !info.played.rustendo;
+  const ballot = info.ballot;
+  const state = ballot
+    ? info.pending ? (info.open ? "Seu voto ainda não foi enviado; o launcher tenta de novo." : "Seu voto está salvo e será enviado quando a votação abrir.")
+      : "Voto enviado. Você pode votar de novo para trocar."
+    : "";
+  i18n.text($("vote-status"), info.sending ? "Enviando o voto…" : state);
+  $("vote-status").hidden = !info.sending && !state;
+  i18n.text($("vote-error"), info.error || "");
+  $("vote-error").hidden = !info.error;
+  i18n.text($("vote-banner-state"), ballot ? (info.pending ? "Voto salvo, aguardando envio." : "Voto enviado.") : "");
+  i18n.text($("vote-open"), ballot ? "Mudar voto" : "Votar");
+}
+function fillVote(info) {
+  const ballot = info.ballot;
+  for (const input of document.querySelectorAll('input[name="vote-server"]')) input.checked = ballot?.server === input.value;
+  $("vote-region").value = ballot?.region || voteRegionGuess();
+  $("vote-rating-infinity").value = ballot?.rating_infinity ?? "";
+  $("vote-rating-rustendo").value = ballot?.rating_rustendo ?? "";
+  $("vote-feedback").value = ballot?.feedback || "";
+}
+async function openVote() {
+  const info = await api("vote");
+  renderVote(info);
+  fillVote(info);
+  if (!voteDialog.open) voteDialog.showModal();
+}
+// Once per launcher version: online play is being tested on two servers, and the players' vote decides how to go on.
+const onlineNotice = $("online-notice");
+function noticeSeen() {
+  api("vote/notice", {}).catch(() => {});
+}
+onlineNotice.addEventListener("close", noticeSeen);
+$("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
+async function voteAtStartup() {
+  const info = await api("vote").catch(() => null);
+  if (!info?.played) return; // (an older or stand-in API without the vote)
+  if (info.notice && !document.querySelector("dialog[open]")) {
+    onlineNotice.showModal();
+    return; // (the vote can wait for the next start)
+  }
+  if ($("step-build").dataset.state !== "done") return;
+  renderVote(info);
+  if (info.prompt && !voteDialog.open && !document.querySelector("dialog[open]")) {
+    fillVote(info);
+    voteDialog.showModal();
+  }
+}
+let voteTimer = null;
+async function followVote() {
+  clearTimeout(voteTimer);
+  const info = await api("vote").catch(() => null);
+  if (!info?.played) return;
+  renderVote(info);
+  if (info.sending) voteTimer = setTimeout(followVote, 1000);
+}
+$("vote-open").onclick = () => openVote().catch((error) => notice(error.message, true));
+$("vote-later").onclick = async () => {
+  voteDialog.close();
+  if (!voteInfo?.ballot) await api("vote/snooze", {}).then(renderVote).catch(() => {});
+};
+$("vote-go-online").onclick = () => { voteDialog.close(); showTab("session"); };
+$("vote-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const server = document.querySelector('input[name="vote-server"]:checked')?.value;
+  const rating = (id) => $(id).closest("label").hidden || !$(id).value ? null : Number($(id).value);
+  try {
+    const info = await api("vote", {
+      server,
+      region: $("vote-region").value,
+      rating_infinity: rating("vote-rating-infinity"),
+      rating_rustendo: rating("vote-rating-rustendo"),
+      feedback: $("vote-feedback").value,
+      language: i18n.language,
+    });
+    renderVote(info);
+    notice(info.open ? "Obrigado! Seu voto foi registrado." : "Obrigado! Seu voto está salvo e será enviado quando a votação abrir.");
+    voteDialog.close();
+    followVote();
+  } catch (error) {
+    i18n.text($("vote-error"), error.message);
+    $("vote-error").hidden = false;
+  }
+};
 (async () => {
   try {
     await i18n.ready;
@@ -2079,6 +2280,7 @@ async function refreshStatus() {
     else if (["install", "settings", "play", "miis", "session", "support", "fsr"].includes(linkedTab)) showTab(linkedTab);
     else if (!pendingPilotPlay && $("step-build").dataset.state === "done") showTab("play");
     i18n.text($("update-state"), "Versão instalada: " + status.version);
+    voteAtStartup();
     if (status.updates.configured) api("update/check", {}).then(renderUpdate).catch(() => {});
     else i18n.append($("update-state"), ". Atualizações automáticas não configuradas nesta edição.");
   } catch (error) {

@@ -795,6 +795,29 @@ class LauncherTests(unittest.TestCase):
         finally:
             page.close()
 
+    def test_linux_fsr_selection_and_last_result_are_distinct_from_fallback(self):
+        page = self.page()
+        status = page.evaluate("api('status')")
+        status['platform'] = 'linux'
+        page.route('**/api/status', lambda route: route.fulfill(json={'ok': True, 'data': status}))
+        fsr = page.evaluate("api('fsr')")
+        fsr['platform'] = 'linux'
+        fsr['settings']['upscaling'] = '4.1.2'
+        page.route('**/api/fsr', lambda route: route.fulfill(json={'ok': True, 'data': fsr}))
+        page.route('**/api/game/log', lambda route: route.fulfill(json={
+            'ok': True, 'data': {'text': '[graphics] fsr1 1152x648 -> 1920x1080'}}))
+        page.evaluate("() => { previousGameLog = null; return refresh(); }")
+        page.evaluate("showTab('settings')")
+        page.locator("#language").select_option("en")
+        expect(page.locator('#graphics-gpu')).to_be_visible()
+        expect(page.locator('#graphics-gpu')).to_contain_text('FSR 4.1.2 selected in the launcher')
+        expect(page.locator('#graphics-active')).to_contain_text('FSR 1')
+        expect(page.locator('#graphics-install-row')).to_be_hidden()
+        expect(page.locator('[data-key="upscaler"] option:enabled')).to_have_count(2)
+        fsr['settings']['upscaling'] = 'off'
+        page.evaluate("showTab('settings')")
+        expect(page.locator('#graphics-gpu')).to_be_empty()
+
     @unittest.skipUnless(os.name != 'nt', 'The FSR page is Linux-only; Windows uses Video > Graphics (apps/launcher/web/app.js)')
     def test_fsr_terms_precede_the_managed_install(self):
         page = self.page(index=1)
@@ -1003,7 +1026,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(api("mii")["data"]["active"]["appearance"]["name"], "João")
         page.close()
 
-    def test_online_services_show_rustendo_soon_and_multiple_friend_rooms(self):
+    def test_online_services_show_rustendo_beta_and_multiple_friend_rooms(self):
         page = self.page()
         steam = {"invites": [], "room": None, "friends": [
             {"id": "1", "name": "Ana", "room": "100", "presence": "online"},
@@ -1014,9 +1037,8 @@ class LauncherTests(unittest.TestCase):
         page.evaluate("refresh()")
         page.wait_for_function("() => ['online-infinity', 'online-rustendo', 'online-steam'].every(id => $(id).querySelector('img').naturalWidth > 0)")
         rustendo = page.locator("#online-rustendo")
-        expect(rustendo).to_be_disabled()
-        expect(rustendo).to_contain_text("EM BREVE")
-        expect(page.locator("#rustendo-soon")).to_be_visible()
+        expect(rustendo).to_be_enabled()
+        expect(rustendo).to_contain_text("BETA")
         page.locator("#online-steam").click()
         expect(page.locator("#steam-state")).to_have_text("Steam em execução.")
         expect(page.locator("#steam-rooms li")).to_have_count(2)

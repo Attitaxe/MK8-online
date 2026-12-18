@@ -2,6 +2,24 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
+## Community vote on the default online server; where the servers are — 2026-12-17
+
+- Where they run (DNS through 1.1.1.1, ipinfo.io): Infinity's directory lists one server, **Infinity Official** (`deluxekartmp.anarqz.dev`, 216.238.102.237, Vultr in Osasco/São Paulo, Brazil), listed with region `sa-east`, capacity 50 and 12 players at the time. Its directory (`beholder`) and identity (`id`) also run in São Paulo. Rustendo's game server `edge.srv1.rustendo.network` is 188.40.72.254, Hetzner in Falkenstein, Germany (190 ms ping from Brazil); its website is behind Cloudflare.
+- The race itself is peer-to-peer between players, as on the Switch: the server handles sign-in, matchmaking and the NAT check. Distance to the server matters when finding and joining rooms; distance between players matters in races. One server per region (Infinity for South America, Rustendo for Europe) is a real option, and Infinity's directory already takes community servers with a region.
+- Once the player started an online game, the launcher asks once at startup (after the build is done) which server should be the default: Infinity, Rustendo, or both as options, with the region the player plays from (guessed from the time zone), a 1-5 rating for each server played on and a comment of up to 1000 characters. The dialog lists each server's location, pros and cons. **Not now** hides the prompt for three days; **Online → Community vote** opens it again.
+- Only a launcher that started an online game (Infinity or Rustendo) can vote: `poll_infinity`/`poll_rustendo` count each game started. `local/community-vote.json` keeps a random installation id, those counts and the vote. Only a SHA-256 of the id is sent, so the bot counts one vote per installation without knowing who voted; voting again replaces the vote. Nothing is sent before **Send vote**.
+- The vote goes to the community Discord bot (`POST /v1/vote`, `vote` feature of tbarnavon/mk8-online-bot), which keeps a live dashboard and a feedback thread in #dev-chat. `VOTE_URL` in `community_vote.rs` stays empty until the bot's address is published (`MK8_VOTE_URL` overrides it); meanwhile votes are kept and sent later, and a failed delivery is retried every 10 minutes.
+
+Checked on Windows: Rust unit tests (`community_vote`, 4, including delivery to a stand-in bot), `tests/test_launcher_vote.py` (2: locked without an online game; a vote with a comment reaches the stand-in bot without the installation id) and the language catalogs.
+
+## Rustendo online (beta); poll sees TLS-buffered bytes — 2026-12-17
+
+- **Online → Rustendo** signs in to rustendo.network through the browser (OAuth with PKCE, answered on `127.0.0.1:47823`). **Play on Rustendo** asks Rustendo for a game token, its CA and the friends list off the launcher's API thread, then starts the game on the Infinity backend. `toolchain/rustendo.py` adds `RECOMP_RUSTENDO_NAT`: the second NAT check goes to Rustendo's own server on the real ports 10025/10125 with no remap, and the certificate is checked against the Rustendo CA under the host name the game asked for. Only a refused sign-in (400/401) signs out; an outage keeps the account.
+- Online play over TLS waited out a 100 ms `poll` timeout for every byte: the game reads its NEX WebSocket one byte at a time and polls before each read, while TLS had already decrypted the whole record into its own buffer, so a 180-byte reply took about 18 s. `toolchain/tls_poll.py` makes a socket readable while its TLS connection holds bytes (after the handshake and every read) and clears that when the connection is freed or given another socket. This also applies to Infinity.
+- Joining a friend's room from the friends list doesn't work yet: no room reaches the game from Rustendo.
+
+Checked on Windows: `cargo fmt --check`, Clippy with `-D warnings`, `cargo test --workspace --locked` and `test_infinity_runtime` (5, with the new Rustendo backend and TLS poll tests) passed. Signed in, raced online and uploaded a ghost on the live Rustendo servers. The browser tests (Playwright) were not run here.
+
 ## Start game plays on Infinity (beta); Rustendo coming soon — 2026-12-16
 
 - **Start game** now plays online on Infinity: without an account it opens the sign-in, without a server the server list, and in a line the same button reads **Leave the line**. The separate **Play on Infinity** button is gone. **Start offline**, from the arrow, still starts without Infinity; CTGP and Steam rooms keep their own start. The Play page and the Infinity panel say the mode is a beta in testing.
@@ -9,6 +27,16 @@
 - The runtime keeps the network base Infinity is built on (`toolchain/nextendo.py`, `runtime/mk8/net`). Its in-game Nextendo pages stay hidden while `MK8_NEXTENDO_TEST` is not `1`, and the launcher no longer sets it.
 
 Checked on Windows: `cargo fmt --check`, Clippy with `-D warnings`, `cargo test --workspace --locked`, the catalog, mode patch, race script, Infinity runtime, package import and native menu tests (`test_settings_page`, `test_settings_controls`, `test_menu_content`) passed; the release launcher showed the new Online and Play pages in Portuguese and English. The browser tests (Playwright) were updated but not run here.
+
+## Infinity in the in-game menu — 2026-12-16
+
+- The menu is about Infinity unless the launcher starts the game for Nextendo (`MK8_NEXTENDO_TEST=1`). Each label that names the service has both texts (`Mk8OnlineLabel`), so Nextendo's menu is unchanged there. `runtime/mk8/ui/menu_infinity.h` fills the snapshot the overlay and the native menu already share.
+- For one run, the launcher writes the server's rooms to `RECOMP_INFINITY_STATUS`, and the game writes the id of the course it races on to `RECOMP_INFINITY_RACE` (0 outside a race), at most once a second and only when it changes. The launcher sends the course with `PUT /seat/v1/sessions/:id/game` when it changes, else every 15 s, and the answer is the rooms. A server without that address is shown as one that does not list rooms.
+- The course is read at `rules+0x1a0`, after `race_scene_players` has checked the pointers to the rules.
+- On Windows, an Infinity game starts without `SteamAppId` and `SteamGameId`, and with Steam's Fossilize layer off. In a race on 2026-12-15 one player's game loaded that layer as application 480 and stopped for about 25 s while it built shaders. The layer is a suspect, not a proven cause. Without those ids the runtime does not watch GameInput for Steam Input controllers; SDL still reads controllers.
+- The wrench menu showed the rows 6-8 of its layout with placeholder text ("Featured Driver 1") until the controller page had been opened once: the layout has eight rows since the 5-8 player controller page, and the menu hid only its own five. It now hides them each time it draws.
+
+Checked on Windows: launcher tests against a stand-in server and game, native menu tests in both modes, `cargo fmt --check` and Clippy, and the menu in a running game on the official server. Not yet tested: the room list and courses from a real server (they need DeluxeKartMP 0.3.0), a Steam Input controller on Infinity, and Linux.
 
 ## Infinity in testing (beta) on fix-chore — 2026-12-15
 

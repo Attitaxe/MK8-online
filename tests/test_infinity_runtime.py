@@ -1,4 +1,5 @@
-"""The runtime's Infinity backend: where the game's packets go, and which certificate it wants. No network."""
+"""The runtime's Infinity backend (and Rustendo's, built on it): where the game's packets go, and which certificate
+it wants. No network."""
 import hashlib
 import shutil
 import subprocess
@@ -93,6 +94,42 @@ int main(void) {
 '''
 
 
+# Rustendo (toolchain/rustendo.py): the Infinity backend with its own second NAT check server on the real ports.
+RUSTENDO = HARNESS[:HARNESS.index('int main(void) {')] + r'''
+#define NAT 0xCB007109u  // 203.0.113.9
+
+int main(void) {
+    SET("RECOMP_NET_BACKEND", "infinity");
+    SET("RECOMP_INFINITY_SERVER", "203.0.113.5:443");
+    SET("RECOMP_INFINITY_NAME", "");
+    SET("RECOMP_RUSTENDO_NAT", "203.0.113.9");
+    SET("RECOMP_NET_TLS_CA", "rustendo.pem");
+    assert(net_backend() == NET_BACKEND_INFINITY && net_real_sockets());
+    // An internet server with no name: checked against the Rustendo CA under the game's own host name.
+    assert(net_tls_trust() == NET_TRUST_LOCAL_CA && !strcmp(net_tls_ca_path(), "rustendo.pem") && !mk8_infinity_name());
+    uint32_t ip;
+    assert(net_resolve("g2b309e01-lp1.s.n.srv.nintendo.net", &ip) && ip == SERVER);
+    assert(net_resolve("nncs1-%.n.n.srv.nintendo.net", &ip) && ip == SERVER);
+    assert(net_resolve("nncs2-%.n.n.srv.nintendo.net", &ip) && ip == NAT);
+    assert(net_dest_allowed(SERVER) && !net_dest_allowed(SECOND));
+    // Nothing is remapped: both NAT checks answer on 10025/10125.
+    out(false, SERVER, 443, SERVER, 443);
+    out(true, SERVER, 10025, SERVER, 10025), out(true, SERVER, 10125, SERVER, 10125);
+    out(true, NAT, 10025, NAT, 10025), out(true, NAT, 10125, NAT, 10125);
+    in(SERVER, 10025, SERVER, 10025, false), in(NAT, 10125, NAT, 10125, false);
+    // Without the CA, or with a NAT address that is not one, Rustendo is refused.
+    SET("RECOMP_NET_TLS_CA", "");
+    net_config_reload();
+    assert(net_backend() != NET_BACKEND_INFINITY);
+    SET("RECOMP_NET_TLS_CA", "rustendo.pem");
+    SET("RECOMP_RUSTENDO_NAT", "nat.example");
+    net_config_reload();
+    assert(net_backend() != NET_BACKEND_INFINITY);
+    return 0;
+}
+'''
+
+
 FRIENDS = r'''
 #include <assert.h>
 #include "runtime/services/friend.c"
@@ -166,6 +203,31 @@ class InfinityRuntimeTests(unittest.TestCase):
     def test_friends(self):
         self.run_harness(FRIENDS)
 
+    def test_rustendo_backend(self):
+        self.run_harness(RUSTENDO, 'net/netcfg.c')
+
+    def test_tls_poll_follows_the_connection(self):
+        from tls_poll import prepare
+        source = ROOT/'upstream/smm2recomp/recomp/runtime'
+        if not source.is_dir():
+            self.skipTest('needs scripts/fetch-upstream.py smm2recomp')
+        with tempfile.TemporaryDirectory(prefix='mk8-tls-poll-') as tmp:
+            runtime = Path(tmp)/'runtime'
+            for name in ('services/ssl.c', 'services/bsd_host.c', 'services/bsd.h'):
+                (runtime/name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(source/name, runtime/name)
+            prepare(runtime)
+            ssl = (runtime/'services/ssl.c').read_text(encoding='utf-8')
+            bsd = (runtime/'services/bsd_host.c').read_text(encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'TLS poll boundary changed'):
+                prepare(runtime)  # applied once
+        # Set after the handshake and every read; back to 0 when the connection is freed or given another socket.
+        self.assertEqual(ssl.count('bsd_sock_set_tls_buffered(c->sock, mbedtls_ssl_get_bytes_avail(&c->ssl))'), 1)
+        self.assertEqual(ssl.count('bsd_sock_set_tls_buffered(c->sock, c->npeek + mbedtls_ssl_get_bytes_avail'), 1)
+        self.assertEqual(ssl.count('bsd_sock_set_tls_buffered(c->sock, 0), bsd_sock_unref(c->sock);'), 2)
+        self.assertNotIn('if (c->sock) bsd_sock_unref(c->sock);', ssl)
+        self.assertIn('ss[i]->tls_buffered && (p[i].events & POLLIN)', bsd)
+
     def test_friend_list_patch_is_bounded(self):
         import infinity
         with tempfile.TemporaryDirectory() as tmp:
@@ -187,6 +249,8 @@ class InfinityRuntimeTests(unittest.TestCase):
         from native import DEFAULT_COMPILER, compiler_env
         from nextendo import prepare as prepare_nextendo
         from online_notice import prepare as prepare_online_notice
+        from rustendo import prepare as prepare_rustendo
+        from tls_poll import prepare as prepare_tls_poll
         from udp_icmp_reset import prepare as prepare_udp_icmp_reset
         if sys.platform != 'win32':
             self.skipTest('uses the Windows build dependencies')
@@ -194,7 +258,8 @@ class InfinityRuntimeTests(unittest.TestCase):
             tmp = Path(tmp)
             runtime = tmp/'runtime'
             shutil.copytree(ROOT/'upstream/smm2recomp/recomp/runtime', runtime)
-            for prepare in (prepare_udp_icmp_reset, prepare_online_notice, prepare_nextendo, prepare_infinity):
+            for prepare in (prepare_udp_icmp_reset, prepare_online_notice, prepare_nextendo, prepare_infinity,
+                            prepare_tls_poll, prepare_rustendo):
                 prepare(runtime)
             harness, exe = tmp/'test.c', tmp/'test.exe'
             harness.write_text(source, encoding='utf-8')

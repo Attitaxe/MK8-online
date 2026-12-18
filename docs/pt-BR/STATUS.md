@@ -2,9 +2,13 @@
 
 A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram o modo e a pista. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
 
+O modo de depuração do launcher oferece quatro perfis para uma execução. Os relatórios manuais e de falha incluem os dados de hardware disponíveis e os diagnósticos solicitados. [Como usar](GUIDE.md#relatar-um-problema). Com o runtime atualizado, **F10** registra até três incidentes por execução. A inclusão de imagens do jogo é opcional. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
+
 A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
+
+As builds de desenvolvimento oferecem Continuar, Online, Ajustes, Mods e Sair no F1 e ocultam o Nextendo fora dos testes do serviço. No menu nativo, as ações têm um degradê branco e a ação selecionada recebe um destaque dourado no centro. Uma divisória marca o início da lista abaixo do seletor de categoria. As informações ficam sem fundo nem linha divisória. Mods mostra a ordem e a prioridade dos arquivos em comum. Ao voltar, a seleção acompanha o mod movido. O F1 nativo oferece monitor, apresentação Vulkan, saída de áudio, teste do primeiro controle e redução das animações do menu. Também há três perfis de mods, medição dos analógicos, câmera P1 e taxas de renderização e saída. Reiniciar jogo libera as referências gráficas das threads de tradução antes de reiniciar. Voltar ao launcher aparece nas sessões com janela do launcher. Sair para a área de trabalho também fecha o launcher. [Verificações do F1](log/launcher-install.md)
 
 A 0.8.0 traduz mais mensagens da instalação de ferramentas e da preparação do jogo, verifica atualizações em segundo plano e evita reler logs ocultos quando a operação termina.
 
@@ -24,8 +28,6 @@ A 0.8.0 é a versão pública atual. **Iniciar jogo** entra no online do Infinit
 
 A 0.7.1, versão pública anterior, trouxe a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
 
-O menu principal do F1 tem uma opção **Sair**, com confirmação para reiniciar, voltar à tela inicial ou fechar o jogo. [Detalhes do menu](log/launcher-install.md)
-
 Esta página é o resumo atual. Investigações datadas, medições e evidências por issue ficam no [registro técnico](log/README.md). As pendências estão no [roteiro](ROADMAP.md).
 
 A instalação pelo launcher da 0.7.0 começa pelos arquivos do jogo. A ação **Preparar jogo** instala as ferramentas que faltam e compila o jogo. Uma pasta 4.0.1 extraída pode usar as fontes padrão do sistema. **Atualizar a build** reaproveita uma biblioteca de jogo compatível e verificada. Quando não for possível confirmar a compatibilidade, o launcher faz a preparação completa. Instalações novas e atualizações da 0.6.5 chegaram à tela de título no Windows e no Linux. [Validação da versão](log/releases.md#ensaio-dos-pacotes-070-2026-12-04)
@@ -37,7 +39,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
 A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
-**Iniciar jogo** entra no online do Infinity, em **beta**: espere bugs e quedas. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. O **Rustendo** aparece em Online como em breve e ainda não pode ser aberto.
+**Iniciar jogo** entra no online do Infinity, em **beta**: espere bugs e quedas. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** entra no rustendo.network e joga no nosso próprio servidor, também em **beta**; entrar na sala de um amigo pela lista de amigos ainda não funciona.
 
 
 A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
@@ -72,7 +74,7 @@ No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolviment
 | Corrida solo | Taça Cogumelo inteira, com replays e progresso preservados após reinício; batalhas, MKTV e Contra o Relógio alcançados; as 160 pistas (48 base, 48 DLC, 64 CTGP) carregadas no Contra o Relógio | Qualificação completa de imagem, áudio, controle e reinício/save |
 | Mii | Criador com opções numeradas quando a prévia 3D está indisponível, preparação automática dos modelos do jogo com nova tentativa ao reabrir um perfil salvo, perfis transferíveis em `.charinfo` e o renderer Mii do próprio jogo (retratos, roupas, piloto, minimapa) | Mii nos lobbies LAN, comparação com recursos do console |
 | Multijogador | Apenas em versões anteriores. Corrida VS mundial online concluída. A distância da câmera e o enquadramento ultrawide acompanham o piloto local no VS mundial. A bandeira do país da conta foi verificada na lista antes da corrida. As salas Steam permitem convites e a LAN foi testada localmente. | Uma corrida Steam completa entre dois PCs |
-| Gráficos | Runtime Vulkan com correção de bloom em resoluções ampliadas em Vancouver Velocity e iluminação do MKTV verificada após corridas VS; FSR 1, FSR 3.1.6 (executado na RX 580), FSR 4 / DLSS (só testes de capacidade); ultrawide experimental com geração de quadros. A prévia 0.7.0 amplia o suporte à câmera de um piloto para o VS local em equipes e os cinco modos de batalha local e preserva o enquadramento original em tela dividida com dois jogadores. | DLSS em RTX, FSR 4 em RDNA 4; mais pistas e GPUs |
+| Gráficos | Runtime Vulkan com correção de bloom em resoluções ampliadas em Vancouver Velocity e iluminação do MKTV verificada após corridas VS; FSR 1, FSR 3.1.6 (executado na RX 580), FSR 4 / DLSS (só testes de capacidade); ultrawide experimental com geração de quadros. A prévia 0.7.0 amplia o suporte à câmera de um piloto para o VS local em equipes e os cinco modos de batalha local e preserva o enquadramento original em tela dividida com dois jogadores. No Linux, selecione FSR 3 ou 4 na página FSR. As configurações mostram a alternativa e o último método informado pelo jogo. | DLSS em RTX, FSR 4 em RDNA 4; mais pistas e GPUs |
 | Seletor de câmera | A inicialização normal começa em terceira pessoa para cada jogador local. Abra as estatísticas do kart ou pause para trocar a vista com o analógico ou com o painel de câmera do jogador. Os testes com controles físicos cobriram modo solo, tela dividida com dois jogadores e o atalho no Joy-Con horizontal. O guest 4.0.1 recompilado fornece os hooks de câmera e entrada. | Testes físicos com três ou quatro jogadores e outras combinações de pista |
 | Desempenho | Cerca de 60 FPS nas janelas de corrida medidas no PC de teste | Estabilidade de VRAM em copas repetidas, engasgos com cache frio, mais hardware |
 | Controles | Direção por movimento via SDL e leitura automática experimental com um Switch Pro Controller via Bluetooth e a Entrada Steam no Windows | [Verificação de controles](log/controllers.md#movimento-do-switch-pro-controller-com-entrada-steam-164) |
@@ -112,10 +114,12 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 - RX 580 2048SP: Mario Kart Stadium a 60 FPS com o cache vazio; Twisted Mansion em 2× (4K interno) sem esgotar a VRAM em 3 de 3 corridas (antes, 3 de 4 esgotavam); ultrawide 32:9 com 120 de 120 quadros gerados.
 - Menu principal em chinês simplificado; mod de RomFS servindo o vídeo do menu.
 
+No Windows, o buffer final de exibição acompanhou a resolução interna em Sunshine Airport com FSR 1 selecionado (#390). Em 4× com Bilinear, a imagem de 7680×4320 chegou à janela de 3840×2160. Falta verificar os rastros com DLSS.
+
 ## Pendências
 
 - Retângulo de luz com bordas retas no piso de pistas escuras (Twisted Mansion) e luzes dos karts no CTGP.
-- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS.
+- A resolução dinâmica do jogo refaz os alvos de renderização a cada quadro quando a GPU não mantém 60 FPS. A [correção da iluminação em Ice Ice Outpost](log/graphics.md) cobre a faixa observada de 720×405 a 1920×1080. A cintilação da água da issue #374 ainda precisa de verificação separada.
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
 - Corrida Steam entre dois PCs.

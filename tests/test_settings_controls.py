@@ -28,7 +28,7 @@ class SettingsControlsTests(unittest.TestCase):
                             ROOT/'tests/fixtures/hub_language.cpp',runtime.parent/'imgui.cpp', *(imgui/name for name in ('imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp')),'-o',exe],
                            env=compiler_env(),check=True)
             subprocess.run([exe,'native-content'],cwd=root,env=dict(os.environ,MK8_SETTINGS_LANGUAGE='en',
-                           MK8_ROMFS_OVERLAY='fixture-mod'),check=True,timeout=15)
+                           MK8_LAUNCHER_QUIT='1',MK8_NEXTENDO_TEST='1',RECOMP_INFINITY_STATUS=str(root/'status'),MK8_ROMFS_OVERLAY='fixture-mod'),check=True,timeout=15)
             for lang,back,fps in [('en','Back to game','Show FPS'),('pt-BR','Voltar ao jogo','Mostrar FPS'),
                                   ('es','Volver al juego','Mostrar FPS'),('','Back to game','Show FPS')]:
                 for page,label in [(0,back),(3,fps)]:
@@ -75,9 +75,9 @@ int main(int argc, char **argv) {
             root=Path(folder)
             runtime=prepare_host_sources(ROOT/'upstream/smm2recomp/recomp',root/'host')
             menu=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
-            display=menu[menu.index('static void tab_display(void) {'):menu.index('static void tab_audio(void) {')]
+            display=menu[menu.index('static void tab_display(int section = -1) {'):menu.index('static void tab_audio(void) {')]
             start=display.index('    int distance = mk8_settings_camera_distance();')
-            draw=display[start:display.index('    bool fs = g_settings.fullscreen;',start)]
+            draw=display[start:display.index('    }\n    if (section < 0 || section == MENU_VIDEO)',start)]
             rows=(runtime/'ui/option_rows.mm').read_text(encoding='utf-8')
             editor=rows[rows.index('static ImGuiID g_text_editing;'):rows.index('void opt_end(void)')]
             settings=(runtime/'settings.c').read_text(encoding='utf-8')

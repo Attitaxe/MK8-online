@@ -3,6 +3,128 @@ use mk8_manifest::{load, save, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::SystemTime};
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub id: u64,
+    pub screenshots: bool,
+}
+
+impl Capture {
+    pub fn folder(self) -> String {
+        format!("debug-{:016x}", self.id)
+    }
+}
+
+// Only the launcher owns the temporary files. Never collect earlier sessions by scanning the disk.
+pub struct Incidents {
+    pub capture: Capture,
+    pub dir: std::path::PathBuf,
+}
+
+impl Incidents {
+    pub fn new(local: &Path, screenshots: bool) -> Result<Self> {
+        let parent = local.join("user-no-mii");
+        plain(&parent)?;
+        fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+        if crate::installer::free_gib(&parent).is_none_or(|n| n < 4.25) {
+            return Err("Espaço insuficiente para a depuração. Libere pelo menos 4,25 GiB.".into());
+        }
+        let capture = Capture {
+            id: u64::from_le_bytes(mk8_transport::random()),
+            screenshots,
+        };
+        let dir = parent.join(capture.folder());
+        #[cfg(unix)]
+        use std::os::unix::fs::DirBuilderExt;
+        let builder = &mut fs::DirBuilder::new();
+        #[cfg(unix)]
+        builder.mode(0o700);
+        builder.create(&dir).map_err(|e| e.to_string())?;
+        Ok(Self { capture, dir })
+    }
+}
+
+impl Drop for Incidents {
+    fn drop(&mut self) {
+        if plain(&self.dir).is_err() {
+            return;
+        }
+        let _ = fs::remove_file(self.dir.join("hitch.log"));
+        for i in 1..=3 {
+            for ext in ["log", "png"] {
+                let _ = fs::remove_file(self.dir.join(format!("incident-{i}.{ext}")));
+            }
+        }
+        let _ = fs::remove_dir(&self.dir);
+    }
+}
+
+/// Only the game supervisor applies these flags. Keep high-volume dumps and recordings opt-in elsewhere.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Profile {
+    General,
+    Graphics,
+    Performance,
+    Controllers,
+}
+
+impl Profile {
+    fn flags(self) -> &'static [&'static str] {
+        match self {
+            Self::General => &["MK8_TRACE_STALL"],
+            Self::Graphics => &[
+                "MK8_TRACE_STALL",
+                "MK8_TRACE_SHADER_TARGETS",
+                "MK8_TRACE_VRAM",
+            ],
+            Self::Performance => &["MK8_TRACE_STALL", "MK8_TRACE_VRAM"],
+            Self::Controllers => &["MK8_TRACE_PADS"],
+        }
+    }
+
+    pub fn enable(self) {
+        for key in self.flags() {
+            std::env::set_var(key, "1");
+        }
+    }
+
+    pub fn report(self) -> serde_json::Value {
+        let gpu = crate::vulkan::gpu_info();
+        serde_json::json!({
+            "profile": self, "requested_traces": self.flags(),
+            "logical_cpus_available": std::thread::available_parallelism().ok().map(|n| n.get()),
+            "physical_memory_mib": memory_mib(),
+            "launcher_gpu": gpu.map(|g| g.device_name),
+        })
+    }
+}
+
+#[cfg(windows)]
+fn memory_mib() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the structure is initialized with its required size and valid for the call.
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.ullTotalPhys >> 20)
+}
+
+#[cfg(not(windows))]
+fn memory_mib() -> Option<u64> {
+    fs::read_to_string("/proc/meminfo")
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))?
+        .split_whitespace()
+        .next()?
+        .parse::<u64>()
+        .ok()
+        .map(|kb| kb / 1024)
+}
+
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Options {

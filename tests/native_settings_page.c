@@ -73,7 +73,7 @@ static bool publish_during_row;
 static char rendered[9][80];
 static char rendered_labels[9][80];
 static Mk8Setting catalogue[SETTINGS_CATEGORIES][13];
-static int counts[]={13,4,2,5};
+static int counts[]={13,4,2,5,2,2,2,2};
 static bool in_main=true;
 static bool native_style=true, auto_lan;
 static enum Mk8TitlePhase title_active;
@@ -92,6 +92,7 @@ static void request_reopen(void);
 static int rich_group=-1;
 static unsigned rich_version,rich_level;
 void mk8_native_rows_open(int group) { rich_group=group; rich_level=0; rich_version++; }
+int mk8_native_mod_return_row(unsigned revision) { (void)revision; return -1; }
 void mk8_native_rows_close(void) { rich_group=-1; rich_level=0; rich_version++; }
 int mk8_native_rows_count(unsigned *revision,unsigned *depth) {
     *revision=rich_version; *depth=rich_level; return rich_group<0 ? 0 : 2;
@@ -110,6 +111,8 @@ bool mk8_native_rows_back(void) {
 }
 static bool mii_available, rooms_available;
 static int mii_requests, rooms_requests;
+static bool nextendo_enabled=true;
+bool mk8_nextendo_enabled(void) { return nextendo_enabled; }
 static Mk8PlaySession test_session;
 static Mk8Social test_rooms;
 static bool rooms_connected, room_account_available;
@@ -117,8 +120,6 @@ void mk8_menu_nextendo_snapshot(Mk8Social *out,bool *connected,bool *account_ava
     *out=test_rooms; *connected=rooms_connected; *account_available=room_account_available;
 }
 void mk8_menu_play_session(Mk8PlaySession *out) { *out=test_session; }
-static bool nextendo_on=true;
-bool mk8_nextendo_enabled(void) { return nextendo_on; }
 bool mk8_mii_menu_available(void) { return mii_available; }
 bool mk8_room_menu_available(void) { return rooms_available; }
 void mk8_open_mii_menu(void) { assert(mii_available); ++mii_requests; }
@@ -195,6 +196,8 @@ void guest_call(Cpu *c,uint64_t address) {
         else if(!strcmp(name,"L_SettingsCursor")) c->x[0]=HEAP_BASE+14800;
         else if(!strcmp(name,"L_SettingsNo")) c->x[0]=HEAP_BASE+14600;
         else if(sscanf(name,"L_SettingsRow%u",&row)==1) c->x[0]=HEAP_BASE+12400+row*128;
+        else if(!strcmp(name,"W_Line_T")) c->x[0]=HEAP_BASE+27792;
+        else if(!strcmp(name,"W_Line_B")) c->x[0]=HEAP_BASE+26900+(c->x[0]-HEAP_BASE-4000-0x30)/512*96;
         else if(!strcmp(name,"L_Btn_LR")) c->x[0]=HEAP_BASE+13200+(c->x[0]-HEAP_BASE-4000-0x30)/512*128;
         else assert(0);
     } else if(address==0x70008ade74ull) {
@@ -630,7 +633,7 @@ static void check_play_routes(void) {
     assert(open_sounds==opens && decide_sounds==confirms+1);
     assert(!strcmp(rendered_labels[1],"Back to game") && !strcmp(rendered_labels[2],"Open Nextendo"));
     assert(strstr(rendered[0],"Local session") && strstr(rendered[0],"4.0.1"));
-    assert(!strcmp(rendered[5],"Account: offline") && strstr(rendered_labels[5],"base game"));
+    assert(!strcmp(rendered[5],"Account: signed out of Nextendo") && strstr(rendered_labels[5],"base game"));
     finger=true; tx=640; ty=526; sample(0); finger=false; sample(0);
     assert(focus==0 && decide_sounds==confirms+1);
     test_session=(Mk8PlaySession){.connected=true,.signed_in=true,.modded=true,.username="Player"};
@@ -684,20 +687,25 @@ static void check_play_routes(void) {
 // Nextendo off (the default): the Menu has no Nextendo row or Play action, and the controller rows stay hidden.
 static void check_nextendo_off(void) {
     assert(menu_level==MENU_HOME && focus==0);
-    for(unsigned row=4;row<=8;row++) assert(!(LD8(HEAP_BASE+12400+row*128+0x58)&1));
-    assert(!strcmp(rendered_labels[1],"Play") && !strcmp(rendered_labels[2],"Settings") && !strcmp(rendered_labels[3],"Quit"));
-    press(1ull<<15); press(1ull<<15); assert(focus==2);
+    for(unsigned row=6;row<=8;row++) assert(!(LD8(HEAP_BASE+12400+row*128+0x58)&1));
+    assert(!strcmp(rendered_labels[1],"Resume") && !strcmp(rendered_labels[2],"Online"));
+    assert(!strcmp(rendered_labels[3],"Settings") && !strcmp(rendered_labels[4],"Mods") && !strcmp(rendered_labels[5],"Quit"));
+    press(1ull<<13); assert(focus==4);
     press(1); assert(menu_level==MENU_OPTIONS && quit_page());
+    press(2); assert(menu_level==MENU_HOME && focus==4);
+    press(1ull<<13); press(1ull<<13); assert(focus==2);
+    press(1); assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK);
     press(2); assert(menu_level==MENU_HOME && focus==2);
     press(1ull<<13); assert(focus==1);
-    press(1); assert(menu_level==MENU_OPTIONS && !quit_page());
-    press(2); assert(menu_level==MENU_HOME && focus==1);
-    press(1ull<<13); assert(focus==0);
     press(1); finish_play_pulse();
     assert(menu_level==MENU_PLAY_ACTIONS && play_count==1 && !strcmp(rendered_labels[1],"Back to game"));
     press(1); finish_play_pulse(); assert(exiting);
 }
-static void open_page(void) { decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering); }
+static void open_page(void) {
+    for(unsigned i=6;i<=8;i++) ST8(HEAP_BASE+12400+i*128+0x58,1); // As the layout shows them.
+    decided=true; mk8_settings_page_tick(HEAP_BASE,true); now+=160000000; sample(0); assert(active && !entering);
+    for(unsigned i=6;i<=8;i++) assert(!(LD8(HEAP_BASE+12400+i*128+0x58)&1));
+}
 static void apply_number(const char *s) { for(;*s;s++) assert(mk8_settings_page_key(*s)); mk8_settings_page_key(13); sample(0); }
 static void popup_key(uint64_t manager,uint64_t key) {
     popup_buttons=key; mk8_settings_page_frame(manager);
@@ -711,9 +719,22 @@ static void popup_step_key(uint64_t key) {
     popup_buttons=key; controller_step(&cpu,editor_state,edit_row);
     popup_buttons=0; controller_step(&cpu,editor_state,edit_row);
 }
+static unsigned raced_course(const char *path) {
+    unsigned course=0;
+    FILE *f=fopen(path,"r");
+    if(f) { assert(fscanf(f,"%u",&course)==1); fclose(f); }
+    return course;
+}
+static void check_race_report(const char *path) {
+    ++now; infinity_race_report(false); assert(raced_course(path)==27); // at most once a second
+    now+=1000000000; infinity_race_report(false); assert(!raced_course(path));
+    assert(!remove(path));
+    now+=1000000000; infinity_race_report(false); assert(!fopen(path,"r")); // only what changed
+}
 static void check_shared_race(uint64_t manager) {
     const uint64_t node=HEAP_BASE+29000, scene=HEAP_BASE+29120, context=HEAP_BASE+29760;
     const uint64_t config=HEAP_BASE+30400, rules=HEAP_BASE+30600;
+    const char *race=getenv("RECOMP_INFINITY_RACE");
     game_root=MAIN_BASE+0x133ebd0;
     root_node=node; ST64(node+8,scene);
     root_context=context; ST64(context+0x240,config); ST64(config+0x10,rules);
@@ -725,8 +746,12 @@ static void check_shared_race(uint64_t manager) {
     ST32(rules+0x190,0); assert(!race_humans(rules));
     ST32(rules+0x184,2); assert(race_humans(rules)==2);
     ST32(rules+0x180,1); assert(!race_humans(rules));
+    ST32(rules+0x1a0,27); now+=1000000000;
+    assert(!raced_course(race)); // nothing is written before a race
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
+    assert(raced_course(race)==27);
+    check_race_report(race);
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
@@ -972,7 +997,7 @@ static void check_controller_footer(uint64_t manager) {
     popup_names[1][0]=0x5de6;
     mk8_settings_page_frame(manager);
     assert(text_calls==before_names+1 && !memcmp(last_name,popup_names[1],sizeof last_name));
-    assert(controller_visible && cursor_x==0 && cursor_y==145 && cursor_width==1700 && cursor_height==158 && *(const float *)(memory+14800+0x48)==.5f);
+    assert(controller_visible && cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f && cursor_height==79.f/.54f && *(const float *)(memory+14800+0x48)==.54f);
     const float *cancel=(const float *)(memory+14500+0x30), *apply=(const float *)(memory+14600+0x30);
     popup_key(manager,1ull<<13); // Already at the first row.
     assert(open_sounds==opens+1 && select_sounds==moves);
@@ -1002,7 +1027,7 @@ static void check_controller_footer(uint64_t manager) {
     assert(mk8_controller_pointer(840,606,0)); mk8_settings_page_frame(manager);
     assert(controller_visible && cursor_x==200 && cursor_y==-246);
     assert(mk8_controller_pointer(640,606,0)); mk8_settings_page_frame(manager);
-    assert(cursor_x==0 && cursor_y==145 && cursor_width==1700 && cursor_height==158 && *(const float *)(memory+14800+0x48)==.5f);
+    assert(cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f && cursor_height==79.f/.54f && *(const float *)(memory+14800+0x48)==.54f);
     assert(mk8_controller_pointer(440,606,1));
     assert(mk8_controller_pointer(640,606,2)); mk8_settings_page_frame(manager);
     assert(controller_visible); // Releasing between buttons cancels the click.
@@ -1339,6 +1364,18 @@ static void check_lobby_humans(void) {
 static void check_presence_pages(void) {
     RacePresence last={0};
     const uint64_t sec=1000000000ull;
+    assert(presence_changed(&last,0,0,27,2));
+    // A real sample refreshes the hold even when logging is suppressed.
+    assert(!presence_changed(&last,4*sec,0,27,2));
+    for(unsigned t=5;t<=119;t++) {
+        bool changed=presence_changed(&last,t*sec,0,0,0);
+        assert(changed==(t==30 || t==49));
+        assert(last.mode==0);
+        assert(last.course==(t<49 ? 27u : 0u));
+        assert(last.humans==(t<49 ? 2u : 0u));
+    }
+
+    last=(RacePresence){0};
     assert(!presence_changed(&last,0,0,0,0));
     assert(presence_changed(&last,sec,0,27,2));
     assert(!presence_changed(&last,4*sec,0,27,2));
@@ -1449,13 +1486,44 @@ int main(void) {
     ST8(HEAP_BASE+12064+0x58,1);
     panes->dialog_cursor=HEAP_BASE+16000; panes->cursor_animation=HEAP_BASE+15800;
     revision++; sample(0);
-    assert(panes->menu_cursor_active && cursor_x==0 && cursor_y==145 && cursor_width==1700);
+    assert(panes->menu_cursor_active && cursor_x==0 && cursor_y==145 && cursor_width==850.f/.54f);
     assert((LD8(HEAP_BASE+15100+0x58)&1) && !(LD8(HEAP_BASE+14200+0x58)&1));
     press(1); now+=80000000; sample(0);
     assert(LD8(HEAP_BASE+12200+0x59)==255);
     finish_play_pulse(); assert(menu_level==MENU_PLAY_ACTIONS && focus==0);
     press(2); finish_play_pulse(); assert(menu_level==MENU_HOME && focus==MENU_PLAY);
+    nextendo_enabled=false; revision++; sample(0);
+    assert(!strcmp(rendered_labels[1],"Resume") && !strcmp(rendered_labels[2],"Online"));
+    assert(!strcmp(rendered_labels[4],"Mods") && !strcmp(rendered_labels[5],"Quit"));
     press(1ull<<15);
+    panes->row_fills[4]=HEAP_BASE+27536;
+    panes->row_focus=HEAP_BASE+27664;
+    press(1); finish_play_pulse(); assert(play_count==1 && !strcmp(rendered[5],"CONNECTION OPTIONS"));
+    assert(!(LD8(HEAP_BASE+27536+0x58)&1) && (LD8(HEAP_BASE+27664+0x58)&1));
+    assert(pane_float(HEAP_BASE+14800,0x48)==.54f && cursor_width==850.f/.54f && cursor_height==79.f/.54f);
+    for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
+    assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
+    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
+    press(2); finish_play_pulse();
+    assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
+    assert(pane_float(panes->row_fills[4],0x34)==-65);
+    assert(pane_float(panes->row_fills[4],0x4c)==68.f/58 && pane_float(panes->row_focus,0x4c)==68.f/58);
+    assert(pane_float(HEAP_BASE+26900+4*96,0x34)==-35);
+    press(1); finish_play_pulse();
+    assert(pane_float(panes->row_focus,0x4c)==1 && pane_float(HEAP_BASE+26900+96,0x34)==-30);
+    press(2); finish_play_pulse();
+    panes->row_fills[4]=panes->row_focus=0;
+    assert(!(LD8(HEAP_BASE+26900+0x58)&1) && (LD8(HEAP_BASE+26900+4*96+0x58)&1) && (LD8(HEAP_BASE+26900+5*96+0x58)&1));
+    press(1ull<<15); press(1ull<<15); press(1); assert(mods_page_open() && focus==1);
+    press(2); assert(menu_level==MENU_HOME && focus==3);
+    press(1ull<<13); press(1); assert(category==SETTINGS_QUICK);
+    assert((LD8(HEAP_BASE+27792+0x58)&1) && pane_float(HEAP_BASE+27792,0x34)==-59);
+    assert(LD8(HEAP_BASE+27792+0x59)==105);
+    press(1ull<<12); assert(category==7);
+    press(1ull<<14); assert(category==SETTINGS_QUICK);
+    press(2); press(1ull<<13);
+    assert(!(LD8(HEAP_BASE+27792+0x58)&1));
+    nextendo_enabled=true; revision++; sample(0);
     check_native_rooms();
     check_native_friends(); press(1ull<<15);
     press(1); assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK && !panes->menu_cursor_active);
@@ -1468,7 +1536,7 @@ int main(void) {
     }
     press(1ull<<15); press(1ull<<15); press(1);
     assert(rich_level==1 && focus==1);
-    press(2); assert(rich_level==0 && focus==2);
+    press(2); assert(rich_level==0 && focus==2 && panes->menu_cursor_active);
     finger=true; tx=420; ty=355; sample(0); finger=false; sample(0); settle_slide();
     assert(rich_level==1);
     press(2); assert(rich_level==0 && focus==2);
@@ -1476,7 +1544,8 @@ int main(void) {
     press(1ull<<15); assert(focus==HOME_EXIT);
     press(1); assert(quit_page() && rich_group==MENU_QUIT && focus==1);
     press(1ull<<7); assert(quit_page() && focus==1);
-    press(1ull<<13); assert(focus==2);
+    assert(!panes->menu_cursor_active);
+    press(1ull<<13); assert(focus==2 && panes->menu_cursor_active && cursor_y==75);
     sample(1); assert(rich_level==1 && !slide_direction && focus==1);
     sample(0); sample(2); assert(!rich_level && !slide_direction && focus==2);
     sample(0);
@@ -1490,7 +1559,7 @@ int main(void) {
     finger=true; tx=640; ty=355; sample(0); finger=false; sample(0); settle_slide();
     assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK);
     press(1ull<<14); assert(menu_level==MENU_OPTIONS && category==0 && pane_float(panes->values[1],0x30)==0);
-    finger=true; tx=640; ty=205; sample(0); finger=false; sample(0); assert(category==1);
+    finger=true; tx=640; ty=205; sample(0); finger=false; sample(0); assert(category==4);
     finger=true; tx=240; ty=205; sample(0); finger=false; sample(0); assert(category==0);
     mk8_settings_page_fixed(1ull<<15); sample(0); assert(focus==1);
     mk8_settings_page_fixed(0); now+=600000000;
@@ -1502,6 +1571,11 @@ int main(void) {
     for(int i=0;i<6;i++) press(1ull<<15);
     assert(focus==6 && offset==1);
     mk8_settings_page_wheel(3); sample(0); assert(focus==9 && offset==4);
+    panes->row_focus=HEAP_BASE+27664;
+    focus=0; revision++; sample(0);
+    assert(offset==4 && (LD8(panes->row_focus+0x58)&1) && pane_float(panes->row_focus,0x34)==150);
+    assert(pane_float(panes->row_focus,0x4c)==70.f/58 && (LD8(HEAP_BASE+27792+0x58)&1));
+    panes->row_focus=0;
     focus=0; offset=0; finger=true; tx=1050; ty=420; sample(0); finger=false; sample(0);
     assert(focus==3 && catalogue[0][2].current==1);
     while(focus<13) press(1ull<<15);
@@ -1510,9 +1584,9 @@ int main(void) {
     press(1); apply_number("117"); assert(!editing && camera->current==117);
     press(1); press(1ull<<14); press(2); assert(!editing && camera->current==117);
     press(1); for(int i=0;i<5;i++) press(1ull<<12); press(1); assert(camera->current==75);
-    focus=1; press(1ull<<7); assert(category==1 && focus==0);
+    focus=1; press(1ull<<7); assert(category==4 && focus==0);
     press(1ull<<6); assert(category==0);
-    focus=0; press(1ull<<14); assert(category==1);
+    focus=0; press(1ull<<14); assert(category==4); press(1ull<<14); assert(category==1);
     press(1ull<<15); press(1); assert(editing);
     assert(!strcmp(last_hint,"Type a value or use the arrow keys."));
     struct Mk8ControlTips keyboard=fixed_tips;
@@ -1526,7 +1600,7 @@ int main(void) {
     fixed_tips=keyboard; sample(0);
     assert(!(LD8(panes->back_icon+0x58)&1));
     check_keycap(0,"Enter","OK"); check_keycap(1,"Esc","Cancel");
-    apply_number("80"); assert(!editing && catalogue[1][0].current==80);
+    apply_number("80"); assert(!editing && catalogue[1][0].current==80 && !panes->menu_cursor_active);
     press(1); apply_number("201"); assert(editing && invalid && catalogue[1][0].current==80);
     int edit_pulses=back_pulses;
     press(2); assert(!editing && active && back_pulses==edit_pulses+1);
@@ -1535,12 +1609,12 @@ int main(void) {
     apply_number("0"); assert(!editing && !catalogue[1][0].current);
     press(1); press(1ull<<14); press(1); assert(catalogue[1][0].current==10);
     overlay=true; unsigned before=focus; press(1ull<<15); assert(focus==before); overlay=false;
-    focus=0; press(1ull<<14); assert(category==2); press(1ull<<15); press(1); assert(capturing);
+    focus=0; press(1ull<<14); assert(category==2); press(1ull<<15); assert(panes->menu_cursor_active && cursor_y==60); press(1); assert(capturing);
     press(1ull<<15); assert(focus==1); capturing=false; revision++; sample(0);
     publish_during_row=true; revision++; sample(0);
     assert(!publish_during_row && last_revision!=revision);
     sample(0); assert(last_revision==revision);
-    press(1ull<<15); press(1); assert(reset_confirm); press(2); assert(!reset_confirm && !resets && active);
+    press(1ull<<15); assert(panes->menu_cursor_active && cursor_y==0); press(1); assert(reset_confirm); press(2); assert(!reset_confirm && !resets && active);
     press(1); press(1); assert(resets==1 && !reset_confirm);
     int menu_back_pulses=back_pulses;
     press(2); assert(menu_level==MENU_HOME && focus==HOME_SETTINGS);
@@ -1658,12 +1732,12 @@ int main(void) {
     mk8_settings_page_frame(manager); assert(active && !requested);
     now+=160000000; sample(0); check_play_routes();
     save_state=2; now+=160000000; sample(0); assert(!active);
-    nextendo_on=false;
+    nextendo_enabled=false;
     for(unsigned row=6;row<=8;row++) ST8(HEAP_BASE+12400+row*128+0x58,1); // The layout's own rows start visible.
     assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
     now+=160000000; sample(0); check_nextendo_off();
     save_state=2; now+=160000000; sample(0); assert(!active);
-    nextendo_on=true;
+    nextendo_enabled=true;
     assert(mk8_settings_page_toggle()); mk8_settings_page_frame(manager);
     now+=160000000; sample(0); room_account_available=true;
     press(1ull<<15); press(1); press(1); assert(menu_level==MENU_OPTIONS && category==MENU_ACCOUNT);
@@ -1735,3 +1809,5 @@ int main(void) {
     check_camera_feedback();
     check_compact_pause(manager);
 }
+
+bool mk8_reduce_menu_motion(void) { return false; }

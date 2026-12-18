@@ -218,7 +218,12 @@ pub fn install(root: &Path) -> Result<()> {
             fs::create_dir(&stage).map_err(|e| e.to_string())?;
             let tar = PathBuf::from(std::env::var_os("SystemRoot").ok_or("SystemRoot ausente")?)
                 .join("System32/tar.exe");
-            run(command(&tar).arg("-xf").arg(&archive).arg("-C").arg(&stage))?;
+            // Like extract_payload, keep extraction time on volumes that reject ZIP timestamps.
+            run(command(&tar)
+                .arg("-xmf")
+                .arg(&archive)
+                .arg("-C")
+                .arg(&stage))?;
             checked_tree(&stage, &local)?;
             if !ready(&stage.join("tools/python.exe")) {
                 return Err("CPython extraído não passou na verificação de versão/pip.".into());

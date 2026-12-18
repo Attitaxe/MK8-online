@@ -23,9 +23,7 @@ class MenuContentTests(unittest.TestCase):
             start=account.index('extern "C" void online_rows(void) {')
             (root/'prepared_actions.inc').write_text(
                 menu[menu.index('static int mk8_quit_choice;'):menu.index('static void tab_about(void) {')] +
-                mods[mods.index('static bool g_back_used;'):mods.index('// ---------------------------------------------------------------- built-in')] +
-                mods[mods.index('static void credit('):mods.index('// ---------------------------------------------------------------- GameBanana')] +
-                mods[mods.index('static void install_status_row('):mods.index('static void page_gb_mod(')] +
+                mods[mods.index('static bool g_back_used;'):mods.index('// The Online tab')] +
                 account[start:account.index('\n}',start)+2],encoding='utf-8')
             exe=root/'actions.exe'
             for mode in ([],['-DNX_SHEET']):

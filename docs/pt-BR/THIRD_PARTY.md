@@ -14,7 +14,13 @@ Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap
 
 ## Ícones dos serviços online
 
-O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seletor "em breve".
+O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seu seletor.
+
+## Online pelo Infinity
+
+O online pelo Infinity foi escrito por anarqz para o [InfinityMP](https://github.com/InfinityMP): a conta, as vagas, os amigos e as salas no launcher (`apps/launcher/src/infinity/`), o backend de rede e o menu do Infinity no runtime (`runtime/mk8/net/infinity.h`, `runtime/mk8/net/infinity_friends.h`, `runtime/mk8/support/infinity_race.h`, `runtime/mk8/ui/menu_infinity.h`) e sua etapa de build (`toolchain/infinity.py`). Ele é distribuído aqui sob a GPL-3.0-or-later do projeto. O servidor de jogo é o [DeluxeKartMP](https://github.com/InfinityMP/DeluxeKartMP), construído sobre o [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow).
+
+Cada um desses arquivos traz seu aviso de copyright: mantenha-o quando o código for reutilizado ou adaptado, como a GPL-3.0 exige. Pedimos também que o InfinityMP seja creditado aqui quando outro serviço online for construído sobre este backend.
 
 ## Criador de Miis
 

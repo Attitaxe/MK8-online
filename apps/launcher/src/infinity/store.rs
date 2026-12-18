@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 //! The account file every Infinity game of this user shares (the format is NPLN mod-core's `online/store.h`): one
 //! sign-in holds in all of them. Lines `key=value`, the first `v=1`. Protected for the current user on Windows, a
 //! private file elsewhere. A line this version does not know is written back as it was.
@@ -325,7 +327,7 @@ fn replace(file: &Path, data: &[u8]) -> Option<()> {
 }
 
 #[cfg(not(windows))]
-fn read_private(file: &Path) -> Option<String> {
+pub(crate) fn read_private(file: &Path) -> Option<String> {
     use std::os::unix::fs::MetadataExt;
     // Only this user's, and closed to everyone else: an opened-up file is no secret any more.
     let meta = fs::metadata(file).ok()?;
@@ -337,18 +339,18 @@ fn read_private(file: &Path) -> Option<String> {
 }
 
 #[cfg(not(windows))]
-fn write_private(file: &Path, text: &str) -> Option<()> {
+pub(crate) fn write_private(file: &Path, text: &str) -> Option<()> {
     replace(file, text.as_bytes())
 }
 
 #[cfg(windows)]
-fn read_private(file: &Path) -> Option<String> {
+pub(crate) fn read_private(file: &Path) -> Option<String> {
     let hidden = fs::read(file).ok().filter(|data| data.len() <= MAX)?;
     String::from_utf8(protection(&hidden, false)?).ok()
 }
 
 #[cfg(windows)]
-fn write_private(file: &Path, text: &str) -> Option<()> {
+pub(crate) fn write_private(file: &Path, text: &str) -> Option<()> {
     replace(file, &protection(text.as_bytes(), true)?)
 }
 

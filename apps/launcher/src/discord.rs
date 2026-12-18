@@ -506,20 +506,13 @@ mod tests {
         let mut client = Client::default();
         send(client.input.get_mut(), 1, br#"{"evt":"READY"}"#).unwrap();
         send(client.input.get_mut(), 2, b"{}").unwrap();
-        let race = Race {
-            mode: "Grand Prix",
-            course: "Mario Kart Stadium",
-            humans: Some(1),
-        };
-        let mut samples = [
-            Some(Presence::Menu),
-            None,
-            Some(Presence::Friendroom(Some(2))),
-            Some(Presence::Racing(race)),
-            Some(Presence::Racing(race)),
-            None,
-        ]
-        .into_iter();
+        let mut log = io::Cursor::new(Vec::new());
+        let mut feed = Feed::default();
+        // Menu, selection, both lobbies, race, heartbeat, then the runtime's hold expiry.
+        let records = [
+            "4 0 0", "0 0 0", "5 0 4", "6 0 12", "0 27 1", "0 27 1", "0 0 0",
+        ];
+        let mut samples = records.into_iter();
         let mut tick = Instant::now();
         let mut calls = 0;
         session(
@@ -533,9 +526,12 @@ mod tests {
             },
             |_| {
                 calls += 1;
-                Ok(calls == 1 || calls == 7)
+                Ok(calls == 1 || calls == records.len() + 1)
             },
-            || samples.next().unwrap(),
+            || {
+                writeln!(log.get_mut(), "[mk8:race:v1] {}", samples.next().unwrap()).unwrap();
+                feed.poll(&mut log, Instant::now()).unwrap()
+            },
         )
         .unwrap();
         let mut expected = vec![];
@@ -545,18 +541,20 @@ mod tests {
             &serde_json::to_vec(&json!({"v":1,"client_id":"1"})).unwrap(),
         )
         .unwrap();
-        for sample in [
-            Some(Presence::Menu),
-            Some(Presence::Friendroom(Some(2))),
-            Some(Presence::Racing(race)),
-            Some(Presence::Menu),
+        for (details, state) in [
+            ("In menu", None),
+            ("Waiting Friendroom.", Some("🟢 4 Players.")),
+            ("Waiting Worldwide.", Some("🔴 12 Players.")),
+            ("Grand Prix • Mario Kart Stadium.", Some("🟠 1 Player.")),
+            ("In menu", None),
         ] {
-            send(
-                &mut expected,
-                1,
-                &serde_json::to_vec(&activity(42, 100, sample)).unwrap(),
-            )
-            .unwrap();
+            let mut packet = activity(42, 100, None);
+            let data = &mut packet["args"]["activity"];
+            data["details"] = json!(details);
+            if let Some(state) = state {
+                data["state"] = json!(state);
+            }
+            send(&mut expected, 1, &serde_json::to_vec(&packet).unwrap()).unwrap();
         }
         assert_eq!(client.output, expected);
     }

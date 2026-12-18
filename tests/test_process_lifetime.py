@@ -39,7 +39,8 @@ fn main() {
                env::var("MK8_TEST_EXPECT_VK_LAYERS").unwrap_or_else(|_| "GalaxyOverlayVkLayer*".into()));
     if env::var("MK8_TEST_INPUT_PROBE").is_ok() {
         assert_eq!(env::var("MK8_UI_LANGUAGE").unwrap(), env::var("MK8_SETTINGS_LANGUAGE").unwrap());
-        let state = ["MK8_AUTO_LAN", "MK8_LAN_PLAYERS", "LARECOMP_LAN_RELAY", "LARECOMP_LAN_ROOM", "LARECOMP_LAN_SLOT", "MK8_SETTINGS_EXPERIMENT", "MK8_SETTINGS_LANGUAGE"]
+        let state = ["MK8_AUTO_LAN", "MK8_LAN_PLAYERS", "LARECOMP_LAN_RELAY", "LARECOMP_LAN_ROOM", "LARECOMP_LAN_SLOT", "MK8_SETTINGS_EXPERIMENT", "MK8_SETTINGS_LANGUAGE",
+                     "MK8_TRACE_STALL", "MK8_TRACE_SHADER_TARGETS", "MK8_TRACE_VRAM", "MK8_TRACE_PADS"]
             .map(|key| format!("{}={}", key, env::var(key).unwrap_or_default())).join("\n");
         fs::write("navigation.txt", state).unwrap();
         if env::var_os("MK8_PACK_PROBE").is_some() {
@@ -122,6 +123,38 @@ class LifetimeTests(unittest.TestCase):
                                   env=env,capture_output=True,text=True,timeout=30)
         return request,env,launch
 
+    def test_debug_profile_only_reaches_the_next_game(self):
+        import zipfile
+        data = self.base/'debug-game'
+        request, _, _ = self.probe_install(data)
+        (data/'candidate.json').write_text(json.dumps(request['install']))
+        _, post = self.launcher(data, MK8_TEST_INPUT_PROBE='1', MK8_DISCORD_APP_ID='0')
+        self.assertTrue(post('/api/debug-profile', 'graphics')['ok'])
+        self.assertFalse(post('/api/debug-profile', 'MK8_TRACE_ENTRY')['ok'])
+        self.assertFalse(post('/api/play')['ok'])  # Missing pilot must not consume the profile.
+        self.assertTrue(post('/api/mii/create', {'name':'Pilot','color':0,'gender':0})['ok'])
+        state = data/'user-no-mii/navigation.txt'
+        for debug in (True, False):
+            state.unlink(missing_ok=True)
+            result = post('/api/play')
+            self.assertTrue(result['ok'], result)
+            wait_for(state.exists)
+            wait_for(lambda: post('/api/config')['ok'])
+            flags = dict(line.split('=', 1) for line in state.read_text().splitlines())
+            for key in ('MK8_TRACE_STALL', 'MK8_TRACE_SHADER_TARGETS', 'MK8_TRACE_VRAM'):
+                self.assertEqual(flags[key], '1' if debug else os.getenv(key, ''))
+            self.assertEqual(flags['MK8_TRACE_PADS'], os.getenv('MK8_TRACE_PADS', ''))
+            report = post('/api/report')
+            self.assertTrue(report['ok'], report)
+            with zipfile.ZipFile(report['data']['path']) as archive:
+                summary = json.loads(archive.read('report.json'))['launcher']
+            self.assertIsNone(summary['next_debug'])
+            if debug:
+                self.assertEqual(summary['debug']['profile'], 'graphics')
+                self.assertGreater(summary['debug']['physical_memory_mib'], 0)
+            else:
+                self.assertNotIn('debug', summary)
+
     def test_manual_and_automatic_launch_preserve_network_and_clear_inherited_macro(self):
         data=self.base/'navigation'
         request,env,launch=self.probe_install(data)
@@ -154,7 +187,9 @@ class LifetimeTests(unittest.TestCase):
                                         'LARECOMP_LAN_RELAY=127.0.0.1:47820',
                                         'LARECOMP_LAN_ROOM=MK8ONLINE', 'LARECOMP_LAN_SLOT=2',
                                         'MK8_SETTINGS_EXPERIMENT=',
-                                        'MK8_SETTINGS_LANGUAGE='+('pt-BR' if native is not None else 'es' if role=='guest' else system_language())])
+                                        'MK8_SETTINGS_LANGUAGE='+('pt-BR' if native is not None else 'es' if role=='guest' else system_language()),
+                                        *(f"{key}={env.get(key, '')}" for key in
+                                          ('MK8_TRACE_STALL', 'MK8_TRACE_SHADER_TARGETS', 'MK8_TRACE_VRAM', 'MK8_TRACE_PADS'))])
                 expected=original.replace(b'theme = NES',b'theme = Native')
                 self.assertEqual(ini.read_bytes(),expected)
                 self.assertEqual(progress.read_bytes(),b'authored progress marker')
@@ -332,6 +367,10 @@ class LifetimeTests(unittest.TestCase):
         url = wait_for(ready_url)
         html = urllib.request.urlopen(url).read().decode()
         token = re.search(r'name="mk8-token" content="([^"]+)"', html)[1]
+        stamp = data/'built-with.json'
+        if not stamp.exists():
+            with urllib.request.urlopen(urllib.request.Request(url+'/api/status', headers={'X-MK8-Token': token})) as response:
+                stamp.write_text(json.dumps({'version': json.load(response)['data']['version']}))
         def post(route, value=None):
             req = urllib.request.Request(url+route, data=json.dumps(value or {}).encode(),
                 headers={'X-MK8-Token': token, 'Content-Type': 'application/json'})

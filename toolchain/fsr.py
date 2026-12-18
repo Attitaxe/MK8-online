@@ -277,6 +277,11 @@ def prepare_settings(runtime):
         const char *help = "Used below display resolution. Install optional providers in the launcher: "
                            "AMD FSR 3, FSR 4 (RDNA 4) or NVIDIA DLSS (RTX). "
                            "Reopen the game from the launcher to load a different provider.";
+        char fallback[96];
+        if (choices.linux_fsr) {
+            snprintf(fallback, sizeof fallback, "Launcher requested FSR %s. This option controls the fallback.", choices.linux_fsr);
+            help = fallback;
+        }
         if (opt_choice("Upscaler", &selected, choices.names, choices.count, 1, help))
             g_settings.upscaler = choices.values[selected];
     }
@@ -288,10 +293,10 @@ def prepare_settings(runtime):
             '? UPSCALE_BILINEAR : !strcmp(val, "fsr3") ? UPSCALE_FSR3 : !strcmp(val, "fsr4") ? UPSCALE_FSR4 : !strcmp(val, "dlss") ? UPSCALE_DLSS : UPSCALE_SHARP;')
     replace('settings.c', 'g_settings.upscaler == UPSCALE_METALFX ? "metalfx"',
             'g_settings.upscaler == UPSCALE_FSR3 ? "fsr3" : g_settings.upscaler == UPSCALE_FSR4 ? "fsr4" : g_settings.upscaler == UPSCALE_DLSS ? "dlss" : g_settings.upscaler == UPSCALE_METALFX ? "metalfx"')
-    # Once an actual display buffer has been identified, let the existing renderer rescale it on
-    # its next use. The guest can present a plain RGBA texture without the render-target flag.
+    # The guest presents a plain texture without the render-target flag. Scale it on reuse
+    # for every upscaler so the final pass preserves the scene resolution (#390).
     replace('nvn/vulkan/device.c', '    b->presented = true;', """    b->presented = true;
-    if (!b->scalable && (getenv("MK8_FSR4") || getenv("MK8_DLSS")) && !getenv("LARECOMP_NO_SCALE") &&
+    if (!b->scalable && !getenv("LARECOMP_NO_SCALE") &&
         t->target == 1 && t->samples <= 1 && t->levels == 1 && t->width == 1920 && t->height == 1080)
         b->scalable = true;""")
     replace('nvn/vulkan/exec.c', 'g_settings.upscaler == UPSCALE_FSR1 &&', 'g_settings.upscaler >= UPSCALE_FSR1 &&')

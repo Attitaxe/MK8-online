@@ -41,7 +41,7 @@ class PythonSetupTests(unittest.TestCase):
             (environment / 'pyvenv.cfg').write_text('version = 3.13.0')
             def run():
                 return subprocess.run([str(LAUNCHER), '--setup-python', str(root)],
-                    env=dict(os.environ, PIP_NO_BINARY=':all:', PIP_CONFIG_FILE=str(config),
+                    env=dict(os.environ, MK8_TOOL_LANGUAGE='pt-BR', PIP_NO_BINARY=':all:', PIP_CONFIG_FILE=str(config),
                              PIP_INDEX_URL='https://invalid.invalid/simple', PYTHONHOME='Z:/missing-python',
                              HTTPS_PROXY='http://127.0.0.1:1', ALL_PROXY='http://127.0.0.1:1', NO_PROXY=''),
                     capture_output=True, text=True, encoding='utf-8', timeout=180)
@@ -54,6 +54,9 @@ class PythonSetupTests(unittest.TestCase):
             shutil.copyfile(ARCHIVE,cached)
             good = run()
             self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            # Some Windows volumes reject the archive's timestamps. Keep extraction time.
+            extracted = root / 'local/cpython-3.12.10/tools/python.exe'
+            self.assertGreaterEqual(extracted.stat().st_mtime, cached.stat().st_mtime - 2)
             self.assertEqual(len(list((root / 'local').glob('python-backup-*/user-marker'))), 1)
             python = environment / 'Scripts/python.exe'
             version = subprocess.check_output([python, '-c', 'import sys; print(sys.version_info[:2])'], text=True)
