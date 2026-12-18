@@ -532,3 +532,20 @@ Translation cache hits skip the translator lock. Heap bounds are set at renderer
 ## Draw and upload costs (#357)
 
 The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.
+
+## Lighter graphics at 1080p on the Intel UHD 620 — 2026-12-18
+
+Goal: a lighter game at 1080p without lowering the resolution. Same PC (i3-10110U, Intel UHD 620), Mario Kart Stadium Time Trial, frames 1500–4300, the warm-up run's shader cache copied into each run, FSR 1, `scripts/test-race.py --set` (new: overrides a setting in the session copy only).
+
+| Run | Mean FPS (frames) | Course average | Game speed | 1% low |
+| --- | --- | --- | --- | --- |
+| 1x (1080p), original | 36.4 | 38.0 | 63% | 23 |
+| 1x, shadow maps at 50% | 36.1 | — | — | — |
+| 1x, shadow maps at 25% | 35.9 | — | — | — |
+| 1x, bloom off | 34.7 | 36.7 | 61% | 21 |
+| 1x, Light preset (bloom off + frame skipping) | 35.7 | 36.9 | 61% | 22 |
+| 75% internal, FSR 1 | 58.1 | 57.0 | 95% | 28 |
+| 50% internal, FSR 1 | 59.1 | 58.7 | 98% | 51 |
+
+- The shadow maps (one 2048×2048 depth target, format `0x34`, and a 1024×1024 two-layer one, `0x32`) were drawn smaller as scalable targets of their own factor. No gain, and no visible change on the kart's shadow at 25%: the experiment was removed.
+- Bloom and frame skipping are within run-to-run noise. Even the menu runs at 33 FPS at 1x: this GPU is limited by the pixels drawn per frame, so the internal resolution is what changes the frame rate. At 75% the image keeps karts, items, HUD and minimap sharp; text on billboards is softer.

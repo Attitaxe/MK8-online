@@ -606,3 +606,20 @@ Acertos no cache dispensam a trava do tradutor. Os limites do heap são definido
 ## Custos de desenho e envio (#357)
 
 O renderizador pula buscas de sombras irrelevantes e descarta intervalos sem interseção antes de consultar as páginas marcadas. O envio de vídeo reutiliza o buffer pendente e preserva o quadro anterior se o aumento falhar. Vértices acima do limite continuam usando cópias temporárias. A segunda importação proposta misturava deslocamentos e endereços absolutos e não conferia o retorno da vinculação. O catálogo opcional de pipelines agora aceita 8192 receitas.
+
+## Gráficos mais leves em 1080p na Intel UHD 620 — 2026-12-18
+
+Objetivo: jogo mais leve em 1080p sem baixar a resolução. Mesmo PC (i3-10110U, Intel UHD 620), Contra o Relógio no Mario Kart Stadium, quadros 1500–4300, cache de shaders da corrida de aquecimento copiado para cada corrida, FSR 1, `scripts/test-race.py --set` (novo: muda uma configuração só na cópia da sessão).
+
+| Corrida | FPS médio (quadros) | Média da pista | Velocidade do jogo | 1% low |
+| --- | --- | --- | --- | --- |
+| 1x (1080p), original | 36,4 | 38,0 | 63% | 23 |
+| 1x, mapas de sombra em 50% | 36,1 | — | — | — |
+| 1x, mapas de sombra em 25% | 35,9 | — | — | — |
+| 1x, bloom desligado | 34,7 | 36,7 | 61% | 21 |
+| 1x, perfil Leve (sem bloom + pular quadros) | 35,7 | 36,9 | 61% | 22 |
+| 75% interna, FSR 1 | 58,1 | 57,0 | 95% | 28 |
+| 50% interna, FSR 1 | 59,1 | 58,7 | 98% | 51 |
+
+- Os mapas de sombra (um alvo de profundidade 2048×2048, formato `0x34`, e um 1024×1024 de duas camadas, `0x32`) foram desenhados menores como alvos escaláveis com fator próprio. Sem ganho e sem mudança visível na sombra do kart em 25%: o experimento foi removido.
+- Bloom e pular quadros ficam dentro da variação entre corridas. Até o menu roda a 33 FPS em 1x: esta GPU é limitada pelos pixels desenhados por quadro, então é a resolução interna que muda a taxa de quadros. Em 75% a imagem mantém karts, itens, HUD e minimapa nítidos; o texto dos painéis fica mais suave.
