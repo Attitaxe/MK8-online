@@ -16,6 +16,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [In-game menu and settings](#in-game-menu-and-settings)
 - [Infinity account](#infinity-account)
 - [Rustendo account](#rustendo-account)
+- [Community vote: the default online server](#community-vote-the-default-online-server)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
 - [CTGP Deluxe course pack](#ctgp-deluxe-course-pack)
@@ -213,6 +214,14 @@ Rustendo is our own online server, in **beta**. You need an account at [rustendo
 2. Once you are signed in, choose **Play on Rustendo**.
 
 Your Rustendo friends show up in the game, but joining a friend's room from the friends list doesn't work yet. **Sign out of Rustendo** forgets the account on this computer. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
+
+## Community vote: the default online server
+
+Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. The launcher asks once when it opens, and **Online → Community vote** opens the vote at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons.
+
+- Play at least one online game on Infinity or Rustendo first: until then the vote is locked.
+- Choose Infinity, Rustendo or both as options, where you play from, a rating for each server you played on and, if you like, a comment on what worked and what failed.
+- The vote, region, ratings, comment, how many games you played on each server, the launcher version, language and system go to the community Discord. No name or account is sent; your comment is public there, so leave personal data out. One vote per installation: voting again replaces it. **Not now** asks again in three days.
 
 ## Steam rooms with friends
 

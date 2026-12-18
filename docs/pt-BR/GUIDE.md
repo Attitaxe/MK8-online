@@ -16,6 +16,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
 - [Conta Infinity](#conta-infinity)
 - [Conta Rustendo](#conta-rustendo)
+- [Votação da comunidade: o servidor online padrão](#votação-da-comunidade-o-servidor-online-padrão)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
 - [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
@@ -215,6 +216,14 @@ O Rustendo é o nosso próprio servidor online, em **beta**. Você precisa de um
 2. Depois de entrar, escolha **Jogar no Rustendo**.
 
 Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela lista de amigos ainda não funciona. **Sair do Rustendo** esquece a conta neste computador. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
+
+## Votação da comunidade: o servidor online padrão
+
+O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. O launcher pergunta uma vez ao abrir, e **Online → Votação da comunidade** abre a votação quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras.
+
+- Jogue antes ao menos uma partida online no Infinity ou no Rustendo: até lá a votação fica bloqueada.
+- Escolha Infinity, Rustendo ou os dois como opção, de onde você joga, uma nota para cada servidor em que jogou e, se quiser, um comentário sobre o que funcionou e o que falhou.
+- O voto, a região, as notas, o comentário, quantas partidas você jogou em cada servidor, a versão do launcher, o idioma e o sistema vão para o Discord da comunidade. Nome e conta não são enviados; o comentário fica público lá, então não coloque dados pessoais. Um voto por instalação: votar de novo troca o voto. **Agora não** pergunta de novo em três dias.
 
 ## Salas Steam com amigos
 

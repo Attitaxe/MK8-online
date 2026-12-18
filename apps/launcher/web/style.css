@@ -643,3 +643,24 @@ label:has(> input:is([type=radio], [type=checkbox]):focus-visible) {
   outline-offset: 2px;
   border-radius: var(--control-radius);
 }
+
+/* Community vote on the default online server */
+dialog#vote-dialog.vote-dialog { width:min(54rem, 94vw); max-height:92vh; overflow:auto; }
+#vote-dialog h2 { margin-top:0; outline:none; }
+.vote-servers { display:grid; grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr)); gap:.75rem; margin:.5rem 0; }
+.vote-server { padding:.6rem .8rem; border:1px solid var(--line-2); border-radius:var(--control-radius); }
+.vote-server h3 { display:flex; align-items:center; gap:.4rem; margin:0 0 .3rem; }
+.vote-server ul { margin:.15rem 0 .4rem; padding-inline-start:1.1rem; font-size:.9rem; }
+.vote-where { margin:0 0 .3rem; font-size:.9rem; }
+.vote-label { margin:.3rem 0 0; font-weight:600; font-size:.85rem; }
+.vote-dialog fieldset { display:grid; gap:.4rem; margin:.5rem 0; padding:.6rem .8rem; border:1px solid var(--line-2); border-radius:var(--control-radius); }
+.vote-dialog fieldset[disabled] { opacity:.55; }
+.vote-choices { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; }
+dialog#vote-dialog .vote-choices label { display:inline-flex; flex-direction:row; align-items:center; gap:.4rem; cursor:pointer; }
+#vote-dialog input[type="radio"] { width:auto; margin:0; accent-color:var(--accent); }
+.vote-ratings { display:flex; flex-wrap:wrap; gap:.75rem; }
+.vote-ratings label { display:grid; gap:.2rem; }
+.vote-dialog textarea { width:100%; box-sizing:border-box; resize:vertical; }
+.vote-banner { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:0 0 .6rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); }
+.vote-banner p { margin:0; }
+.vote-banner strong { margin-inline-end:.4rem; color:var(--accent); }

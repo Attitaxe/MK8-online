@@ -99,6 +99,8 @@ pub struct App {
     mii_download: crate::mii_download::Download,
     infinity: crate::infinity::Infinity,
     rustendo: crate::rustendo::Rustendo,
+    /// The community vote on the default online server.
+    vote: crate::community_vote::Vote,
     /// What Rustendo gave for the game starting now (taken by start_game).
     rustendo_next: Option<crate::rustendo::Session>,
     /// The Infinity server the last game started on.
@@ -224,6 +226,7 @@ impl App {
         Self {
             infinity: crate::infinity::Infinity::new(&local),
             rustendo: crate::rustendo::Rustendo::new(&local),
+            vote: crate::community_vote::Vote::new(&local),
             rustendo_next: None,
             root,
             local,
@@ -720,8 +723,9 @@ impl App {
             self.start_game(false, None, false, Some(seat.clone()))
                 .map(|_| ())
         });
-        if let Err(error) = started {
-            self.infinity.give_back(seat, error);
+        match started {
+            Ok(()) => self.vote.played("infinity"),
+            Err(error) => self.infinity.give_back(seat, error),
         }
     }
 
@@ -736,8 +740,9 @@ impl App {
             self.rustendo_next = None;
             started
         });
-        if let Err(error) = started {
-            self.rustendo.fail(error);
+        match started {
+            Ok(()) => self.vote.played("rustendo"),
+            Err(error) => self.rustendo.fail(error),
         }
     }
 
@@ -1691,6 +1696,16 @@ impl App {
             ("POST", "/api/rustendo/logout") => {
                 self.rustendo.logout()?;
                 Ok(json!({}))
+            }
+            ("GET", "/api/vote") => Ok(self.vote.status()),
+            ("POST", "/api/vote") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.vote.cast(&value)?;
+                Ok(self.vote.status())
+            }
+            ("POST", "/api/vote/snooze") => {
+                self.vote.snooze();
+                Ok(self.vote.status())
             }
             ("POST", "/api/rustendo/play") => {
                 self.check_infinity()?; // (Rustendo plays through the runtime's Infinity network base)

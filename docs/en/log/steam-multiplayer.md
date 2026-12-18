@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
+## Community vote on the default online server; where the servers are — 2026-12-17
+
+- Where they run (DNS through 1.1.1.1, ipinfo.io): Infinity's directory lists one server, **Infinity Official** (`deluxekartmp.anarqz.dev`, 216.238.102.237, Vultr in Osasco/São Paulo, Brazil), listed with region `sa-east`, capacity 50 and 12 players at the time. Its directory (`beholder`) and identity (`id`) also run in São Paulo. Rustendo's game server `edge.srv1.rustendo.network` is 188.40.72.254, Hetzner in Falkenstein, Germany (190 ms ping from Brazil); its website is behind Cloudflare.
+- The race itself is peer-to-peer between players, as on the Switch: the server handles sign-in, matchmaking and the NAT check. Distance to the server matters when finding and joining rooms; distance between players matters in races. One server per region (Infinity for South America, Rustendo for Europe) is a real option, and Infinity's directory already takes community servers with a region.
+- The launcher asks once at startup (after the build is done) which server should be the default: Infinity, Rustendo, or both as options, with the region the player plays from (guessed from the time zone), a 1-5 rating for each server played on and a comment of up to 1000 characters. The dialog lists each server's location, pros and cons. **Not now** hides the prompt for three days; **Online → Community vote** opens it again.
+- Only a launcher that started an online game (Infinity or Rustendo) can vote: `poll_infinity`/`poll_rustendo` count each game started. `local/community-vote.json` keeps a random installation id, those counts and the vote. Only a SHA-256 of the id is sent, so the bot counts one vote per installation without knowing who voted; voting again replaces the vote. Nothing is sent before **Send vote**.
+- The vote goes to the community Discord bot (`POST /v1/vote`, `vote` feature of tbarnavon/mk8-online-bot), which keeps a live dashboard and a feedback thread in #dev-chat. `VOTE_URL` in `community_vote.rs` stays empty until the bot's address is published (`MK8_VOTE_URL` overrides it); meanwhile votes are kept and sent later, and a failed delivery is retried every 10 minutes.
+
+Checked on Windows: Rust unit tests (`community_vote`, 4, including delivery to a stand-in bot), `tests/test_launcher_vote.py` (2: locked without an online game; a vote with a comment reaches the stand-in bot without the installation id) and the language catalogs.
+
 ## Rustendo online (beta); poll sees TLS-buffered bytes — 2026-12-17
 
 - **Online → Rustendo** signs in to rustendo.network through the browser (OAuth with PKCE, answered on `127.0.0.1:47823`). **Play on Rustendo** asks Rustendo for a game token, its CA and the friends list off the launcher's API thread, then starts the game on the Infinity backend. `toolchain/rustendo.py` adds `RECOMP_RUSTENDO_NAT`: the second NAT check goes to Rustendo's own server on the real ports 10025/10125 with no remap, and the certificate is checked against the Rustendo CA under the host name the game asked for. Only a refused sign-in (400/401) signs out; an outage keeps the account.
