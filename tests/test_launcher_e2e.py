@@ -127,7 +127,7 @@ class LauncherTests(unittest.TestCase):
             return fontFamily.startsWith('Orbitron') && font?.status === 'loaded' &&
                 Math.abs(parseFloat(fontSize) / node.offsetHeight - 0.4) < 0.01;
         }"""))
-        # (BETA) Start game plays on Infinity: without an account it opens the sign-in and starts nothing.
+        # Start game plays on Infinity: without an account it opens the sign-in and starts nothing.
         expect(page.locator("#play-beta")).to_be_visible()
         start.click()
         expect(page.locator("#session")).to_be_visible()
@@ -1038,7 +1038,7 @@ class LauncherTests(unittest.TestCase):
         page.wait_for_function("() => ['online-infinity', 'online-rustendo', 'online-steam'].every(id => $(id).querySelector('img').naturalWidth > 0)")
         rustendo = page.locator("#online-rustendo")
         expect(rustendo).to_be_enabled()
-        expect(rustendo).to_contain_text("BETA")
+        expect(rustendo).to_contain_text("Experimental")
         page.locator("#online-steam").click()
         expect(page.locator("#steam-state")).to_have_text("Steam em execução.")
         expect(page.locator("#steam-rooms li")).to_have_count(2)

@@ -105,6 +105,8 @@ pub struct App {
     rustendo: crate::rustendo::Rustendo,
     /// The community vote on the default online server.
     vote: crate::community_vote::Vote,
+    /// Which online server answers faster from here (only a suggestion: both stay open).
+    latency: crate::server_latency::Latency,
     /// What Rustendo gave for the game starting now (taken by start_game).
     rustendo_next: Option<crate::rustendo::Session>,
     /// The Infinity server the last game started on.
@@ -246,6 +248,7 @@ impl App {
             infinity: crate::infinity::Infinity::new(&local),
             rustendo: crate::rustendo::Rustendo::new(&local),
             vote: crate::community_vote::Vote::new(&local),
+            latency: crate::server_latency::Latency::new(&local),
             rustendo_next: None,
             root,
             local,
@@ -1816,6 +1819,12 @@ impl App {
             ("POST", "/api/rustendo/logout") => {
                 self.rustendo.logout()?;
                 Ok(json!({}))
+            }
+            ("GET", "/api/servers/latency") => Ok(self.latency.status()),
+            ("POST", "/api/servers/advised") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.latency.advised(value["best"].as_str().unwrap_or(""))?;
+                Ok(self.latency.status())
             }
             ("GET", "/api/vote") => Ok(self.vote.status()),
             ("POST", "/api/vote/opened") => {

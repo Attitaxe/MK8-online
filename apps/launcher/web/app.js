@@ -1871,7 +1871,7 @@ $("play-main").onclick = () => {
     try { playShimmer(); } catch {}
   }
   if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
-  // (BETA) Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
+  // Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
   if (busy || launchPending || infinityPending) return;
   infinityPending = true;
   renderStartButton();
@@ -2215,6 +2215,8 @@ async function refreshStatus() {
   }
   return status;
 }
+/* Community vote (paused, kept for future polls; the bot's src/vote runs them in Discord). To bring it back, uncomment
+   this block, #vote-dialog and the banner in index.html, and call voteAtStartup() instead of onlineAtStartup().
 // Community vote on the default online server (Infinity or Rustendo): offered at startup after the first online game,
 // open from Online. The vote happens in Discord, one per account (community_vote.rs); the launcher only links there.
 const voteDialog = $("vote-dialog");
@@ -2232,13 +2234,6 @@ function openDiscord(url) {
   window.open(url, "_blank", "noopener"); // (the web preview)
   return Promise.resolve();
 }
-// Once per launcher version: online play is being tested on two servers, and the players' vote decides how to go on.
-const onlineNotice = $("online-notice");
-function noticeSeen() {
-  api("vote/notice", {}).catch(() => {});
-}
-onlineNotice.addEventListener("close", noticeSeen);
-$("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
 async function voteAtStartup() {
   const info = await api("vote").catch(() => null);
   if (!info?.played) return; // (an older or stand-in API without the vote)
@@ -2265,6 +2260,62 @@ $("vote-poll").onclick = async () => {
     notice(error.message, true);
   }
 };
+*/
+// Once per launcher version: online play has two servers, and the launcher suggests the one that answers faster.
+const onlineNotice = $("online-notice");
+function noticeSeen() {
+  api("vote/notice", {}).catch(() => {});
+}
+onlineNotice.addEventListener("close", noticeSeen);
+$("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
+// Which server answers faster from here (server_latency.rs): only a suggestion, both stay open. Shown in Online and in
+// the startup notice, and as a notification once per new suggestion.
+const serverNames = { infinity: "Infinity", rustendo: "Rustendo" };
+function adviceSentences(info) {
+  const i = info.infinity_ms, r = info.rustendo_ms;
+  return [
+    i != null && r != null ? `Da sua conexão, o Infinity respondeu em ${i} ms e o Rustendo em ${r} ms.`
+      : `Da sua conexão, só o ${serverNames[info.best]} respondeu.`,
+    { infinity: "O Infinity deve funcionar melhor para você.", rustendo: "O Rustendo deve funcionar melhor para você.",
+      both: "Os dois devem funcionar de forma parecida para você." }[info.best],
+    "Em geral, quem joga da América do Sul fica melhor no Infinity, e quem joga da Europa, no Rustendo. Você pode usar os dois.",
+  ];
+}
+function renderAdvice(element, info) {
+  element.hidden = !info?.best;
+  if (!info?.best) return;
+  element.replaceChildren(...adviceSentences(info).map((sentence) => {
+    const span = document.createElement("span");
+    i18n.text(span, sentence);
+    return span;
+  }));
+}
+let latencyTimer = null;
+async function checkServers() {
+  clearTimeout(latencyTimer);
+  const info = await api("servers/latency").catch(() => null);
+  if (!info) return;
+  if (!info.measured) {
+    latencyTimer = setTimeout(checkServers, 1500);
+    return;
+  }
+  renderAdvice($("server-advice-text"), info);
+  $("server-advice").hidden = !info.best;
+  renderAdvice($("online-notice-advice"), info);
+  if (info.best && info.new) {
+    // (the startup notice already shows it)
+    if (!onlineNotice.open) notice(info.best === "both"
+      ? "Infinity e Rustendo respondem de forma parecida da sua conexão. Você pode usar os dois; veja a aba Online."
+      : `Servidor recomendado para a sua conexão: ${serverNames[info.best]}. Você pode usar os dois; veja a aba Online.`);
+    api("servers/advised", { best: info.best }).catch(() => {});
+  }
+  latencyTimer = setTimeout(checkServers, 30 * 60 * 1000);
+}
+async function onlineAtStartup() {
+  const info = await api("vote").catch(() => null); // (the startup notice is kept with the paused vote's state)
+  if (info?.notice && !document.querySelector("dialog[open]")) onlineNotice.showModal();
+  checkServers();
+}
 (async () => {
   try {
     await i18n.ready;
@@ -2284,7 +2335,7 @@ $("vote-poll").onclick = async () => {
     else if (["install", "settings", "play", "miis", "session", "support", "fsr"].includes(linkedTab)) showTab(linkedTab);
     else if (!pendingPilotPlay && $("step-build").dataset.state === "done") showTab("play");
     i18n.text($("update-state"), "Versão instalada: " + status.version);
-    voteAtStartup();
+    onlineAtStartup();
     if (status.updates.configured) api("update/check", {}).then(renderUpdate).catch(() => {});
     else i18n.append($("update-state"), ". Atualizações automáticas não configuradas nesta edição.");
   } catch (error) {

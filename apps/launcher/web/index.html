@@ -25,18 +25,18 @@
     </div>
     <dialog id="online-notice" class="confirmation-dialog online-notice" aria-labelledby="online-notice-title" aria-describedby="online-notice-intro">
       <form method="dialog">
-        <h2 id="online-notice-title" tabindex="-1" autofocus><span class="service-badge">BETA</span> Online em fase de testes</h2>
-        <p id="online-notice-intro">Esta versão traz o modo online em testes, com dois servidores de focos diferentes: o Infinity e o Rustendo. Queremos a opinião de vocês para decidir como seguir com eles.</p>
+        <h2 id="online-notice-title" tabindex="-1" autofocus>Online com dois servidores</h2>
+        <p id="online-notice-intro">Esta versão traz o modo online em dois servidores de focos diferentes, o Infinity e o Rustendo. Você pode usar os dois: o launcher verifica qual responde melhor da sua conexão e recomenda um.</p>
         <div class="online-notice-servers">
           <p><img src="/service-icons/infinity.png" alt="" width="28" height="28"><span><strong>Infinity</strong> Servidor oficial em São Paulo, Brasil: latência mais baixa para a América do Sul. Entrada com o Discord.</span></p>
-          <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
+          <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> <span class="service-badge">Experimental</span> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
         </div>
+        <p id="online-notice-advice" class="server-advice" role="status" hidden></p>
         <p class="vote-label">O que você precisa saber</p>
         <ul>
-          <li>Espere bugs, quedas e partidas que não terminam. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
+          <li>Pode haver bugs e quedas, principalmente no Rustendo, que é experimental. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
           <li>A corrida liga os jogadores direto entre si: a distância entre vocês pesa mais na corrida do que a distância até o servidor.</li>
           <li>Depois de atualizar o launcher, use Instalar → Atualizar a build antes de jogar: o online faz parte da build do jogo.</li>
-          <li>Jogue ao menos uma partida online em um dos servidores e vote na aba Online. O voto, a região e os comentários vão para o Discord da comunidade.</li>
         </ul>
         <p class="hint">O Infinity e o Rustendo são projetos independentes da comunidade, gratuitos e de código aberto, sem ligação com a Nintendo.</p>
         <div class="actions">
@@ -45,6 +45,8 @@
         </div>
       </form>
     </dialog>
+    <!-- Community vote (paused, kept for future polls: community_vote.rs, the bot's src/vote). Uncomment with the
+         banner in the Online tab and the vote block in app.js.
     <dialog id="vote-dialog" class="confirmation-dialog vote-dialog" aria-labelledby="vote-title" aria-describedby="vote-intro">
       <form id="vote-form" method="dialog">
         <h2 id="vote-title" tabindex="-1" autofocus>Votação: qual servidor deve ser o padrão do MK8-Online?</h2>
@@ -104,6 +106,7 @@
         </div>
       </form>
     </dialog>
+    -->
     <dialog id="mod-crash-dialog" class="confirmation-dialog" aria-labelledby="mod-crash-title" aria-describedby="mod-crash-detail">
       <h2 id="mod-crash-title">Falha com mods RomFS</h2>
       <p id="mod-crash-detail"></p>
@@ -524,7 +527,7 @@
                 <span id="play-server-name" role="status"></span>
                 <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
               </div>
-              <p id="play-beta" class="hint play-beta" hidden><span class="service-badge">BETA</span> Iniciar jogo entra no online do Infinity, ainda em testes: pode ter bugs e quedas. Para jogar sem internet, use Iniciar offline na seta.</p>
+              <p id="play-beta" class="hint play-beta" hidden>Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.</p>
               <p id="play-server-error" class="field-error" role="alert" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
@@ -674,18 +677,20 @@
         <!-- Online -->
         <section id="session" class="panel" hidden>
           <h1>Online</h1>
-          <div class="vote-banner" role="note">
+          <!-- Community vote (paused): <div class="vote-banner" role="note">
             <p><strong>Votação da comunidade</strong> Infinity ou Rustendo: qual deve ser o servidor padrão? <span id="vote-banner-state"></span></p>
             <button id="vote-open" type="button">Votar</button>
+          </div> -->
+          <div id="server-advice" class="server-advice" role="status" hidden>
+            <p><strong>Servidor recomendado</strong> <span id="server-advice-text"></span></p>
           </div>
           <div class="play-shortcuts online-services" role="group" aria-label="Serviços online">
-            <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span><span class="service-badge">BETA</span></button>
-            <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">BETA</span></button>
+            <button id="online-infinity" type="button" aria-pressed="false" aria-controls="online-infinity-panel"><img src="/service-icons/infinity.png" alt="" width="24" height="24"><span>Infinity</span></button>
+            <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">Experimental</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
-              <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Infinity ainda está em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
               <h2>Conta Infinity</h2>
               <p id="infinity-profile" role="status"></p>
               <p id="infinity-error" class="field-error" role="alert" hidden></p>
@@ -725,7 +730,7 @@
           </section>
           <section id="online-rustendo-panel" class="online-panel" aria-labelledby="online-rustendo" hidden>
             <div class="online-block">
-              <p class="beta-note" role="note"><strong>BETA</strong> O online pelo Rustendo ainda está em testes. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
+              <p class="beta-note" role="note"><strong>EXPERIMENTAL</strong> O Rustendo ainda é experimental: pode ter bugs e quedas. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
               <h2>Conta Rustendo</h2>
               <p id="rustendo-profile" role="status"></p>
               <p id="rustendo-error" class="field-error" role="alert" hidden></p>

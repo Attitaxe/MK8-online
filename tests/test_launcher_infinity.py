@@ -342,15 +342,15 @@ class InfinityTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         start = page.locator("#play-main")
         name = page.locator("#play-server-name")
-        # (BETA) Start game plays on Infinity: without an account it opens the sign-in, in Online.
+        # Start game plays on Infinity: without an account it opens the sign-in, in Online.
         expect(start).to_be_enabled()
         page.wait_for_function("() => infinityInfo")
         expect(page.locator("#play-server")).to_be_hidden()
-        expect(page.locator("#play-beta")).to_contain_text("still being tested")
+        expect(page.locator("#play-beta")).to_have_text("Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
         start.click()
         expect(page.locator("#session")).to_be_visible()
         expect(page.locator("#notice")).to_have_text("Sign in with Discord to play on Infinity.")
-        expect(page.locator("#online-infinity-panel .beta-note")).to_contain_text("still being tested")
+        expect(page.locator("#online-infinity-panel .beta-note")).to_have_count(0)
 
         # After the sign-in: back, with the first official server that has a place.
         page.locator("#infinity-login").click()

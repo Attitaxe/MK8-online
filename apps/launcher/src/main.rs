@@ -38,6 +38,7 @@ mod report;
 mod romfs_mods;
 mod rustendo;
 mod server;
+mod server_latency;
 mod setup;
 mod startup;
 mod title_art;

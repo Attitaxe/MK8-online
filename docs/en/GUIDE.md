@@ -16,7 +16,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 - [In-game menu and settings](#in-game-menu-and-settings)
 - [Infinity account](#infinity-account)
 - [Rustendo account](#rustendo-account)
-- [Community vote: the default online server](#community-vote-the-default-online-server)
+- [Which server to use](#which-server-to-use)
 - [Steam rooms with friends](#steam-rooms-with-friends)
 - [Booster Course Pass DLC](#booster-course-pass-dlc)
 - [CTGP Deluxe course pack](#ctgp-deluxe-course-pack)
@@ -41,7 +41,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account), still in **beta**: without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account): without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -201,7 +201,7 @@ Under **Controls → Calibrate sticks**, release both sticks on the first gamepa
 
 ## Infinity account
 
-**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. Infinity is in **testing (beta)**: InfinityMP runs the official server, in South America. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
+**Online → Infinity** signs you in with Discord. Online opens on Steam: the launcher contacts Infinity only once you choose it or have an account. InfinityMP runs the official server, in São Paulo, Brazil. Report problems in the [project issues](https://github.com/Vnnc1/MK8-online/issues) and say whether you played over a direct connection or the relay.
 
 1. Choose **Sign in with Discord** and finish in your browser. Check that the page shows the same code as the launcher.
 2. Accept the rules. Signing in adds you to the Infinity Discord server, and your Discord account must be at least 7 days old.
@@ -209,8 +209,8 @@ Under **Controls → Calibrate sticks**, release both sticks on the first gamepa
 
 After you sign in, the launcher selects the first official server with a free place and returns to **Play**, which shows the server under **Start game**. **Start game** takes your place there, or puts you in line when it is full (the button then reads **Leave the line**), and starts the game; then choose **Online Play** in the game. **Start offline**, from the arrow, needs no account.
 
-> [!WARNING]
-> Online play on Infinity is a **beta** and still in testing. Expect bugs, disconnects and races that don't finish. If something fails, use **Start offline** and report the problem in the [project issues](https://github.com/Vnnc1/MK8-online/issues).
+> [!NOTE]
+> If something fails online, use **Start offline** and report the problem in the [project issues](https://github.com/Vnnc1/MK8-online/issues).
 
 To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
 
@@ -222,20 +222,18 @@ You can only play online while you are in the Discord server. Every Infinity gam
 
 ## Rustendo account
 
-Rustendo is our own online server, in **beta**. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
+Rustendo is our own online server, still **experimental**: expect bugs and disconnects. Its server is in Falkenstein, Germany. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
 
 1. Open **Online → Rustendo** and choose **Sign in to Rustendo**. The sign-in opens in your browser; if you closed it, choose **Open the browser again**.
 2. Once you are signed in, choose **Play on Rustendo**.
 
 Your Rustendo friends show up in the game, but joining a friend's room from the friends list doesn't work yet. **Sign out of Rustendo** forgets the account on this computer. It is saved encrypted for your Windows user, or in a file only your user can read on Linux.
 
-## Community vote: the default online server
+## Which server to use
 
-Infinity and Rustendo are both in beta, and we haven't decided whether MK8-online keeps one of them or offers both. The vote happens on the [MK8-Online community Discord](https://discord.gg/Ge6uuhhd7s). After your first online game the launcher reminds you when it opens, until you open the poll, and **Online → Community vote** shows it at any time. The dialog shows where each server is (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) with its pros and cons. The first time a new launcher version opens, a notice explains that online play is being tested: Infinity is closer for South America, and Rustendo for Europe and, usually, North America, which has no server of its own yet.
+Both servers stay open, and you can use either. The launcher measures in the background how fast each game server answers from your connection (Infinity in São Paulo, Brazil; Rustendo in Falkenstein, Germany) and recommends one: in **Online**, in the notice the first time a new launcher version opens, and as a notification when the recommendation changes. In general, players in South America do better on Infinity, and players in Europe on Rustendo; North America has no server of its own yet. A race connects the players directly, so the distance between players matters most in a race; the server's distance matters when finding and joining rooms.
 
-- In the dialog, **Join the Discord** opens the invite and **Open the poll** opens the #dev-chat channel, where the poll is. Click the server you prefer (Infinity, Rustendo or both), then choose where you play from.
-- One vote per Discord account, and it can't be changed: vote after playing at least one online game, ideally on both servers. Discord accounts less than 7 days old can't vote.
-- **💬 Comment** on the poll posts what worked and what failed in the poll's thread, without your name; leave personal data out. The launcher sends nothing: the vote and the comments go only through Discord. **Not now** asks again in three days.
+The measurement only opens a connection to each game server; it sends no data about you. The launcher measures again every 30 minutes while it is open.
 
 ## Steam rooms with friends
 

@@ -13,7 +13,7 @@ Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá
 - **[validação] Tela dividida para 5 a 8 jogadores.** Entradas por script chegaram a uma corrida com oito jogadores; controles físicos ainda pendentes.
 - **[visível] Pausas de shader em Dolphin Shoals.** A primeira montagem dos shaders da água pode pausar a corrida por 2 a 5 s com o cache vazio.
 - **[visível] Encerramento lento depois de fechar a janela.** O jogo pode seguir renderizando por alguns segundos enquanto espera a GPU e salva o cache de pipelines.
-- **[próximo] Serviço online.** O Infinity (beta) é o serviço para testar na 0.8.0. O Rustendo, servidor próprio, está em desenvolvimento como alternativa. Os dois estão em beta; manter um deles ou oferecer os dois depende desses testes.
+- **[próximo] Serviço online.** Os dois servidores continuam: o Infinity (servidor oficial em São Paulo, Brasil) e o Rustendo, nosso próprio servidor na Alemanha, ainda experimental. O launcher recomenda o que responde mais rápido da conexão de cada jogador.
 - **[próximo] PCs mais fracos e configurações do jogador.** Continuar reduzindo o custo de CPU e GPU em processadores de 2 núcleos, vídeo integrado e GPUs mais antigas, e dar aos jogadores mais configurações de gráficos e desempenho para ajustar ao próprio PC.
 - **[próximo] Vulkan 1.2.** O suporte a GPUs e drivers que só oferecem Vulkan 1.2 está em desenvolvimento; a 0.8.0 ainda exige Vulkan 1.3. Outros trabalhos de compatibilidade e portabilidade (hardware, drivers, sistemas) serão revisados com o tempo.
 

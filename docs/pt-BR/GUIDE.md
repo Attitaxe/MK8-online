@@ -16,7 +16,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 - [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
 - [Conta Infinity](#conta-infinity)
 - [Conta Rustendo](#conta-rustendo)
-- [Votação da comunidade: o servidor online padrão](#votação-da-comunidade-o-servidor-online-padrão)
+- [Qual servidor usar](#qual-servidor-usar)
 - [Salas Steam com amigos](#salas-steam-com-amigos)
 - [DLC Booster Course Pass](#dlc-booster-course-pass)
 - [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
@@ -41,7 +41,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity), ainda em **beta**: sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity): sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -203,7 +203,7 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 ## Conta Infinity
 
-**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. O Infinity está em **teste (beta)**: o servidor oficial é mantido pelo InfinityMP, na América do Sul. Relate problemas nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues) e diga se jogou por conexão direta ou pelo relay.
+**Online → Infinity** faz o login com o Discord. A aba Online abre na Steam: o launcher só contata o Infinity depois que você o escolhe ou tem uma conta. O servidor oficial é mantido pelo InfinityMP, em São Paulo, Brasil. Relate problemas nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues) e diga se jogou por conexão direta ou pelo relay.
 
 1. Escolha **Entrar com o Discord** e conclua no navegador. Confira se a página mostra o mesmo código do launcher.
 2. Aceite as regras. O login coloca você no servidor do Infinity no Discord, e sua conta do Discord precisa ter pelo menos 7 dias.
@@ -211,8 +211,8 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 
 Depois do login, o launcher seleciona o primeiro servidor oficial com vaga e volta para **Jogar**, que mostra o servidor abaixo de **Iniciar jogo**. **Iniciar jogo** reserva seu lugar nele, ou coloca você na fila quando ele está cheio (o botão passa a mostrar **Sair da fila**), e abre o jogo; depois escolha **Jogar on-line** no jogo. **Iniciar offline**, pela seta, não precisa de conta.
 
-> [!WARNING]
-> O online pelo Infinity está em **beta** e ainda em testes. Espere bugs, quedas e partidas que não terminam. Se algo falhar, use **Iniciar offline** e relate o problema nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues).
+> [!NOTE]
+> Se algo falhar, use **Iniciar offline** e relate o problema nas [issues do projeto](https://github.com/Vnnc1/MK8-online/issues).
 
 Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
 
@@ -224,20 +224,18 @@ Só é possível jogar online enquanto você estiver no servidor do Discord. Tod
 
 ## Conta Rustendo
 
-O Rustendo é o nosso próprio servidor online, em **beta**. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
+O Rustendo é o nosso próprio servidor online, ainda **experimental**: pode ter bugs e quedas. O servidor fica em Falkenstein, Alemanha. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
 
 1. Abra **Online → Rustendo** e escolha **Entrar no Rustendo**. O login abre no navegador; se você o fechou, escolha **Abrir o navegador de novo**.
 2. Depois de entrar, escolha **Jogar no Rustendo**.
 
 Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela lista de amigos ainda não funciona. **Sair do Rustendo** esquece a conta neste computador. Ela fica criptografada para o seu usuário do Windows ou, no Linux, em um arquivo que só o seu usuário pode ler.
 
-## Votação da comunidade: o servidor online padrão
+## Qual servidor usar
 
-O Infinity e o Rustendo estão em beta, e ainda não decidimos se o MK8-online segue com um deles ou oferece os dois. A votação acontece no [Discord da comunidade MK8-Online](https://discord.gg/Ge6uuhhd7s). Depois da sua primeira partida online, o launcher lembra ao abrir, até você abrir a votação, e **Online → Votação da comunidade** a mostra quando quiser. O diálogo mostra onde fica cada servidor (Infinity em São Paulo, Brasil; Rustendo em Falkenstein, Alemanha) com seus prós e contras. Na primeira vez que uma nova versão do launcher abre, um aviso explica que o online está em testes: o Infinity fica mais perto da América do Sul, e o Rustendo da Europa e, em geral, da América do Norte, que ainda não tem servidor próprio.
+Os dois servidores continuam liberados, e você pode usar qualquer um. O launcher mede em segundo plano quanto cada servidor de jogo demora para responder da sua conexão (o Infinity em São Paulo, Brasil; o Rustendo em Falkenstein, Alemanha) e recomenda um: na aba **Online**, no aviso da primeira vez que uma nova versão do launcher abre e em uma notificação quando a recomendação muda. Em geral, quem joga da América do Sul fica melhor no Infinity, e quem joga da Europa, no Rustendo; a América do Norte ainda não tem servidor próprio. A corrida liga os jogadores direto entre si, então a distância entre vocês pesa mais na corrida; a distância até o servidor pesa ao achar e entrar em salas.
 
-- No diálogo, **Entrar no Discord** abre o convite e **Abrir a votação** abre o canal #dev-chat, onde está a votação. Clique no servidor que você prefere (Infinity, Rustendo ou os dois) e escolha de onde você joga.
-- Um voto por conta do Discord, e ele não pode ser trocado: vote depois de jogar ao menos uma partida online, de preferência nos dois servidores. Contas do Discord com menos de 7 dias não votam.
-- **💬 Comment** na votação publica o que funcionou e o que falhou na thread da votação, sem o seu nome; não coloque dados pessoais. O launcher não envia nada: o voto e os comentários passam só pelo Discord. **Agora não** pergunta de novo em três dias.
+A medição só abre uma conexão com cada servidor de jogo e não envia dados sobre você. O launcher mede de novo a cada 30 minutos enquanto está aberto.
 
 ## Salas Steam com amigos
 
