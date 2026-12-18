@@ -10,7 +10,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.8.0-ef795d)
+![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.8.1-ef795d)
 ![Estado](https://img.shields.io/badge/Estado-Teste_p%C3%BAblico-e6a23c)
 ![Plataformas](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
 ![Gráficos](https://img.shields.io/badge/Gr%C3%A1ficos-Vulkan-AC162C)
@@ -49,10 +49,10 @@ Desde a 0.8.0, o launcher indica os tamanhos encontrado e esperado dos arquivos 
 
 | Plataforma | Pacote |
 | --- | --- |
-| Windows x64 | [Instalador](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-setup.exe) · [ZIP portátil](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.tar.gz) · [Guia Linux](docs/pt-BR/LINUX.md) |
+| Windows x64 | [Instalador](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-setup.exe) · [ZIP portátil](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-windows-x64-portable.zip) |
+| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz) · [Guia Linux](docs/pt-BR/LINUX.md) |
 
-[Versão pública 0.8.0](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.0) · [Notas da versão 0.8.0](docs/releases/0.8.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+[Versão pública 0.8.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.1) · [Notas da versão 0.8.1](docs/releases/0.8.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação.
 

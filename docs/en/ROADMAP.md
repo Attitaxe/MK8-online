@@ -6,6 +6,14 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use · **[next]** planned after this release.
 
+## 0.8.1 release
+
+- **[validation] Rustendo between homes.** Sign-in and play from the launcher work; a friend's room doesn't reach the game yet.
+- **[validation] Graphics presets on other weak GPUs.** Measured on an Intel UHD 620 only; confirm Medium and Light on other integrated and older GPUs.
+- **[validation] 5.1 audio** on real surround setups.
+- **[visible] Full game speed at 1x on weak GPUs.** The race advances one step per frame, so a GPU that can't draw 60 FPS slows the race. Frame skipping draws the scene every other frame, but a skipped frame still waits for the GPU; Medium is the answer today.
+- **[next] Cheaper end of frame.** Screen-wide copies at the end of each frame cost ~1.3 ms each on the UHD 620; check which ones the game never reads.
+
 ## 0.8.0 release
 
 - **[validation] Infinity between two homes.** **Start game** plays online on Infinity (beta). Two instances on one PC raced on a local server, directly and through its relay. Still needed: a race between two homes through the official server, Room ID and friends across homes, the relay over the internet and Linux.

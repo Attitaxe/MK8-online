@@ -10,7 +10,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-![Release](https://img.shields.io/badge/Release-0.8.0-ef795d)
+![Release](https://img.shields.io/badge/Release-0.8.1-ef795d)
 ![Status](https://img.shields.io/badge/Status-Public_test-e6a23c)
 ![Platforms](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
 ![Graphics](https://img.shields.io/badge/Graphics-Vulkan-AC162C)
@@ -49,10 +49,10 @@ Since 0.8.0, the launcher reports the actual and expected DLC file sizes or flag
 
 | Platform | Package |
 | --- | --- |
-| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.0/MK8-online-0.8.0-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
+| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-windows-x64-portable.zip) |
+| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
 
-[Public release 0.8.0](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.0) · [0.8.0 release notes](docs/releases/0.8.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+[Public release 0.8.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.1) · [0.8.1 release notes](docs/releases/0.8.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
 Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass.
 

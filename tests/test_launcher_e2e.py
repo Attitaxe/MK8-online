@@ -136,6 +136,9 @@ class LauncherTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         selectors = page.locator("#play .play-shortcuts")
         before = selectors.bounding_box()
+        # The server picker sits right under Start game; the options panel floats over it without moving it.
+        network = page.locator("#play-network")
+        below = network.bounding_box() if network.is_visible() else before
         toggle = page.locator("#play-options")
         panel = page.locator("#play-options-panel")
         offline = page.locator("#play-offline")
@@ -146,11 +149,13 @@ class LauncherTests(unittest.TestCase):
         expect(panel).to_have_css("animation-name", "play-options-slide")
         panel.evaluate("node => Promise.all(node.getAnimations().map(animation => animation.finished))")
         self.assertEqual(selectors.bounding_box(), before)
+        if network.is_visible():
+            self.assertEqual(network.bounding_box(), below)
         start_box, offline_box = start.bounding_box(), offline.bounding_box()
         self.assertAlmostEqual(offline_box["x"] - start_box["x"], 13.5, delta=1)
         self.assertEqual(offline_box["x"] + offline_box["width"], start_box["x"] + start_box["width"])
         self.assertEqual(offline_box["y"], start_box["y"] + start_box["height"])
-        self.assertGreater(offline_box["y"] + offline_box["height"], before["y"])
+        self.assertGreater(offline_box["y"] + offline_box["height"], below["y"])
         page.keyboard.press("Escape")
         expect(toggle).to_be_focused()
         expect(offline).to_be_hidden()
