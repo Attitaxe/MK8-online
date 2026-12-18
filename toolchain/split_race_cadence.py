@@ -53,13 +53,16 @@ def patch_scheduler(text):
     fn = fn.replace(SCHEDULER_LOOP, '''    const uint32_t views = (uint32_t)c->x[8];
     const unsigned adaptive = mk8_frame_skip_cadence(c->x[0], views, LD8(c->x[0] + 0x19));
 ''' + SCHEDULER_LOOP)
-    fn = fn.replace(SCHEDULER_INTERVAL, '    if (adaptive) c->x[10] = adaptive;\n' + SCHEDULER_INTERVAL)
+    # Only views with a player take the doubled cadence: an empty view slot (three of them in a solo race) has no
+    # cached image and would otherwise be drawn on every off turn.
+    fn = fn.replace(SCHEDULER_INTERVAL, '    if (adaptive && mk8_frame_skip_view(views - (uint32_t)c->x[8])) c->x[10] = adaptive;\n'
+                    + SCHEDULER_INTERVAL)
     fn = fn.replace(SCHEDULER_PHASE, '''    const unsigned view_parity = (views - (uint32_t)c->x[8]) & 1;
     if (adaptive == 2) c->x[11] = view_parity;
     // Preserve each native half-rate group's parity while splitting it across two turns.
     if (adaptive == 4 && c->x[11] <= 1) c->x[11] += view_parity * 2;
 ''' + SCHEDULER_PHASE)
-    declaration = 'unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);\n'
+    declaration = 'unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);\nint mk8_frame_skip_view(uint32_t);\n'
     return text[:start] + declaration + fn + text[end:]
 
 

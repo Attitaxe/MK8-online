@@ -623,3 +623,18 @@ Objetivo: jogo mais leve em 1080p sem baixar a resolução. Mesmo PC (i3-10110U,
 
 - Os mapas de sombra (um alvo de profundidade 2048×2048, formato `0x34`, e um 1024×1024 de duas camadas, `0x32`) foram desenhados menores como alvos escaláveis com fator próprio. Sem ganho e sem mudança visível na sombra do kart em 25%: o experimento foi removido.
 - Bloom e pular quadros ficam dentro da variação entre corridas. Até o menu roda a 33 FPS em 1x: esta GPU é limitada pelos pixels desenhados por quadro, então é a resolução interna que muda a taxa de quadros. Em 75% a imagem mantém karts, itens, HUD e minimapa nítidos; o texto dos painéis fica mais suave.
+
+## Pular quadros em corrida solo pulava uma vista e desenhava três — 2026-12-18
+
+O renderizador de corrida mantém quatro espaços de vista mesmo numa corrida solo. Com Vídeo → Pular quadros ligado, o agendador dobrava o ritmo de todos os espaços; no turno pulado a vista do jogador reaproveitava a imagem guardada (estado 1), mas os três espaços vazios não têm imagem guardada e passavam a "desenhar" (estado 2), então a opção desenhava três vistas que ninguém vê. Um registro temporário por vista mostrou `v0 cache … state 1 | v1-v3 cache 0 state 2`. `mk8_frame_skip_view` agora limita o ritmo dobrado às vistas com jogador (a contagem de telas das regras da corrida, o mesmo campo que o ritmo de tela dividida lê); espaços vazios mantêm o estado do próprio jogo.
+
+Mesmo PC (Intel UHD 620), Contra o Relógio no Mario Kart Stadium em 1x (1080p), cache aquecido, corridas alternadas para anular o aquecimento:
+
+| Pular quadros | Média da pista | Velocidade do jogo |
+| --- | --- | --- |
+| Ligado | 36,9 | 61% |
+| Desligado | 30,5 | 51% |
+| Ligado | 37,9 | 63% |
+| Desligado | 30,5 | 51% |
+
+Um quadro a cada dois agora leva 0,7 ms de tradução em vez de ~17 ms, mas ainda ~20 ms no total: a GPU ainda faz o pós-processamento de tela cheia (bloom, composição, a cópia 640×360 que os telões leem) e termina o quadro anterior. As imagens da corrida mostraram kart, itens, HUD e minimapa intactos. O padrão Desligado não muda.

@@ -549,3 +549,18 @@ Goal: a lighter game at 1080p without lowering the resolution. Same PC (i3-10110
 
 - The shadow maps (one 2048×2048 depth target, format `0x34`, and a 1024×1024 two-layer one, `0x32`) were drawn smaller as scalable targets of their own factor. No gain, and no visible change on the kart's shadow at 25%: the experiment was removed.
 - Bloom and frame skipping are within run-to-run noise. Even the menu runs at 33 FPS at 1x: this GPU is limited by the pixels drawn per frame, so the internal resolution is what changes the frame rate. At 75% the image keeps karts, items, HUD and minimap sharp; text on billboards is softer.
+
+## Frame skipping in solo races skipped one view and drew three — 2026-12-18
+
+The race renderer keeps four view slots even in a solo race. With Video → Frame skipping on, the scheduler doubled the cadence of every slot; on an off turn the player's view reused its cached image (state 1), but the three empty slots have no cache and became "draw" (state 2), so the option drew three views nobody sees. A temporary per-view trace showed `v0 cache … state 1 | v1-v3 cache 0 state 2`. `mk8_frame_skip_view` now limits the doubled cadence to views with a player (the race rules' screen count, the same field the split-screen cadence reads); empty slots keep the game's own state.
+
+Same PC (Intel UHD 620), Mario Kart Stadium Time Trial at 1x (1080p), warm cache, runs alternated to cancel thermal drift:
+
+| Frame skipping | Course average | Game speed |
+| --- | --- | --- |
+| On | 36.9 | 61% |
+| Off | 30.5 | 51% |
+| On | 37.9 | 63% |
+| Off | 30.5 | 51% |
+
+Every other frame now takes 0.7 ms of translation instead of ~17 ms, but still ~20 ms in total: the GPU still runs the screen-wide post-processing (bloom, composition, the 640×360 copy the stadium screens read) and catches up on the previous frame. Race images showed the kart, items, HUD and minimap intact. Default Off is unchanged.
