@@ -106,7 +106,7 @@ static void pw_load(void) {
 static void mk8_pipe_record(const PipeKey *k) {
     if (pw_off < 0) {
         const char *e = getenv("MK8_PIPELINE_WARM");
-        pw_off = !e || strcmp(e, "1") != 0;  /* opt-in: recording and replay together */
+        pw_off = e && strcmp(e, "0") == 0;  /* default on (measured: fewer entry hitches); MK8_PIPELINE_WARM=0 disables */
     }
     if (pw_off || pw_quiet || !k || !k->prog) return;
     PwHeader h;

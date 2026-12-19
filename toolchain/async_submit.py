@@ -227,7 +227,7 @@ PRESENT_NEW = '''    if (i >= 0 && i < w->num) {
         NvnTexture *t = HOST(NvnTexture, w->textures[i]);
         if (mk8_async_on()) {  // (toolchain/async_submit.py) queued after this frame's work; at most AHEAD frames ahead
             static int ahead = -1;
-            if (ahead < 0) { const char *e = getenv("MK8_ASYNC_AHEAD"); ahead = e && atoi(e) > 0 ? atoi(e) : 1; }
+            if (ahead < 0) { const char *e = getenv("MK8_ASYNC_AHEAD"); ahead = e && atoi(e) > 0 ? atoi(e) : 4; }
             Mk8QItem *it = calloc(1, sizeof *it);
             if (!it) FATAL("async translation: out of memory\\n");
             it->kind = MK8_Q_PRESENT;
