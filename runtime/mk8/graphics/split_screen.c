@@ -39,12 +39,12 @@ int mk8_split_players(void) {
 bool mk8_split_race_full_speed(void) {
     bool normal_full_rate = mk8_split_screen_60fps_enabled();
     bool eight_players = mk8_eight_players() != 0;
-    // 3-8 players: every view at 60 only with the split-screen 60 FPS setting. Off, the game keeps its 30 FPS
+    // 2-8 players: every view at 60 only with the split-screen 60 FPS setting. Off, the game keeps its 30 FPS
     // cadence (5-8 players: views 1-4 and 5-8 alternate), which holds full game speed on slower machines.
     if (!normal_full_rate) return false;
     uint32_t players = (uint32_t)mk8_split_players();
     if (!players) return false;
-    // 5-8 players follow the same preference as 3-4: the game's own cadence (each view at 30) unless split-screen
+    // 5-8 players follow the same preference as 2-4: the game's own cadence (each view at 30) unless split-screen
     // 60 fps is on. Full rate for 8 views cost the Steam Machine ~45 fps and 75% game speed.
     if (eight_players && normal_full_rate && players >= 5 && players <= 8) {
         if (mk8_8p_trace()) {
@@ -55,7 +55,7 @@ bool mk8_split_race_full_speed(void) {
         }
         return true;
     }
-    return normal_full_rate && (players == 3 || players == 4);
+    return normal_full_rate && players >= 2;
 }
 
 // Views with a player in them. The renderer keeps four view slots even in a solo race; an empty slot has no cached
