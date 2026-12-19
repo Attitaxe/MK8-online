@@ -373,6 +373,15 @@ static void check_title_confirm(void) {
     detach_title_pad(PRO);
 }
 
+static void title_pointer(bool mouse) {
+    SDL_Event e={0};
+    if(mouse) { e.type=SDL_EVENT_MOUSE_BUTTON_DOWN; e.button.button=SDL_BUTTON_LEFT; }
+    else { e.type=SDL_EVENT_FINGER_DOWN; e.tfinger.fingerID=4; }
+    assert(SDL_PushEvent(&e)); pump();
+    e.type=mouse ? SDL_EVENT_MOUSE_BUTTON_UP : SDL_EVENT_FINGER_UP;
+    assert(SDL_PushEvent(&e)); pump();
+}
+
 static void check_title_input(void) {
     attach(PRO); pump();
     SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d);
@@ -381,6 +390,13 @@ static void check_title_input(void) {
     SDL_JoystickID usb_id=SDL_AttachVirtualJoystick(&d);
     SDL_Joystick *usb=SDL_OpenJoystick(usb_id); assert(usb); pump();
     assert(SDL_GetGamepadID(pad)==ids[PRO] && SDL_GetGamepadID(extra_pad[0])==usb_id);
+
+    // First visit, before any controller button has been pressed.
+    title_ready(true); title_pointer(true); title_accepted();
+    assert(SDL_GetGamepadID(pad)==ids[PRO] && SDL_GetGamepadID(extra_pad[0])==usb_id);
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_NORTH,true);
+    assert(guest_buttons(0)&(1ull<<BIND_X));
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_NORTH,false);
 
     // An already-held button, ordinary menu input, and modal input must not take ownership.
     button(usb,SDL_GAMEPAD_BUTTON_NORTH,true);
@@ -427,19 +443,22 @@ static void check_title_input(void) {
     button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,true); button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,false);
     assert(SDL_GetGamepadID(pad)==usb_id);
 
-    for(int source=0;source<3;source++) {
+    title_ready(true);
+    title_key(SDL_SCANCODE_K,true);
+    assert(pad);
+    title_pointer(true);
+    assert(SDL_GetGamepadID(pad)==usb_id && mk8_assigned_keyboard()!=0);
+    title_accepted();
+    button(usb,SDL_GAMEPAD_BUTTON_NORTH,true);
+    assert(guest_buttons(0)&(1ull<<BIND_X));
+    button(usb,SDL_GAMEPAD_BUTTON_NORTH,false);
+
+    for(int touch=0;touch<2;touch++) {
         title_ready(true);
-        title_key(SDL_SCANCODE_K,true);
-        assert(pad);
-        if(!source) title_key(SDL_SCANCODE_K,false);
-        else {
-            SDL_Event e={0};
-            if(source==1) { e.type=SDL_EVENT_MOUSE_BUTTON_DOWN; e.button.button=SDL_BUTTON_LEFT; }
-            else { e.type=SDL_EVENT_FINGER_DOWN; e.tfinger.fingerID=4; }
-            assert(SDL_PushEvent(&e)); pump();
-            e.type=source==1 ? SDL_EVENT_MOUSE_BUTTON_UP : SDL_EVENT_FINGER_UP;
-            assert(SDL_PushEvent(&e)); pump();
-        }
+        if(touch) title_pointer(false);
+        else title_key(SDL_SCANCODE_K,false);
+        assert(!pad && mk8_assigned_keyboard()==0); title_accepted();
+        title_ready(true); title_pointer(true);
         assert(!pad && mk8_assigned_keyboard()==0); title_accepted();
         title_ready(true); button(usb,SDL_GAMEPAD_BUTTON_WEST,true); button(usb,SDL_GAMEPAD_BUTTON_WEST,false);
         assert(SDL_GetGamepadID(pad)==usb_id && mk8_assigned_keyboard()!=0); title_accepted();
@@ -482,7 +501,10 @@ static void check_title_input(void) {
     assert(SDL_GetGamepadID(pad)==ids[SOLO_R]);
     button(sticks[PAIR_R],SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1,false);
     assert(SDL_GetGamepadID(pad)==ids[SOLO_L] && SDL_GetGamepadID(mk8_partner[0])==ids[PAIR_R]);
-    title_accepted(); check_motion(0,PAIR_R,true); check_pulse(0,0,SOLO_L); check_pulse(0,1,PAIR_R);
+    title_accepted();
+    title_ready(true); title_pointer(true); title_accepted();
+    assert(SDL_GetGamepadID(pad)==ids[SOLO_L] && SDL_GetGamepadID(mk8_partner[0])==ids[PAIR_R]);
+    check_motion(0,PAIR_R,true); check_pulse(0,0,SOLO_L); check_pulse(0,1,PAIR_R);
     for(int i=0;i<DEVICE_COUNT;i++) { SDL_CloseJoystick(sticks[i]); assert(SDL_DetachVirtualJoystick(ids[i])); }
     pump();
 }

@@ -139,7 +139,7 @@ Controles compatíveis com a SDL, teclado e controles do Switch são suportados.
 
 Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
-**Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Uma tecla, um clique ou um toque seleciona o teclado (**K** também funciona). Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
+**Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Um clique do mouse mantém o controle do jogador 1. Se o jogador 1 estiver sem controle, o clique seleciona o teclado. Para escolher o teclado, pressione uma tecla como **K** ou toque na tela sensível ao toque. Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
 
 **Adicionar jogadores:** ao entrar na seleção de personagens, **Controller assignment** destaca a primeira vaga. Pressione **L + R** no controle, **SL + SR** num Joy-Con na horizontal ou **Enter** num teclado disponível para entrar. **Cancel**, **Esc** ou o botão Voltar do jogador 1 cancelam; quando todos entrarem, o jogador 1 confirma com **OK**.
 

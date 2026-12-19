@@ -8,6 +8,8 @@ Launcher debug mode offers four profiles for one launch. Manual and crash report
 
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 
+A mouse click at the title screen keeps the current player 1 controller. [Controller tests](log/controllers.md)
+
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
 Development builds offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. The launcher offers an experimental 5.1 Surround switch, off by default. The original stereo renderer handles both default playback and fallback. F1 also offers Auto. Physical speaker routing remains unverified. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)

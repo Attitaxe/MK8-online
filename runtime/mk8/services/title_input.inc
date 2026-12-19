@@ -242,7 +242,11 @@ bool mk8_title_event(const SDL_Event *e, bool captured) {
         // fall through
     case SDL_EVENT_FINGER_DOWN:
         if (!focused) break;
-        mk8_title_choose(0, 0);
+        // A title click confirms the current P1 grip, including both halves of a Joy-Con pair.
+        if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && state != MK8_LAN_WAIT && pad)
+            mk8_title_choose(SDL_GetGamepadID(pad), mk8_partner[0] ? SDL_GetGamepadID(mk8_partner[0]) : 0);
+        else
+            mk8_title_choose(0, 0);
         if (state == MK8_LAN_WAIT && mk8_lan_chosen) { mk8_lan_pointer = *e; return true; }
         return mk8_title_state == MK8_TITLE_ACCEPTED;
     }
