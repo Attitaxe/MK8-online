@@ -8,6 +8,14 @@ SOURCE = Path(__file__).resolve().parents[1] / 'runtime/mk8/services'
 
 
 def prepare(runtime):
+    patch = runtime / 'nvn/texpatch.c'
+    text = patch.read_text(encoding='utf-8')
+    start = text.index('int texpatch_identify(')
+    end = text.index('int texpatch_bottle_kind(', start)
+    icons = (SOURCE.parent / 'graphics/button_icons.inc').read_text(encoding='utf-8')
+    other = text[end:text.index('uint32_t texpatch_generation(', end)] + text[text.index('int texpatch_heart_kind(', end):]
+    patch.write_text(text[text.index('#include "texpatch.h"'):start] + icons + '\n' + other, encoding='utf-8')
+
     # Capture (SDL), Reset (render thread) and reload share these arrays with the tip snapshot.
     bindings = runtime / 'hle/bindings.c'
     text = bindings.read_text(encoding='utf-8')

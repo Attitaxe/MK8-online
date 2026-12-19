@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Shared menu prompts (#423)
+
+The runtime matches the eight common 4.0.1 button textures (A, B, X, Y, L, R, ZL, ZR) by content after deswizzling. It changes the label on upload using the same binding snapshot as the controller hints. Changes to the family or bindings invalidate cached prompts. Automatic mode keeps the original artwork for keyboard and unrecognized controllers. Single sideways Joy-Cons, custom textures and unsupported bindings retain their original artwork.
+
 ## Mouse clicks at the title screen
 
 On the MK8 4.0.1 title screen, a click used to select the keyboard and move the player 1 controller to another slot. A click now confirms the current controller or Joy-Con pair. With no controller in the first slot, it selects the keyboard. Keyboard, touch and direct LAN room selection are unchanged.

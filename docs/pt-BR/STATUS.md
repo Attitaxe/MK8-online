@@ -62,7 +62,7 @@ A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página
 
 **Perfil Mii** usa um menu suspenso para os perfis salvos e pede confirmação para excluir o perfil selecionado. **Configurações** separa os controles do jogo da paleta e do estilo dos cantos do launcher. Os padrões do primeiro uso são Original 16:9, zona morta de 10%, vibração de 25% e o limite original de 30 FPS em tela dividida com três ou quatro jogadores. A opção Bloom mostra a N64 Rainbow Road em 16:9.
 
-As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
+As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. Os botões compartilhados dos menus acompanham automaticamente o controle Xbox ou PlayStation do jogador 1. Também é possível escolher os ícones em Controles sem alterar o mapeamento. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
 
 No pacote Windows da prévia 0.7.0, a [leitura de um amiibo sintético](log/mii.md#desbloqueio-de-traje-amiibo-e-persistência-na-070) desbloqueou o traje de corrida do Mario, que continuou disponível após reiniciar o jogo.
 
