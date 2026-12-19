@@ -18,7 +18,7 @@ import variant_catalog
 import variant_hooks
 from host import DEPS, LINUX_SDK
 from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
-from variants import catalog, registration
+from variants import catalog, management, registration
 
 
 def model():
@@ -87,6 +87,42 @@ class Variants(unittest.TestCase):
         for names in [('..',), ('first/../first',), ('first', 'second'), ('incomplete',)]:
             with self.subTest(names=names), self.assertRaises(ValueError):
                 self.scan(*names)
+
+    def test_inspection_matches_registration_without_changing_the_pack(self):
+        driver = self.install('driver')
+        (driver / 'variant.json').unlink()
+        art = self.install('art', target='driver', driver='Luigi', roles=['Chara'])
+        (art / 'romfs/UI').mkdir()
+        (art / 'romfs/UI/CSS.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 128, 128))
+        (art / 'romfs/Audio/Driver').mkdir(parents=True)
+        (art / 'romfs/Audio/Driver/Driver_Luigi.bars').write_bytes(b'voice bank')
+
+        def inspect(name, *targets):
+            return management.describe(self.mods, self.rom, 'en', name, targets)
+
+        with patch.object(management, 'game_names', return_value={1002: 'Luigi'}.__getitem__):
+            self.assertEqual(inspect('driver')['drivers'], {'Luigi': 'Luigi'})
+            self.assertFalse((driver / 'variant.json').exists())
+            self.assertEqual(inspect('art')['links'], [])
+            (driver / 'variant.json').write_text('{}')
+            result = inspect('art', 'missing', 'driver')
+            self.assertFalse(result['drivers'] or result['parts'])
+            self.assertEqual(
+                result['links'], [dict(pack='driver', name='Luigi', driver='Luigi', roles=['Chara', 'Driver'])]
+            )
+            self.assertEqual(self.scan('driver', 'art')[0]['sources'], {'Chara': 'art'})
+            for name in ['..', 'driver/../driver']:
+                with self.assertRaises(ValueError):
+                    inspect(name)
+                with self.assertRaises(ValueError):
+                    inspect('art', name)
+            (driver / 'romfs/Driver/Luigi.szs').write_bytes(b'invalid')
+            self.assertEqual(inspect('art', 'driver')['links'], [])
+
+    def test_menu_label_limits_count_utf16_units(self):
+        self.assertTrue(catalog.valid_label('🍄' * 28))
+        for label in (' ', 'a\nb', 'a\u200bb', '🍄' * 29):
+            self.assertFalse(catalog.valid_label(label))
 
     def test_prepare_reuses_and_repairs_only_its_own_cache(self):
         mod = self.install('one')

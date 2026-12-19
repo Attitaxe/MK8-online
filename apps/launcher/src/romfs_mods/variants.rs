@@ -1,0 +1,388 @@
+//! The enable bit and load order stay in mods.ini. Only a live marker reserves a folder for the selector.
+use super::{checked_dir, checked_folder, folder, is_link, list, swap_file, List};
+use mk8_manifest::{verify, Installation, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{fs, io, path::Path, process::Command};
+
+const ACTIVE: &str = "variant.json";
+const STORED: &str = "variant.json.disabled";
+const INVALID: &str = "Confira o arquivo variant.json e a pasta do mod.";
+const UNAVAILABLE: &str = "Prepare o jogo com esta versão do launcher para usar variantes.";
+const BAD_LABEL: &str = "Escolha um nome de até 56 caracteres para o jogo.";
+const INCOMPATIBLE: &str =
+    "A opção escolhida não combina com os arquivos deste mod. Verifique a lista novamente.";
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Marker {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    driver: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    roles: Option<Vec<String>>,
+}
+
+impl Marker {
+    fn key<'a>(&'a self, name: &'a str) -> &'a str {
+        self.id.as_deref().unwrap_or(name)
+    }
+}
+
+fn read(dir: &Path) -> Result<Option<(bool, Marker)>> {
+    checked_dir(dir, false)?;
+    let mut result = None;
+    for file in [ACTIVE, STORED] {
+        let path = dir.join(file);
+        let meta = match path.symlink_metadata() {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        if result.is_some() || !meta.is_file() || is_link(&meta) || meta.len() > 16384 {
+            return Err(INVALID.into());
+        }
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        let data: Marker =
+            serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes))
+                .map_err(|_| INVALID)?;
+        if [&data.id, &data.label, &data.target, &data.driver]
+            .into_iter()
+            .flatten()
+            .any(|s| {
+                s.trim().is_empty() || s.chars().count() > 96 || s.chars().any(char::is_control)
+            })
+            || !matches!(
+                (&data.target, &data.driver, &data.roles),
+                (None, None, None) | (Some(_), Some(_), Some(_))
+            )
+            || data.roles.as_ref().is_some_and(Vec::is_empty)
+        {
+            return Err(INVALID.into());
+        }
+        result = Some((file == ACTIVE, data));
+    }
+    Ok(result)
+}
+
+// Legacy markers use the folder name for both saved choices and incoming links.
+pub(super) fn pin_identity(dir: &Path, name: &str, new_name: &str) -> Result<()> {
+    if let Some((active, mut marker)) = read(dir)? {
+        let long_name = marker.label.is_none()
+            && marker.target.is_none()
+            && new_name.encode_utf16().count() > 56;
+        if marker.id.is_none() || long_name {
+            marker.id.get_or_insert_with(|| name.to_owned());
+            if long_name {
+                marker.label = Some(name.to_owned());
+            }
+            swap_file(
+                &dir.join(if active { ACTIVE } else { STORED }),
+                json!(marker).to_string().as_bytes(),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn state(active: bool, marker: &Marker) -> Value {
+    json!({"active": active, "marker": marker})
+}
+
+pub(crate) fn listing(local: &Path, install: Option<&Installation>) -> Result<Value> {
+    let mods = list(local).map_err(|e| e.to_string())?;
+    let mut data = json!(mods);
+    data["variant_support"] =
+        json!(install.is_some_and(|game| game.files.contains_key("variant-codec")));
+    let mut markers = json!({});
+    if !mods.mods.is_empty() {
+        let dir = checked_folder(local, false)?;
+        for item in &mods.mods {
+            match read(&dir.join(&item.id)) {
+                Ok(Some((active, marker))) => markers[&item.id] = state(active, &marker),
+                Ok(None) => (),
+                Err(_) => markers[&item.id] = json!({"invalid":true}),
+            }
+        }
+    }
+    data["variants"] = markers;
+    Ok(data)
+}
+
+pub(crate) fn command(root: &Path) -> Command {
+    let mut command = Command::new(crate::setup::local_python(root));
+    command
+        .args(["-B", "-s", "-E", "-X", "utf8"])
+        .arg(root.join("toolchain/variant_catalog.py"));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    command
+}
+
+#[derive(Deserialize, Serialize)]
+struct Link {
+    pack: String,
+    driver: String,
+    name: String,
+    roles: Vec<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Options {
+    drivers: std::collections::BTreeMap<String, String>,
+    parts: Vec<String>,
+    links: Vec<Link>,
+    extra: bool,
+}
+
+fn inspect(
+    root: &Path,
+    local: &Path,
+    install: &Installation,
+    language: &str,
+    name: &str,
+    label: &str,
+    mods: &List,
+) -> Result<Options> {
+    let dir = folder(local);
+    let codec = install.files.get("variant-codec").ok_or(UNAVAILABLE)?;
+    verify(codec)?;
+    let targets = mods.mods.iter().filter(|item| {
+        item.id != name
+            && matches!(
+                read(&dir.join(&item.id)),
+                Ok(Some((true, Marker { target: None, .. })))
+            )
+    });
+    let output = command(root)
+        .arg("--inspect")
+        .arg(local)
+        .arg(install.data_root.join("extracted/romfs"))
+        .arg(&codec.path)
+        .arg(language)
+        .arg(name)
+        .arg(label)
+        .args(targets.map(|m| &m.id))
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.code() == Some(3) {
+        return Err(BAD_LABEL.into());
+    }
+    if !output.status.success() {
+        return Err(
+            "Não foi possível analisar este mod. Confira os arquivos e a preparação do jogo."
+                .into(),
+        );
+    }
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+fn update(
+    dir: &Path,
+    name: &str,
+    mut marker: Marker,
+    options: &Options,
+    change: &Value,
+) -> Result<Marker> {
+    match change["mode"].as_str() {
+        Some("variant") if !options.drivers.is_empty() || !options.parts.is_empty() => {
+            let title = change["label"].as_str().ok_or(INCOMPATIBLE)?.trim();
+            marker.label = (!title.is_empty()).then(|| title.to_owned());
+            marker.target = None;
+            marker.driver = None;
+            marker.roles = None;
+        }
+        Some("link") => {
+            let link = options
+                .links
+                .iter()
+                .find(|l| change["target"] == l.pack && change["driver"] == l.driver)
+                .ok_or(INCOMPATIBLE)?;
+            let Some((true, target)) = read(&dir.join(&link.pack))? else {
+                return Err(INCOMPATIBLE.into());
+            };
+            let roles = change["roles"].as_array().ok_or(INCOMPATIBLE)?;
+            let selected: Vec<_> = link
+                .roles
+                .iter()
+                .filter(|r| roles.iter().any(|v| v == *r))
+                .cloned()
+                .collect();
+            if selected.is_empty()
+                || selected.len() != roles.len()
+                || target.target.is_some()
+                || link.pack == name
+            {
+                return Err(INCOMPATIBLE.into());
+            }
+            marker.target = Some(target.key(&link.pack).to_owned());
+            marker.driver = Some(link.driver.clone());
+            marker.roles = Some(selected);
+        }
+        _ => return Err(INCOMPATIBLE.into()),
+    }
+    marker.id.get_or_insert_with(|| name.to_owned());
+    Ok(marker)
+}
+
+pub(crate) fn manage(
+    root: &Path,
+    local: &Path,
+    install: Option<&Installation>,
+    language: &str,
+    change: &Value,
+) -> Result<Value> {
+    let dir = checked_folder(local, false)?;
+    let mods = list(local).map_err(|e| e.to_string())?;
+    let name = change["id"]
+        .as_str()
+        .filter(|id| mods.mods.iter().any(|m| m.id == *id))
+        .ok_or("Mod RomFS não encontrado.")?;
+    let pack = dir.join(name);
+    let current = read(&pack)?;
+    if let Some(previous) = change.get("previous") {
+        let actual = current
+            .as_ref()
+            .map(|(active, marker)| state(*active, marker))
+            .unwrap_or(Value::Null);
+        if previous != &actual {
+            return Err("O mod mudou. Atualize a lista e tente novamente.".into());
+        }
+    }
+    let live = pack.join(ACTIVE);
+    let stored = pack.join(STORED);
+    if change["action"] == "configure" && change["mode"] == "replacement" {
+        if matches!(current, Some((true, _))) {
+            // Keep preferences and links available if the user later switches back.
+            fs::rename(live, stored).map_err(|e| e.to_string())?;
+        }
+    } else {
+        let label = if change["mode"] == "variant" {
+            let title = change["label"].as_str().ok_or(INCOMPATIBLE)?.trim();
+            if title.encode_utf16().count() > 56 || title.contains('\0') {
+                return Err(BAD_LABEL.into());
+            }
+            if title.is_empty() {
+                name
+            } else {
+                title
+            }
+        } else {
+            ""
+        };
+        let options = inspect(
+            root,
+            local,
+            install.ok_or(UNAVAILABLE)?,
+            language,
+            name,
+            label,
+            &mods,
+        )?;
+        if change["action"] == "inspect" {
+            return Ok(json!(options));
+        }
+        let restore = matches!(current, Some((false, _)));
+        let new = current.is_none();
+        let mut marker = update(
+            &dir,
+            name,
+            current.map(|(_, m)| m).unwrap_or_default(),
+            &options,
+            change,
+        )?;
+        let key = marker.key(name).to_lowercase();
+        let duplicate = mods.mods.iter().any(|other| {
+            other.id != name
+                && matches!(read(&dir.join(&other.id)),
+                Ok(Some((_, m))) if m.key(&other.id).to_lowercase() == key)
+        });
+        if duplicate {
+            if !new {
+                return Err("Dois mods têm o mesmo identificador de variante.".into());
+            }
+            // A renamed pack can still own this folder name as its saved identity.
+            let nonce = u64::from_le_bytes(mk8_transport::random::<8>());
+            marker.id = Some(format!("variant-{nonce:016x}"));
+        }
+        swap_file(
+            if restore { &stored } else { &live },
+            json!(marker).to_string().as_bytes(),
+        )?;
+        if restore {
+            fs::rename(stored, live).map_err(|e| e.to_string())?;
+        }
+    }
+    listing(local, install)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserve_identity_and_require_a_live_compatible_target() {
+        let base = std::env::temp_dir().join(format!("mk8-variant-test-{}", std::process::id()));
+        let dir = folder(&base);
+        let pack = dir.join("A");
+        fs::create_dir_all(pack.join("romfs")).unwrap();
+        fs::write(dir.join("mods.ini"), "A=1\n").unwrap();
+        fs::write(pack.join(ACTIVE), "{}").unwrap();
+        pin_identity(&pack, "A", &"x".repeat(57)).unwrap();
+        let current = listing(&base, None).unwrap();
+        assert_eq!(
+            current["variants"]["A"]["marker"],
+            json!({"id":"A","label":"A"})
+        );
+        assert_eq!(current["variant_support"], false);
+        let options = Options {
+            drivers: Default::default(),
+            parts: vec![],
+            extra: true,
+            links: vec![Link {
+                pack: "A".into(),
+                driver: "Luigi".into(),
+                name: "Luigi".into(),
+                roles: vec!["Driver".into(), "Chara".into()],
+            }],
+        };
+        let mut link = json!({"mode":"link","driver":"Luigi","target":"A","roles":["Chara"]});
+        let attach = |v: &Value| update(&dir, "Art", Marker::default(), &options, v);
+        let linked = attach(&link).unwrap();
+        assert_eq!(linked.target.as_deref(), Some("A"));
+        assert_eq!(linked.roles.unwrap(), ["Chara"]);
+        for bad in [json!([]), json!(["Driver", "Driver"]), json!(["MapChara"])] {
+            link["roles"] = bad;
+            assert!(attach(&link).is_err());
+        }
+        link["roles"] = json!(["Driver"]);
+        let mut change =
+            json!({"action":"configure","mode":"replacement","id":"A","previous":null});
+        let edit = |v: &Value| manage(&base, &base, None, "en", v);
+        assert!(edit(&change).is_err());
+        change["previous"] = current["variants"]["A"].clone();
+        let after = edit(&change).unwrap();
+        assert_eq!(after["variants"]["A"]["active"], false);
+        assert!(pack.join(STORED).is_file());
+        assert!(!pack.join(ACTIVE).exists());
+        assert_eq!(fs::read(dir.join("mods.ini")).unwrap(), b"A=1\n");
+        assert!(attach(&link).is_err());
+        assert!(edit(&change).is_err());
+        fs::write(pack.join(ACTIVE), "{}").unwrap();
+        assert!(read(&pack).is_err());
+        assert_eq!(
+            listing(&base, None).unwrap()["variants"]["A"]["invalid"],
+            true
+        );
+        assert!(edit(&json!({"action":"configure","id":"../A","mode":"replacement"})).is_err());
+        fs::remove_dir_all(base).unwrap();
+    }
+}

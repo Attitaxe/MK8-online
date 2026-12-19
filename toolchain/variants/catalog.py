@@ -43,6 +43,20 @@ assert len(paint) == 28
 portraits = [('menu', 'Chara', 'CSS', 128), ('common', 'MapChara', 'Map', 64), ('common', 'edChara', 'Common', 52)]
 
 
+def check_folder(name):
+    if not name or name in ('.', '..') or any(c in name for c in '/\\:=\n\r\0'):
+        raise ValueError('Invalid mod folder')
+
+
+def valid_label(label):
+    return (
+        isinstance(label, str)
+        and bool(label.strip())
+        and label.isprintable()
+        and len(label.encode('utf-16le')) <= 112
+    )
+
+
 def normal(p, folder=False):
     try:
         st = p.lstat()
@@ -193,12 +207,7 @@ def discover(root, base, labels, fleet, installed):
                     continue
                 row['paired_body'] = bodies[0]['part']
             label = labels[name]
-            if (
-                not isinstance(label, str)
-                or not label.strip()
-                or not label.isprintable()
-                or len(label.encode('utf-16le')) > 112
-            ):
+            if not valid_label(label):
                 row['status'] = 'invalid display name'
                 continue
             ui = ui_stems.get(model, model)
@@ -407,12 +416,7 @@ def vehicles(root, base, labels, installed):
                 if bad or not any(k != 'arm' for k in found):
                     yield dict(row, status='invalid or incomplete vehicle')
                     continue
-                if (
-                    not isinstance(label, str)
-                    or not label.strip()
-                    or not label.isprintable()
-                    or len(label.encode('utf-16le')) > 112
-                ):
+                if not valid_label(label):
                     yield dict(row, status='invalid display name')
                     continue
                 if kind == 0:

@@ -338,22 +338,13 @@ fn prepare_variants(request: &Request, language: &str) -> Result<()> {
         .get("settings-layout")
         .and_then(|file| file.path.parent())
         .ok_or("Caminho do layout do menu inválido.")?;
-    let mut command = std::process::Command::new(crate::setup::local_python(&request.root));
-    command
-        .args(["-B", "-s", "-E", "-X", "utf8"])
-        .arg(request.root.join("toolchain/variant_catalog.py"))
+    let result = crate::romfs_mods::variants::command(&request.root)
         .arg(&request.local)
         .arg(request.install.data_root.join("extracted/romfs"))
         .arg(settings)
         .arg(&codec.path)
         .arg(language)
-        .args(names);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-    }
-    let result = command
+        .args(names)
         .output()
         .map_err(|e| format!("prepare variants: {e}"))?;
     if !result.status.success() {

@@ -13,8 +13,7 @@ from variants.catalog import normal, safe, sha
 
 
 def read_marker(root, name):
-    if not name or name in ('.', '..') or any(c in name for c in '/\\:=\n\r\0'):
-        raise ValueError('Invalid mod folder')
+    catalog.check_folder(name)
     marker = safe(root, name + '/variant.json')
     if not marker or marker.stat().st_size > 16384 or not normal(marker.parent / 'romfs', True):
         raise ValueError(f'{name}: invalid variant.json or romfs folder')
@@ -128,7 +127,15 @@ def prepare(local, rom, settings, codec, language, names):
     return True
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and sys.argv[1] == '--inspect':
+    from variants.management import describe
+
+    local, rom, codec, language, name, label, *candidates = sys.argv[2:]
+    if label and not catalog.valid_label(label):
+        sys.exit(3)
+    archives.load(Path(codec))
+    print(json.dumps(describe(Path(local) / 'user-no-mii/mods', Path(rom), language, name, candidates)))
+elif __name__ == '__main__':
     local, rom, settings, codec, language, *names = sys.argv[1:]
     ready = prepare(Path(local), Path(rom), Path(settings), Path(codec), language, names)
     print('ready' if ready else 'empty')

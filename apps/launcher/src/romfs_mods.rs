@@ -1,3 +1,5 @@
+pub(crate) mod variants;
+
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -332,6 +334,7 @@ pub fn edit(local: &Path, change: Edit<'_>) -> Result<(), String> {
             let from = dir.join(id);
             checked_dir(&from, false)?;
             let to = check_destination(&dir, name, Some(id))?;
+            variants::pin_identity(&from, id, name)?;
             let mut crashed = crashed_ids(&dir).map_err(|error| error.to_string())?;
             if crashed.iter().any(|item| item == id) {
                 // Keep the old name during the rename so either path remains covered on interruption.

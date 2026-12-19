@@ -2435,9 +2435,10 @@ impl App {
                 }
                 Ok(json!({"message":"Sessão encerrada."}))
             }
-            ("GET", "/api/mods") => Ok(json!(
-                crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-            )),
+            ("GET", "/api/mods") => crate::romfs_mods::variants::listing(
+                &self.local,
+                self.installation().or_else(|| self.candidate()).as_ref(),
+            ),
             ("POST", "/api/mods/crash/ack") => {
                 self.mod_crash_notice = None;
                 Ok(json!(null))
@@ -2469,7 +2470,17 @@ impl App {
                     return Ok(self.mod_import.status());
                 }
                 let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
+                let install = self.installation().or_else(|| self.candidate());
                 let edit = match value["action"].as_str() {
+                    Some("inspect" | "configure") => {
+                        return romfs_mods::variants::manage(
+                            &self.root,
+                            &self.local,
+                            install.as_ref(),
+                            &self.tool_language(),
+                            &value,
+                        )
+                    }
                     None | Some("toggle") => Edit::Toggle(
                         id()?,
                         value["enabled"]
@@ -2484,9 +2495,7 @@ impl App {
                     _ => return Err("Ação de mod inválida.".into()),
                 };
                 romfs_mods::edit(&self.local, edit)?;
-                Ok(json!(
-                    romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-                ))
+                romfs_mods::variants::listing(&self.local, install.as_ref())
             }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -3413,8 +3422,10 @@ mod tests {
         );
 
         let toggle = r#"{"id":"Água","enabled":true}"#;
+        let replace = r#"{"action":"configure","id":"Paint","mode":"replacement","previous":{"active":true,"marker":{}}}"#;
         let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
         assert!(app.handle(&Method::Post, "/api/mods", toggle).is_err());
+        assert!(app.handle(&Method::Post, "/api/mods", replace).is_err());
         drop(guards);
         let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
         assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
@@ -3444,6 +3455,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(renamed["mods"][1], json!({"id":"Water","enabled":true}));
+        assert_eq!(renamed["variants"]["Water"]["marker"]["id"], "Água");
         assert_eq!(renamed["crashed"], json!(["Paint", "Water"]));
         assert!(mods.join("Water/romfs").is_dir());
         assert!(!mods.join("Água").exists());
