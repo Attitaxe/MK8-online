@@ -29,6 +29,8 @@ class LauncherPayloadTests(unittest.TestCase):
             sources = {
                 "runtime/mk8/graphics/fsr.cpp", "runtime/mk8/graphics/ffx/LICENSE",
                 "runtime/mk8/eight_players/lib.hpp", "runtime/mk8/eight_players/LICENSE-mk8dx-8p",
+                "runtime/mk8/variants/registry.h", "runtime/mk8/variants/selector.h",
+                "toolchain/variant_hooks.py", "toolchain/variant_catalog.py", "toolchain/variants/codec.c",
                 "tools/fsr4-linux/src/provider/ffx_provider.cpp", "tools/fg-linux/CMakeLists.txt",
                 "toolchain/messages.py", "apps/launcher/web/en.json", "apps/launcher/web/es.json",
             }

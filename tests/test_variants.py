@@ -1,0 +1,217 @@
+"""Authored assets exercise the same registration and catalog readers as a launcher game."""
+
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'toolchain'))
+import build
+import ctgp_pack
+import variant_catalog
+import variant_hooks
+from host import DEPS, LINUX_SDK
+from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
+from variants import catalog, registration
+
+
+def model():
+    data = bytearray(512)
+    data[:4] = b'FRES'
+    data[12:14] = b'\xff\xfe'
+    struct.pack_into('<I', data, 28, len(data))
+    struct.pack_into('<Q', data, 40, 208)
+    data[208:212] = b'FMDL'
+    struct.pack_into('<QQ', data, 248, 384, 400)
+    data[384:388] = b'FVTX'
+    data[400:404] = b'FSHP'
+    return ctgp_pack.yaz0_store(data)
+
+
+class Variants(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.local = Path(work.name)
+        self.mods = self.local / 'user-no-mii/mods'
+        self.rom = self.local / 'romfs'
+        (self.rom / 'Driver').mkdir(parents=True)
+        (self.rom / 'Driver/Luigi.szs').write_bytes(model())
+        decoder = patch.object(catalog, 'yaz0_decode', ctgp_pack.yaz0_decode)
+        decoder.start()
+        self.addCleanup(decoder.stop)
+
+    def install(self, name, **meta):
+        mod = self.mods / name
+        folder = mod / 'romfs/Driver'
+        folder.mkdir(parents=True)
+        if 'target' not in meta:
+            (folder / 'Luigi.szs').write_bytes(model())
+        (mod / 'variant.json').write_text(json.dumps(meta))
+        return mod
+
+    def scan(self, *names):
+        return variant_catalog.scan(self.mods, self.rom, list(names))
+
+    def test_order_supplement_and_stable_identity(self):
+        first = self.install('first', id='one', label='Test')
+        self.install('second')
+        art = self.install('art', target='one', driver='Luigi', roles=['Chara'])
+        (art / 'romfs/UI').mkdir()
+        (art / 'romfs/UI/CSS.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 128, 128))
+        self.assertEqual(self.scan('art'), [])
+        a, b = self.scan('first', 'art', 'second')
+        self.assertEqual(a['sources'], {'Chara': 'art'})
+        self.assertNotIn('Chara', b['assets'])
+        self.assertNotEqual(a['tag'], b['tag'])
+        self.assertEqual(a['label'], 'Test')
+        first.rename(self.mods / 'renamed')
+        c, d = self.scan('second', 'renamed')
+        self.assertNotIn('Chara', d['assets'])
+        self.assertNotEqual(a['vid'], d['vid'])
+        self.assertEqual(registration.pack_key(a), registration.pack_key(d))
+        self.assertEqual(registration.pack_key(b), registration.pack_key(c))
+        (self.mods / 'renamed/romfs/Driver/Luigi.szs').write_bytes(b'bad')
+        self.assertEqual(self.scan('renamed', 'art'), [])
+
+    def test_invalid_marker_or_duplicate_identity(self):
+        self.install('first', id='ONE')
+        self.install('second', id='one')
+        self.install('incomplete', target='ONE')
+        for names in [('..',), ('first/../first',), ('first', 'second'), ('incomplete',)]:
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                self.scan(*names)
+
+    def test_prepare_reuses_and_repairs_only_its_own_cache(self):
+        mod = self.install('one')
+        settings = self.local / 'settings'
+        settings.mkdir()
+        for name in ('common', 'menu', 'race'):
+            (settings / (name + '.sarc')).write_bytes(b'base')
+
+        def render(rows, asset, rom, base, dest, language):
+            dest.mkdir(parents=True)
+            return []
+
+        def prepare():
+            return variant_catalog.prepare(self.local, self.rom, settings, Path(__file__), 'en', ['one'])
+
+        with (
+            patch('variant_catalog.archives.load'),
+            patch('variant_catalog.require_space'),
+            patch('variant_catalog.layout.build', side_effect=render) as build_layout,
+        ):
+            self.assertTrue(prepare())
+            self.assertTrue(prepare())
+            self.assertEqual(build_layout.call_count, 1)
+            current = self.local / 'derived/variants/current'
+            binary = current / 'variants.bin'
+            saved = binary.read_bytes()
+            binary.write_bytes(b'bad')
+            self.assertTrue(prepare())
+            self.assertEqual(binary.read_bytes(), saved)
+            (mod / 'variant.json').write_text('{"label":"changed"}')
+            with (
+                patch('variant_catalog.registration.write_catalog', side_effect=ValueError),
+                self.assertRaises(ValueError),
+            ):
+                prepare()
+            self.assertEqual(binary.read_bytes(), saved)
+            self.assertTrue(prepare())
+            self.assertNotEqual(binary.read_bytes(), saved)
+            unexpected = current / 'personal.txt'
+            unexpected.write_text('keep')
+            with self.assertRaises(ValueError):
+                prepare()
+            self.assertEqual(unexpected.read_text(), 'keep')
+
+    def test_wrong_unit_and_older_guest(self):
+        original = self.local / 'main' / f'main_{min(variant_hooks.ORIGINAL):03d}.c'
+        original.parent.mkdir()
+        original.write_text('different game version')
+        with self.assertRaisesRegex(ValueError, 'Unexpected 4.0.1'):
+            variant_hooks.patch_unit(original, original, self.local)
+        for imports in (None, set(), {b'other_feature'}):
+            with patch('build.guest_host_imports', return_value=imports), patch('host.run') as compiler:
+                files = {'variant-codec': {}, 'variant-codec.dll' if WINDOWS else 'variant-codec.so': {}}
+                build.prepare_variant_codec(files, self.local)
+                self.assertFalse(files)
+                compiler.assert_not_called()
+
+    @unittest.skipUnless(
+        DEFAULT_COMPILER.is_file() and ((DEPS if WINDOWS else LINUX_SDK) / 'include/SDL3/SDL.h').is_file(),
+        'native SDK required',
+    )
+    def test_codec_round_trip_and_truncated_streams(self):
+        files = {}
+        with patch('build.guest_host_imports', return_value={b'mk8_variant_overlay'}):
+            build.prepare_variant_codec(files, self.local)
+        # A separate process releases the DLL before the test directory is removed.
+        code = """
+import os, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from variants import archives
+if os.name == "nt":
+    dlls = os.add_dll_directory(sys.argv[3])
+archives.load(Path(sys.argv[2]))
+for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
+    compressed = archives.compress(data, 4096)
+    assert archives.unpack(compressed) == data
+    for bad in (compressed[:-1], compressed[:16] + bytes(8)):
+        try:
+            archives.unpack(bad)
+        except ValueError:
+            continue
+        raise AssertionError('Corrupt stream accepted')
+"""
+        subprocess.run(
+            [sys.executable, '-B', '-c', code, ROOT / 'toolchain', files['variant-codec']['path'], DEPS / 'bin'],
+            check=True,
+        )
+
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'native compiler required')
+    def test_compiled_catalog_portraits_and_preferences(self):
+        self.install('one')
+        rows = self.scan('one')
+        path = self.local / 'variants.bin'
+        prefs = self.local / 'choices.bin'
+        registration.write_catalog(rows, [], self.rom, None, path)
+        exe = self.local / ('lookup.exe' if WINDOWS else 'lookup')
+        subprocess.run(
+            [
+                *cc(),
+                *TARGET_FLAGS,
+                '-UNDEBUG',
+                '-I' + str(ROOT / 'runtime/mk8/variants'),
+                ROOT / 'tests/fixtures/variants.c',
+                '-o',
+                exe,
+            ],
+            env=compiler_env(),
+            check=True,
+        )
+
+        def check(enabled):
+            env = dict(os.environ, MK8_VARIANT_CATALOG=str(path), MK8_VARIANT_PREFS=str(prefs))
+            subprocess.run([exe, str(int(enabled))], env=env, check=True)
+
+        check(True)
+        self.assertEqual(struct.unpack_from('<Q', prefs.read_bytes(), 16)[0], registration.pack_key(rows[0]))
+        prefs.write_bytes(b'damaged')
+        check(True)
+        self.assertEqual(prefs.read_bytes(), b'damaged')
+        original = path.read_bytes()
+        for bad in (original[:-1], original + b'!', original[:8] + b'\xff' * 4 + original[12:]):
+            path.write_bytes(bad)
+            check(False)
+
+
+if __name__ == '__main__':
+    unittest.main()
