@@ -1,6 +1,6 @@
 # Project status
 
-**Native cosmetic variants (development).** A full MK8 4.0.1 preparation now includes the selector on Windows and Linux. Supported packs opt in with a [marker in the installed mod folder](GUIDE.md#native-cosmetic-variants). The launcher uses the existing RomFS order and enable switches. Stock Roy and a replacement shared one slot, and the full test collection produced identical catalogs on both systems. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+**Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. The launcher controls were tested on Windows and Ubuntu 24.04. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
 
 **Game data cleanup.** Full builds now check for redundant `game-data` mirrors after publishing the new installation. Runtime-only updates leave them alone. The [installation log](log/launcher-install.md) describes the checks and test limits.
 

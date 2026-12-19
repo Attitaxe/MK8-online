@@ -1,6 +1,6 @@
 # Estado do projeto
 
-**Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Mods compatíveis usam um [marcador na pasta instalada](GUIDE.md#variantes-cosméticas-nativas). O launcher respeita a ordem e a ativação dos mods RomFS. Roy e a substituição dele usaram a mesma posição, e a coleção completa do teste gerou catálogos idênticos nos dois sistemas. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
+**Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Em [Mods RomFS](GUIDE.md#variantes-cosméticas-nativas) já é possível gerenciar substituições, variantes, nomes no jogo e complementos. A ordem e a ativação dos mods continuam valendo. Os controles do launcher foram testados no Windows e no Ubuntu 24.04. A partida com quatro jogadores e o áudio foram confirmados manualmente na compilação anterior do seletor. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
 
 **Limpeza dos dados do jogo.** A compilação completa verifica espelhos redundantes em `game-data` após publicar a nova instalação. Atualizações só do runtime preservam os espelhos. O [registro de instalação](log/launcher-install.md) detalha as verificações e os limites dos testes.
 

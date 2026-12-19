@@ -10,7 +10,11 @@ The launcher generates the combined menu, asset aliases and `MK8V0001` catalog u
 
 On Windows and Ubuntu 24.04, the launcher's preparation and offline play used isolated copies of an existing import. The Windows web interface toggled the same pack off and on, then started both games offline without changing the build record. Stock Roy and the alternate each reached results at Mario Kart Stadium. Both systems generated the same binary catalog for 17 enabled folders, with 23 driver choices, four parts, six kart thumbnails and 247 voice clips. The Villager test caught an incorrect stock portrait. Both icon lookups now use the verified 64-byte buffer capacity.
 
-Runs used scripted controls, a 1280×720 window and muted audio. The tests checked registration, appearance, choice persistence and results. They did not verify audible playback, public online services, another LAN session or every possible pack combination. The installation remains experimental with `gameplay_verified=false`.
+The RomFS table reads small markers when it lists mods. Opening **Use as** checks the selected folder with the same driver, part and asset discovery used at launch. The launcher checks the target and selected roles again when saving. The operation lock prevents edits during play. Switching to **Replacement** stores the settings in `variant.json.disabled`. Renaming a pack preserves its ID for incoming links and saved choices. `mods.ini` still controls activation and order.
+
+The Windows launcher in Chromium and the Linux launcher in WebKitGTK on Ubuntu 24.04 changed a driver label, switched modes and edited a portrait link. The new label appeared beside Roy in both native selectors. On Windows, installing the model and its other assets from two ZIPs produced the same 12 asset hashes as the combined mod. The linked pack supplied both voice banks, the portraits, emblem and kart colors. A separate kart thumbnail pack exposed only the thumbnail group. The launcher rejected incompatible roles and edits made against stale settings.
+
+Automated game runs used scripted controls, a 1280×720 window and muted audio. The tester separately confirmed four-player play and audible playback on the preceding selector build. The management checks did not repeat those manual tests, public online services or LAN sessions. The installation remains experimental with `gameplay_verified=false`.
 
 ## Old game data after updates (0.8.1 development)
 

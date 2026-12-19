@@ -930,6 +930,7 @@ let modsLocked = false;
 let savingMod = false;
 let modsRequest = 0;
 let modsImporting = false;
+let importedMod = null;
 let modsCrash = false;
 let editModId = null;
 let deleteModId = null;
@@ -996,9 +997,18 @@ function focusMod(id, action) {
   (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
 }
 
-function renderRomfsMods({ mods, crashed, recovery }) {
+function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false }) {
   const focused = document.activeElement?.dataset;
   const flagged = new Set(crashed);
+  const usage = new Map(Object.entries(variants));
+  const showUsage = variant_support || usage.size > 0;
+  const targets = new Map();
+  for (const mod of mods) {
+    const entry = usage.get(mod.id);
+    if (entry?.active && !entry.marker.target) targets.set((entry.marker.id || mod.id).toLowerCase(), mod);
+  }
+  $("mod-usage-column").hidden = !showUsage;
+  $("mod-usage-unavailable").hidden = variant_support;
   $("romfs-mods-rows").replaceChildren(...mods.map(({ id, enabled }, index) => {
     const row = document.createElement("tr");
     const orderCell = row.insertCell();
@@ -1027,6 +1037,30 @@ function renderRomfsMods({ mods, crashed, recovery }) {
       name.append(flag);
     }
     row.append(name);
+
+    if (showUsage) {
+      const entry = usage.get(id);
+      const marker = entry?.marker || {};
+      const target = marker.target && targets.get(marker.target.toLowerCase());
+      const mode = !entry?.active ? "replacement" : marker.target ? "link" : "variant";
+      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento" };
+      const button = modButton(entry?.invalid ? "Verificar" : caption[mode], "configure", id,
+        () => openModUsage(id, enabled, mode, entry, target, mods));
+      button.dataset.mode = mode;
+      button.disabled = !variant_support;
+      button.id = "mod-usage-" + index;
+      button.setAttribute("aria-labelledby", button.id + " " + modName.id);
+      row.insertCell().append(button);
+      const detail = document.createElement("small");
+      if (mode === "link" && !target?.enabled) {
+        i18n.text(detail, target ? "Variante desativada" : "Variante indisponível");
+        detail.className = "mod-flag";
+      } else if (mode !== "replacement") {
+        detail.dataset.userContent = "";
+        detail.textContent = target ? "→ " + target.id : marker.label !== id ? marker.label || "" : "";
+      }
+      if (detail.textContent) name.append(detail);
+    }
 
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
@@ -1057,7 +1091,162 @@ function renderRomfsMods({ mods, crashed, recovery }) {
   $("romfs-mods-table").hidden = !mods.length;
   $("romfs-mods-empty").hidden = mods.length > 0;
   modsList.disabled = modsLocked || savingMod;
-  focusMod(focused?.modId, focused?.modAction);
+  if (importedMod && !modsImporting) {
+    focusMod(importedMod, variant_support ? "configure" : "toggle");
+    importedMod = null;
+  } else focusMod(focused?.modId, focused?.modAction);
+}
+
+const usageDialog = $("mod-usage-dialog");
+const usageForm = $("mod-usage-form");
+let inspection = 0;
+$("mod-usage-cancel").onclick = () => { if (!savingMod) usageDialog.close(); };
+usageDialog.addEventListener("cancel", event => { if (savingMod) event.preventDefault(); });
+
+function showModRoles(link, selected) {
+  const labels = {
+    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados",
+    DriverMenu: "Voz no menu", Driver: "Voz na corrida", paint0: "Emblema",
+    paint: "Cores dos veículos", thumb: "Miniaturas das peças",
+  };
+  const groups = new Map();
+  for (const role of link?.roles || []) {
+    const group = labels[role] ? role : role.replace(/\d+$/, "");
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(role);
+  }
+  $("mod-link-assets").hidden = !link;
+  const list = $("mod-link-roles");
+  list.replaceChildren();
+  for (const [group, roles] of groups) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = group;
+    input.checked = roles.every(role => selected.has(role));
+    input.indeterminate = !input.checked && roles.some(role => selected.has(role));
+    input.onchange = () => {
+      for (const role of roles) input.checked ? selected.add(role) : selected.delete(role);
+    };
+    const text = document.createElement("span");
+    i18n.text(text, labels[group]);
+    label.append(input, text);
+    list.append(label);
+  }
+}
+
+async function openModUsage(id, enabled, current, entry, target, mods) {
+  const request = ++inspection;
+  const marker = entry?.marker || {};
+  const previous = entry || null;
+  const options = $("mod-usage-options");
+  const status = $("mod-usage-detected");
+  const help = $("mod-usage-help");
+  const error = $("mod-usage-error");
+  const save = $("mod-usage-save");
+  const label = $("mod-variant-label");
+  const select = $("mod-link-target");
+  $("mod-usage-title").textContent = id;
+  options.hidden = help.hidden = error.hidden = save.disabled = true;
+  usageForm.onsubmit = event => event.preventDefault();
+  i18n.text(status, "Analisando arquivos do mod…");
+  usageDialog.showModal();
+  let result;
+  try {
+    result = await api("mods", { action: "inspect", id, previous });
+  } catch (failure) {
+    if (request !== inspection || !usageDialog.open) return;
+    i18n.text(status, "");
+    i18n.text(error, failure.message);
+    error.hidden = false;
+    return;
+  }
+  if (request !== inspection || !usageDialog.open) return;
+  const { drivers, parts, links, extra } = result;
+  const detected = [...Object.values(drivers), ...parts];
+  const variant = detected.length > 0;
+  if (variant) {
+    i18n.text(status, `Mod para ${detected.join(" · ")}`);
+    i18n.text($("mod-variant-hint"), !parts.length
+      ? "Selecione o piloto original para escolher a aparência."
+      : parts.length === detected.length
+        ? "Pressione X na peça original para escolher a aparência."
+        : "Selecione o piloto original ou pressione X na peça original para escolher a aparência.");
+  } else if (links.length) i18n.text(status, "Vincule os arquivos a uma variante de piloto.");
+  else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
+  else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
+  options.hidden = false;
+  options.disabled = false;
+  $("mod-variant-option").hidden = !variant;
+  $("mod-link-option").hidden = !links.length;
+  label.placeholder = id;
+  label.value = marker.label || "";
+  select.length = 1;
+  select.value = "";
+  for (const [index, link] of links.entries()) {
+    const option = new Option(link.pack + " · " + link.name, String(index));
+    option.dataset.userContent = "";
+    select.add(option);
+    if (link.pack === target?.id && link.driver === marker.driver) select.value = option.value;
+  }
+  let selected;
+  function chooseTarget() {
+    const link = links[select.value];
+    const existing = link && link.pack === target?.id && link.driver === marker.driver;
+    selected = new Set(link?.roles.filter(role => !existing || marker.roles.includes(role)));
+    showModRoles(link, selected);
+  }
+  function refreshUsage() {
+    const mode = usageForm.elements.mode.value;
+    const link = links[select.value];
+    $("mod-variant-name").hidden = label.disabled = mode !== "variant";
+    $("mod-link-fields").hidden = select.disabled = mode !== "link";
+    const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
+    const message = waiting ? "Ative a variante de destino para usar este complemento."
+      : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
+    i18n.text(help, message);
+    help.hidden = !message;
+    save.disabled = !mode || mode === "replacement" && current === mode
+      || mode === "link" && !selected.size;
+  }
+  // If the installed files no longer match, require an explicit choice before changing how they load.
+  usageForm.elements.mode.value = current;
+  for (const radio of usageForm.elements.mode) {
+    radio.disabled = radio.closest("label").hidden;
+    if (radio.disabled) radio.checked = false;
+  }
+  chooseTarget();
+  select.onchange = chooseTarget;
+  options.onchange = refreshUsage;
+  refreshUsage();
+  usageForm.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled || savingMod) return;
+    if (modsLocked) {
+      i18n.text(error, "Feche o jogo ou aguarde a operação atual.");
+      error.hidden = false;
+      return;
+    }
+    const mode = usageForm.elements.mode.value;
+    const change = { action: "configure", id, mode, previous };
+    if (mode === "variant") change.label = label.value.trim();
+    if (mode === "link") {
+      const link = links[select.value];
+      Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });
+    }
+    error.hidden = options.disabled = save.disabled = true;
+    i18n.text(save, "Salvando…");
+    const saved = await updateRomfsMods(change, error);
+    i18n.text(save, "Salvar");
+    if (saved) {
+      usageDialog.close();
+      focusMod(id, "configure");
+      notice("Configuração salva. As mudanças serão aplicadas ao iniciar o jogo.");
+    } else {
+      options.disabled = false;
+      refreshUsage();
+    }
+  };
 }
 
 async function refreshRomfsMods() {
@@ -1080,6 +1269,7 @@ async function updateRomfsMods(change, errorField) {
   try {
     if (change.action === "import") {
       await api("mods/import", { name: change.name, path: change.path });
+      importedMod = change.name;
       updateModImport({ state: "running" });
     } else {
       renderRomfsMods(await api("mods", change));
@@ -1108,7 +1298,10 @@ function updateModImport(job) {
   status.classList.toggle("error", job.state === "failed");
   const message = { running: "Instalando mod RomFS…", done: "Mod instalado. Ative-o na lista para usar.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
-  if (wasInstalling && !modsImporting) refreshRomfsMods();
+  if (wasInstalling && !modsImporting) {
+    if (job.state !== "done") importedMod = null;
+    refreshRomfsMods();
+  }
 }
 
 function openModEditor(id = null) {

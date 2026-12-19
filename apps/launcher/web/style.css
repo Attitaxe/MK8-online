@@ -505,6 +505,39 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #romfs-mods-list .mod-order span { min-width: 1.5rem; font-variant-numeric: tabular-nums; }
 #romfs-mods-list td button { min-height: 2rem; padding: .34rem .6rem; }
 #romfs-mods-list .addon-switch { vertical-align: middle; }
+#romfs-mods-list th[scope=row] small { display: block; color: var(--muted); font-weight: 400; }
+#romfs-mods-list button[data-mode] {
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+  width: 100%; min-width: 8rem; background: var(--surface); color: var(--accent); white-space: nowrap;
+}
+#romfs-mods-list button[data-mode=replacement] { color: var(--text); }
+#romfs-mods-list button[data-mode]::after {
+  content: ""; width: .38rem; height: .38rem; margin-right: .25rem;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+#romfs-mods-list button[data-mode]:hover:enabled { border-color: var(--accent); background: var(--surface-2); }
+#mod-usage-dialog { width: min(31rem, 92vw); max-height: 92vh; overflow-wrap: anywhere; }
+#mod-usage-title { margin: 0 0 .25rem; }
+#mod-usage-dialog .hint { margin: 0 0 1rem; line-height: 1.45; }
+#mod-usage-dialog fieldset { padding: 0; border: 0; min-inline-size: 0; margin: 0; }
+#mod-usage-dialog legend { padding: 0; margin-bottom: .4rem; color: var(--muted); font-size: .85rem; }
+#mod-usage-options > label, #mod-link-fields { margin-bottom: .85rem; }
+#mod-usage-dialog .mod-mode {
+  flex-direction: row; align-items: center; gap: .7rem; line-height: 1.35;
+  padding: .7rem .8rem; margin-bottom: .5rem; border: 1px solid var(--line-2);
+  border-radius: var(--control-radius); cursor: pointer;
+}
+#mod-usage-dialog .mod-mode:hover { border-color: var(--muted); }
+#mod-usage-dialog .mod-mode:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+#mod-usage-dialog .mod-mode strong { display: block; color: var(--text); font-size: .95rem; margin-bottom: .1rem; }
+#mod-usage-dialog :is(input[type=radio], input[type=checkbox]) { margin: 0; width: 1rem; height: 1rem; flex: none; accent-color: var(--accent); }
+#mod-usage-dialog :is(#mod-link-fields, #mod-variant-name, #mod-link-assets, .row) { margin-top: 1rem; }
+#mod-link-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+#mod-link-roles label { flex-direction: row; gap: .45rem; align-items: center; color: var(--text); cursor: pointer; }
+@media (max-width: 1050px) {
+  #romfs-mods-list .mod-actions { flex-direction: column; align-items: stretch; }
+  #romfs-mods-list th[scope=row] { min-width: 7rem; }
+}
 #romfs-mods-list .mod-flag { display: block; margin-top: .25rem; color: var(--bad); font-size: .8rem; }
 #mods-recovery { margin-top: .75rem; padding: .65rem .75rem; border-inline-start: 2px solid var(--bad); background: var(--surface); }
 #mod-edit-dialog h2, #mod-delete-dialog h2 { margin-top: 0; }

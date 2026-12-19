@@ -286,11 +286,12 @@ Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable p
 
 On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. An older game library needs a full preparation to gain the selector. You can then change packs and restart the game without compiling it again.
 
-1. Install a trusted cosmetic pack. Under **RomFS mods → Open mods folder**, open its folder and put a UTF-8 file named `variant.json` beside `romfs/`. Use `{}` to use the folder name or `{"id":"blue-kart","label":"Blue Kart"}` to keep the same choice after renaming the folder. Give each pack a unique, permanent ID.
-2. Enable the pack in **RomFS mods** and use **Start offline**. Select the base driver or press **X** on the base kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
-3. Disable a pack to hide its choices. To use it again as a global replacement, remove its marker while the game is closed. The marker reserves the whole folder for variants. Keep unrelated replacements in a separate folder.
+1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP or use an existing folder. New ZIPs start disabled. The **Enabled** switch and load order are independent of **Use as**.
+2. Select the button under **Use as** to inspect the pack. **Replacement** applies the files across the game. For a supported driver, kart, tire or glider, choose **Variant** and optionally enter an **In-game name**. A blank name uses the folder name. Save and enable the pack.
+3. For a separate pack of portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
+4. Use **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
 
-A separate portrait or voice pack can point to a driver pack by ID. For example, use `{"target":"blue-driver","driver":"Luigi","roles":["Chara","MapChara","edChara"]}` for selection, map and results portraits. Use the model filename without `.szs` for `driver`. The voice roles are `DriverMenu` and `Driver`. Enable both packs. A supplement alone adds no choice.
+Disable a mod to hide its choices. Switch back to **Replacement** to apply all its files globally. The launcher remembers the variant settings and keeps links when you rename a mod. Keep unrelated replacements in a different folder because the selector reserves the entire pack. Existing `variant.json` files still work.
 
 The selector supports up to four local players. It stays off for CTGP, 5–8 player mode, Infinity, Rustendo, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.
 
