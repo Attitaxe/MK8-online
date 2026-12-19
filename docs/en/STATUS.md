@@ -61,7 +61,7 @@ The 3D preview starts when you open the Mii editor. On Linux, if the WebKit page
 
 **Mii Profile** uses a dropdown for saved profiles and a confirmation dialog to delete the selected profile. **Settings** separates in-game controls from the launcher color scheme and corner style. First-run defaults are Original 16:9, 10% stick dead zone, 25% rumble intensity, and the original 30 FPS cap in three- and four-player split-screen. The Bloom setting previews N64 Rainbow Road in 16:9.
 
-Game settings use a fixed save bar, a single volume slider and controller diagrams for button icons and gamepad binding. The launcher locks these settings while the game runs and reads the saved values when it closes or the game process changes.
+Game settings use a fixed save bar, a single volume slider and controller diagrams for button icons and gamepad binding. Shared menu buttons follow Player 1’s Xbox or PlayStation controller automatically. You can also select a button family in Controls without changing the bindings. The launcher locks these settings while the game runs and reads the saved values when it closes or the game process changes.
 
 In the packaged Windows 0.7.0 preview, a [synthetic amiibo scan](log/mii.md#amiibo-suit-unlock-and-save-persistence-in-070) unlocked the Mario racing suit and the unlock persisted after restarting the game.
 

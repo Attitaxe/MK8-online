@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Ícones compartilhados dos menus (#423)
+
+O runtime identifica pelo conteúdo as oito texturas comuns de botões da versão 4.0.1 (A, B, X, Y, L, R, ZL, ZR) após o deswizzle. Durante o envio à GPU, troca o símbolo com o mesmo mapeamento usado nas dicas do controle. Mudanças de família ou de mapeamento invalidam os ícones em cache. O modo automático mantém a arte original para o teclado e controles desconhecidos. Joy-Con individual na horizontal, texturas personalizadas e mapeamentos sem suporte preservam a arte original.
+
 ## Clique do mouse na tela de título
 
 Na tela de título do MK8 4.0.1, um clique selecionava o teclado e deslocava o controle do jogador 1 para outra vaga. Agora o clique confirma o controle ou o par de Joy-Con atual. Se a primeira vaga estiver sem controle, o clique seleciona o teclado. A seleção pelo teclado, pelo toque e na entrada direta em salas LAN permanece igual.

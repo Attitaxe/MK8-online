@@ -545,6 +545,10 @@ static void check_tips(SDL_Joystick *generic, SDL_JoystickID spare) {
         button(generic,SDL_GAMEPAD_BUTTON_EAST,true); button(generic,SDL_GAMEPAD_BUTTON_EAST,false);
         mk8_control_tips(false,&tips);
         assert(tips.source==(i ? MK8_TIP_PLAYSTATION : MK8_TIP_XBOX) && !strcmp(tips.label[MK8_TIP_CONFIRM],names[i]));
+        assert(!strcmp(mk8_prompt_label(0),names[i]));
+        g_bind_pad[BIND_A]=SDL_GAMEPAD_BUTTON_SOUTH; mk8_tip_sync();
+        assert(!strcmp(mk8_prompt_label(0),i ? "Cross" : "A"));
+        g_bind_pad[BIND_A]=SDL_GAMEPAD_BUTTON_EAST; mk8_tip_sync();
     }
     assert(SDL_SetGamepadMapping(spare,original)); SDL_free(original); pump();
     key.key.scancode=SDL_SCANCODE_F1; mk8_tip_event(&key,false); mk8_tip_sync();
@@ -557,8 +561,15 @@ static void check_tips(SDL_Joystick *generic, SDL_JoystickID spare) {
     mk8_control_tips(false,&tips); assert(tips.source==MK8_TIP_KEYBOARD);
     mk8_tip_icon_choice(PROMPTS_XBOX);
     mk8_tip_sync(); mk8_control_tips(true,&tips); assert(tips.source==MK8_TIP_KEYBOARD && !strcmp(tips.label[MK8_TIP_CONFIRM],"Enter"));
+    assert(!strcmp(mk8_prompt_label(0),bind_pad_label(g_bind_pad[BIND_A],1)));
+    uint32_t revision=texpatch_generation();
+    mk8_tip_sync(); assert(revision==texpatch_generation());
+    mk8_tip_icon_choice(PROMPTS_PLAYSTATION); mk8_tip_sync();
+    assert(revision!=texpatch_generation() && !strcmp(mk8_prompt_label(6),"L2"));
+    mk8_tip_icon_choice(PROMPTS_XBOX);
     layout[0][0]=ids[SOLO_R];
     assert(mk8_assign_layout(layout,1,false)); mk8_tip_sync();
+    assert(!mk8_prompt_label(0));
     mk8_control_tips(false,&tips); assert(tips.source==MK8_TIP_NINTENDO && !strcmp(tips.label[MK8_TIP_CONFIRM],"X"));
     assert(!*tips.label[MK8_TIP_CLEAR_ALL] && !strcmp(tips.label[MK8_TIP_PLUS],"Plus"));
     mk8_control_tips(true,&tips); assert(!strcmp(tips.label[MK8_TIP_DOWN],"Stick down"));
