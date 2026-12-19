@@ -1,5 +1,7 @@
 # Project status
 
+**Native cosmetic variants (development).** A full MK8 4.0.1 preparation now includes the selector on Windows and Linux. Supported packs opt in with a [marker in the installed mod folder](GUIDE.md#native-cosmetic-variants). The launcher uses the existing RomFS order and enable switches. Stock Roy and a replacement shared one slot, and the full test collection produced identical catalogs on both systems. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+
 **Game data cleanup.** Full builds now check for redundant `game-data` mirrors after publishing the new installation. Runtime-only updates leave them alone. The [installation log](log/launcher-install.md) describes the checks and test limits.
 
 0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.

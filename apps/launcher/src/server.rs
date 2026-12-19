@@ -3401,6 +3401,16 @@ mod tests {
             expected
         );
         assert!(crate::romfs_mods::any_enabled(&root));
+        assert!(crate::romfs_mods::enabled_variants(&root)
+            .unwrap()
+            .is_empty());
+        for name in ["Paint", "Água"] {
+            fs::write(mods.join(name).join("variant.json"), "{}").unwrap();
+        }
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint"]
+        );
 
         let toggle = r#"{"id":"Água","enabled":true}"#;
         let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
@@ -3408,6 +3418,10 @@ mod tests {
         drop(guards);
         let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
         assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint", "Água"]
+        );
         assert_eq!(
             fs::read(mods.join("mods.ini")).unwrap(),
             [before.as_slice(), "New=0\nÁgua=1\n".as_bytes()].concat(),

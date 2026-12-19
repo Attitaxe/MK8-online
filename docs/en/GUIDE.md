@@ -282,6 +282,18 @@ Enabled mods load with **Start game** and **Start offline**. Online, use only co
 
 Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
 
+### Native cosmetic variants
+
+On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. An older game library needs a full preparation to gain the selector. You can then change packs and restart the game without compiling it again.
+
+1. Install a trusted cosmetic pack. Under **RomFS mods → Open mods folder**, open its folder and put a UTF-8 file named `variant.json` beside `romfs/`. Use `{}` to use the folder name or `{"id":"blue-kart","label":"Blue Kart"}` to keep the same choice after renaming the folder. Give each pack a unique, permanent ID.
+2. Enable the pack in **RomFS mods** and use **Start offline**. Select the base driver or press **X** on the base kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
+3. Disable a pack to hide its choices. To use it again as a global replacement, remove its marker while the game is closed. The marker reserves the whole folder for variants. Keep unrelated replacements in a separate folder.
+
+A separate portrait or voice pack can point to a driver pack by ID. For example, use `{"target":"blue-driver","driver":"Luigi","roles":["Chara","MapChara","edChara"]}` for selection, map and results portraits. Use the model filename without `.szs` for `driver`. The voice roles are `DriverMenu` and `Driver`. Enable both packs. A supplement alone adds no choice.
+
+The selector supports up to four local players. It stays off for CTGP, 5–8 player mode, Infinity, Rustendo, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.
+
 ## Console fonts
 
 By default, dialogs use substitute fonts (Segoe UI before Arial on Windows). To use fonts dumped from your own Switch:

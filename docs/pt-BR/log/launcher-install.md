@@ -1,5 +1,17 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Variantes cosméticas nativas
+
+Desenvolvimento sobre `fix-chore` em `b8a9542b`. O adaptador do 4.0.1 verifica 20 unidades de tradução originais antes de aplicar os hooks às cópias de compilação. A biblioteca principal importa `mk8_variant_overlay`. Só uma compilação compatível registra a biblioteca verificada `variant-codec` para o launcher. Atualizar apenas o host deixa as bibliotecas antigas do jogo sem esse recurso.
+
+Com o bloqueio do jogo adquirido, o launcher passa os mods ativos com `variant.json` ao Python local na ordem de RomFS. O overlay normal ignora as pastas marcadas. As consultas de variantes só são ativadas quando o layout nativo está montado. Sem mods marcados ativos, a inicialização pula o catálogo. O jogo mantém os IDs originais de piloto e peça. As escolhas locais usam chaves estáveis em `user-no-mii/variant-choices.bin`.
+
+O launcher gera o menu combinado, os nomes alternativos dos recursos e o catálogo `MK8V0001` em `derived/variants/current`. Confere as entradas e saídas antes de reutilizá-las e prepara as mudanças à parte. Um arquivo inesperado bloqueia a substituição. Após uma mudança, o seletor precisa de uma nova execução do jogo. Os mods de exemplo ficam fora da compilação e do pacote do launcher.
+
+No Windows e no Ubuntu 24.04, a preparação e a execução offline pelo launcher usaram cópias isoladas de uma importação existente. A interface web no Windows desativou e reativou o mesmo mod e iniciou as duas partidas offline sem mudar o registro da compilação. Roy original e a variante chegaram aos resultados em Mario Kart Stadium. Os dois sistemas geraram o mesmo catálogo binário para 17 pastas ativas, com 23 opções de piloto, quatro peças, seis miniaturas de kart e 247 clipes de voz. O teste dos Villagers revelou um retrato original incorreto. As duas consultas de ícones agora usam a capacidade verificada de 64 bytes do buffer.
+
+Os testes usaram comandos programados, janela de 1280×720 e áudio silenciado. Cobriram o registro, a aparência, a persistência das escolhas e os resultados. Ficaram de fora a escuta do áudio, os serviços online públicos, uma nova sessão em LAN e a cobertura de todas as combinações de mods. A instalação continua experimental com `gameplay_verified=false`.
+
 ## Dados antigos do jogo após atualizações (desenvolvimento sobre a 0.8.1)
 
 O teste manual no Windows usou o registro da build 0.8.0 e uma importação gerenciada 4.0.1 por hard links. O executável antigo estava ausente. O launcher 0.8.1 corrigido concluiu a compilação completa em 420,7 segundos. Os hashes do executável e de 119 arquivos conferiram. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Não havia pasta `game-data` antes nem depois, portanto esse teste verificou apenas o reaproveitamento.

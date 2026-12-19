@@ -145,6 +145,18 @@ pub fn recovery_pending(local: &Path) -> bool {
     folder(local).join(".crashed").is_file()
 }
 
+// Use the very same order, enable bits and folder limit as the RomFS page.
+pub(crate) fn enabled_variants(local: &Path) -> io::Result<Vec<String>> {
+    let dir = folder(local);
+    let mut names = Vec::new();
+    for item in catalog(&dir, &read_ini(&dir)?)? {
+        if item.enabled && dir.join(&item.id).join("variant.json").try_exists()? {
+            names.push(item.id);
+        }
+    }
+    Ok(names)
+}
+
 fn crashed_ids(dir: &Path) -> io::Result<Vec<String>> {
     let path = dir.join(".crashed");
     match path.symlink_metadata() {

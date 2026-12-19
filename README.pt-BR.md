@@ -92,6 +92,8 @@ Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. 
 
 Use **Jogar → Conteúdo adicional** para importar e ativar o Booster Course Pass ou o CTGP Deluxe, importar fontes do console ou instalar e gerenciar mods RomFS.
 
+Nesta branch de desenvolvimento, mods compatíveis de personagens e veículos podem aparecer ao lado dos originais. [Ative as variantes cosméticas nativas](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) após preparar o jogo uma vez. As trocas de mods valem na próxima execução.
+
 Os pacotes Linux incluem o importador do Booster Course Pass e o runtime .NET. Se uma build de desenvolvimento anterior pedir o SDK .NET 10 durante a importação, abra o launcher corrigido com a pasta de dados existente e tente novamente.
 
 Importe novamente o CTGP Deluxe para aplicar as correções de áudio das pistas da 0.7.1, incluindo a seleção das músicas do jogo original reaproveitadas pelas pistas do CTGP. Seu save do CTGP é preservado.

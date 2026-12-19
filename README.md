@@ -92,6 +92,8 @@ Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choo
 
 Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
 
+On this development branch, supported character and vehicle mods can appear alongside the originals. [Opt in to native cosmetic variants](docs/en/GUIDE.md#native-cosmetic-variants) after preparing the game once. Switching packs takes effect on the next launch.
+
 The Linux packages include the Booster Course Pass importer and its .NET runtime. If an earlier development build asks for the .NET 10 SDK during import, open the corrected launcher with your existing data folder and retry.
 
 Reimport an existing CTGP Deluxe pack to pick up the 0.7.1 course audio fixes, including the assigned soundtracks for courses that reuse the original game's music. Your CTGP save stays in place.

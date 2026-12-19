@@ -1,5 +1,7 @@
 # Estado do projeto
 
+**Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Mods compatíveis usam um [marcador na pasta instalada](GUIDE.md#variantes-cosméticas-nativas). O launcher respeita a ordem e a ativação dos mods RomFS. Roy e a substituição dele usaram a mesma posição, e a coleção completa do teste gerou catálogos idênticos nos dois sistemas. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
+
 **Limpeza dos dados do jogo.** A compilação completa verifica espelhos redundantes em `game-data` após publicar a nova instalação. Atualizações só do runtime preservam os espelhos. O [registro de instalação](log/launcher-install.md) detalha as verificações e os limites dos testes.
 
 A 0.8.1 é a versão pública atual ([notas](../releases/0.8.1.md)). A página **Jogar** escolhe **Infinity** ou **Rustendo (Experimental)** ao lado de **Iniciar jogo**, com o ping de cada servidor, e o launcher recomenda o que responde mais rápido. **Configurações → Vídeo → Qualidade gráfica** oferece Original (o padrão), Médio (resolução interna 75%, FSR 1, pular quadros) e Leve (50%, sem bloom); a janela e a resolução da tela nunca mudam. Pular quadros em corrida solo agora pula só as vistas com jogador: numa Intel UHD 620 em 1080p levou o Mario Kart Stadium de 30,5 para 37,4 FPS, e o Médio segura 58 FPS com 97% da velocidade do jogo ([log de desempenho](log/performance.md)). Em 1x essa GPU não mantém a velocidade total: a corrida avança um passo por quadro.

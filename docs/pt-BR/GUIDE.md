@@ -284,6 +284,18 @@ Os mods ativos carregam com **Iniciar jogo** e com **Iniciar offline**. No onlin
 
 Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
 
+### Variantes cosméticas nativas
+
+Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Uma biblioteca antiga do jogo precisa de uma preparação completa para receber o seletor. Depois, basta trocar os mods e reiniciar o jogo.
+
+1. Instale um mod cosmético de confiança. Em **Mods RomFS → Abrir pasta de mods**, abra a pasta dele e coloque um arquivo UTF-8 chamado `variant.json` ao lado de `romfs/`. Use `{}` para usar o nome da pasta ou `{"id":"blue-kart","label":"Kart azul"}` para manter a escolha ao renomear a pasta. Dê a cada mod um ID exclusivo e permanente.
+2. Ative o mod em **Mods RomFS** e use **Iniciar offline**. Selecione o piloto original ou pressione **X** no kart, pneu ou planador original. **L/R** mudam a página de pilotos. Para voltar à aparência do jogo, escolha o original. Os desbloqueios do jogo continuam valendo.
+3. Desative o mod para ocultar as opções dele. Para voltar a usá-lo como substituição global, remova o marcador com o jogo fechado. O marcador reserva a pasta inteira para variantes. Mantenha as demais substituições em outra pasta.
+
+Um pacote separado de retratos ou vozes pode indicar o ID do mod do piloto. Por exemplo, use `{"target":"blue-driver","driver":"Luigi","roles":["Chara","MapChara","edChara"]}` para os retratos de seleção, mapa e resultados. Em `driver`, use o nome do modelo sem `.szs`. Para vozes, use `DriverMenu` e `Driver`. Ative os dois mods. O complemento sozinho não cria uma opção.
+
+O seletor aceita até quatro jogadores locais. Fica desligado com CTGP, modo de 5–8 jogadores, Infinity, Rustendo, partidas sem mods ou layouts de menu conflitantes. Neste runtime os mods marcados ficam fora das substituições globais mesmo com o seletor desligado. Roupas de Mii não são compatíveis. Se a preparação falhar, confira o marcador e desative o mod afetado. As preferências cosméticas ficam separadas dos saves.
+
 ## Fontes do console
 
 Por padrão, os diálogos usam fontes substitutas (Segoe UI antes de Arial no Windows). Para usar fontes extraídas do seu próprio Switch:

@@ -1,5 +1,17 @@
 # Technical log — Launcher, installation and tools
 
+## Native cosmetic variants
+
+Development from `fix-chore` at `b8a9542b`. The 4.0.1 adapter checks 20 original translation units before applying hooks to build copies. The main library imports `mk8_variant_overlay`. Only a matching build records a verified `variant-codec` library for the launcher. Updating the host alone leaves older game libraries without this capability.
+
+While holding the game lock, the launcher passes enabled packs with `variant.json` in RomFS order to the local Python environment. The normal overlay skips marked folders. Only a mounted native layout activates variant lookups. With no marked packs enabled, launch skips the catalog step. The game keeps the original driver and part IDs. Local choices use stable pack keys in `user-no-mii/variant-choices.bin`.
+
+The launcher generates the combined menu, asset aliases and `MK8V0001` catalog under `derived/variants/current`. It checks the inputs and outputs before reuse and stages changes separately. An unexpected file blocks replacement. The selector needs a new game process after a change. Neither the build nor the launcher package contains sample mods.
+
+On Windows and Ubuntu 24.04, the launcher's preparation and offline play used isolated copies of an existing import. The Windows web interface toggled the same pack off and on, then started both games offline without changing the build record. Stock Roy and the alternate each reached results at Mario Kart Stadium. Both systems generated the same binary catalog for 17 enabled folders, with 23 driver choices, four parts, six kart thumbnails and 247 voice clips. The Villager test caught an incorrect stock portrait. Both icon lookups now use the verified 64-byte buffer capacity.
+
+Runs used scripted controls, a 1280×720 window and muted audio. The tests checked registration, appearance, choice persistence and results. They did not verify audible playback, public online services, another LAN session or every possible pack combination. The installation remains experimental with `gameplay_verified=false`.
+
 ## Old game data after updates (0.8.1 development)
 
 The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.
