@@ -1,5 +1,7 @@
 # Estado do projeto
 
+**Limpeza dos dados do jogo.** A compilação completa verifica espelhos redundantes em `game-data` após publicar a nova instalação. Atualizações só do runtime preservam os espelhos. O [registro de instalação](log/launcher-install.md) detalha as verificações e os limites dos testes.
+
 A 0.8.1 é a versão pública atual ([notas](../releases/0.8.1.md)). A página **Jogar** escolhe **Infinity** ou **Rustendo (Experimental)** ao lado de **Iniciar jogo**, com o ping de cada servidor, e o launcher recomenda o que responde mais rápido. **Configurações → Vídeo → Qualidade gráfica** oferece Original (o padrão), Médio (resolução interna 75%, FSR 1, pular quadros) e Leve (50%, sem bloom); a janela e a resolução da tela nunca mudam. Pular quadros em corrida solo agora pula só as vistas com jogador: numa Intel UHD 620 em 1080p levou o Mario Kart Stadium de 30,5 para 37,4 FPS, e o Médio segura 58 FPS com 97% da velocidade do jogo ([log de desempenho](log/performance.md)). Em 1x essa GPU não mantém a velocidade total: a corrida avança um passo por quadro.
 
 A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.

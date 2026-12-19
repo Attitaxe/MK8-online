@@ -43,6 +43,122 @@ class SystemDataTests(unittest.TestCase):
 
 
 class MirrorTests(unittest.TestCase):
+    def test_four_builds_leave_one_mirror_and_the_original(self):
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder)
+            source = local/'imports/mk8-4.0.1'
+            config = {name: str(source/name) for name in ('romfs', 'exefs')}
+            for name in ('romfs/Course/file', 'exefs/main'):
+                path = source/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'original')
+            for digit in '1234':
+                active = pipeline.game_data_root(config, local, digit * 64)
+                for name in ('romfs', 'exefs'):
+                    pipeline.mirror(active/'extracted'/name, source/name)
+                # Simulate upgrading with three old mirrors already present.
+                if digit == '3':
+                    self.assertEqual(len(list((local/'game-data').iterdir())), 3)
+                if digit in '34':
+                    with patch.object(pipeline, 'sha', side_effect=AssertionError('hard link rehashed')):
+                        pipeline.prune_game_data(local, active, config)
+                    self.assertEqual(list((local/'game-data').iterdir()), [active])
+                    original = source/'romfs/Course/file'
+                    self.assertTrue(original.samefile(active/'extracted/romfs/Course/file'))
+                    self.assertEqual(original.read_bytes(), b'original')
+
+    def test_prune_only_redundant_game_data(self):
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder)
+            base = local/'game-data'
+            active, linked, copied, modified, dlc, selected, other = [
+                base/(c * 16) for c in 'abcdefg']
+            for root in (active, linked, copied, modified, dlc, selected, other):
+                for name in ('exefs/main', 'romfs/Course/file'):
+                    path = root/'extracted'/name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    if root == linked:
+                        path.hardlink_to(active/'extracted'/name)
+                    else:
+                        path.write_bytes(b'game')
+            (modified/'extracted/romfs/Course/file').write_bytes(b'mods')
+            (dlc/'extracted/dlc').mkdir()
+            config = {'romfs': str(selected/'extracted/romfs')}
+            pipeline.prune_game_data(local, active, config)
+            self.assertEqual(set(base.iterdir()), {active, modified, dlc, selected, other})
+            self.assertEqual((active/'extracted/romfs/Course/file').read_bytes(), b'game')
+            self.assertEqual((modified/'extracted/romfs/Course/file').read_bytes(), b'mods')
+
+    def test_prune_preserves_late_files_and_replaced_copies(self):
+        for replace in (False, True):
+            with self.subTest(replace=replace), tempfile.TemporaryDirectory() as folder:
+                local = Path(folder)
+                active = local/'imports/mk8-4.0.1'
+                old = local/'game-data'/('1' * 16)
+                main = old/'extracted/exefs/main'
+                late = old/'late.txt'
+                for root in (active, old):
+                    (root/'extracted/romfs').mkdir(parents=True)
+                    (root/'extracted/exefs').mkdir()
+                    (root/'extracted/exefs/main').write_bytes(b'game')
+                sha = pipeline.sha
+
+                def change_during_check(path):
+                    digest = sha(path)
+                    if path.name == 'main' and path.samefile(main):
+                        late.write_bytes(b'user')
+                        if replace:
+                            late.replace(main)
+                    return digest
+
+                with patch.object(pipeline, 'sha', side_effect=change_during_check):
+                    pipeline.prune_game_data(local, active, {})
+                self.assertEqual((main if replace else late).read_bytes(), b'user')
+                self.assertEqual((active/'extracted/exefs/main').read_bytes(), b'game')
+
+    def test_prune_retries_after_locked_romfs_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder)
+            active = local/'imports/mk8-4.0.1'
+            old = local/'game-data'/('1' * 16)
+            for root in (active, old):
+                for name in ('exefs/main', 'romfs/locked'):
+                    path = root/'extracted'/name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b'game')
+            unlink = Path.unlink
+
+            def lock_romfs(path):
+                if path.name == 'locked':
+                    raise PermissionError('locked')
+                unlink(path)
+
+            with patch.object(Path, 'unlink', lock_romfs):
+                pipeline.prune_game_data(local, active, {})
+            self.assertTrue((old/'extracted/exefs/main').exists())
+            pipeline.prune_game_data(local, active, {})
+            self.assertFalse(old.exists())
+            self.assertTrue((active/'extracted/romfs/locked').exists())
+
+    def test_prune_skips_links_and_failed_checks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder)
+            active = local/'imports/mk8-4.0.1'
+            old = local/'game-data'/('1' * 16)
+            for root in (active, old):
+                for name in ('exefs/main', 'romfs/file'):
+                    path = root/'extracted'/name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b'game')
+            with patch.object(pipeline, 'sha', side_effect=PermissionError):
+                pipeline.prune_game_data(local, active, {})
+            self.assertTrue((old/'extracted/exefs/main').exists())
+            with patch.object(pipeline, 'is_link', side_effect=lambda p: p.name == 'romfs'):
+                pipeline.prune_game_data(local, active, {})
+            self.assertTrue((old/'extracted/romfs/file').exists())
+            pipeline.prune_game_data(local, active, {})
+            self.assertFalse(old.exists())
+
     def test_only_the_managed_runtime_layout_can_skip_the_mirror(self):
         local = Path('data')
         imported = local/'imports/mk8-4.0.1'

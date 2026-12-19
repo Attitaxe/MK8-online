@@ -339,6 +339,81 @@ def mirror(path, target, copy_ok=False):
             dst.unlink()
 
 
+def mirror_stamp(path):
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def remove_redundant_mirror(old, active):
+    """Check the whole mirror before unlinking anything, including legacy copies."""
+    if {p.name for p in old.iterdir()} != {'extracted'}:
+        return
+    extracted = old/'extracted'
+    if is_link(extracted) or {p.name for p in extracted.iterdir()} != {'exefs', 'romfs'}:
+        return
+    folders = [old]
+    verified = []
+    main = extracted/'exefs/main'
+    for folder, dirs, files in os.walk(extracted, onerror=walk_error, followlinks=False):
+        here = Path(folder)
+        folders.append(here)
+        current = active/here.relative_to(old)
+        for name in (*dirs, *files):
+            if is_link(here/name) or is_link(current/name):
+                return
+        for name in dirs:
+            if not (current/name).is_dir():
+                return
+        for name in files:
+            source, target = here/name, current/name
+            if not source.is_file() or not target.is_file():
+                return
+            stamps = mirror_stamp(source), mirror_stamp(target)
+            if not source.samefile(target):
+                if source.stat().st_size != target.stat().st_size or sha(source) != sha(target):
+                    return
+            verified.append((source, target, stamps))
+    if not any(source == main for source, _, _ in verified):
+        return
+
+    # Never recursively delete a tree that could have gained new files during hashing.
+    # Keep main until the other files are gone so a locked file can be retried.
+    verified.sort(key=lambda item: item[0] == main)
+    for source, target, stamps in verified:
+        if any(is_link(parent) for parent in source.parents):
+            return
+        if (mirror_stamp(source), mirror_stamp(target)) != stamps:
+            return
+        source.unlink()
+    for folder in reversed(folders):
+        if is_link(folder) or any(is_link(parent) for parent in folder.parents):
+            return
+        folder.rmdir()
+
+
+def prune_game_data(local, active, config):
+    """Only after publication. A locked or unrecognized mirror can stay for a later build."""
+    base = filesystem_path(local/'game-data')
+    active = filesystem_path(active)
+    try:
+        if is_link(base) or not base.is_dir() or is_link(active) or is_link(active/'extracted'):
+            return
+        inputs = [filesystem_path(config[k]).resolve() for k in ('romfs', 'exefs', 'nacp') if config.get(k)]
+        for old in base.iterdir():
+            if len(old.name) != 16 or any(c not in '0123456789abcdef' for c in old.name):
+                continue
+            try:
+                if is_link(old) or not old.is_dir() or old.samefile(active):
+                    continue
+                if any(path.is_relative_to(old.resolve()) for path in inputs):
+                    continue
+                remove_redundant_mirror(old, active)
+            except (OSError, ValueError) as error:
+                print(f'Aviso: espelho anterior mantido ({old.name}): {error}', flush=True)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f'Aviso: não foi possível verificar os espelhos anteriores: {error}', flush=True)
+
+
 def prepare_system_data(config, local):
     if config.get('fonts'):
         mirror(local/'user-no-mii/fonts', config['fonts'], copy_ok=True)
@@ -489,6 +564,7 @@ def finish(config, local, executable=None):
     attach(candidate, local)
     candidate['identity'] = hashlib.sha256(json.dumps({'generation': generated['identity'], 'files': files, 'exe': executable}, sort_keys=True).encode()).hexdigest()
     atomic_json(local/'candidate.json', candidate)
+    prune_game_data(local, data, config)
     print('Build experimental integrada. Use Testar solo experimental; nenhuma corrida está qualificada.', flush=True)
 
 

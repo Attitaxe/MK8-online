@@ -71,6 +71,7 @@ No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolviment
 - GPU e driver com **Vulkan 1.3** ou mais novo
 - Seu próprio jogo base, a **atualização 4.0.1** e o `prod.keys`
 - Cerca de **28 GiB** livres em disco (SSD recomendado) e internet na primeira configuração
+  - Após uma compilação completa bem-sucedida, o launcher verifica os espelhos antigos de `game-data` e remove duplicatas confirmadas. Hard links podem inflar a soma dos tamanhos das pastas. Preserve a pasta ativa mesmo que outra pareça mais recente.
 
 ## Início rápido
 
