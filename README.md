@@ -71,6 +71,7 @@ On Bazzite and other OSTree systems with Distrobox, the development package offe
 - A GPU and driver with **Vulkan 1.3** or newer
 - Your own base game, **4.0.1 update** and `prod.keys`
 - About **28 GiB** of free disk space (SSD recommended) and an internet connection for the first setup
+  - After a successful full build, the launcher checks older `game-data` mirrors and removes verified duplicates. Hard links can make folder totals overstate disk usage. Keep the active folder even if another one looks newer.
 
 ## Quick start
 

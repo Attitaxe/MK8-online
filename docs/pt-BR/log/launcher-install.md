@@ -1,5 +1,19 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Dados antigos do jogo após atualizações (desenvolvimento sobre a 0.8.1)
+
+O teste manual no Windows usou o registro da build 0.8.0 e uma importação gerenciada 4.0.1 por hard links. O executável antigo estava ausente. O launcher 0.8.1 corrigido concluiu a compilação completa em 420,7 segundos. Os hashes do executável e de 119 arquivos conferiram. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Não havia pasta `game-data` antes nem depois, portanto esse teste verificou apenas o reaproveitamento.
+
+O segundo teste no Windows simulou uma versão e uma chave de build guest antigas com três pastas duplicadas parciais (nove arquivos cada, 32.041.563 bytes no total). A atualização completa terminou em 60,9 segundos e deixou `game-data` vazia. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Os hashes do executável e de 119 arquivos conferiram com o novo manifesto.
+
+Em teste no Windows com quatro espelhos sintéticos (três hard links e uma cópia independente de 1 MiB), um recibo incompatível do guest acionou a compilação completa. O bloqueio da publicação preservou o candidato anterior e deixou cinco pastas. Após nova tentativa bem-sucedida, a versão 168b32c8 manteve as cinco e a versão corrigida preservou apenas a ativa. Contando o original, o arquivo de teste tinha duas identidades distintas antes da limpeza e uma depois. O teste simulou a validação do jogo, a compilação e a ligação. As verificações de versão do launcher rodaram separadamente.
+
+Importações antigas e pastas externas usam os primeiros 16 dígitos hexadecimais da identidade da build para nomear o espelho. Mudanças nas ferramentas podem alterar essa identidade. Importações gerenciadas novas já usam os próprios arquivos extraídos. Várias entradas de 11 GiB podem compartilhar blocos por hard links.
+
+Após publicar `candidate.json`, a compilação completa compara os espelhos inativos com os arquivos ativos pela identidade do arquivo e, para arquivos distintos, pelo tamanho e SHA-256. Entradas selecionadas, links, DLC antigo, arquivos extras e conteúdo diferente impedem a remoção. Testes sintéticos cobrem hard links e cópias independentes. A economia física nas instalações relatadas continua desconhecida.
+
+Um teste de regressão reproduziu a perda de um arquivo adicionado ou substituído durante o cálculo dos hashes. A limpeza agora confere novamente a identidade, o tamanho e a data de modificação antes de excluir cada arquivo verificado e remove apenas diretórios vazios. Na simulação de bloqueio de um arquivo do RomFS, a nova tentativa conseguiu excluí-lo. Os 65 testes selecionados passaram no Windows. No teste manual final no Windows, o responsável pelo teste confirmou que a atualização removeu três pastas duplicadas e preservou uma cópia modificada e uma pasta sem relação com o jogo.
+
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
 ## F1 e mods instalados

@@ -1,5 +1,19 @@
 # Technical log — Launcher, installation and tools
 
+## Old game data after updates (0.8.1 development)
+
+The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.
+
+A second Windows run simulated an older version and guest build key with three partial duplicate folders (nine files each, 32,041,563 bytes total). The full update finished in 60.9 seconds and left `game-data` empty. All 6,597 RomFS files still shared identities with the original import. The executable and 119 file hashes matched the new manifest.
+
+In a Windows test with four synthetic mirrors (three hard links and one independent 1 MiB copy), a mismatched guest receipt forced the full build path. Blocking publication kept the old candidate and left five folders. After a successful retry, stock 168b32c8 retained all five and the patched pipeline kept only the active folder. The sample file had two distinct file IDs including the original before cleanup and one after. The test used stand-ins for game validation, compilation and linking. Launcher version checks ran separately.
+
+Older imports and external folders use the first 16 hexadecimal digits of the build identity for the mirror name. Toolchain changes can change that identity. New managed imports already use their own extracted files. Several 11 GiB entries can share blocks through hard links.
+
+After publishing `candidate.json`, a full build checks inactive mirrors against the active files by file identity, then size and SHA-256 for separate files. Selected inputs, links, legacy DLC, extra files and differing content prevent removal. Synthetic tests cover both hard links and separate copies. Physical savings on the reported installations remain unknown.
+
+A regression test reproduced loss of a file added or replaced during hashing. Cleanup now rechecks file identity, size and modification time before unlinking each verified entry and removes only empty directories. A simulated locked RomFS file was removed on retry. All 65 Windows tests in the selected suites passed. In the final manual Windows update, the tester confirmed three duplicate folders were removed while a modified copy and an unrelated folder remained.
+
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
 ## F1 and installed mods
