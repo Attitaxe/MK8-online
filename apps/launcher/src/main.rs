@@ -3,6 +3,7 @@
 //! `--headless` (or the older `--no-browser`) keeps only the server, for tests.
 mod community_vote;
 mod console;
+mod courses;
 mod debug_options;
 #[cfg(debug_assertions)]
 mod debug_web;
