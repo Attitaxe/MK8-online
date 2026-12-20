@@ -1347,6 +1347,10 @@ impl App {
             .or_else(|| self.steam_room.as_ref().map(|room| room.code.clone()))
             .or(p2p_code);
         let mut status = json!({"dlc":dlc,"dlc_import":self.dlc_import.status(),"ctgp":ctgp,"ctgp_import":self.ctgp_import.status(),"mii_preparation":mii_preparation,"package_import":package_import,"import_ready":package_import && imported.is_dir(),"room_menu":self.room_menu,"setup":self.setup.status(),"tools":self.tools,"tools_ready":self.tools.iter().all(|c|c["ok"]==true),"native_dialogs":self.window.is_some(),"build":build,"candidate":candidate_exists,"candidate_stale":candidate_stale,"candidate_version":candidate_version,"game_exit":self.game_exit,"installed":install.is_some(),"profile":install.as_ref().map(|i|&i.profile),"gameplay_verified":install.as_ref().is_some_and(|i|i.gameplay_verified),"game_pid":self.game.as_ref().map(|c|c.id()),"session":{"hosting":self.host.is_some(),"internet_available":relay::url().is_some(),"room_code":room_code,"stun_endpoint":self.host.as_ref().and_then(|h|h.stun_endpoint.map(|e|e.to_string())),"steam_available":steam_status.dll_found,"steam_active":self.steam_room.is_some(),"steam_lobby_id":self.steam_room.as_ref().map(|r|r.lobby_id.to_string()),"steam_persona":steam_status.persona,"steam_ready":steam_status.ready,"steam_invites":self.steam_invites.len(),"steam_error":self.steam_error,"pending_play":self.pending_play.map(|play| play.role),"steam_auto_join":self.steam_auto_join,"relay":self.host.as_ref().map(|h|h.address.to_string()),"participants":self.host.as_ref().map(|h|h.connected()).unwrap_or(0),"connected":self.gateway.as_ref().is_some_and(|g|g.connected()),"slot":self.gateway.as_ref().map(|g|g.slot),"bridge_port":self.gateway.as_ref().map(|g|g.local_addr.port()),"diagnostic_only":install.is_none() && self.candidate().is_none()},"checks":mk8_installer::inspect(&paths),"files":game_files(&self.config, package_import && imported.is_dir()),"upstream":"Runtime local","root":self.root,"version":update::CURRENT,"updates":{"configured":update::repository().is_some(),"installable":update::installable(self.portable_home.is_some())},"last_report":self.last_report,"data_dir":self.local,"windowed":self.window.is_some(),"platform":std::env::consts::OS});
+        // Resolve on every launch so a moved portable installation keeps using its own import.
+        if package_import && imported.is_dir() && candidate.is_some() {
+            status["files"]["import_folder"] = json!(Path::new(&paths.exefs).parent());
+        }
         // (the launcher refuses to start a build made by another version, and the UI keeps only Install and Support open)
         status["candidate_outdated"] = json!(
             candidate_exists
@@ -3901,6 +3905,38 @@ mod tests {
             fs::read(root.join("dlc.json")).unwrap(),
             b"previous preference"
         );
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn package_rebuild_finds_local_import_after_packages_are_removed() {
+        let root = std::env::temp_dir().join(format!("mk8-reuse-import-{}", std::process::id()));
+        let import = root.join("imports/mk8-4.0.1");
+        fs::create_dir_all(import.join("extracted")).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        app.config.base_package = "removed.nsp".into();
+        app.config.update_package = "removed-update.nsz".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
+        save(
+            &root.join("candidate.json"),
+            &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
+                "executable":{"path":"fixture.exe","sha256":"a".repeat(64),"bytes":1},
+                "files":{}, "data_root":import,"shader_root":".","gameplay_verified":false}),
+        )
+        .unwrap();
+        let status = app.status();
+        assert_eq!(status["candidate_stale"], true);
+        assert_eq!(
+            status["files"]["import_folder"],
+            json!(import.join("extracted"))
+        );
+        fs::remove_dir(import.join("extracted")).unwrap();
+        assert_eq!(app.status()["files"]["import_folder"], json!(import));
+        app.config.base_package.clear();
+        app.config.update_package.clear();
+        app.config.exefs = "custom/exefs".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
         drop(app);
         fs::remove_dir_all(root).unwrap();
     }

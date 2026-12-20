@@ -866,15 +866,19 @@ async function selectGameFolder() {
 function usingFolder() {
   return $("source-folder").checked;
 }
+function selectedFolder(status) {
+  const path = $("game-folder").value.trim();
+  return path && (status.files.folder || path === status.files.import_folder);
+}
 function gameFilesReady(status) {
   if (installationFilesDirty) return false;
   return usingFolder()
-    ? Boolean($("game-folder").value.trim() && status.files.folder && status.checks.every(check => check.ok))
+    ? Boolean(selectedFolder(status) && status.checks.every(check => check.ok))
     : status.files.ready;
 }
 function renderFolderChecks(status) {
   const panel = $("folder-checks");
-  panel.hidden = !usingFolder() || !status.files.folder || installationFilesDirty;
+  panel.hidden = !usingFolder() || !selectedFolder(status) || installationFilesDirty;
   if (panel.hidden) return;
 
   const byName = (name) => status.checks.find(check => check.name === name);
@@ -897,8 +901,11 @@ function renderFolderChecks(status) {
 }
 $("build").onclick = () =>
   action(async () => {
-    if (usingFolder()) await selectGameFolder();
-    else if (!fieldNames.some((key) => $(key).value.trim()) && !$("game-folder").value.trim())
+    if (usingFolder()) {
+      // Keep the managed import's validation and recovery path until the user edits it.
+      if (installationFilesDirty || $("game-folder").value !== managedFolder || $("prepare-dlc-package").value.trim())
+        await selectGameFolder();
+    } else if (!fieldNames.some((key) => $(key).value.trim()) && !$("game-folder").value.trim())
       await api("config", { ...config(), base_package: "", update_package: "" });
     else await api("config", config());
     samples = [];
@@ -1493,6 +1500,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 
+let managedFolder, firstPackageBuild = false;
 function renderInstall(status) {
   const setup = status.setup;
   const build = status.build;
@@ -1572,6 +1580,19 @@ function renderInstall(status) {
   $("setup-cancel").hidden = !setupRunning;
 
   // 2. Arquivos do jogo
+  if (buildRunning && !status.candidate && !status.installed && !usingFolder())
+    firstPackageBuild = ["base_package", "update_package"].every(key => /\.ns[pz]$/i.test($(key).value.trim()));
+  const completed = previousBuildState === "running" && build.state === "candidate";
+  if ((previousBuildState === undefined || completed) && !installationFilesDirty &&
+      !usingFolder() && files.import_folder && status.checks.every(check => check.ok)) {
+    managedFolder = files.import_folder;
+    $("game-folder").value = managedFolder;
+    $("source-folder").checked = true;
+    showGameSource();
+    if (completed && firstPackageBuild && !status.candidate_stale && files.base_ok && files.update_ok)
+      notice("Jogo pronto. Para liberar espaço, você pode remover os arquivos NSP ou NSZ do jogo base e da atualização. Guarde uma cópia de segurança e mantenha a pasta extraída.");
+  }
+  if (!buildRunning) firstPackageBuild = false;
   const folderMode = usingFolder();
   const filesReady = gameFilesReady(status);
   $("tile-base").dataset.ok = String(files.base_ok);

@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Reutilização de uma importação por pacotes
+
+O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.
+
 ## Pastas fora da página de código do Windows — 2026-12-20
 
 O `tar.exe` do Windows lê os argumentos na página de código ANSI. Um arquivo de teste numa pasta com caracteres cirílicos e japoneses falhou com "Error opening archive", enquanto nomes com acentos do português funcionaram. A primeira abertura do launcher (extração do payload) e a nova atualização portátil passavam ao tar o caminho completo do arquivo. Agora passam só o nome relativo: o payload fica na própria pasta de preparação, e o ZIP portátil é movido antes para a pasta da atualização. A pasta de trabalho, que o Windows define em Unicode, leva a pasta. Testes unitários extraem numa pasta `Пользователь-日本` e recusam um arquivo fora da pasta esperada.

@@ -650,6 +650,7 @@
   "Pasta incompleta": "Incomplete folder",
   "{0} de 3": "{0} of 3",
   "Arquivos extraídos e verificados.": "Files extracted and verified.",
+  "Jogo pronto. Para liberar espaço, você pode remover os arquivos NSP ou NSZ do jogo base e da atualização. Guarde uma cópia de segurança e mantenha a pasta extraída.": "Game ready. You can free up space by removing the base game and update NSP or NSZ files. Keep a backup and leave the extracted folder in place.",
   "Pasta do jogo extraído.": "Extracted game folder.",
   "Jogo base, atualização e chaves selecionados.": "Base game, update and keys selected.",
   "O jogo deste computador foi preparado por a versão {0} do launcher. Atualize a build para aplicar as correções da versão {1}. A biblioteca do jogo será reaproveitada se for compatível.": "This game was prepared with launcher version {0}. Update the build to apply the fixes in {1}. The game library will be reused if compatible.",
