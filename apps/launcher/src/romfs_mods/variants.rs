@@ -225,6 +225,7 @@ struct DriverChoice {
 struct Options {
     drivers: BTreeMap<String, String>,
     choices: Vec<DriverChoice>,
+    distinct_models: bool,
     parts: Vec<String>,
     links: Vec<Link>,
     extra: bool,
@@ -438,7 +439,7 @@ mod tests {
     #[test]
     fn driver_edits_require_the_same_active_costumes_and_keep_pack_identity() {
         let options: Options = serde_json::from_value(json!({
-            "drivers":{"Yoshi":"Yoshi"},"parts":[],"links":[],"extra":false,
+            "drivers":{"Yoshi":"Yoshi"},"parts":[],"links":[],"extra":false,"distinct_models":false,
             "choices":[
                 {"id":"Yoshi:0","base":"Yoshi","status":"active","portraits":[]},
                 {"id":"Yoshi:1","base":"Red Yoshi","status":"active","portraits":["Chara"]},
@@ -545,6 +546,7 @@ mod tests {
         let options = Options {
             drivers: Default::default(),
             choices: vec![],
+            distinct_models: false,
             parts: vec![],
             extra: true,
             links: vec![Link {

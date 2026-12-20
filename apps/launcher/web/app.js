@@ -1142,7 +1142,7 @@ function showModRoles(link, selected) {
   }
 }
 
-function driverPreferences(choices, marker, title, refresh) {
+function driverPreferences(choices, marker, title, distinct, refresh) {
   const list = $("mod-driver-list");
   const empty = $("mod-driver-empty");
   const filter = $("mod-driver-filter");
@@ -1188,7 +1188,7 @@ function driverPreferences(choices, marker, title, refresh) {
       label.type = "text";
       label.maxLength = 56;
       label.spellcheck = false;
-      label.placeholder = choice.name || title + " — " + choice.base;
+      label.placeholder = (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
       label.value = saved?.label || "";
       label.dataset.userContent = "";
       label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
@@ -1270,7 +1270,7 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   const { drivers, parts, links, extra, choices = [] } = result;
   const active = choices.filter(c => c.status === "active");
   const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
-  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, refreshUsage) : null;
+  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, result.distinct_models, refreshUsage) : null;
   const detected = [...Object.values(drivers), ...parts];
   const variant = detected.length > 0;
   if (variant) {

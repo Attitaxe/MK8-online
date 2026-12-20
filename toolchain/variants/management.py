@@ -37,17 +37,18 @@ def collection_label(label, base):
     return label.encode('utf-16le')[:space].decode('utf-16le', 'ignore').rstrip() + '…' + suffix
 
 
+def distinct_models(rows):
+    # Existing single-character packs often repeat the exact model for alternate slots or colors.
+    return len({r['digest']['model'] for r in rows if r['status'] == 'active'}) > 1
+
+
 def resolve(drivers, root, rom, language, markers, links, pictures):
     """Apply pack images first, then explicitly linked assets in mod order, then user names."""
     groups = defaultdict(list)
-    collections = set()
     for row in drivers:
-        if row['status'] != 'active':
-            continue
-        pack = row['pack']
-        groups[pack].append(row)
-        if len(groups[pack]) > 1:
-            collections.add(pack)
+        if row['status'] == 'active':
+            groups[row['pack']].append(row)
+    collections = {pack for pack, group in groups.items() if distinct_models(group)}
 
     def choice(row):
         return markers[row['pack']].get('choices', {}).get(catalog.choice_key(row), {})
@@ -164,4 +165,5 @@ def describe(root, rom, language, name, candidates):
                 title = display(1000 + DRIVERS[catalog.models.index(model)])
                 links.append(dict(pack=pack, driver=model, name=title, roles=sorted(roles)))
 
-    return dict(drivers=drivers, parts=parts, links=links, extra=extra, choices=choices)
+    return dict(drivers=drivers, parts=parts, links=links, extra=extra, choices=choices,
+                distinct_models=distinct_models(rows))

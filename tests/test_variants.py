@@ -168,6 +168,10 @@ class Variants(unittest.TestCase):
         companion = self.install('art', target='collection', driver='Luigi', roles=['Chara']) / 'romfs'
         for root in (source, self.rom):
             write(root / 'Driver/Mario.szs', model())
+        self.assertEqual([r['label'] for r in self.scan('collection')], ['collection', 'collection'])
+        other = bytearray(ctgp_pack.yaz0_decode(model()))
+        other[-1] ^= 1
+        write(source / 'Driver/Mario.szs', ctgp_pack.yaz0_store(other))
         for root, name, color in [(self.rom, 'Luigi', b'a'), (source, 'One', b'b'), (companion, 'Two', b'c')]:
             write(root / 'UI/USen/message.sarc',
                   sarc({'Common.msbt': msbt({'1001': 'Mario', '1002': name, '1003': name})}))
@@ -175,6 +179,7 @@ class Variants(unittest.TestCase):
                 f'tc_Chara_{key}^l': (0xb06, 128, 128, 4, color * 65536) for key in ('Luigi', 'Peach')
             })
         result = management.describe(self.mods, self.rom, 'en', 'collection', [])
+        self.assertTrue(result['distinct_models'])
         import base64
         self.assertEqual(base64.b64decode(result['choices'][0].pop('preview')), b'b' * (48 * 48 * 4))
         self.assertEqual(result['choices'], [
