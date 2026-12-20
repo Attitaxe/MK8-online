@@ -1318,7 +1318,7 @@ function openModEditor(id = null) {
     field.classList.remove("missing-field");
     field.removeAttribute("aria-invalid");
   }
-  i18n.text($("mod-edit-title"), id === null ? "Instalar de um ZIP" : "Renomear mod");
+  i18n.text($("mod-edit-title"), id === null ? "Instalar de um arquivo" : "Renomear mod");
   i18n.text($("mod-edit-submit"), id === null ? "Instalar" : "Salvar");
   modEditDialog.showModal();
   $("mod-name").focus();

@@ -16,6 +16,10 @@ O launcher usa [UniCase](https://github.com/seanmonstar/unicase) para comparar I
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)
 
+## libarchive
+
+Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive](https://www.libarchive.org/) do sistema (archiveint.dll no Windows ou libarchive.so.13 no Linux). O launcher não distribui essa biblioteca.
+
 ## Ícones dos serviços online
 
 O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seu seletor.

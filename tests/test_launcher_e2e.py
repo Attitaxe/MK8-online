@@ -277,10 +277,10 @@ class LauncherTests(unittest.TestCase):
             archive = Path(self.temporary.name) / (mod_name + ".zip")
             with ZipFile(archive, "w", ZIP_DEFLATED) as package:
                 package.writestr(file_name, b"authored mod fixture")
-            page.get_by_role("button", name="Install from ZIP").click()
-            dialog = page.get_by_role("dialog", name="Install from ZIP")
+            page.get_by_role("button", name="Install from file").click()
+            dialog = page.get_by_role("dialog", name="Install from file")
             dialog.get_by_role("textbox", name="Mod name").fill(mod_name)
-            dialog.get_by_role("textbox", name="ZIP file").fill(str(archive))
+            dialog.get_by_role("textbox", name="Mod (ZIP, RAR or 7Z)").fill(str(archive))
             dialog.get_by_role("button", name="Install", exact=True).click()
             expect(dialog).to_be_hidden()
             switch = page.get_by_role("switch", name=mod_name)

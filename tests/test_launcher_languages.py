@@ -394,7 +394,7 @@ class LanguageTests(unittest.TestCase):
                         self.assertIn(messages.translate("Instalação de mod RomFS", code), log)
                         target = folder / "user-no-mii/mods" / name / "romfs"
                         if state == "failed":
-                            expected = messages.translate("Não encontrei arquivos RomFS no ZIP.", code)
+                            expected = messages.translate("Não encontrei arquivos RomFS no pacote.", code)
                             self.assertIn("ValueError: " + expected, log, current)
                             self.assertFalse(target.exists())
                         else:

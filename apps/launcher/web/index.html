@@ -118,14 +118,14 @@
     </dialog>
     <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
       <form id="mod-edit-form">
-        <h2 id="mod-edit-title">Instalar de um ZIP</h2>
+        <h2 id="mod-edit-title">Instalar de um arquivo</h2>
         <label for="mod-name">Nome do mod</label>
         <input id="mod-name" type="text" maxlength="95" required autofocus>
         <div id="mod-zip-fields">
-          <label for="mod-zip">Arquivo ZIP</label>
+          <label for="mod-zip">Mod (ZIP, RAR ou 7Z)</label>
           <div class="row">
             <input id="mod-zip" type="text" spellcheck="false" required>
-            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo ZIP" hidden>Escolher</button>
+            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo de mod" hidden>Escolher</button>
           </div>
         </div>
         <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
@@ -693,7 +693,7 @@
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
               <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled>
                 <div class="row">
-                  <button type="button" class="ghost" id="install-mod">Instalar de um ZIP</button>
+                  <button type="button" class="ghost" id="install-mod">Instalar de um arquivo</button>
                   <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
                   <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
                 </div>
