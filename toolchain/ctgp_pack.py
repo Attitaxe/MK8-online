@@ -171,12 +171,17 @@ def sarc_read(data):
     count = struct.unpack_from('<H', data, 0x14 + 6)[0]
     nodes = [struct.unpack_from('<IIII', data, 0x20 + 16 * i) for i in range(count)]
     names_at = 0x20 + 16 * count + 8
+    # A mod can point thousands of nodes at the same data. Bound the copies before slicing.
+    if (not names_at <= data_off <= len(data) or data[names_at - 8:names_at - 4] != b'SFNT'
+            or sum(end - start for _, _, start, end in nodes) > len(data) - data_off
+            or any(start > end or data_off + end > len(data) for _, _, start, end in nodes)):
+        raise PackError('SARC inválido')
     files = []
     for name_hash, attr, start, end in nodes:
         name = None  # (archives of hashed, unnamed files: attr without its name flag)
         if attr & 0x01000000:
             at = names_at + (attr & 0xFFFF) * 4
-            name = data[at:data.index(b'\0', at)].decode('utf-8')
+            name = data[at:data.index(b'\0', at, min(at + 1024, data_off))].decode('utf-8')
         files.append((name, name_hash, attr, data[data_off + start:data_off + end], start))
     return {'header': data[:0x14], 'sfat': data[0x14:0x20], 'names': data[names_at - 8:data_off], 'files': files,
             'data_off': data_off}
@@ -232,16 +237,32 @@ def msbt_read(data):
     labels, texts = {}, []
     for magic, at, size in _sections(data):
         body = data[at + 0x10:at + 0x10 + size]
+        if len(body) != size:
+            raise PackError('MSBT inválido')
         if magic == b'LBL1':
-            for i in range(struct.unpack_from('<I', body, 0)[0]):
+            buckets = struct.unpack_from('<I', body, 0)[0]
+            remaining = size - 4 - 8 * buckets
+            if remaining < 0 or labels:
+                raise PackError('MSBT inválido')
+            for i in range(buckets):
                 count, o = struct.unpack_from('<II', body, 4 + 8 * i)
+                if count and (o < 4 + 8 * buckets or count * 5 > remaining):
+                    raise PackError('MSBT inválido')
                 for _ in range(count):
                     n = body[o]
-                    labels[body[o + 1:o + 1 + n].decode('ascii')] = struct.unpack_from('<I', body, o + 1 + n)[0]
+                    remaining -= n + 5
+                    name = body[o + 1:o + 1 + n].decode('ascii')
+                    if remaining < 0 or name in labels:
+                        raise PackError('MSBT inválido')
+                    labels[name] = struct.unpack_from('<I', body, o + 1 + n)[0]
                     o += 1 + n + 4
         elif magic == b'TXT2':
             n = struct.unpack_from('<I', body, 0)[0]
+            if 4 + 4 * n > size or texts:
+                raise PackError('MSBT inválido')
             offsets = [struct.unpack_from('<I', body, 4 + 4 * i)[0] for i in range(n)] + [size]
+            if offsets[0] < 4 + 4 * n or any(a > b for a, b in zip(offsets, offsets[1:])):
+                raise PackError('MSBT inválido')
             texts = [body[offsets[i]:offsets[i + 1]].decode('utf-16-le') for i in range(n)]
     return labels, texts
 

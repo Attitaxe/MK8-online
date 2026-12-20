@@ -1,7 +1,6 @@
 """Inspect one installed mod on demand, using the same assets and checks as game startup."""
-from ctgp_pack import msbt_read, sarc_read
-
 from . import catalog
+from .embedded import game_names
 
 # Common.msbt label IDs in 4.0.1 follow a different order from the driver and part tables.
 DRIVERS = (
@@ -17,24 +16,6 @@ PARTS = (
 )
 assert len(DRIVERS) == len(catalog.models)
 assert list(map(len, PARTS)) == list(map(len, catalog.part_keys))
-
-
-def game_names(rom, language):
-    region = {'pt-BR': 'EUpt', 'es': 'USes'}.get(language, 'USen')
-    files = sarc_read((rom / f'UI/{region}/message.sarc').read_bytes())['files']
-    labels, texts = msbt_read(next(b for name, _, _, b, _ in files if name == 'Common.msbt'))
-
-    def display(key):
-        text = texts[labels[str(key)]].rstrip('\0')
-        # Skip inline spacing commands, for example in the Silver Arrow name.
-        while '\x0e' in text:
-            i = text.index('\x0e')
-            text = text[:i] + text[i + 4 + ord(text[i + 3]) // 2:]
-        if not text or not text.isprintable():
-            raise ValueError('Invalid menu text')
-        return text
-
-    return display
 
 
 def describe(root, rom, language, name, candidates):

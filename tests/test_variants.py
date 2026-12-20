@@ -19,7 +19,8 @@ import variant_catalog
 import variant_hooks
 from host import DEPS, LINUX_SDK
 from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
-from variants import archives, catalog, layout, management, registration
+from variants import archives, catalog, embedded, layout, management, registration
+from tests.test_ctgp_pack import bntx, msbt, sarc, unnamed_sarc, write
 
 
 def png(side):
@@ -68,6 +69,55 @@ class Variants(unittest.TestCase):
 
     def scan(self, *names):
         return variant_catalog.scan(self.mods, self.rom, list(names))
+
+    def test_embedded_names_compare_each_locale_and_ignore_bad_labels(self):
+        source = self.install('collection') / 'romfs'
+        for lang, original, mod in [
+            ('USes', ['Uno', 'Dos'], ['Uno', 'Señor']),
+            ('USen', ['One', 'Two'], ['New', 'Other']),
+        ]:
+            for root, values in [(self.rom, original), (source, mod)]:
+                texts = dict(zip(('1001', '1002'), values))
+                if root == source:
+                    texts.update({'1003': 'unmatched', '1004': '\x0e', '1005': 'x' * 57})
+                else:
+                    texts.update({'1004': 'ok', '1005': 'ok'})
+                write(root / f'UI/{lang}/message.sarc', sarc({'Common.msbt': msbt(texts)}))
+        self.assertEqual(embedded.changed_names(source, self.rom, 'es', set(range(1001, 1006))),
+                         {1001: 'New', 1002: 'Señor'})
+        bad = bytearray(msbt({'1001': 'bad'}))
+        struct.pack_into('<I', bad, 0x34, 0xffffffff)
+        with self.assertRaises(ctgp_pack.PackError):
+            ctgp_pack.msbt_read(bad)
+        write(source / 'UI/USes/message.sarc', sarc({'Common.msbt': bad}))
+        self.assertEqual(embedded.changed_names(source, self.rom, 'es', {1002}), {1002: 'Other'})
+
+    def icons(self, source, ns, entries):
+        inner = unnamed_sarc([b'FLYT', bntx(entries)])
+        write(source / f'UI/cmn/{ns}.sarc', sarc({embedded.ICONS[ns]: ctgp_pack.yaz0_store(inner)}))
+
+    @patch.object(archives, 'unpack', ctgp_pack.yaz0_decode)
+    def test_embedded_icons_only_use_visible_changes_and_matching_keys(self):
+        source = self.install('collection') / 'romfs'
+        for root, c in [(self.rom, b'\x11'), (source, b'\x22')]:
+            self.icons(root, 'menu', {
+                'tc_Chara_Luigi^l': (0xb06, 128, 128, 4, c * 65536),
+                'tc_Chara_Mario^l': (0xb06, 128, 128, 4, b'\x33' * 65536),
+                'tc_Chara_Peach^l': (0xb06, 128, 128, 4, c * 64),
+            })
+            # The two byte streams differ only in the unused padding of the result icon.
+            self.icons(root, 'common', {
+                'tc_MapChara_Luigi^l': (0xb06, 64, 64, 3, c * 16384),
+                'tc_edChara_Luigi^l': (0xb06, 52, 52, 3, b'\x33' * 16380 + c * 4),
+            })
+        stems = {'Luigi', 'Mario', 'Peach', 'Missing'}
+        self.assertEqual(embedded.changed_portraits(source, self.rom, stems), {
+            ('Luigi', 'Chara'): b'\x22' * 65536, ('Luigi', 'MapChara'): b'\x22' * 16384,
+        })
+        bad = bytearray((source / 'UI/cmn/menu.sarc').read_bytes())
+        struct.pack_into('<I', bad, 0x2c, 0xffffffff)
+        write(source / 'UI/cmn/menu.sarc', bad)
+        self.assertEqual(set(embedded.changed_portraits(source, self.rom, stems)), {('Luigi', 'MapChara')})
 
     def test_order_supplement_and_stable_identity(self):
         first = self.install('first', id='Straße', label='Test')
