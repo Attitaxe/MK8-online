@@ -53,6 +53,36 @@ class ModZipTests(unittest.TestCase):
             import_mod.install(archive, root, plan)
             self.assertFalse((root / "B/variant.json").exists())
 
+    def test_windows_lock_during_publish_retries_then_rolls_back_if_still_busy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / "set.zip"
+            with ZipFile(archive, "w") as z:
+                z.writestr("A/Audio/a", b"a")
+                z.writestr("B/Audio/b", b"b")
+            plan = dict(stamp=import_mod.inspect_package(archive)["stamp"],
+                        items=[[0, "A"], [1, "B"]], variants=False)
+            rename = Path.rename
+            busy = PermissionError("locked")
+            busy.winerror = 5
+
+            def publish(source, target):
+                if target == root / "B/romfs" and (persistent or not wait.called):
+                    raise busy
+                return rename(source, target)
+
+            with patch.object(Path, "rename", publish), patch("time.sleep") as wait:
+                persistent = True
+                with self.assertRaises(PermissionError):
+                    import_mod.install(archive, root, plan)
+                self.assertEqual(list(root.iterdir()), [archive])
+                self.assertTrue(wait.called)
+                persistent = False
+                wait.reset_mock()
+                import_mod.install(archive, root, plan)
+            self.assertEqual((root / "A/romfs/Audio/a").read_bytes(), b"a")
+            self.assertEqual((root / "B/romfs/Audio/b").read_bytes(), b"b")
+
     def test_collection_rejects_changed_choices_and_rolls_back_a_late_collision(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

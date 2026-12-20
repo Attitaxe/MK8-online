@@ -90,6 +90,10 @@ In an isolated Windows 4.0.1 profile, a driver ZIP downloaded through the browse
 
 ### Selecting folders in a collection
 
+With the GameBanana browser and collection picker together, the installer now inspects the downloaded path just as it would a file chosen locally. In an isolated Windows profile, the launcher verified the cached Driver Expansion Pass archive, offered all 120 folders and installed them disabled after confirmation.
+
+A separate ZIP download succeeded, but Windows denied the final folder rename (error 5). Holding a file open reproduced the failure. The importer now retries Windows errors 5 and 32 for up to 1.55 seconds per rename during installation and rollback. A temporary lock cleared on retry. A persistent lock on the second mod surfaced the error and rolled back both folders.
+
 The launcher now lists separate roots before installation. The importer checks the archive listing against the selection, streams the selected files in archive order and reserves every destination before publishing. It leaves the existing mods in order and new ones disabled. In an isolated Windows profile, Driver Expansion Pass 2.0.1 yielded 120 choices. All 120 installed in one operation and left eight slots free. Chromium covered filtering across sections, repeated names, capacity and single-mod imports.
 
 The initial catalog recognized 171 choices with three portraits each. The importer associates adjacent PNGs within their folder, and the variant catalog matches costume art only when the driver, role and color are unambiguous. The verified SDL decoder can shrink square portraits up to 256 pixels. An isolated Windows 4.0.1 run with the collection needed an estimated 14.1 MiB extra at 128 pixels. Repacking only the new selection thumbnails at 96 pixels reduced that to 9.43 MiB under the 10 MiB guard. The last fallback uses 64 pixels. All 90 original selection textures and 158 shared textures kept their original pixel data. The stock menu and map icon dimensions are unchanged.

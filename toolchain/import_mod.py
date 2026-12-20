@@ -9,6 +9,7 @@ import stat
 import struct
 import sys
 import tempfile
+import time
 from zipfile import BadZipFile, ZipFile
 from zlib import crc32
 
@@ -253,6 +254,18 @@ def selection(entries, target, plan):
     return selected
 
 
+def rename_staged(source, target):
+    # Windows can briefly refuse a folder rename while a freshly written file is open.
+    for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+        try:
+            return source.rename(target)
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(delay)
+    return source.rename(target)
+
+
 def install(package, target, plan=None):
     try:
         entries = read_package(package)
@@ -292,8 +305,8 @@ def install(package, target, plan=None):
                     rollback.callback(dest.rmdir)
                 for j, (dest, _, _) in enumerate(selected):
                     for item in list((Path(scratch) / str(j)).iterdir()):
-                        published = item.rename(dest / item.name)
-                        rollback.callback(published.rename, item)
+                        published = rename_staged(item, dest / item.name)
+                        rollback.callback(rename_staged, published, item)
                 rollback.pop_all()
     except FileExistsError as error:
         raise ValueError("Já existe um mod ou caminho com esse nome.") from error
