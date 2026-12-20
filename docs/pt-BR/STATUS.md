@@ -22,6 +22,8 @@ O modo de depuração do launcher oferece quatro perfis para uma execução. Os 
 
 A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
 
+O runtime ativa por padrão o driver da SDL para o Wii U Pro Controller. Use `SDL_JOYSTICK_HIDAPI_WII=0` para desativá-lo, por exemplo ao usar uma DolphinBar. [Testes](log/controllers.md#wii-u-pro-controller)
+
 Um clique do mouse na tela de título mantém o controle do jogador 1. [Testes de controles](log/controllers.md)
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.

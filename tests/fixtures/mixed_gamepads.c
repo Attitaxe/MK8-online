@@ -987,6 +987,88 @@ void check_gameinput_title(SDL_JoystickID first, SDL_JoystickID second, uint32_t
     assert(mk8_assigned_keyboard()==0 && title_pad_seat(second)>0);
 }
 
+static void check_wii_u_pro(void) {
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.vendor_id = 0x057e;
+    d.product_id = 0x0330;
+    d.name = "Nintendo Wii U Pro Controller";
+    d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+    d.userdata = &buzzing[PRO];
+    d.Rumble = rumble;
+    ids[PRO] = SDL_AttachVirtualJoystick(&d);
+    SDL_Joystick *j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+    assert(j);
+    // Reproduce the Bluetooth mapping reported by SDL 3.4.18, including the absent hat.
+    const char *stock = "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+        "guide:b5,leftshoulder:b9,leftstick:b7,lefttrigger:a4,leftx:a0,lefty:a1,rightshoulder:b10,"
+        "rightstick:b8,righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,";
+    assert(SDL_SetGamepadMapping(ids[PRO], stock));
+    SDL_FlushEvent(SDL_EVENT_GAMEPAD_ADDED); // A controller already present at startup.
+    scan_gamepads();
+    char *mapping = SDL_GetGamepadMapping(pad);
+    assert(mapping && strstr(mapping, ",dpdown:h0.4,") && strstr(mapping, ",dpup:b11,"));
+    SDL_free(mapping);
+    assert(SDL_SetJoystickVirtualButton(j, 11, true));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_UP));
+    assert(SDL_SetJoystickVirtualButton(j, 11, false));
+    attach_as(PAIR_L, PRO);
+    pump();
+    assert(edit(MK8_EDIT_BEGIN, 2, 0) == MK8_EDIT_READY);
+    assert(edit(MK8_EDIT_CLEAR_ALL, 0, 0) == MK8_EDIT_LISTEN);
+    shoulders(j);
+    shoulders(sticks[PAIR_L]);
+    assert(edit(MK8_EDIT_APPLY, 0, 0) == MK8_EDIT_APPLIED);
+    assert(SDL_GetGamepadID(pad) == ids[PRO] && !mk8_camera_sideways(0));
+    // A new SDL attachment must reclaim P1 and restore the D-pad without disturbing P2.
+    detach_title_pad(PRO);
+    assert(!pad && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    ids[PRO] = SDL_AttachVirtualJoystick(&d);
+    j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+    assert(j && SDL_SetGamepadMapping(ids[PRO], stock));
+    pump();
+    assert(SDL_GetGamepadID(pad) == ids[PRO] && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    const int directions[] = {BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT};
+    for (unsigned i = 0; i < SDL_arraysize(directions); ++i) {
+        assert(SDL_SetJoystickVirtualButton(j, 11 + i, true));
+        pump();
+        assert(guest_buttons(0) == (1ull << directions[i]));
+        assert(SDL_SetJoystickVirtualButton(j, 11 + i, false));
+        pump();
+        assert(!guest_buttons(0));
+    }
+    button(j, SDL_GAMEPAD_BUTTON_EAST, true);
+    assert(guest_buttons(0) == (1ull << BIND_A));
+    struct Mk8ControlTips tips;
+    mk8_control_tips(false, &tips);
+    assert(tips.source == MK8_TIP_NINTENDO && !strcmp(tips.label[MK8_TIP_CONFIRM], "A"));
+    button(j, SDL_GAMEPAD_BUTTON_EAST, false);
+    button(j, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    assert(guest_buttons(0) == (1ull << BIND_B));
+    button(j, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_ZR));
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_LEFTX, 24000));
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHTX, -16000));
+    pump();
+    expect_sticks(0, 24000, 0, -16000, 0);
+    check_pulse(0, 0, PRO);
+    detach_title_pad(PRO);
+    detach_title_pad(PAIR_L);
+
+    // The same product ID is also used by the Wii Remote Plus.
+    d.name = "Nintendo Wii Remote";
+    SDL_JoystickID remote_id = SDL_AttachVirtualJoystick(&d);
+    SDL_Gamepad *remote = SDL_OpenGamepad(remote_id);
+    assert(remote && mk8_tip_device(remote, false, false).source == MK8_TIP_GENERIC);
+    SDL_CloseGamepad(remote);
+    assert(SDL_DetachVirtualJoystick(remote_id));
+}
+
 static void check_eighth_sideways_controller(void) {
     const unsigned seat = 7;
     _Static_assert(EXTRA_PADS >= 7, "the test needs an eighth seat");
@@ -1008,6 +1090,12 @@ int main(int argc, char **argv) {
     assert(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS, "1"));
     assert(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, "1"));
     assert(mk8_init_joycon_input());
+    if (!strcmp(argv[2], "wii-default") || !strcmp(argv[2], "wii-disabled")) {
+        bool enabled = !strcmp(argv[2], "wii-default");
+        assert(SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, !enabled) == enabled);
+        return 0;
+    }
+    assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, false)); // Global HIDAPI opt-out.
     assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS,true));
     assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS,true));
     assert(SDL_Init(SDL_INIT_GAMEPAD));
@@ -1015,6 +1103,9 @@ int main(int argc, char **argv) {
     SDL_JoystickID *physical = SDL_GetJoysticks(&count);
     assert(physical && !count);
     SDL_free(physical);
+    if (!strcmp(argv[2], "wii-u-pro")) {
+        check_wii_u_pro(); SDL_Quit(); return 0;
+    }
     if (!strcmp(argv[2], "eighth-sideways")) {
         check_eighth_sideways_controller(); SDL_Quit(); return 0;
     }

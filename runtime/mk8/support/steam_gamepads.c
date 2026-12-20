@@ -4,6 +4,7 @@
 #include <cfgmgr32.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "wii_u_pro_windows.inc"
 
 // One slot per seat: 5-8 player sessions (#261) track up to eight Windows controllers, other sessions four as before.
 enum { max_players = 8, gamepad_kind = 0x40000, connected = 1, enumerate_existing = 2 };
@@ -131,6 +132,9 @@ static void log_sdl_gamepad(const char *what, SDL_JoystickID id) {
 }
 
 static bool SDLCALL log_devices(void *ctx, SDL_Event *event) {
+    if (event->type == SDL_EVENT_JOYSTICK_ADDED) observe_wii_u_pro(event->jdevice.which, true);
+    if (event->type == SDL_EVENT_JOYSTICK_REMOVED)
+        InterlockedCompareExchange(&wii_u_pro_id, -1, (LONG)event->jdevice.which);
     if (event->type == SDL_EVENT_GAMEPAD_ADDED) log_sdl_gamepad("added", event->gdevice.which);
     return true;
 }
@@ -299,6 +303,7 @@ static bool ours(SDL_JoystickID id) {
 }
 
 void mk8_poll_steam_gamepads(void) {
+    poll_wii_u_reconnect();
     bool motion_target_changed = false;
     if (steam_motion_enabled) {
         bool ambiguous = false;
@@ -591,7 +596,10 @@ bool mk8_init_window_input(void) {
         fprintf(stderr, "[input] SDL joystick backends: RawInput %d, WGI %d, XInput %d; %d gamepad(s)\n",
                 SDL_GetHintBoolean(SDL_HINT_JOYSTICK_RAWINPUT, false), SDL_GetHintBoolean(SDL_HINT_JOYSTICK_WGI, false),
                 SDL_GetHintBoolean(SDL_HINT_XINPUT_ENABLED, true), count);
-        for (int i = 0; ids && i < count; ++i) log_sdl_gamepad("present", ids[i]);
+        for (int i = 0; ids && i < count; ++i) {
+            observe_wii_u_pro(ids[i], false);
+            log_sdl_gamepad("present", ids[i]);
+        }
         SDL_free(ids);
         SDL_AddEventWatch(log_devices, NULL);
         if (GetModuleHandleW(L"gameoverlayrenderer64.dll"))
