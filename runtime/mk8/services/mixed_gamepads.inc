@@ -73,6 +73,33 @@ static void mk8_rumble_attach(int player, SDL_Gamepad *device);
 static SDL_SpinLock mk8_name_lock;
 static uint16_t mk8_slot_names[1 + EXTRA_PADS][80];
 
+static bool mk8_wii_u_pro(SDL_Gamepad *device) {
+    // Wii Remote Plus shares PID 0330. SDL identifies the Pro after probing the extension.
+    if (SDL_GetGamepadVendor(device) != 0x057e || SDL_GetGamepadProduct(device) != 0x0330) return false;
+    const char *name = SDL_GetJoystickName(SDL_GetGamepadJoystick(device));
+    return name && !strcmp(name, "Nintendo Wii U Pro Controller");
+}
+
+static void mk8_fix_wii_u_dpad(SDL_Gamepad *device) {
+    if (!mk8_wii_u_pro(device)) return;
+    SDL_Joystick *stick = SDL_GetGamepadJoystick(device);
+    if (SDL_GetNumJoystickHats(stick) != 0 || SDL_GetNumJoystickButtons(stick) != 15) return;
+    // SDL 3.4.18 reports buttons 11–14 but binds them to a nonexistent hat.
+    // Append after the hat: SDL_FixupHIDAPIMapping converts button-only bindings back to hats.
+    SDL_JoystickID id = SDL_GetGamepadID(device);
+    char *mapping = SDL_GetGamepadMappingForID(id);
+    if (!mapping) return;
+    const char *hats = ",dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,";
+    if (strstr(mapping, hats) && !strstr(mapping, ",dpup:b")) {
+        char *fixed = NULL;
+        if (SDL_asprintf(&fixed, "%sdpdown:b12,dpleft:b13,dpright:b14,dpup:b11,", mapping) < 0 ||
+            !SDL_SetGamepadMapping(id, fixed))
+            LOG("[input] Wii U Pro D-pad mapping failed: %s\n", SDL_GetError());
+        SDL_free(fixed);
+    }
+    SDL_free(mapping);
+}
+
 static const char *mk8_attached_name(SDL_Gamepad *gamepad) {
     // SDL can reuse a mapping name across different devices of the same model.
     const char *name = SDL_GetJoystickName(SDL_GetGamepadJoystick(gamepad));

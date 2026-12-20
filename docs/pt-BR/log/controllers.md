@@ -2,6 +2,24 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Wii U Pro Controller
+
+No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico funcionou duas vezes. Pressione **Win+R**, execute `DevicePairingWizard.exe`, aperte o botão vermelho **SYNC** e selecione `Nintendo RVL-CNT-01-UC`. Deixe o PIN em branco e clique em **Avançar**. O Windows salvou o pareamento e a SDL reconheceu o Wii U Pro.
+
+No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
+
+Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando. A SDL 3.4.18 não detectou mudança no caminho HID. Ao abrir o controle após alguns segundos, a SDL também verificava o prazo de entrada do Wii antes de iniciar o temporizador. Solicitar um relatório de estado antes de reabrir o controle recuperou a entrada no teste isolado.
+
+Após a desconexão do Wii U Pro, o runtime consulta uma vez por segundo o estado da conexão Bluetooth registrado pelo Windows e reinicializa o driver Wii quando o controle volta. A recuperação aguarda se outro Wii Remote ou Wii U Pro continuar ativo. A restauração da vaga também reaplica o mapeamento do direcional. O teste virtual reconecta o jogador 1 com um Pro Controller do Switch ainda atribuído ao jogador 2.
+
+Com o runtime `6e312683c21d`, o mesmo controle físico reconectou duas vezes na mesma sessão após dez segundos desligado. O jogador confirmou o botão A e o direcional na seleção de personagem, depois a direção, a aceleração e a pausa em uma corrida contra o tempo no Mario Kart Stadium. A SDL registrou as duas conexões sem reiniciar o jogo nem repetir o pareamento.
+
+O runtime ativa o driver Wii da SDL antes de inicializar os controles, salvo desativação explícita. O Wii Remote Plus pode informar os mesmos identificadores USB (`057e:0330`), por isso a seleção automática de ícones também confere o nome do dispositivo na SDL. O jogo recebe um controle completo e usa a ilustração do Pro Controller do Switch.
+
+No Windows, a SDL 3.4.18 abriu um Wii U Pro via Bluetooth e informou seis eixos incluindo ZL/ZR, 15 botões e vibração. O teste virtual cobriu a atribuição por L+R junto com um Pro Controller do Switch, os dois analógicos, A/B, ZR, ícones Nintendo, envio de vibração, o identificador compartilhado e a desativação do driver.
+
+Em uma corrida contra o tempo no Mario Kart Stadium, o direcional não respondia. O controle físico enviou os botões 11 a 14 para cima, baixo, esquerda e direita. A SDL associou os botões ao direcional 0 (hat), embora informasse zero direcionais desse tipo. A substituição direta falhou porque a SDL converteu as novas associações de volta para hat. Para esse modelo com 15 botões, nenhum hat e o mapeamento afetado, o runtime mantém as associações de hat e acrescenta os quatro botões. As quatro direções passaram a responder no controle Bluetooth. O teste virtual reproduz o mapeamento incorreto e confere no guest cada direção ao pressionar e soltar.
+
 ## Ícones compartilhados dos menus (#423)
 
 O runtime identifica pelo conteúdo as oito texturas comuns de botões da versão 4.0.1 (A, B, X, Y, L, R, ZL, ZR) após o deswizzle. Durante o envio à GPU, troca o símbolo com o mesmo mapeamento usado nas dicas do controle. Mudanças de família ou de mapeamento invalidam os ícones em cache. O modo automático mantém a arte original para o teclado e controles desconhecidos. Joy-Con individual na horizontal, texturas personalizadas e mapeamentos sem suporte preservam a arte original.

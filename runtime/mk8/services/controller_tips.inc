@@ -43,7 +43,8 @@ static Mk8TipDevice mk8_tip_device(SDL_Gamepad *device, bool keyboard, bool pair
     case PROMPTS_XBOX: return (Mk8TipDevice){MK8_TIP_XBOX};
     case PROMPTS_PLAYSTATION: return (Mk8TipDevice){MK8_TIP_PLAYSTATION};
     }
-    if(nintendo) return (Mk8TipDevice){MK8_TIP_NINTENDO};
+    if (nintendo || (product == 0x0330 && mk8_wii_u_pro(device)))
+        return (Mk8TipDevice){MK8_TIP_NINTENDO};
     switch (type) {
     case SDL_GAMEPAD_TYPE_XBOX360: case SDL_GAMEPAD_TYPE_XBOXONE: return (Mk8TipDevice){MK8_TIP_XBOX};
     case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5: return (Mk8TipDevice){MK8_TIP_PLAYSTATION};

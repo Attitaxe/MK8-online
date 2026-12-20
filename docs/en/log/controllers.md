@@ -2,6 +2,24 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Wii U Pro Controller
+
+On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard worked twice. Press **Win+R**, run `DevicePairingWizard.exe`, press the red **SYNC** button and select `Nintendo RVL-CNT-01-UC`. Leave the PIN blank and choose **Next**. Windows remembered the controller and SDL recognized it as a Wii U Pro.
+
+On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
+
+At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection but left the LEDs flashing. SDL 3.4.18 saw no change to the HID path. A delayed open also hit the Wii input timeout before SDL initialized the timer. Requesting a status report before opening the returning controller restored input in a standalone test.
+
+After a Wii U Pro disconnects, the Windows runtime checks the cached Bluetooth connection once per second and refreshes the Wii driver on wake. Recovery waits if another Wii Remote or Wii U Pro is still active. Restoring the player slot also reapplies the D-pad bindings. A virtual test reconnects Player 1 with a Switch Pro still assigned to Player 2.
+
+With runtime `6e312683c21d`, the same physical controller reconnected twice in one session after ten seconds off. The player confirmed A and the D-pad at character select, then steering, acceleration and pause in a Mario Kart Stadium Time Trial. Both returns produced SDL gamepad-added events without restarting or pairing again.
+
+The runtime enables SDL's Wii driver before gamepad initialization unless explicitly disabled. A Wii Remote Plus can report the same USB identifiers (`057e:0330`), so automatic prompts also check SDL's device name. The game sees a full controller and uses its own Switch Pro diagram.
+
+On Windows, SDL 3.4.18 opened a Bluetooth Wii U Pro and reported six axes including ZL/ZR, 15 buttons and rumble. The virtual test covered L+R assignment alongside a Switch Pro, both sticks, A/B, ZR, Nintendo prompts, rumble routing, the shared product ID and the driver opt-out.
+
+In a Mario Kart Stadium Time Trial the D-pad did nothing. The physical controller sent buttons 11–14 for up, down, left and right. SDL mapped them to hat 0 even though it reported zero hats. Replacing the hat bindings outright failed because SDL converted the new button bindings back to a hat. For this model with 15 buttons, zero hats and the affected mapping, the runtime keeps the hat bindings and appends the four buttons. All four directions then registered on the Bluetooth controller. The virtual test replays the faulty mapping and checks each direction and release in the guest.
+
 ## Shared menu prompts (#423)
 
 The runtime matches the eight common 4.0.1 button textures (A, B, X, Y, L, R, ZL, ZR) by content after deswizzling. It changes the label on upload using the same binding snapshot as the controller hints. Changes to the family or bindings invalidate cached prompts. Automatic mode keeps the original artwork for keyboard and unrecognized controllers. Single sideways Joy-Cons, custom textures and unsupported bindings retain their original artwork.

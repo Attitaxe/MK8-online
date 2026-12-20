@@ -197,6 +197,7 @@ static void mk8_remember_connected(void) {
             struct Mk8Grip *grip = &mk8_seat_grips[player][side];
             if (!g || !SDL_GamepadConnected(g) || grip->attached == SDL_GetGamepadID(g)) continue;
             grip->attached = SDL_GetGamepadID(g);
+            mk8_fix_wii_u_dpad(g);
             grip->guid = SDL_GetJoystickGUIDForID(grip->attached);
             const char *steam_pro = mk8_grip_value(g, MK8_STEAM_PRO);
             if (steam_pro && *steam_pro) {
@@ -250,6 +251,7 @@ static void mk8_restore_seat(unsigned p) {
     mk8_partner[p] = handles[1];
     mk8_paired_slot[p] = handles[1] != NULL;
     for (int side=0; side<2 && handles[side]; ++side) {
+        mk8_fix_wii_u_dpad(handles[side]);
         grips[side].attached = SDL_GetGamepadID(handles[side]);
         mk8_rumble_attach(p + (1+EXTRA_PADS)*side, handles[side]);
     }
