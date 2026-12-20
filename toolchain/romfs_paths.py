@@ -46,6 +46,15 @@ int usermods_conflicts('''),
         ('void usermods_set_enabled(', 'bool usermods_set_enabled('),
     ], omit=('// On / off. Turning one on', 'void usermods_set_enabled('))
     adapt('usermods.c', [
+        # An enrolled mod contributes aliases to the selector, never global RomFS replacements.
+        # Keep it in the installed list, change detection and crash recovery.
+        ('    UserMod m;', '    UserMod m;\n    bool variant;'),
+        ('    read_info(id, &e->m);', '''    read_info(id, &e->m);
+    snprintf(p, sizeof p, USERMODS_DIR "/%s/variant.json", id);
+    struct stat marker;
+    e->variant = !stat(p, &marker);'''),
+        ('        int w = snprintf(buf + l,', '        if (g_e[i].variant) continue;\n        int w = snprintf(buf + l,'),
+        ('        found = (size_t)snprintf(out, cap,', '        if (g_e[i].variant) continue;\n        found = (size_t)snprintf(out, cap,'),
         ('static void save_ini(void);', 'static bool save_ini(void);'),
         ('static void save_ini(void) {', '#include <SDL3/SDL_filesystem.h>\nstatic bool save_ini(void) {'),
         ('    if (!f) return;\n    fputs("# The installed', '    if (!f) return false;\n    fputs("# The installed'),

@@ -465,6 +465,24 @@ def guest_has_split_screen_hook(files):
     return bool(imports) and b'mk8_split_race_full_speed' in imports
 
 
+def prepare_variant_codec(files, output):
+    # The same verified file is the launcher's capability check. An old guest stays stock
+    # on --finish and runtime-only updates, even if its new host exports the callback.
+    from host import DEPS, LINUX_SDK, WINDOWS, cc, compiler_env, linux_pkg_config, run, TARGET_FLAGS
+    target = output / ('variant-codec.dll' if WINDOWS else 'variant-codec.so')
+    files.pop(target.name, None)
+    files.pop('variant-codec', None)
+    if b'mk8_variant_overlay' not in (guest_host_imports(files) or ()):
+        return
+    flags = (['-I'+str(DEPS/'include'), DEPS/'lib/libSDL3.dll.a'] if WINDOWS else
+             ['-fPIC', *linux_pkg_config('--cflags', '--libs-only-L'), '-lSDL3', '-Wl,-rpath,'+str(LINUX_SDK/'lib')])
+    pending = target.with_name('pending-'+target.name)
+    run([*cc(), *TARGET_FLAGS, '-O2', '-shared', ROOT/'toolchain/variants/codec.c', *flags, '-o', pending],
+        output/'variant-codec.log', compiler_env())
+    pending.replace(target)
+    files['variant-codec'] = file_record(target)
+
+
 def guest_has_direct_lan(files):
     # A runtime-only build can reuse a main module without one or both boot callbacks.
     imports = guest_host_imports(files)
@@ -533,6 +551,7 @@ def finish(config, local, executable=None):
     prepare_system_data(config, local)
     files = {p.name: file_record(p) for p in output.glob('*.dll' if WINDOWS else '*.so')}
     files['gamelib'] = files.pop(dll.name)
+    prepare_variant_codec(files, output)
     files['gamelib-id'] = file_record(output/(GAME_NAME+'.id'))
     files['nacp'] = file_record(nacp)
     files['settings-layout'] = file_record(settings_layout)
@@ -601,6 +620,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
         candidate['files']['camera-pause-layout'] = file_record(race_layout)
     candidate['files']['controller-layout'] = file_record(output/CONTROLLER_RELATIVE)
     candidate['files']['star-music-voices'] = file_record(prepare_star_music(romfs, output))
+    prepare_variant_codec(candidate['files'], output)
     from import_dlc import attach
     attach(candidate, local)
     candidate['identity'] = hashlib.sha256(json.dumps({'generation': identity, 'files': candidate['files'], 'exe': candidate['executable']}, sort_keys=True).encode()).hexdigest()

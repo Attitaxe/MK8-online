@@ -41,7 +41,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity): sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora**, selecione [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. Se você não estiver conectado, o launcher abre a página de login do serviço escolhido em **Online**. Para jogar localmente sem uma conta, escolha **Iniciar offline** pela seta. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -283,6 +283,23 @@ Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudan�
 Os mods ativos carregam com **Iniciar jogo** e com **Iniciar offline**. No online, use apenas mods cosméticos.
 
 Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
+
+### Variantes cosméticas nativas
+
+Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
+
+1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP de confiança ou use uma pasta existente. Os mods instalados por ZIP começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
+2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Nome no jogo**, informe um nome ou deixe o campo vazio para usar o nome da pasta. Salve e ative o mod.
+3. Para um mod separado de retratos, vozes, cores dos veículos ou miniaturas de peças, configure primeiro o piloto. No mod separado, escolha **Complemento**, selecione a variante de destino e marque os arquivos desejados. Ative os dois mods. O complemento não cria uma opção própria no seletor.
+4. Use **Iniciar jogo** ou **Iniciar offline**. Selecione o piloto original para ver as opções ou pressione **X** no kart, pneu ou planador original. **L/R** mudam a página de pilotos. Para voltar à aparência do jogo, escolha o original. Os desbloqueios do jogo continuam valendo.
+
+Desative o mod para ocultar as opções dele. Volte a **Substituição** para aplicar todos os arquivos globalmente. O launcher guarda a configuração da variante e preserva os vínculos ao renomear o mod. Mantenha as demais substituições em outra pasta, pois o seletor reserva o mod inteiro. Arquivos `variant.json` existentes continuam funcionando.
+
+Se uma instalação antiga indicar um ID de variante duplicado, deixe apenas uma das variantes em conflito ativa e confira os complementos dela antes de jogar. Renomear a pasta preserva o ID.
+
+O seletor aceita até quatro jogadores locais. Em uma corrida em rede, cada PC aplica as variantes apenas aos seus jogadores locais. O jogo envia os IDs originais de piloto e peças. Os demais jogadores veem seu piloto e suas peças originais mesmo que tenham os mesmos mods. Eles não precisam instalar os seus. Mods em **Substituição** continuam valendo para todos os pilotos no PC em que estão ativos. O suporte a Infinity e Rustendo é experimental.
+
+O seletor fica desligado com CTGP, modo de 5–8 jogadores, partidas sem mods ou layouts de menu conflitantes. Neste runtime os mods marcados ficam fora das substituições globais mesmo com o seletor desligado. Roupas de Mii não são compatíveis. Se a preparação falhar, confira o marcador e desative o mod afetado. As preferências cosméticas ficam separadas dos saves.
 
 ## Fontes do console
 

@@ -267,6 +267,7 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
     from auto_lan import patch_guest as patch_lan_guest
     from infinity import patch_guest as patch_infinity_guest
     from eight_players import patch_unit as patch_eight_players_unit
+    from variant_hooks import patch_unit as patch_variants
 
     def patch_guest(pair):
         src, obj = pair
@@ -279,7 +280,8 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
         src = patch_lan_guest(src, original, output)
         src = patch_friend_card(src, output, original)
         src = patch_infinity_guest(src, output, original)
-        src = patch_eight_players_unit(src, original, output, generated)  # (last: hunks over the others)
+        src = patch_eight_players_unit(src, original, output, generated)
+        src = patch_variants(src, original, output)
         return src, obj
 
     entries = [patch_guest(pair) for pair in entries]

@@ -88,6 +88,8 @@ jobs:
           python scripts/setup-native.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/setup-runtime-deps.py
+      - name: RomFS overlays and native cosmetic variants
+        run: python -m unittest tests.test_manual_mods tests.test_variants
       - name: Build Windows packages and verify the portable launcher
         env:
           # The launcher reports "<version>-<short commit>" on these test builds.

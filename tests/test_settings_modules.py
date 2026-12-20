@@ -590,11 +590,18 @@ class SettingsModulesTests(unittest.TestCase):
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['course_music_supported'] = True  # (#236)
+        candidate['files']['variant-codec'] = {'path':'fixture.codec', 'sha256':'2'*64, 'bytes':1}
         path.write_text(json.dumps(candidate))
         self.assertEqual(page.evaluate("api('status')")['candidate_stale'], os.name == 'nt')
         candidate['dualsense_hd_supported'] = True
+        codec = candidate['files'].pop('variant-codec')
+        path.write_text(json.dumps(candidate))
+        self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
+        self.assertFalse(page.evaluate("api('mods')")['variant_support'])
+        candidate['files']['variant-codec'] = codec
         path.write_text(json.dumps(candidate))
         self.assertFalse(page.evaluate("api('status')")['candidate_stale'])
+        self.assertTrue(page.evaluate("api('mods')")['variant_support'])
         page.evaluate('refresh()')
         if os.name == 'nt':
             expect(hd).to_be_enabled()

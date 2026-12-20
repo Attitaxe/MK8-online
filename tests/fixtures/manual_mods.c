@@ -20,6 +20,7 @@ void mk8_settings_page_build(uint64_t page) { abort(); }
 void mk8_settings_page_tick(uint64_t page,bool open) { abort(); }
 bool mk8_settings_layout_available(void);  // (romfs_overlay.c: the native Menu layout is layered)
 bool mk8_controller_layout_available(void);
+bool mk8_variant_overlay(void);
 
 __attribute__((section(".rst$a"),used)) static const ResetFn resets_start[1];
 __attribute__((section(".rst$z"),used)) static const ResetFn resets_end[1];
@@ -132,6 +133,8 @@ int main(int argc, char **argv) {
     }
     assert(argc==4 || argc==6);
     read_asset(argv[2],argv[3]);
+    if (getenv("EXPECT_VARIANTS"))
+        assert(mk8_variant_overlay()==atoi(getenv("EXPECT_VARIANTS")));
     if (argc==6) {
         assert(mk8_settings_layout_available()==atoi(argv[4]));
         assert(mk8_controller_layout_available()==atoi(argv[5]));

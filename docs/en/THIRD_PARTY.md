@@ -10,6 +10,10 @@
 
 The pinned Windows x64 release is 1,053,696 bytes with SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. See the [USB setup guide](GUIDE.md#controllers).
 
+## Variant IDs
+
+The launcher uses [UniCase](https://github.com/seanmonstar/unicase) for Unicode case folding when comparing mod IDs and resolving links. [MIT license](../licenses/unicase-MIT.txt)
+
 ## Community icons
 
 The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11.3. [Project](https://github.com/twbs/icons/tree/v1.11.3) · [MIT license](../licenses/bootstrap-icons-MIT.txt)
