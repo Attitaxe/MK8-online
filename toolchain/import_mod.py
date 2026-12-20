@@ -3,9 +3,11 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import struct
 import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
+from zlib import crc32
 
 
 ASSET_FOLDERS = {
@@ -20,6 +22,29 @@ RESERVED = re.compile(r"(?i)(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9�
 
 READ_ERROR = "Não foi possível ler o arquivo do mod. Confira o formato, a integridade e se está sem senha."
 LINK_ERROR = "O pacote contém um link ou arquivo especial."
+
+
+def rar4_checksum(package, start, end):
+    # libarchive can return EOF before checking the CRC of a stored RAR4 file.
+    # Inspect only the header range reported by the reader, never the member name.
+    with package.open("rb") as source:
+        pos = start or 7  # Skip the RAR4 signature before the main header.
+        while pos + 7 <= end:
+            source.seek(pos)
+            header = source.read(20)
+            if len(header) < 20:
+                break
+            kind, flags, length, packed = struct.unpack_from("<BHHI", header, 2)
+            if length < 7:
+                break
+            pos += length
+            if kind == 0x74:  # FILE_HEAD, single volume only.
+                if pos != end or length < 32 or flags & 3:
+                    break
+                return int.from_bytes(header[16:20], "little")
+            if flags & 0x8000:
+                pos += packed
+    raise ValueError(READ_ERROR)
 
 
 def packed_members(package):
@@ -47,6 +72,9 @@ def packed_members(package):
         encrypted = bind("archive_entry_is_encrypted", c.c_int, ptr)
         length = bind("archive_entry_size", c.c_int64, ptr)
         read = bind("archive_read_data", c.c_ssize_t, ptr, ptr, c.c_size_t)
+        archive_format = bind("archive_format", c.c_int, ptr)
+        position = bind("archive_read_header_position", c.c_int64, ptr)
+        consumed = bind("archive_filter_bytes", c.c_int64, ptr, c.c_int)
     except (AttributeError, OSError) as error:
         raise ValueError("Leitor RAR e 7Z indisponível. Atualize o Windows ou instale a libarchive no Linux.") from error
 
@@ -61,13 +89,22 @@ def packed_members(package):
 
         def copy(output):
             remaining = size
+            expected = None
+            if archive_format(archive) == 0xD0000:  # ARCHIVE_FORMAT_RAR (pre-RAR5)
+                expected = rar4_checksum(package, position(archive), consumed(archive, 0))
+            checksum = 0
             while True:
                 count = read(archive, buffer, len(buffer))
                 if count < 0 or count > remaining:
                     raise ValueError(READ_ERROR)
                 if not count:
+                    if expected is not None and checksum != expected:
+                        raise ValueError(READ_ERROR)
                     return
-                output.write(buffer[:count])
+                block = buffer[:count]
+                if expected is not None:
+                    checksum = crc32(block, checksum)
+                output.write(block)
                 remaining -= count
 
         while True:

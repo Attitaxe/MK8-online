@@ -21,6 +21,14 @@ SEVEN_Z = b64decode("N3q8ryccAAMS7rkrEQAAAAAAAACIAAAAAAAAAIxIQZQAMp4IRoEzduc8cV/
 
 
 class ModZipTests(unittest.TestCase):
+    def test_stored_rar4_corruption_with_unchanged_size(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "damaged.rar"
+            archive.write_bytes(RAR[:-14] + b"corrupt" + RAR[-7:])
+            with self.assertRaises(ValueError):
+                import_mod.install(archive, Path(folder) / "Rejected")
+            self.assertEqual(list(Path(folder).iterdir()), [archive])
+
     def test_rar_and_7z_share_staging_and_disk_reserve(self):
         for ext, body in (("RAR", RAR), ("7Z", SEVEN_Z)):
             with self.subTest(ext=ext), tempfile.TemporaryDirectory() as folder:
