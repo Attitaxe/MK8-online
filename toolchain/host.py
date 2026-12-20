@@ -818,6 +818,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_texture_threads(runtime)
     from px_tex_fast import prepare as prepare_px_tex_fast  # (after texture_threads: lock-free repeat lookups)
     prepare_px_tex_fast(runtime)
+    from pipeline_library import prepare as prepare_pipeline_library  # (last: the draw's final pipeline lines)
+    prepare_pipeline_library(runtime)
     return runtime
 
 

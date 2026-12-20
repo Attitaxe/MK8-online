@@ -1,5 +1,6 @@
 """Occlusion conditions evaluated on the GPU (toolchain/conditional_gpu.py)."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -88,7 +89,9 @@ class PreparedSourceTests(unittest.TestCase):
         # The reset clears the running total, so the report after it holds that query alone (as on the CPU path).
         self.assertIn('} else { base = 0; sum = 0; mk8_cr_resets++; }', self.exec)
         self.assertIn('ext[n_ext++] = VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME;', self.device)
-        self.assertIn('const char *ext[24];', self.device)
+        # (24 entries or more: later patches, such as pipeline_library.py, may enlarge it again)
+        size = re.search(r'const char \*ext\[(\d+)\];\n    uint32_t n_ext = 0;\n    ext\[n_ext\+\+\] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;', self.device)
+        self.assertGreaterEqual(int(size.group(1)), 24)
 
     def test_prepare_refuses_twice(self):
         with self.assertRaises(ValueError):
