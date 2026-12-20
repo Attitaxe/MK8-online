@@ -151,7 +151,7 @@ static void mk8_edit_observe(SDL_JoystickID id) {
     if (!d) return;
     d->pad = SDL_OpenGamepad(id);
     if (!d->pad) { SDL_free(d); return; }
-    mk8_fix_wii_u_dpad(d->pad);
+    mk8_fix_wii_mapping(d->pad);
     d->id = id;
     if (SDL_GetGamepadVendor(d->pad) == 0x057e) {
         Uint16 pid = SDL_GetGamepadProduct(d->pad);

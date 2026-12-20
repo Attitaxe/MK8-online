@@ -2,6 +2,14 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Wii Remote Plus
+
+Use the remote on its own, buttons facing you and D-pad on the left. With default bindings, **2** confirms and accelerates, **1** goes back and brakes, **A** uses an item, the rear **B** trigger hops and drifts, and **+** pauses. Use **−** in pause to switch between tilt and D-pad steering. Home opens settings. There is no dedicated rear-view button or right stick.
+
+On Windows 11 the classic wizard above with a blank PIN connected the remote for one session. Windows remembered the remote without authenticating it. After power-off, pressing 2 flashed the LEDs once and did not reconnect. For the second test we replaced that pairing with a one-time Windows Bluetooth authentication using the red SYNC button and enabled the HID service. The game itself neither pairs nor forgets Bluetooth devices.
+
+SDL 3.4.18 reported Nintendo 057e:0306, 26 buttons, no hat and both sensors. The stock mapping referenced a missing hat. The runtime uses the dedicated remote buttons, rotates the D-pad and applies the same X/Z rotation to acceleration and angular velocity. The virtual fixture verifies input, motion, hints and reattachment. A player tested menu navigation and both steering modes in a Mario Kart Stadium Time Trial on MK8D 4.0.1 (Windows runtime `1b424fad1df0`). After authenticated pairing, the player powered off, waited ten seconds, woke the remote with 2 and confirmed that controls and tilt returned in the same race. The common 1/2 and minus prompts were added after this driving test.
+
 ## Wii U Pro Controller
 
 On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard worked twice. Press **Win+R**, run `DevicePairingWizard.exe`, press the red **SYNC** button and select `Nintendo RVL-CNT-01-UC`. Leave the PIN blank and choose **Next**. Windows remembered the controller and SDL recognized it as a Wii U Pro.

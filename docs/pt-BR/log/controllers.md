@@ -2,6 +2,14 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Wii Remote Plus
+
+Use o controle sem acessórios, com os botões voltados para você e o direcional à esquerda. No mapeamento padrão, **2** confirma e acelera, **1** volta e freia, **A** usa o item, o gatilho traseiro **B** pula e derrapa e **+** pausa. Na pausa, **−** alterna entre direção por movimento e pelo direcional. Home abre as configurações. Não há botão dedicado à visão traseira nem analógico direito.
+
+No Windows 11, o assistente clássico descrito acima com PIN em branco conectou o controle por uma sessão. O Windows se lembrou do controle sem autenticá-lo. Depois de desligá-lo, pressionar 2 fez as luzes piscarem uma vez, sem reconexão. No segundo teste, substituímos esse pareamento pela autenticação Bluetooth do Windows com o botão vermelho SYNC e ativamos o serviço HID. O jogo não pareia nem remove dispositivos Bluetooth.
+
+A SDL 3.4.18 identificou o Nintendo 057e:0306 com 26 botões, nenhum hat e os dois sensores. O mapeamento padrão usava um hat inexistente. O runtime usa os botões próprios do controle, gira o direcional e aplica a mesma rotação X/Z à aceleração e à velocidade angular. O teste virtual cobre comandos, movimento, dicas e reconexão. Um jogador testou os menus e os dois modos de direção no Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 (runtime Windows `1b424fad1df0`). Depois do pareamento autenticado, o jogador desligou o controle, esperou dez segundos, ligou-o com 2 e confirmou a volta dos comandos e da direção por movimento na mesma corrida. As dicas comuns de 1, 2 e menos foram adicionadas depois desse teste de direção.
+
 ## Wii U Pro Controller
 
 No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico funcionou duas vezes. Pressione **Win+R**, execute `DevicePairingWizard.exe`, aperte o botão vermelho **SYNC** e selecione `Nintendo RVL-CNT-01-UC`. Deixe o PIN em branco e clique em **Avançar**. O Windows salvou o pareamento e a SDL reconheceu o Wii U Pro.

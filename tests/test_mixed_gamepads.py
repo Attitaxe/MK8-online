@@ -61,6 +61,7 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
                 env['SDL_' + driver] = '0'
             for order, layout, expected in (
                 ('forward', None, 'wii-u-pro'),
+                ('forward', None, 'wii-remote'),
                 ('forward', None, 'wii-default'),
                 ('forward', None, 'wii-disabled'),
                 ('forward', None, 'title'),

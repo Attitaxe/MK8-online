@@ -4,6 +4,10 @@
 
 > Translation of the Portuguese file, which remains the reference record. If the two disagree, the Portuguese text and the license files in [docs/licenses](../licenses/) prevail.
 
+## Wii Remote Plus
+
+The [SDL 3.4.18 Wii driver](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) and physical input traces informed the sideways mapping. [Dolphin's Windows Bluetooth implementation](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) informed the separate SYNC pairing test. No Dolphin code ships with the runtime.
+
 ## DualSense USB haptics (Windows, optional)
 
 [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0) by Three-Dola translates vibration into left and right actuator signals through its [C API](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). The Windows launcher fetches the official `renhdrum.dll` only after opt-in. The launcher includes the [MIT license, project notices and Opus BSD license](../licenses/RenHDrum-0.8.0.txt) and writes them to `NOTICES.txt` alongside the cached library.

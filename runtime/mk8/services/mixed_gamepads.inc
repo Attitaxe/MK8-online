@@ -80,7 +80,32 @@ static bool mk8_wii_u_pro(SDL_Gamepad *device) {
     return name && !strcmp(name, "Nintendo Wii U Pro Controller");
 }
 
-static void mk8_fix_wii_u_dpad(SDL_Gamepad *device) {
+static bool mk8_wii_remote(SDL_Gamepad *device) {
+    Uint16 pid = SDL_GetGamepadProduct(device);
+    if (SDL_GetGamepadVendor(device) != 0x057e || (pid != 0x0306 && pid != 0x0330)) return false;
+    SDL_Joystick *j = SDL_GetGamepadJoystick(device);
+    const char *name = SDL_GetJoystickName(j);
+    return name && !strcmp(name, "Nintendo Wii Remote") && SDL_GetNumJoystickButtons(j) == 26 &&
+           SDL_GetNumJoystickHats(j) == 0;
+}
+
+static void mk8_fix_wii_mapping(SDL_Gamepad *device) {
+    if (mk8_wii_remote(device)) {
+        // SDL's dedicated remote buttons 15–25 remain distinct from extension and hat bindings.
+        SDL_JoystickID id = SDL_GetGamepadID(device);
+        char *mapping = SDL_GetGamepadMappingForID(id);
+        const char *stock = ",a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+                            "guide:b5,start:b6,x:b2,y:b3,";
+        bool sideways = mapping && strstr(mapping, ",a:b17,b:b18,");
+        if (mapping && strstr(mapping, stock)) {
+            sideways = SDL_SetGamepadMapping(id, "*,*,a:b17,b:b18,x:b20,guide:b5,start:b19,"
+                "leftshoulder:b15,rightshoulder:b16,dpup:b25,dpdown:b24,dpleft:b22,dpright:b23,");
+            if (!sideways) LOG("[input] Wii Remote mapping failed: %s\n", SDL_GetError());
+        }
+        SDL_SetBooleanProperty(SDL_GetGamepadProperties(device), "mk8.wii.remote", sideways);
+        SDL_free(mapping);
+        return;
+    }
     if (!mk8_wii_u_pro(device)) return;
     SDL_Joystick *stick = SDL_GetGamepadJoystick(device);
     if (SDL_GetNumJoystickHats(stick) != 0 || SDL_GetNumJoystickButtons(stick) != 15) return;

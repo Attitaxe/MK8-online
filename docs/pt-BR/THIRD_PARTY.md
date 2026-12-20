@@ -2,6 +2,10 @@
 
 [English](../en/THIRD_PARTY.md) · **Português**
 
+## Wii Remote Plus
+
+O [driver de Wii da SDL 3.4.18](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) e as leituras do controle físico orientaram o mapeamento horizontal. A [implementação Bluetooth do Dolphin para Windows](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) serviu de referência para o teste separado de pareamento com SYNC. O runtime não inclui código do Dolphin.
+
 ## Vibração do DualSense via USB (Windows, opcional)
 
 O [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0), de Three-Dola, converte a vibração em sinais para os atuadores esquerdo e direito pela [API em C](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). O launcher do Windows baixa a `renhdrum.dll` oficial somente após a ativação. O launcher inclui a [licença MIT, os avisos do projeto e a licença BSD do Opus](../licenses/RenHDrum-0.8.0.txt) e grava o conteúdo em `NOTICES.txt` ao lado da biblioteca em cache.

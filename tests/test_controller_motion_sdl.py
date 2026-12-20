@@ -171,8 +171,9 @@ class ControllerMotionSDLTests(unittest.TestCase):
             root = Path(folder)
             runtime = prepare_host_sources(ROOT / 'upstream/smm2recomp/recomp', root / 'host')
             source = (runtime / 'hle/input.c').read_text(encoding='utf-8')
+            adapter = source[source.index('static bool mk8_wii_remote('):source.index('static void mk8_fix_wii_mapping(')]
             start = source.index('// SDL\'s event thread owns')
-            adapter = source[start:source.index('static void note_family(void) {', start)]
+            adapter += source[start:source.index('static void note_family(void) {', start)]
             start = source.index('    if (e->type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE)')
             focus = source.index('    if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST', start)
             focus_end = source.index('\n    }', focus) + len('\n    }')
