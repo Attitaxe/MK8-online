@@ -214,6 +214,7 @@ class LauncherTests(unittest.TestCase):
         expect(dialog).to_contain_text("Invalid response from GameBanana.")
         dialog.get_by_role("button", name="Try again").click()
         expect(dialog.locator(".gb-by")).to_have_text("<i>Author</i>")
+        expect(dialog.locator("#gb-count")).to_have_text("Results · 13")
         for category in ["Skins", "Characters", "Mario"]:
             dialog.locator("#gb-categories").get_by_text(category, exact=True).click()
         dialog.locator("#gb-term").fill("paint")

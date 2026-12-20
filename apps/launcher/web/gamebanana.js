@@ -84,7 +84,7 @@
         grid.append(element("p", "hint", t(empty)));
       }
       grid.scrollTop = 0;
-      $("gb-count").textContent = t("Resultados") + " · " + data.count.toLocaleString(i18n.language);
+      $("gb-count").textContent = t("Resultados · {0}").replace("{0}", data.count.toLocaleString(i18n.language));
       $("gb-page").textContent = page + " / " + Math.max(1, data.pages);
       $("gb-prev").disabled = page <= 1;
       $("gb-next").disabled = page >= data.pages;

@@ -1971,7 +1971,7 @@
   "Tentar novamente": "Try again",
   "Nenhum resultado visível nesta página.": "No visible results on this page.",
   "Nenhum resultado. Tente outro título ou categoria.": "No results. Try another title or category.",
-  "Resultados": "Results",
+  "Resultados · {0}": "Results · {0}",
   "Somente ZIP, RAR ou 7Z.": "ZIP, RAR or 7Z only.",
   "Verificação de segurança indisponível ou reprovada.": "Security scan unavailable or failed.",
   "Metadados incompletos ou arquivo maior que 4 GiB.": "Incomplete metadata or file larger than 4 GiB.",
