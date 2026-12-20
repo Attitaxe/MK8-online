@@ -88,7 +88,7 @@ def extra_panes(nodes, players):
     return players * sum(n[:4] in (b'pan1', b'pic1', b'wnd1', b'txt1') for n in nodes)
 
 
-def build(rows, asset, rom, settings, root, language):
+def build(rows, asset, rom, settings, root, language, pictures):
     panes = []
     drivers = [r for r in rows if 'slot' in r]
     fleet = [r for r in rows if 'uid' in r]
@@ -122,10 +122,15 @@ def build(rows, asset, rom, settings, root, language):
     def portrait(row, role, k, b):
         ref = bntx_textures(b)[k]
         _, w, h, _, size, layout, _ = ref
-        pix = image(asset(row, role), w, h, optional=True) if role in row['assets'] else None
-        if pix is None:
+        pix = None
+        if role in row.get('embedded', {}):
+            pix = pictures[row['embedded'][role]]
+        elif role in row['assets']:
+            pix = image(asset(row, role), w, h, optional=True)
+        if pix is None or (w < 128 and len(pix) == 128 * 128 * 4):
+            original = sample if pix is None else pix
             pix = bytes(
-                sample[((y * 128 // h) * 128 + (x * 128 // w)) * 4 + c]
+                original[((y * 128 // h) * 128 + (x * 128 // w)) * 4 + c]
                 for y in range(h)
                 for x in range(w)
                 for c in range(4)

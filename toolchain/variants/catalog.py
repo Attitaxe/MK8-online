@@ -1,6 +1,7 @@
 """Read the launcher's mod order and resolve 4.0.1 driver replacements without modifying installs."""
 
 import hashlib
+import os
 import re
 import stat
 import struct
@@ -29,6 +30,7 @@ names = (
 assert len(models) == len(kart) == len(short) == len(names) == 52
 costumes = {29}
 colors = {'Yoshi': 9, 'Heyho': 9, 'DrvChr01': 9, 'SplatoonGirl': 3, 'SplatoonBoy': 3}
+driver_keys = set(models) - colors.keys() | {f'{m}:{i}' for m, count in colors.items() for i in range(count)}
 ui_stems = {'Jugem': 'Jugemu', 'MetalPeach': 'PGoldPeach', 'DrvChr01': 'Catherine'}
 parts = 'K_Std K_Skl B_Std V_Atv G_Std K_Fml K_Ten K_Shp K_Snk B_Mgp K_Gla B_Sct K_Kpc V_Spl V_Tnd G_Umb'.split()
 paint = (
@@ -70,13 +72,30 @@ def normal(p, folder=False):
     )
 
 
-def safe(root, relative):
+def safe(root, relative, *, folder=False):
     p = root
     for name in Path(relative).parts:
         if name in ('.', '..') or Path(name).anchor or not normal(p, True):
             return None
         p = p / name
-    return p if normal(p) else None
+    return p if normal(p, folder) else None
+
+
+def available(source, rel, folders):
+    # A collection can probe thousands of missing companion files. Enumerate each directory
+    # once per scan, then still validate every existing path with safe() before reading it.
+    parent, name = rel.rsplit('/', 1)
+    if parent not in folders:
+        path = safe(source, parent, folder=True)
+        folders[parent] = set()
+        if path:
+            with os.scandir(path) as files:
+                for entry in files:
+                    if len(folders[parent]) >= 4096:
+                        folders[parent] = None
+                        break
+                    folders[parent].add(os.path.normcase(entry.name))
+    return folders[parent] is None or os.path.normcase(name) in folders[parent]
 
 
 def sha(path):
@@ -191,6 +210,7 @@ def discover(root, base, labels, fleet, installed):
     rows = []
     for name in installed:
         source = root / name / 'romfs'
+        folders = {}
         drivers = source / 'Driver'
         files = (
             sorted(p for p in drivers.iterdir() if p.suffix.lower() == '.szs' and normal(p))
@@ -246,7 +266,7 @@ def discover(root, base, labels, fleet, installed):
             suit = suits.get(path.stem)
             if suit and (base / 'Driver' / suit.name).is_file() and driver_status(suit) == 'active':
                 found['suit'] = suit
-            for role, (rel, _) in supplemental(root, name, model):
+            for role, (rel, _) in supplemental(root, name, model, folders=folders):
                 if not shared and rel in ('UI/CSS.png', 'UI/Map.png', 'UI/Common.png'):
                     continue
                 found[role] = source / rel
@@ -274,12 +294,12 @@ def discover(root, base, labels, fleet, installed):
                     if tex and (
                         not original or not color_texture(tex, original if row.get('stock_model') else None)
                     ):
-                        rows.append(dict(pack=name, model=model, color=color, status='invalid color texture'))
+                        rows.append(dict(pack=name, model=model, slot=i, color=color, status='invalid color texture'))
                         continue
                     art = {**found, **loose.get(color, {})}
                     if tex:
                         art['texture'] = tex
-                    for role, (rel, _) in supplemental(root, name, model, color):
+                    for role, (rel, _) in supplemental(root, name, model, color, folders=folders):
                         if not shared and rel in (f'UI/{stem}{color:02d}.png' for _, _, stem, _ in portraits):
                             continue
                         art[role] = source / rel
@@ -301,6 +321,11 @@ def discover(root, base, labels, fleet, installed):
                         )
                     )
     return rows
+
+
+def choice_key(row):
+    # Same identity fields as registration.pack_key, scoped to drivers within one pack.
+    return row['model'] + (f":{row['color']}" if 'color' in row else '')
 
 
 # 4.0.1 menu order, independently checked against the pinned main string tables.
@@ -527,10 +552,14 @@ def role_files(model, color=None):
         )
 
 
-def supplemental(root, name, model, color=None):
+def supplemental(root, name, model, color=None, *, folders=None):
     source = root / name / 'romfs'
+    if folders is None:
+        folders = {}
     for role, paths in role_files(model, color):
         for rel in paths:
+            if not available(source, rel, folders):
+                continue
             p = safe(source, rel)
             if not p or p.stat().st_size > 64 * 1024**2:
                 continue
@@ -540,18 +569,6 @@ def supplemental(root, name, model, color=None):
                 continue
             yield role, (rel, sha(p))
             break
-
-
-def associate(rows, root, links):
-    for name, link in links.items():
-        for row in rows:
-            if row['status'] != 'active' or row['pack'] != link['target'] or row['model'] != link['driver']:
-                continue
-            for role, (rel, digest) in supplemental(root, name, row['model'], row.get('color')):
-                if role in link['roles']:
-                    row['assets'][role] = rel
-                    row['digest'][role] = digest
-                    row.setdefault('sources', {})[role] = name
 
 
 def register(rows):

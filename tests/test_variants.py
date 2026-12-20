@@ -92,6 +92,16 @@ class Variants(unittest.TestCase):
         write(source / 'UI/USes/message.sarc', sarc({'Common.msbt': bad}))
         self.assertEqual(embedded.changed_names(source, self.rom, 'es', {1002}), {1002: 'Other'})
 
+    def test_rgba_runs_preserve_texture_rows_including_padding(self):
+        for side, height in [(17, 2), (52, 8), (64, 8), (128, 16)]:
+            source = bytes(range(251)) * 262
+            expected = bytearray()
+            for y in range(side):
+                for x in range(side):
+                    i = ctgp_pack._gob(x, y, side * 4, 4, height)
+                    expected += source[i:i + 4]
+            self.assertEqual(ctgp_pack.rgba8_linear(source, side, side, height), expected)
+
     def icons(self, source, ns, entries):
         inner = unnamed_sarc([b'FLYT', bntx(entries)])
         write(source / f'UI/cmn/{ns}.sarc', sarc({embedded.ICONS[ns]: ctgp_pack.yaz0_store(inner)}))
@@ -140,6 +150,70 @@ class Variants(unittest.TestCase):
         self.assertEqual(registration.pack_key(b), registration.pack_key(c))
         (self.mods / 'renamed/romfs/Driver/Luigi.szs').write_bytes(b'bad')
         self.assertEqual(self.scan('renamed', 'art'), [])
+
+    def test_message_keys_follow_401_color_files_not_grid_positions(self):
+        for model, labels in {
+            'Yoshi': (1004, *range(1037, 1045)),
+            'Heyho': (1017, *range(1045, 1053)),
+            'DrvChr01': (1060, 1065, 1062, 1063, 1066, 1067, 1061, 1068, 1064),
+            'SplatoonBoy': (1059, 1059, 1059),
+        }.items():
+            rows = [dict(model=model, color=i, slot=catalog.models.index(model)) for i in range(len(labels))]
+            self.assertEqual(tuple(map(embedded.message_id, rows)), labels)
+            self.assertEqual(len({catalog.choice_key(r) for r in rows}), len(rows))
+
+    @patch.object(archives, 'unpack', ctgp_pack.yaz0_decode)
+    def test_embedded_association_and_separate_ui_pack(self):
+        source = self.install('collection') / 'romfs'
+        companion = self.install('art', target='collection', driver='Luigi', roles=['Chara']) / 'romfs'
+        for root in (source, self.rom):
+            write(root / 'Driver/Mario.szs', model())
+        for root, name, color in [(self.rom, 'Luigi', b'a'), (source, 'One', b'b'), (companion, 'Two', b'c')]:
+            write(root / 'UI/USen/message.sarc',
+                  sarc({'Common.msbt': msbt({'1001': 'Mario', '1002': name, '1003': name})}))
+            self.icons(root, 'menu', {
+                f'tc_Chara_{key}^l': (0xb06, 128, 128, 4, color * 65536) for key in ('Luigi', 'Peach')
+            })
+        result = management.describe(self.mods, self.rom, 'en', 'collection', [])
+        self.assertEqual(result['choices'], [
+            dict(id='Luigi', base='Luigi', status='active', name='One', portraits=['Chara']),
+            dict(id='Mario', base='Mario', status='active', name=None, portraits=[]),
+        ])
+        result = management.describe(self.mods, self.rom, 'en', 'art', ['collection'])
+        self.assertEqual(result['choices'], [])
+        self.assertEqual(result['links'], [dict(pack='collection', name='Luigi', driver='Luigi', roles=['Chara', 'Name'])])
+        direct, other = self.scan('collection')
+        self.assertEqual((direct['label'], other['label']), ('One', 'collection — Mario'))
+        self.assertNotIn('embedded', other)
+        write(source / 'UI/tc_Chara_Luigi^l.png', png(128))
+        loose = self.scan('collection')[0]
+        self.assertNotIn('embedded', loose)
+        self.assertEqual(loose['assets']['Chara'], 'UI/tc_Chara_Luigi^l.png')
+        pictures = {}
+        linked = variant_catalog.scan(self.mods, self.rom, ['collection', 'art'], pictures=pictures)[0]
+        self.assertEqual(pictures[linked['embedded']['Chara']], b'c' * 65536)
+        self.assertEqual(linked['label'], 'One')  # Only the portrait was linked.
+        write(companion.parent / 'variant.json', b'{"target":"collection","driver":"Luigi","roles":["Name"]}')
+        self.assertEqual(self.scan('collection', 'art')[0]['label'], 'Two')
+        choices = {'Luigi': {'label': 'Edited'}, 'Mario': {'disabled': True}}
+        write(source.parent / 'variant.json', json.dumps(dict(choices=choices)).encode())
+        chosen, = self.scan('collection', 'art')
+        self.assertEqual(chosen['label'], 'Edited')
+        self.assertEqual(registration.pack_key(chosen), registration.pack_key(direct))
+        choices['Luigi']['disabled'] = True
+        write(source.parent / 'variant.json', json.dumps(dict(choices=choices)).encode())
+        self.assertEqual(self.scan('collection', 'art'), [])
+
+    def test_only_valid_driver_preferences_are_accepted(self):
+        pack = self.install('one')
+        for bad in [[], {'Mario': []}, {'Mario': {'label': '\n'}}, {'Yoshi:9': {}},
+                    {'Luigi': {'disabled': 1}}, {'Luigi': {'icon': '../x'}}]:
+            write(pack / 'variant.json', json.dumps({'choices': bad}).encode())
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.scan('one')
+        long = management.collection_label('🍄' * 28, 'Luigi')
+        self.assertTrue(catalog.valid_label(long))
+        self.assertTrue(long.endswith(' — Luigi'))
 
     def test_loose_portraits_match_only_one_role_per_driver_and_color(self):
         mod = self.install('costume') / 'romfs'
@@ -264,7 +338,7 @@ class Variants(unittest.TestCase):
         for name in ('common', 'menu', 'race'):
             (settings / (name + '.sarc')).write_bytes(b'base')
 
-        def render(rows, asset, rom, base, dest, language):
+        def render(rows, asset, rom, base, dest, language, pictures):
             dest.mkdir(parents=True)
             return []
 

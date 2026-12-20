@@ -773,10 +773,13 @@ def bc3_rgba(blocks, width, height, block_height):
 def rgba8_linear(data, width, height, block_height):
     """A block-linear RGBA8 surface as linear RGBA8."""
     out = bytearray(width * height * 4)
+    # Four aligned RGBA8 pixels share a contiguous 16-byte run in every GOB.
     for y in range(height):
-        for x in range(width):
+        for x in range(0, width, 4):
             at = _gob(x, y, width * 4, 4, block_height)
-            out[(y * width + x) * 4:(y * width + x) * 4 + 4] = data[at:at + 4]
+            pos = (y * width + x) * 4
+            length = min(width - x, 4) * 4
+            out[pos:pos + length] = data[at:at + length]
     return bytes(out)
 
 

@@ -6,6 +6,20 @@ from ctgp_pack import bntx_textures, msbt_read, rgba8_linear, sarc_read
 
 from . import archives, catalog
 
+# Common.msbt label IDs in 4.0.1 follow a different order from the driver and part tables.
+DRIVERS = (
+    1, 2, 3, 13, 4, 7, 21, 8, 5, 6, 14, 15, 16, 19, 22, 18, 17, 9, 10, 11, 12,
+    30, 23, 28, 25, 29, 26, 27, 24, 20, 31, 34, 35, 36, 32, 33, 53, 54, 55, 56,
+    57, 58, 59, 34, 60, 69, 71, 70, 72, 73, 75, 74,
+)
+assert len(DRIVERS) == len(catalog.models)
+# Texture number, not position in the selection grid. Birdo's names are in a third order.
+COLORS = {
+    'Yoshi': (4, *range(37, 45)),
+    'Heyho': (17, *range(45, 53)),
+    'DrvChr01': (60, 65, 62, 63, 66, 67, 61, 68, 64),
+}
+
 # UI is optional. A bad member must not prevent registering a valid model or a different archive.
 INVALID = (ValueError, IndexError, KeyError, struct.error, OverflowError)
 ICONS = {'menu': 'mn_L_CharaIcon_00.szs', 'common': 'cm_L_CharaIcon_00.szs'}
@@ -127,4 +141,22 @@ def changed_portraits(source, rom, stems):
                         result[stem, role] = image
                 except INVALID:
                     continue
+    return result
+
+
+def message_id(row):
+    colors = COLORS.get(row['model'])
+    number = colors[row.get('color', 0)] if colors else DRIVERS[row['slot']]
+    return 1000 + number
+
+
+def match(source, rom, language, drivers):
+    """Match existing driver choices only. Art or messages alone never create a driver."""
+    keys = {r['ui']: message_id(r) for r in drivers if r['status'] == 'active'}
+    if not keys:
+        return {}
+    names = changed_names(source, rom, language, set(keys.values()))
+    result = {ui: {'Name': names[key]} for ui, key in keys.items() if key in names}
+    for (ui, role), image in changed_portraits(source, rom, keys).items():
+        result.setdefault(ui, {})[role] = image
     return result
