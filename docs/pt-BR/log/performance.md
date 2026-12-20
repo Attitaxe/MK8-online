@@ -2,6 +2,88 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Tradutor em paralelo (item 7 do plano): sem ganho neste PC, não alterado — 2026-12-20
+
+A tradução roda numa thread dedicada (`g_tq = jobq_create(1)`) e as faltas pegam `translate_lock`. Uma auditoria de `nvn/maxwell` mostrou que ele já é reentrante: seus buffers de trabalho são por thread (o compile-ahead do upstream traduzia ao lado do jogo), seus únicos globais são valores de depuração e `maxwell_gmem_no_import` (definido uma vez na criação do dispositivo), e o pacote (`translation_cache.c`) tem lock próprio. Duas threads traduzindo o mesmo shader inédito o gravariam duas vezes (sem deduplicação do que está em andamento).
+
+Medido com o pacote de traduções removido e os caches SPIR-V e de pipelines mantidos (o caso logo depois de uma atualização que muda o tradutor), Mario Kart Stadium, `LARECOMP_VK_PROF=1`, uma build de medição com `MK8_XT=2` (duas threads de tradução, sem lock), alternadas:
+
+| Pacote de traduções frio | Traduzidos | Tempo de tradução | Entrada na pista: desenhos pulados (2 s) | Pior quadro da entrada |
+| --- | --- | --- | --- | --- |
+| 1 thread (`ezmk353_`, `6p_eaf5r`) | 498 / 517 | 1.279 / 1.485 ms | 963 / 995 | 306 / 355 ms |
+| 2 threads (`hvazp38x`, `5vyglnlu`) | 520 / 502 | 1.814 / 1.561 ms | 1.014 / 987 | 294 / 271 ms |
+
+A tradução leva 3–5 ms por shader; a entrada na pista traduz cerca de 160 em cerca de 0,9 s na sua thread enquanto as threads de montagem criam programas e pipelines, que é o que segura os desenhos. Duas threads em dois núcleos físicos deixaram cada tradução mais lenta (mais tempo total) e a entrada não melhorou; alguns shaders foram traduzidos duas vezes. Com o item 4, o pacote só fica frio depois de atualizações que mudam o tradutor ou numa primeira execução, onde as compilações GLSL (70–110 ms cada) dominam de qualquer jeito. Nenhuma mudança no código; com o pacote frio a entrada não fica pior que com ele aquecido (`6kbp8tuc`: 198–215 ms, cerca de 1.150 desenhos pulados).
+
+## Bibliotecas de pipeline, opcionais (item 6 do plano) — 2026-12-20
+
+Na entrada da pista com caches aquecidos, a UHD 620 criou cerca de 800 pipelines em dois segundos e pulou cerca de 2.000 desenhos enquanto eles eram montados (`h1d06qp0`, `LARECOMP_VK_PROF=1`). `toolchain/pipeline_library.py` adiciona `VK_EXT_graphics_pipeline_library`, **desligado por padrão**: `MK8_PIPELINE_LIBRARY=1` liga em GPUs que oferecem a extensão e o recurso `graphicsPipelineLibrary`.
+
+- Um pipeline é dividido em quatro partes: entrada de vértices (atributos, fluxos, classe de topologia), pré-rasterização (os estágios de vértice e geometria do programa, tamanho de ponto, rasterização), shader de fragmento (estágio de fragmento, multiamostragem, formatos de profundidade/estêncil) e saída de fragmento (formatos, mistura, máscaras de escrita, multiamostragem). Cada parte é montada uma vez na fila de montagem e compartilhada por todo pipeline que concorda nela, então variantes de um programa reaproveitam as suas duas partes de shader.
+- Cada parte é criada a partir das próprias informações de criação de `build_pipeline`, só com os membros do seu subconjunto, então um pipeline ligado tem o mesmo estado que o completo. A chave de uma parte é a chave do pipeline com os campos das outras partes zerados; o patch se recusa a aplicar se `PipeKey` ganhar um campo, se outro estágio ganhar uma constante de especialização ou se as informações de criação passarem a ler estado do programa além de estágios e layout.
+- Um desenho cujo pipeline ainda está sendo montado liga as suas quatro partes (sem otimização na ligação) e desenha com isso, em vez de ser pulado ou esperar; o pipeline completo continua sendo montado como antes e o substitui quando fica pronto. Uma parte que falha deixa o desenho no caminho antigo.
+- Pipelines ligados e partes ficam até o fim, como os pipelines do executor.
+
+O `game.log` agora informa se a GPU oferece bibliotecas ("pipeline libraries: off (this GPU has them: MK8_PIPELINE_LIBRARY=1)"), para juntar relatos de outras GPUs. **Não executado numa GPU real:** o driver da Intel UHD 620 (Vulkan 1.3.215) não tem `VK_EXT_graphics_pipeline_library`. Verificado aqui: a build, as fontes preparadas (desligado, o caminho do desenho é o anterior) e um harness nativo (`tests/test_pipeline_library.py`) sobre um `vkCreateGraphicsPipelines` simulado que confere as informações de criação de cada parte e quais partes pipelines que diferem num campo compartilham. Desligado, não custa nada mensurável: corridas alternadas no Stadium de builds sem e com o módulo fizeram 51,9 / 52,7 e 52,8 / 52,0 fps (`z7ugmt8y`, `pipbg9nt`, `j9pki0fw`, `1bz9w78i`), e o log mostra "off (this GPU has none)", ou "unavailable on this GPU" com `MK8_PIPELINE_LIBRARY=1`. Necessário antes de ligar por padrão: corridas em NVIDIA, AMD e Steam Deck com `MK8_PIPELINE_LIBRARY=0` e `=1`, comparando desenhos pulados na entrada da pista, piores quadros e imagens.
+
+## Condições de oclusão depois de um reset do contador decididas pela GPU — 2026-12-20
+
+A seção anterior encontrou 9,1 s de esperas de condição de oclusão por corrida no Stadium na UHD 620. Uma build de medição contou o formato de cada condição que esperou (3.000 de 3.000, corridas `84qsk922` e `44q2sevo`): `ResetCounter`, uma consulta de oclusão, um relatório `SAMPLES_PASSED` ainda pendente no envio em gravação, comparado no modo 1 ("desenhar se diferente") com um operando que nenhum relatório escreve e que vale 0. Depois do reset o relatório contém exatamente as amostras dessa consulta, então a condição é "a consulta contou alguma amostra". `toolchain/conditional_gpu.py` agora copia o resultado dessa consulta para o buffer de predicado e grava os desenhos seguintes sob `VK_EXT_conditional_rendering`, como o caminho opcional já fazia para outros formatos. A decisão é a mesma que a CPU tomava depois da espera; a CPU continua recebendo os valores exatos dos relatórios quando o envio termina.
+
+Ligado por padrão onde a extensão existe. `MK8_OCCL_GPU=0` volta à espera; `MK8_OCCL_GPU=1` mantém o significado (todos os formatos elegíveis). Onde a gravação paralela de comandos é pedida (oito jogadores, `MK8_PARALLEL_RECORD`), a espera continua por padrão, porque esse gravador não reproduz esses predicados e se desligaria (verificado: com `MK8_PARALLEL_RECORD=1` o log mostra a gravação ligada e as condições na GPU "off (parallel recording)").
+
+Mesmo PC, caches aquecidos, mesma build, alternadas (`MK8_OCCL_GPU=0` para desligado):
+
+| Mario Kart Stadium | FPS médio | 1% low | Quadros acima de 33 ms | Pior |
+| --- | --- | --- | --- | --- |
+| Ligado (`koou_afm`, `_krdjx6s`) | 55,0 / 54,6 | 27 / 27 | 248 / 131 | 608 / 708 ms |
+| Desligado (`l7wfhyys`, `1tu56inp`) | 52,6 / 51,7 | 25 / 24 | 375 / 536 | 999 / 848 ms |
+
+Com `LARECOMP_VK_PROF=1` (`h1d06qp0`): 0 esperas condicionais na pista (1.818 esperas / 9,1 s antes), mais de 20.000 condições decididas pela GPU, 53,2 fps contra 48,1 na corrida com perfil antes da mudança. O quadro de entrada na pista em si (254–342 ms) não melhorou: ali é a execução de comandos. As imagens nos quadros 6800 e 7200 mostram corredores distantes e brilhos de luz como antes (as posições mudam entre execuções, então sem comparação de pixels). `tests/test_conditional_gpu.py` verifica o formato, os padrões e a precedência da gravação paralela.
+
+## Texturas na entrada da pista (item 5 do plano): não é o custo neste PC; as esperas de oclusão são — 2026-12-20
+
+Mesmo PC (i3-10110U, UHD 620), Mario Kart Stadium, caches aquecidos, `LARECOMP_VK_PROF=1` mais uma build só de medição que cronometrou cada `vkCreateImageView` (`nfztmg9s`):
+
+| Janela de entrada (2 s) | Custo |
+| --- | --- |
+| Image views criadas | 2.775 em **7,7 ms** (0,003 ms cada) |
+| Envios de textura (132 MB, caminho simples, sem decodificar ASTC/BC na CPU) | ~100 ms |
+| Disso, hash completo + deswizzle (benchmark nativo nesta CPU: 9 e 6,5 GB/s) | ~37 ms |
+| Esperas de condição de oclusão (`conditional samples`) | **5 esperas, 202–210 ms** |
+
+Então `toolchain/view_batch.py` (criação de views em paralelo, ainda não portado) quase nada economizaria na Intel, e dividir o deswizzle em threads no máximo 10–20 ms espalhados por vários quadros; nenhum dos dois foi alterado. O pior quadro da entrada (291–331 ms) é execução de comandos (desenhos, chaves de pipeline, descriptor sets, montagem de programas) mais esperas da GPU.
+
+**Esperas de condição de oclusão na corrida inteira:** 1.818 esperas, 9,1 s por corrida no Stadium (de cerca de 85 s). `MK8_OCCL_KNOWN=1` (atalho exato para condição cujo outro relatório já foi resolvido) deixou 1.772 esperas e 9,2 s; `MK8_OCCL_GPU=1` deixou 1.897 e 9,6 s (`37kxnxnl`). O formato registrado é diferente do de oito jogadores para o qual esses foram feitos: um operando é um relatório ainda pendente na submissão atual, e o outro nunca foi escrito por um relatório nesta sessão (sem slot, sem sequência), com 1–8 queries entre eles. É a maior espera isolada medida neste PC e o próximo alvo para suavidade.
+
+## Traduções mantidas entre atualizações: o cache de tradução identificado pelo tradutor — 2026-12-20
+
+Item 4 do plano. `cache/xlate.pack` era marcado com o tamanho e a data do executável do runtime, então toda build nova, mesmo sem mexer no tradutor de shaders, traduzia tudo de novo na primeira sessão (489 traduções, 1,25 s de tempo do tradutor numa corrida no Mario Kart Stadium, enquanto o prefetch espera por elas no caminho do quadro). A build agora grava `mk8_translator_id()` numa unidade própria (`toolchain/host.py`, `translator_id`): um hash das fontes preparadas do tradutor (`nvn/maxwell/`, `nvn/castle_blur.h`), de `runtime/mk8/graphics/translation_cache.c`, do compilador e das opções que mudam o código (não as pastas). O pacote é marcado com esse id (formato versão 4). Só essa unidade recompila quando o tradutor muda. Uma build sem o id volta ao tamanho e à data do executável.
+
+No mesmo PC: uma corrida preencheu um pacote novo (489 traduzidos), depois o executável foi religado (SHA-256 e data novos, mesmo tradutor), e a corrida seguinte o leu: **26 traduzidos** (variantes novas), 998 lidos. Pacotes existentes (versão 3) são substituídos uma vez, na primeira sessão depois desta atualização.
+
+## Plano de engasgos de shader, itens 1–3: aquecimento por pista, pipelines prontos entregues ao jogo, estágios compilados juntos — 2026-12-20
+
+Mesmo PC (Intel Core i3-10110U, 2 núcleos / 4 threads, UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`, todas as corridas a partir do mesmo cache.
+
+**Itens 1 e 2** (`toolchain/pipeline_warm.py`, `runtime/mk8/graphics/pipeline_warm.c`) substituem o replay antigo (`cache/pipeline_recipes2.bin`, que levava bytes de shader do jogo e destruía o que montava):
+- Cada pipeline que o jogo cria é gravado uma vez por pista (a pasta do último arquivo `Course/<nome>/` lido) em `cache/pipeline_recipes3.bin`: a identidade de cada estágio no pacote de SPIR-V e a chave do pipeline sem o ponteiro do programa. Sem bytes do jogo nem texto de shader; uma receita só se remonta a partir do `cache/spirv.pack` desta própria máquina.
+- Quando uma pista começa a carregar, threads de prioridade mínima montam as receitas dela a partir do pacote (sem tradução, sem compilar GLSL) e as guardam num pool. `build_pipeline` pega o que já está pronto para os mesmos estágios e a mesma chave em vez de criá-lo: mesmo SPIR-V, mesma chave, mesmas informações de criação, então a renderização não muda. O jogo nunca espera o aquecimento; um pipeline que ele não terminou é o jogo quem monta. Os que nenhum desenho usou são destruídos quando a próxima pista carrega.
+- Finais danificados do catálogo são sobrescritos; outro tamanho de chave recomeça o arquivo.
+
+**Item 3** (`toolchain/stage_compile.py`, `runtime/mk8/graphics/stage_compile.c`): `compile_program` procura cada estágio no cache de SPIR-V primeiro; quando um estágio de vértice e um de fragmento novos precisam ser compilados de GLSL (70–110 ms cada), o de fragmento roda numa thread auxiliar ao mesmo tempo (uma auxiliar a partir de 3 núcleos lógicos, na prioridade do pool de builds). Mesmo trabalho, mesmo SPIR-V. `MK8_PARALLEL_STAGES=0` desliga.
+
+Três corridas alternadas de cada jeito:
+
+| Corridas | Pipelines pegos do aquecimento | Pior quadro na entrada | Desenhos pulados, primeiros 10 s |
+| --- | --- | --- | --- |
+| Aquecimento e estágios juntos (`a_v21cjo`, `qstooxfl`, `loz6wwat`) | 482–516, nenhum montado atrasado | 278 / 433 / 459 ms | 3.222 / 4.288 / 980 |
+| Nenhum dos dois (`sw7p8686`, `2_2odv2a`, `tm2ngu7j`) | — | 337 / 353 / 460 ms | 847 / 2.286 / 1.037 |
+
+O aquecimento montou os 526 pipelines da pista em 0,31 s da tela de carregamento, e os 117 do menu foram todos usados. Mesmo assim, **não houve ganho mensurável neste PC**: o travamento na entrada e os desenhos pulados vêm da montagem dos *programas* do jogo (consulta de tradução, SPIR-V, módulos, cerca de 380 programas na entrada), que o aquecimento não consegue fazer sem o código do jogo, e variam muito entre corridas idênticas. Só 2–4 dos 8–16 programas compilados de GLSL por corrida tinham os dois estágios novos. Por isso o aquecimento é **opcional** (`MK8_PIPELINE_WARM=1`); os estágios em paralelo ficam ligados. Nenhum erro nos logs; quadros finais renderizados intactos.
+
+Próximo passo para esse travamento: deixar a montagem de programas mais barata ou adiantada (o item 4 mantém as traduções entre atualizações; o item 6, bibliotecas de pipeline, elimina a espera por programa).
+
 ## Engasgos de shader com cache aquecido: um pacote de SPIR-V no lugar de um arquivo por shader — 2026-12-20
 
 Mesmo PC (notebook com Intel UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`. Uma build só de medição (cronômetros em cada etapa da montagem de programas e pipelines, registrados a cada 2 s) mostrou para onde vai o trabalho de shader com todos os caches aquecidos:

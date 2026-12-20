@@ -12,6 +12,10 @@
 // caller, and stored here either way. A tail cut short (a crash while writing) ends the index there and is written over.
 // Past SPIRV_PACK_MAX at start (translator changes leave old records behind) the pack starts again empty.
 // MK8_SPIRV_PACK=0: off, the per-file cache as upstream.
+//
+// A lookup also leaves the shader's identity (key and source check) to its thread: a program keeps the identity of
+// each stage (toolchain/stage_compile.py), so the pipeline warm-up can rebuild it from the pack alone, without GLSL
+// or game bytes (toolchain/pipeline_warm.py).
 #include "rt.h"
 #include "platform.h"
 #include <pthread.h>
@@ -85,6 +89,7 @@ static long g_end;  // where the next record goes: after the last good one
 static Slot *g_index;
 static size_t g_cap, g_count;
 static _Atomic uint64_t n_read, ns_read, n_stored, n_missed;
+static _Thread_local uint64_t t_key, t_check;  // the last shader this thread looked up (0: none)
 
 static void index_put(uint64_t key, long offset) {  // (caller holds g_lock)
     if ((g_count + 1) * 2 > g_cap) {
@@ -204,8 +209,10 @@ bool mk8_spirv_pack_on(void) {
 }
 
 uint32_t *mk8_spirv_load(uint64_t key, const char *src, int stage, size_t *nwords) {
+    t_key = t_check = 0;
     if (!mk8_spirv_pack_on() || !src || !key) return NULL;
     uint64_t t0 = plat_now_ns(), check = source_check(src, stage);
+    t_key = key, t_check = check;  // (kept on a miss too: the caller compiles and stores under the same identity)
     pthread_mutex_lock(&g_lock);
     uint32_t *spv = pack_read(key, check, nwords);
     pthread_mutex_unlock(&g_lock);
@@ -229,6 +236,22 @@ bool mk8_spirv_store(uint64_t key, const char *src, int stage, const uint32_t *s
     if (from_folder) atomic_fetch_add(&n_missed, 1);
     stats();
     return true;
+}
+
+// The identity of the last shader this thread looked up ({0, 0}: none, or the pack is off), then forgotten.
+// out NULL: only forget it.
+void mk8_spirv_take_identity(uint64_t out[2]) {
+    if (out) out[0] = t_key, out[1] = t_check;
+    t_key = t_check = 0;
+}
+
+// The warm-up's read: by identity alone (no source text). NULL when the pack does not hold it as recorded.
+uint32_t *mk8_spirv_load_checked(uint64_t key, uint64_t check, size_t *nwords) {
+    if (!mk8_spirv_pack_on() || !key) return NULL;
+    pthread_mutex_lock(&g_lock);
+    uint32_t *spv = pack_read(key, check, nwords);
+    pthread_mutex_unlock(&g_lock);
+    return spv;
 }
 
 bool mk8_spirv_has(uint64_t key) {  // (the compile-ahead's question: no read, the index only)

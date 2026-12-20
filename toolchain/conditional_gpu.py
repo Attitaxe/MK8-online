@@ -26,6 +26,15 @@ pending one cannot equal it: the condition is decided at once, exactly, without 
 on by default in eight-player mode (MK8_OCCL_KNOWN=0 disables it, =1 enables it outside eight-player mode). When no
 samples resolved since the final report and the pending one follows the slot's first query only, the GPU predicate
 above takes that query (with MK8_OCCL_GPU=1). Anything else keeps the exact wait.
+
+Single-player races wait on a third shape, and that one the GPU takes by default. On an Intel UHD 620 every waiting
+condition of a Mario Kart Stadium time trial (3,000 of 3,000) was: ResetCounter, one query, a report still pending in
+the slot being recorded, compared with an operand that no report writes and that holds 0 (mode 1, "render if
+different"). After the reset the pending report holds exactly that one query's samples, so the condition is that
+query's result against zero: the predicate above, with the same mode mapping. Those waits cost 1,818 stalls and
+9.1 s per race (game.log "conditional samples"). Without VK_EXT_conditional_rendering, with MK8_OCCL_GPU=0, or where
+parallel command recording is requested (eight players, MK8_PARALLEL_RECORD: it cannot replay these predicates and
+would turn itself off), the exact wait stays; MK8_OCCL_GPU=1 adds the opt-in shapes above.
 """
 
 # Before mk8_oq_resolve (toolchain/occlusion.py): the values this executor wrote, to recognise a final operand.
@@ -67,24 +76,34 @@ static uint64_t mk8_cr_gpu, mk8_cr_cpu_wait, mk8_cr_clear_wait, mk8_cr_carried;
 // Why a pending condition still waited: one operand pending, operands in different slots, a counter reset between
 // them, not exactly one query between them, no predicate room.
 static uint64_t mk8_cr_why[5];
+static bool mk8_cr_all;  // MK8_OCCL_GPU=1: every eligible shape, not only the reset one
+static uint64_t mk8_cr_reset_gpu;  // of mk8_cr_gpu: the reset shape
 static void mk8_cr_stats(const char *why) {
-    LOG("[mk8] occlusion conditions (%s): %llu on the GPU, %llu waited [one pending %llu, two slots %llu, reset %llu, "
+    LOG("[mk8] occlusion conditions (%s): %llu on the GPU (%llu after a counter reset), %llu waited [one pending %llu, two slots %llu, reset %llu, "
         "query count %llu, no room %llu], %llu waited before a clear, %llu carried across submissions\n", why,
-        (unsigned long long)mk8_cr_gpu, (unsigned long long)mk8_cr_cpu_wait, (unsigned long long)mk8_cr_why[0],
+        (unsigned long long)mk8_cr_gpu, (unsigned long long)mk8_cr_reset_gpu, (unsigned long long)mk8_cr_cpu_wait, (unsigned long long)mk8_cr_why[0],
         (unsigned long long)mk8_cr_why[1], (unsigned long long)mk8_cr_why[2], (unsigned long long)mk8_cr_why[3],
         (unsigned long long)mk8_cr_why[4], (unsigned long long)mk8_cr_clear_wait, (unsigned long long)mk8_cr_carried);
 }
 static bool mk8_cr_enabled(void) {
     if (mk8_cr_state >= 0) return mk8_cr_state;
     const char *mode = getenv("MK8_OCCL_GPU");
-    // Opt-in: eight-player report 1796646898 waited as often with it, while recording the draws the CPU used to skip.
-    bool want = mode && *mode && strcmp(mode, "0") != 0;
+    // The reset shape (one query after ResetCounter, compared with 0) by default. The other shapes are opt-in:
+    // eight-player report 1796646898 waited as often with them, while recording the draws the CPU used to skip.
+    mk8_cr_all = mode && *mode && strcmp(mode, "0") != 0;
+    // Parallel recording (runtime/mk8/graphics/parallel_record.inc) replays commands on other threads and turns
+    // itself off when this is on; by default it keeps priority wherever it is requested (eight players, or
+    // MK8_PARALLEL_RECORD), as before this default existed.
+    const char *rec = getenv("MK8_PARALLEL_RECORD"), *eight = getenv("MK8_EIGHT_PLAYERS");
+    bool recording = rec ? strcmp(rec, "0") != 0 : eight && *eight && strcmp(eight, "0") != 0;
+    bool want = mk8_cr_all || (!mode && !recording);
     if (want && mk8_cond_render) {
         mk8_cr_pbegin = (PFN_vkCmdBeginConditionalRenderingEXT)vkGetDeviceProcAddr(g_vk.dev, "vkCmdBeginConditionalRenderingEXT");
         mk8_cr_pend = (PFN_vkCmdEndConditionalRenderingEXT)vkGetDeviceProcAddr(g_vk.dev, "vkCmdEndConditionalRenderingEXT");
     }
     mk8_cr_state = want && mk8_cond_render && mk8_cr_pbegin && mk8_cr_pend;
-    LOG("[mk8] occlusion conditions on the GPU: %s\n", mk8_cr_state ? "on" : want ? "unavailable (no VK_EXT_conditional_rendering)" : "off");
+    LOG("[mk8] occlusion conditions on the GPU: %s\n", mk8_cr_state ? (mk8_cr_all ? "on" : "after a counter reset") :
+        want ? "unavailable (no VK_EXT_conditional_rendering)" : !mode && recording ? "off (parallel recording)" : "off");
     return mk8_cr_state;
 }
 static bool mk8_cr_slot_buffer(int slot) {
@@ -188,7 +207,7 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     uint32_t ka, kb;
     VkQueryPool pool = VK_NULL_HANDLE;
     uint32_t query = 0, between = 0;
-    bool eligible = false, reset = false;
+    bool eligible = false, reset = false, reset_shape = false;
     pthread_mutex_lock(&cq_lock);
     mk8_cr_find(q, &sa, &ka, &sb, &kb);
     uint64_t qa = sa >= 0 ? mk8_oq[sa].seq : 0, qb = sb >= 0 ? mk8_oq[sb].seq : 0;
@@ -197,13 +216,23 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
         int ps = sa >= 0 ? sa : sb;
         uint32_t kp = sa >= 0 ? ka : kb;
         const Mk8Oq *o = &mk8_oq[ps];
-        bool older = true;
-        int after = mk8_cr_after_final(sa >= 0 ? q + 2 : q, ps, kp, &older);
-        between = o->rep_after[kp];
-        eligible = after == 0 && !older && o->pool && o->rep_after[kp] == 1 && o->n >= 1;
-        query = 0;
+        const uint64_t *fin = sa >= 0 ? q + 2 : q;
+        if (kp > 0 && !o->rep_out[kp - 1] && o->rep_after[kp] == o->rep_after[kp - 1] + 1 && fin[0] == 0 && o->pool) {
+            // Reset shape: the pending report holds the one query begun at the ResetCounter just before it (the
+            // reset clears the total in mk8_oq_resolve), and no report writes the other operand: equal when the
+            // query counted no samples.
+            query = o->rep_after[kp - 1];
+            between = 1;
+            eligible = reset_shape = query < o->n;
+        } else if (mk8_cr_all) {
+            bool older = true;
+            int after = mk8_cr_after_final(fin, ps, kp, &older);
+            between = o->rep_after[kp];
+            eligible = after == 0 && !older && o->pool && o->rep_after[kp] == 1 && o->n >= 1;
+            query = 0;
+        } else between = o->rep_after[kp];
         pool = o->pool;
-    } else if (sa >= 0 && sa == sb && ka != kb) {
+    } else if (mk8_cr_all && sa >= 0 && sa == sb && ka != kb) {
         const Mk8Oq *o = &mk8_oq[sa];
         uint32_t lo = ka < kb ? ka : kb, hi = ka < kb ? kb : ka;
         for (uint32_t k = lo + 1; k <= hi; k++) if (!o->rep_out[k]) reset = true;
@@ -238,6 +267,7 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     mk8_cr_src = mk8_cr_buf[slot];
     mk8_cr_off = off;
     mk8_cr_q = q;
+    mk8_cr_reset_gpu += reset_shape;
     if (!mk8_cr_gpu++ || mk8_cr_gpu % 20000 == 0) mk8_cr_stats("periodic");
     return true;
 }
