@@ -1,13 +1,14 @@
 """Read the launcher's mod order and resolve 4.0.1 driver replacements without modifying installs."""
 
 import hashlib
+import re
 import stat
 import struct
 from pathlib import Path
 
 from ctgp_pack import PackError, bntx_textures
 
-from .archives import unpack as yaz0_decode
+from .archives import fits_image, unpack as yaz0_decode
 
 # Driver ID, file stem, kart suffix, localized UI key and English display name are distinct.
 models = """Mario Luigi Peach Daisy Yoshi Kinopio Kinopico Nokonoko Koopa DK Wario Waluigi Rosetta MetalMario
@@ -158,6 +159,30 @@ def color_texture(path, original):
     return bool(keys) and (not original or keys >= names(original))
 
 
+def loose_portraits(source, model):
+    """A costume name can vary between the menu, map and results filenames."""
+    found = {}
+    ui = source / 'UI'
+    if not normal(ui, True):
+        return found
+    for path in ui.iterdir():
+        match = re.fullmatch(r'tc_(Chara|MapChara|CharaMap|edChara)_(.+)\^[l^]\.png', path.name)
+        if not match or not normal(path):
+            continue
+        role, stem = match.groups()
+        if role == 'CharaMap':
+            role = 'MapChara'
+        color = None
+        if model in colors and stem not in models and re.search(r'[0-9]{2}$', stem):
+            stem, color = stem[:-2], int(stem[-2:])
+        if (stem in models or stem in ui_stems.values()) and stem not in (model, ui_stems.get(model)):
+            continue
+        if artwork(path, role):
+            by_role = found.setdefault(color, {})
+            by_role[role] = path if role not in by_role else None
+    return {key: {role: path for role, path in group.items() if path} for key, group in found.items()}
+
+
 def discover(root, base, labels, fleet, installed):
     rows = []
     for name in installed:
@@ -212,7 +237,8 @@ def discover(root, base, labels, fleet, installed):
                 continue
             ui = ui_stems.get(model, model)
             tag = 'V' + format(i, '02x') if len(model) > 2 else 'V' + str(i)
-            found = {'model': path}
+            loose = loose_portraits(source, model) if len(files) == 1 else {}
+            found = {'model': path, **loose.get(None, {})}
             if (
                 model in suits
                 and (base / 'Driver' / suits[model].name).is_file()
@@ -249,10 +275,12 @@ def discover(root, base, labels, fleet, installed):
                     ):
                         rows.append(dict(pack=name, model=model, color=color, status='invalid color texture'))
                         continue
-                    art = dict(found)
+                    art = {**found, **loose.get(color, {})}
                     if tex:
                         art['texture'] = tex
                     for role, (rel, _) in supplemental(root, name, model, color):
+                        if not shared and rel in (f'UI/{stem}{color:02d}.png' for _, _, stem, _ in portraits):
+                            continue
                         art[role] = source / rel
                     suffix = f'{color:02d}'
                     emblem = kart[i] if model == 'Heyho' else kart[i] + suffix
@@ -377,7 +405,7 @@ def artwork(path, role):
         w = next((w for _, k, _, w in portraits if k == role), 200)
         with path.open('rb') as f:
             hdr = f.read(24)
-        return hdr[:8] == b'\x89PNG\r\n\x1a\n' and hdr[16:24] == struct.pack('>II', w, 128 if w == 200 else w)
+        return fits_image(hdr, w, 128 if w == 200 else w)
     data = path.read_bytes()
     try:
         nx = data.find(b'NX  ')

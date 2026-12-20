@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,7 +19,16 @@ import variant_catalog
 import variant_hooks
 from host import DEPS, LINUX_SDK
 from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
-from variants import catalog, management, registration
+from variants import archives, catalog, management, registration
+
+
+def png(side):
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+
+    header = struct.pack('>IIBBBBB', side, side, 8, 6, 0, 0, 0)
+    pixels = (b'\0' + b'\x22\x44\x88\xff' * side) * side
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + chunk(b'IDAT', zlib.compress(pixels)) + chunk(b'IEND', b'')
 
 
 def model():
@@ -64,7 +74,7 @@ class Variants(unittest.TestCase):
         self.install('second')
         art = self.install('art', target='STRASSE', driver='Luigi', roles=['Chara'])
         (art / 'romfs/UI').mkdir()
-        (art / 'romfs/UI/CSS.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 128, 128))
+        (art / 'romfs/UI/CSS.png').write_bytes(png(128))
         self.assertEqual(self.scan('art'), [])
         a, b = self.scan('first', 'art', 'second')
         self.assertEqual(a['sources'], {'Chara': 'art'})
@@ -81,6 +91,38 @@ class Variants(unittest.TestCase):
         (self.mods / 'renamed/romfs/Driver/Luigi.szs').write_bytes(b'bad')
         self.assertEqual(self.scan('renamed', 'art'), [])
 
+    def test_loose_portraits_match_only_one_role_per_driver_and_color(self):
+        mod = self.install('costume') / 'romfs'
+        ui = mod / 'UI'
+        ui.mkdir()
+        (ui / 'tc_Chara_GreenHat^l.png').write_bytes(png(146))
+        (ui / 'tc_CharaMap_HatGreen^l.png').write_bytes(png(68))
+        (ui / 'tc_edChara_Mario^l.png').write_bytes(png(52))
+        row, = self.scan('costume')
+        self.assertEqual(row['assets']['Chara'], 'UI/tc_Chara_GreenHat^l.png')
+        self.assertEqual(row['assets']['MapChara'], 'UI/tc_CharaMap_HatGreen^l.png')
+        self.assertNotIn('edChara', row['assets'])
+        (ui / 'tc_Chara_Second^l.png').write_bytes(png(128))
+        (ui / 'Map.png').write_bytes(png(64))
+        row, = self.scan('costume')
+        self.assertNotIn('Chara', row['assets'])
+        self.assertEqual(row['assets']['MapChara'], 'UI/Map.png')
+        (ui / 'tc_edChara_Color03^^.png').write_bytes(png(52))
+        (ui / 'tc_edChara_Color04^l.png').write_bytes(png(52))
+        colors = catalog.loose_portraits(mod, 'Yoshi')
+        self.assertEqual(colors[3]['edChara'].name, 'tc_edChara_Color03^^.png')
+        self.assertEqual(colors[4]['edChara'].name, 'tc_edChara_Color04^l.png')
+
+    def test_menu_growth_still_rejects_oversize_or_invalid_entries(self):
+        def entry(size):
+            return {'icons': b'Yaz0' + struct.pack('>I', size)}
+
+        self.assertEqual(archives.check_menu(entry(32), entry(64), 1), 1312)
+        with self.assertRaisesRegex(ValueError, '10 MiB'):
+            archives.check_menu(entry(32), entry(32 + archives.MENU_BUDGET), 1)
+        with self.assertRaisesRegex(ValueError, 'Invalid menu'):
+            archives.check_menu(entry(32), {'icons': b'invalid'}, 0)
+
     def test_invalid_marker_or_duplicate_identity(self):
         self.install('first', id='Straße')
         self.install('second', id='Strasse')
@@ -94,7 +136,7 @@ class Variants(unittest.TestCase):
         (driver / 'variant.json').unlink()
         art = self.install('art', target='driver', driver='Luigi', roles=['Chara'])
         (art / 'romfs/UI').mkdir()
-        (art / 'romfs/UI/CSS.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 128, 128))
+        (art / 'romfs/UI/CSS.png').write_bytes(png(128))
         (art / 'romfs/Audio/Driver').mkdir(parents=True)
         (art / 'romfs/Audio/Driver/Driver_Luigi.bars').write_bytes(b'voice bank')
 
@@ -187,6 +229,11 @@ class Variants(unittest.TestCase):
     )
     def test_codec_round_trip_and_truncated_streams(self):
         files = {}
+        (self.local / 'large.png').write_bytes(png(146))
+        (self.local / 'truncated.png').write_bytes(png(128)[:24])
+        for n in (63, 257):
+            self.assertFalse(archives.fits_image(png(n), 64, 64))
+        self.assertFalse(archives.fits_image(png(200), 200, 128))
         with patch('build.guest_host_imports', return_value={b'mk8_variant_overlay'}):
             build.prepare_variant_codec(files, self.local)
         # A separate process releases the DLL before the test directory is removed.
@@ -198,6 +245,10 @@ from variants import archives
 if os.name == "nt":
     dlls = os.add_dll_directory(sys.argv[3])
 archives.load(Path(sys.argv[2]))
+for side in (128, 96, 64):
+    pixels = archives.image(Path(sys.argv[2]).with_name('large.png'), side, side)
+    assert pixels == bytes([34, 68, 136, 255]) * side * side
+assert archives.image(Path(sys.argv[2]).with_name('truncated.png'), 128, 128, optional=True) is None
 for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
     compressed = archives.compress(data, 4096)
     assert archives.unpack(compressed) == data

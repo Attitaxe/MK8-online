@@ -155,13 +155,17 @@ CHANGED = "A seleção não corresponde ao pacote. Selecione o arquivo de novo."
 
 
 def groups(entries):
-    roots, loose = {}, {}
-    for index, (name, mode, _) in enumerate(entries):
+    roots, loose, portraits = {}, {}, {}
+    for index, (name, mode, size) in enumerate(entries):
         path = entry_path(name, mode)
         keys = tuple(part.casefold() for part in path)
         if (name.endswith(("/", "\\")) or stat.S_ISDIR(mode)
                 or any(part.startswith(".") or part in SKIP for part in keys)):
             continue
+        if 0 < size <= 4 * 1024**2 and re.fullmatch(
+                r"(?:tc_(?:Chara|edChara|MapChara|CharaMap)_.+|(?:CSS|Map|Common)(?:[0-9]{2})?)\.png", path[-1]):
+            siblings = portraits.setdefault(path[:-1], {})
+            siblings[keys[-1]] = (index, path[-1]) if keys[-1] not in siblings else None
         if "romfs" in keys[:-1]:
             depth = keys.index("romfs") + 1
             group = roots
@@ -181,6 +185,12 @@ def groups(entries):
             raise ValueError("O pacote contém caminhos de arquivos duplicados.")
         folder = root[:-1] if roots else root
         driver = any(len(k) == 2 and k[0] in ("driver", "drivertex") and k[1].endswith(".szs") for k in names)
+        if driver:
+            # Loose portraits belong only to the adjacent RomFS. Its own UI files take precedence.
+            for key, sibling in portraits.get(folder, {}).items():
+                if sibling and ("ui", key) not in names:
+                    index, filename = sibling
+                    files[index] = ("UI", filename)
         result.append((folder, files, driver))
     return result
 

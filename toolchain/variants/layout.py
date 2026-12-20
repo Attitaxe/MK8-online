@@ -14,7 +14,7 @@ from ctgp_pack import (
     sarc_write,
 )
 
-from .archives import add_icons, check_menu, compress, image
+from .archives import MENU_BUDGET, add_icons, check_menu, compress, image, menu_growth
 from .archives import unpack as yaz0_decode
 from .catalog import aliases, pages, paint, part_keys, parts, portraits
 
@@ -69,7 +69,6 @@ def borrow_textures(texture, sources):
 
 
 player_colors = ['ffdb16ff', '30ffffff', 'ff3434ff', '59ff26ff']
-panes = []
 
 
 def extra_panes(nodes, players):
@@ -77,6 +76,7 @@ def extra_panes(nodes, players):
 
 
 def build(rows, asset, rom, settings, root, language):
+    panes = []
     drivers = [r for r in rows if 'slot' in r]
     fleet = [r for r in rows if 'uid' in r]
 
@@ -109,15 +109,14 @@ def build(rows, asset, rom, settings, root, language):
     def portrait(row, role, k, b):
         ref = bntx_textures(b)[k]
         _, w, h, _, size, layout, _ = ref
-        if role not in row['assets']:
+        pix = image(asset(row, role), w, h, optional=True) if role in row['assets'] else None
+        if pix is None:
             pix = bytes(
                 sample[((y * 128 // h) * 128 + (x * 128 // w)) * 4 + c]
                 for y in range(h)
                 for x in range(w)
                 for c in range(4)
             )
-        else:
-            pix = image(asset(row, role), w, h)
         assert len(pix) == 4 * w * h
         out = bytearray(size)
         for y in range(h):
@@ -127,20 +126,34 @@ def build(rows, asset, rom, settings, root, language):
         assert rgba8_linear(out, w, h, 1 << layout) == pix and len(out) == size
         return bytes(out)
 
-    def patch_icons(archive, src, ns):
+    def patch_icons(archive, src, ns, side=None):
         ins = inn(archive, src)
         i = next(i for i, b in enumerate(ins) if b[:4] == b'BNTX')
-        b = ins[i]
-        b = bytes(b)
+        original = b = bytes(ins[i])
+        if side:
+            # The packaged block height is in 8-row GOBs. Tile whole blocks without padding.
+            template = 'tc_Chara_Sample^l'
+            assert bntx_textures(b)[template][:6] == (0xB06, 128, 128, 1, 65536, 4)
+            dst_at = block(b, template)
+            b = bytearray(original)
+            pack_into('<II', b, dst_at + 0x24, side, side)
+            pack_into('<I', b, dst_at + 0x34, {96: 2, 64: 3}[side])
+            pack_into('<I', b, dst_at + 0x50, side * side * 4)
+            b = bytes(b)
         items = []
         for r in drivers:
             for kind, role, _, _ in portraits:
                 if ns == kind:
-                    k = 'tc_' + role + '_' + r['ui'] + '^l'
+                    k = template if side else 'tc_' + role + '_' + r['ui'] + '^l'
                     items.append(('tc_' + role + '_' + r['tag'] + '^l', k, portrait(r, role, k, b)))
         new = add_icons(b, items) if items else b
+        if side:
+            new = bytearray(new)
+            at = block(new, template)
+            new[at + 16 : at + 96] = original[dst_at + 16 : dst_at + 96]
+            new = bytes(new)
         for key, old, pixels in items:
-            assert extract(new, key) == pixels and extract(new, old) == extract(b, old)
+            assert extract(new, key) == pixels and extract(new, old) == extract(original, old)
         return repack(archive[src + '.szs'], {i: new})
 
     menu = get('menu')
@@ -276,8 +289,6 @@ def build(rows, asset, rom, settings, root, language):
         (ui / (name + '.sarc')).write_bytes(out)
 
     updates = {'mn_L_CharaWin_00.szs': grid(menu, 'mn_L_CharaWin_00')} if drivers else {}
-    if drivers:
-        updates['mn_L_CharaIcon_00.szs'] = patch_icons(menu, 'mn_L_CharaIcon_00', 'menu')
     # Character-specific thumbnails are separate from the three portrait icons.
     part = 'mn_L_KartParts_00'
     textures = inn(menu, part)
@@ -602,10 +613,15 @@ def build(rows, asset, rom, settings, root, language):
     if fleet:
         for k in ['mn_L_KartPartsSlct_01', 'mn_L_KartPartsSlctS_00', 'mn_L_KartPartsSlct_00']:
             updates[k + '.szs'] = parts_popup(k)
+    if drivers:
+        for side in (None, 96, 64):
+            updates['mn_L_CharaIcon_00.szs'] = patch_icons(menu, 'mn_L_CharaIcon_00', 'menu', side)
+            if menu_growth(menu, updates, sum(panes)) <= MENU_BUDGET:
+                break
     check_menu(menu, updates, sum(panes))
     save('menu', updates)
-    common = get('common')
     if drivers:
+        common = get('common')
         save('common', {'cm_L_CharaIcon_00.szs': patch_icons(common, 'cm_L_CharaIcon_00', 'common')})
 
     for name in ('race.sarc', 'common.sarc'):
