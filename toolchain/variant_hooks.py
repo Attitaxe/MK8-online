@@ -466,7 +466,7 @@ extern int variant_icon_name(char *, unsigned, const char *);""",
         """    { uint64_t ea = c->x[21] + 0x110ull; c->v[0] = LD32(ea); }
     (void)(subs32(c, (uint32_t)c->x[9], (uint32_t)((uint32_t)c->x[8])));
     fp_op_s(c, FOP_ADD, 1, 1, 4);""",
-        '    {extern void center_row(uint64_t,unsigned,unsigned,void*);center_row(c->x[21],c->x[8],0,&c->v[1]);}',
+        '    {extern void center_row(uint64_t,unsigned,unsigned,void*);center_row(c->x[21],c->x[8],LD32(c->x[21]+0x168),&c->v[1]);}',
     )
     site = '    c->x[30] = 0x700046b040ull; f_7000453f94(c);'
     sub(92, site, '    {extern void grid_cells(Cpu *);grid_cells(c); }\n' + site)
