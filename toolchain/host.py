@@ -824,6 +824,30 @@ def run(args, log, env):
         raise ValueError(f'{log.name}:\n' + result.stderr.decode('utf-8', 'replace')[-6000:])
 
 
+LLD_FALLBACK = 'ld.lld não reconheceu as bibliotecas do GCC do sistema; ligando com o linker GNU (ld.bfd).'
+
+
+def link_linux(args, log, env, which=shutil.which):
+    """Links with ld.lld, or with the system's GNU linker when ld.lld cannot read the GCC runtime.
+
+    (#428) CachyOS ships GCC 16 runtime libraries (libgcc.a, libgcc_s.so) that its ld.lld rejects as
+    "unknown file type". GNU ld comes with the GCC that built them and reads them; every other failure
+    and every system where ld.lld works keep the ld.lld result.
+    """
+    try:
+        run(args, log, env)
+    except ValueError as error:
+        if 'unknown file type' not in str(error) or not which('ld.bfd'):
+            raise
+        print(LLD_FALLBACK, flush=True)
+        first = log.read_bytes()
+        try:
+            run(['-fuse-ld=bfd' if a == '-fuse-ld=lld' else a for a in args], log, env)
+        except ValueError as retry:
+            log.write_bytes(first + b'\n--- ld.bfd ---\n' + log.read_bytes())
+            raise ValueError(f'{error}\n\nld.bfd:\n{retry}') from None
+
+
 def prepared_headers(runtime):
     # Prepared C/C++ units include both declarations and implementation fragments.
     return {'prepared/'+str(p.relative_to(runtime)): digest(p)
@@ -961,7 +985,7 @@ def build_host(source, output, workers=None, game_library=None):
     exe = output/HOST_NAME
     if not WINDOWS:
         pending = exe.with_suffix('.pending')
-        run([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
+        link_linux([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
              '-o', pending, *linux_libraries(), '-Wl,-rpath,'+str(LINUX_SDK/'lib'), '-lpthread', '-ldl', '-lm',
              '-Wl,-z,stack-size=268435456'], output/'host-link.log', env)
         if game_library is not None:
@@ -1198,7 +1222,7 @@ def link_elf_game(archive, output, source, library, env):
     require_space(output, 4 * 1024**3 + sum(p.stat().st_size for p in objects.glob('*/*.o')))
     diagnostics = ROOT/'runtime/mk8/support/ubsan_report.c'
     pending = library.with_suffix('.pending.so')
-    run([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
+    link_linux([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
          '-DGAMELIB_ID="'+GAME_ABI_ID+'"', '-I'+str(source/'runtime'),
          '-o', pending, diagnostics, '-Wl,--whole-archive', archive, '-Wl,--no-whole-archive'], output/'game-link.log', env)
     pending.replace(library)

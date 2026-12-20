@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Link no Linux com runtime do GCC que o ld.lld não lê (#428) — 2026-12-20
+
+No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unknown file type" em `libgcc_s.so` e `libgcc.a` de `/usr/lib64/gcc/x86_64-pc-linux-gnu/16`. As 483 unidades nativas tinham compilado. O `toolchain/host.py` continua ligando o runtime e a biblioteca do jogo com o `ld.lld`. Só quando esse link falha com "unknown file type" e o `ld.bfd` está instalado é que ele tenta mais uma vez com `-fuse-ld=bfd`. O GNU ld vem com o binutils usado para compilar esse GCC. Outros erros de link, e sistemas em que o `ld.lld` funciona, mantêm o comportamento anterior. Se os dois linkers falharem, a mensagem e o `host-link.log` trazem as duas saídas. O `tests/test_host_link_fallback.py` cobre os cinco casos. Não havia máquina com CachyOS para confirmar; a próxima build de quem relatou vai confirmar.
+
 ## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
 
 Quem usa o ZIP portátil do Windows não conseguia atualizar pelo launcher. Até a 0.6.3, o botão ficava desativado com a mensagem de "edição de desenvolvimento". A partir da 0.7.0, **Baixar ZIP portátil** só salvava o arquivo para a troca manual. O setup instalado não tinha o problema: uma instalação 0.6.3 isolada se atualizou para a 0.8.1 pelo próprio `/api/update/install`, reabriu na 0.8.1 e manteve a pasta de dados.

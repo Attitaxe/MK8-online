@@ -213,6 +213,7 @@
   "Preparação bloqueada:": "Preparación bloqueada:",
   "Etapa: traduzir AArch64 para C e preparar runtime em paralelo.": "Paso: traducir AArch64 a C y preparar el runtime en paralelo.",
   "Geração C concluída em {0} s. Compilando código nativo.": "Generación de C completada en {0} s. Compilando código nativo.",
+  "ld.lld não reconheceu as bibliotecas do GCC do sistema; ligando com o linker GNU (ld.bfd).": "ld.lld no reconoció las bibliotecas de GCC del sistema; enlazando con el enlazador GNU (ld.bfd).",
   "Compilação nativa concluída em {0} s.": "Compilación nativa completada en {0} s.",
   "Runtime e ligação: {0} s. Preparação total: {1} s.": "Runtime y enlazado: {0} s. Preparación total: {1} s.",
   "Runtime atualizado; biblioteca do jogo preservada. Gameplay não qualificado.": "Runtime actualizado; biblioteca del juego conservada. Jugabilidad no certificada.",
