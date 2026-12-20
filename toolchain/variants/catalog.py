@@ -15,6 +15,8 @@ models = """Mario Luigi Peach Daisy Yoshi Kinopio Kinopico Nokonoko Koopa DK War
 MetalPeach Jugem Heyho BbMario BbLuigi BbPeach BbDaisy BbRosetta Larry Lemmy Wendy Ludwig Iggy Roy Morton
 Mii TanukiMario Link AnimalBoyA Shizue CatPeach HoneKoopa AnimalGirlA GoldMario Karon KoopaJr KingTeresa
 SplatoonGirl SplatoonBoy LinkBotw DrvChr01 Kameck BossPakkun Hanachan DiddyKong FK Kinopeach Pauline""".split()
+# Keep the IDs used by saved choices and links. DLC models, suits and voice banks use numbered files.
+driver_stems = models[:44] + [f'DrvChr{i:02d}' for i in range(1, 9)]
 kart = """Mro Lig Pch Dsy Ysi Kno Knc Nok Kop Dkg Wro Wlg Rst MroM PchG Jgm Hyh MroB LigB PchB DsyB RstB
 Lry Lmy Wdy Ldw Igy Roy Mtn Mii MroT Lnk Mrb Shz PchC KopB Mrg MroG Krn KopJ Ktr Spg Spb LnkB Dch01
 Dch02 Dch03 Dch04 Dch05 Dch06 Dch07 Dch08""".split()
@@ -173,8 +175,10 @@ def loose_portraits(source, model):
         if role == 'CharaMap':
             role = 'MapChara'
         color = None
-        if model in colors and stem not in models and re.search(r'[0-9]{2}$', stem):
+        if model in colors and stem not in driver_stems and re.search(r'[0-9]{2}$', stem):
             stem, color = stem[:-2], int(stem[-2:])
+        if stem in driver_stems:
+            stem = models[driver_stems.index(stem)]
         if (stem in models or stem in ui_stems.values()) and stem not in (model, ui_stems.get(model)):
             continue
         if artwork(path, role):
@@ -194,7 +198,7 @@ def discover(root, base, labels, fleet, installed):
             else []
         )
         suits = {p.stem[:-4]: p for p in files if p.stem.endswith('Suit')}
-        files = [p for p in files if p.stem in models]
+        files = [p for p in files if p.stem in driver_stems]
         models_present = {p.stem for p in files}
         if normal(source / 'DriverTex', True):
             for model, count in colors.items():
@@ -209,10 +213,10 @@ def discover(root, base, labels, fleet, installed):
             and len({sha(p) for p in files}) == 1
         )
         for path in files:
-            model = path.stem
+            i = driver_stems.index(path.stem)
+            model = models[i]
             row = dict(pack=name, model=model, status='unsupported driver')
             rows.append(row)
-            i = models.index(model)
             row['slot'] = i
             if i in costumes:
                 row['status'] = 'native costume or unlock'
@@ -239,12 +243,9 @@ def discover(root, base, labels, fleet, installed):
             tag = 'V' + format(i, '02x') if len(model) > 2 else 'V' + str(i)
             loose = loose_portraits(source, model) if len(files) == 1 else {}
             found = {'model': path, **loose.get(None, {})}
-            if (
-                model in suits
-                and (base / 'Driver' / suits[model].name).is_file()
-                and driver_status(suits[model]) == 'active'
-            ):
-                found['suit'] = suits[model]
+            suit = suits.get(path.stem)
+            if suit and (base / 'Driver' / suit.name).is_file() and driver_status(suit) == 'active':
+                found['suit'] = suit
             for role, (rel, _) in supplemental(root, name, model):
                 if not shared and rel in ('UI/CSS.png', 'UI/Map.png', 'UI/Common.png'):
                     continue
@@ -506,7 +507,7 @@ def role_files(model, color=None):
             ],
         )
     for folder, prefix in [('Driver', 'Driver_'), ('DriverMenu', 'MenuDriver_')]:
-        yield folder, [f'Audio/{folder}/{prefix}{model}.bars']
+        yield folder, [f'Audio/{folder}/{prefix}{driver_stems[i]}.bars']
     for j, key in enumerate(paint):
         tag = kart[i]
         if color is not None:
@@ -567,7 +568,7 @@ def register(rows):
         if len(r['model']) == 2:
             suffix = next(short_tags, None)
             if suffix is None:
-                raise ValueError('Too many DK variants for two-character aliases')
+                raise ValueError('Too many DK and Funky Kong variants for two-character aliases')
             r['tag'] = 'V' + suffix
         elif uid != slot:
             r['tag'] = f'V{uid:02x}'

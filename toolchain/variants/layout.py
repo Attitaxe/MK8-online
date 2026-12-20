@@ -68,6 +68,19 @@ def borrow_textures(texture, sources):
     return bytes(result)
 
 
+def grid_emblem(data, key):
+    fmt, w, h, mips, size, tile, offset = bntx_textures(data)[key]
+    # Only the top mip is used. Peachette and Pauline have 8-byte BC1 blocks.
+    assert (w, h, mips, tile) == (256, 256, 9, 3) and fmt in (0x1A06, 0x1C01, 0x1C06, 0x1E01, 0x1E06)
+    top = 32768 if fmt == 0x1A06 else 65536
+    assert top <= size and offset + size <= len(data)
+    emblem = bytearray(data)
+    at = block(emblem, key)
+    pack_into('<H', emblem, at + 0x16, 1)
+    pack_into('<I', emblem, at + 0x50, top)
+    return emblem
+
+
 player_colors = ['ffdb16ff', '30ffffff', 'ff3434ff', '59ff26ff']
 
 
@@ -160,34 +173,6 @@ def build(rows, asset, rom, settings, root, language):
     icons = next(t for t in inn(menu, 'mn_L_CharaIcon_00') if t[:4] == b'BNTX')
     sample = rgba8_linear(extract(icons, 'tc_Chara_Sample^l'), 128, 128, 16)
 
-    def add_grid_textures(data, names):
-        images = []
-        sources = {}
-        for row, name in zip(badges, names):
-            # Use the shared Inkling badge. The orange outfit uses a different texture format.
-            key = 'Emblem_' + (row['kart'][:3] if row['slot'] in (41, 42) else row['kart'])
-            emblem = yaz0_decode((rom / ('Kart/Emblem/' + key + '.szs')).read_bytes())[4096:]
-            fmt, w, h, mips, size, tile, offset = bntx_textures(emblem)[key]
-            assert (w, h, mips, tile) == (256, 256, 9, 3) and fmt in (0x1C01, 0x1C06, 0x1E01, 0x1E06)
-            images.append(emblem[offset : offset + 65536])
-            sources[name] = (emblem, key)
-        assert all(len(p) == 65536 for p in images)
-        first = next(iter(bntx_textures(data)))
-        tmp = bytearray(data)
-        pack_into('<I', tmp, block(data, first) + 0x50, 65536)
-        out = bytearray(bntx_add_textures(bytes(tmp), [(name, first, p) for name, p in zip(names, images)]))
-        pack_into('<I', out, block(out, first) + 0x50, bntx_textures(data)[first][4])
-        for name, p in zip(names, images):
-            i = block(out, name)
-            source, key = sources[name]
-            t = block(source, key)
-            out[i + 0x10 : i + 0x60] = source[t + 0x10 : t + 0x60]
-            pack_into('<H', out, i + 0x16, 1)
-            pack_into('<I', out, i + 0x50, 65536)
-            desc = bntx_textures(out)[name]
-            assert desc[3:5] == (1, 65536) and out[desc[6] : desc[6] + 65536] == p
-        return bytes(out)
-
     badges = [r for r in drivers if r['vid'] == r['slot']]
 
     def grid(archive, name):
@@ -202,7 +187,13 @@ def build(rows, asset, rom, settings, root, language):
         (count,) = unpack_from('<H', table, 8)
         names = [table[12 + off :].split(b'\0')[0] for off in unpack_from('<%dI' % count, table, 12)]
         extra = ['rv' + r['tag'] + '^l' for r in badges]
-        texture = add_grid_textures(ins[ti], extra)
+        sources = []
+        for row, alias in zip(badges, extra):
+            # Use the shared Inkling badge. The orange outfit uses a different texture format.
+            key = 'Emblem_' + (row['kart'][:3] if row['slot'] in (41, 42) else row['kart'])
+            data = yaz0_decode((rom / ('Kart/Emblem/' + key + '.szs')).read_bytes())[4096:]
+            sources.append((grid_emblem(data, key), key, alias))
+        texture = borrow_textures(ins[ti], sources)
         controls = []
         common = get('common')
         for layout, key in [

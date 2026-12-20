@@ -19,7 +19,7 @@ import variant_catalog
 import variant_hooks
 from host import DEPS, LINUX_SDK
 from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
-from variants import archives, catalog, management, registration
+from variants import archives, catalog, layout, management, registration
 
 
 def png(side):
@@ -107,11 +107,15 @@ class Variants(unittest.TestCase):
         row, = self.scan('costume')
         self.assertNotIn('Chara', row['assets'])
         self.assertEqual(row['assets']['MapChara'], 'UI/Map.png')
+        (ui / 'tc_edChara_DrvChr08^l.png').write_bytes(png(52))
+        self.assertNotIn('edChara', catalog.loose_portraits(mod, 'Hanachan')[None])
+        self.assertEqual(catalog.loose_portraits(mod, 'Pauline')[None]['edChara'].name, 'tc_edChara_DrvChr08^l.png')
         (ui / 'tc_edChara_Color03^^.png').write_bytes(png(52))
         (ui / 'tc_edChara_Color04^l.png').write_bytes(png(52))
         colors = catalog.loose_portraits(mod, 'Yoshi')
         self.assertEqual(colors[3]['edChara'].name, 'tc_edChara_Color03^^.png')
         self.assertEqual(colors[4]['edChara'].name, 'tc_edChara_Color04^l.png')
+        self.assertNotIn(8, colors)
 
     def test_menu_growth_still_rejects_oversize_or_invalid_entries(self):
         def entry(size):
@@ -122,6 +126,42 @@ class Variants(unittest.TestCase):
             archives.check_menu(entry(32), entry(32 + archives.MENU_BUDGET), 1)
         with self.assertRaisesRegex(ValueError, 'Invalid menu'):
             archives.check_menu(entry(32), {'icons': b'invalid'}, 0)
+
+    def test_numbered_dlc_resources_keep_their_ui_names_and_slots(self):
+        mod = self.mods / 'drivers'
+        (mod / 'romfs/Driver').mkdir(parents=True)
+        (mod / 'variant.json').write_text('{}')
+        ui = ['Catherine00', 'Kameck', 'BossPakkun', 'Hanachan', 'DiddyKong', 'FK', 'Kinopeach', 'Pauline']
+        for i in range(1, 9):
+            stem = f'DrvChr{i:02d}'
+            for root in (mod / 'romfs', self.rom):
+                (root / 'Driver' / (stem + '.szs')).write_bytes(model())
+                if i >= 7:
+                    (root / 'Driver' / (stem + 'Suit.szs')).write_bytes(model())
+        (mod / 'romfs/Driver/DrvChr09.szs').write_bytes(model())
+        rows = self.scan('drivers')
+        self.assertEqual([r['slot'] for r in rows], list(range(44, 52)))
+        self.assertEqual([r['ui'] for r in rows], ui)
+        for i, r in enumerate(rows, 1):
+            stem = f'DrvChr{i:02d}'
+            self.assertEqual(r['assets']['model'], f'Driver/{stem}.szs')
+            self.assertLessEqual(len(r['tag']), len(r['ui']))
+            raw = registration.DRIVER.unpack(registration.driver(r, []))
+            self.assertEqual(raw[7].rstrip(b'\0'), stem.encode())
+            self.assertEqual(raw[10].rstrip(b'\0'), f'Driver/{stem}.bfres'.encode())
+            self.assertEqual(raw[12].rstrip(b'\0'), f'Driver/{stem}Suit.bfres'.encode() if i >= 7 else b'')
+            audio = dict(catalog.role_files(r['model']))
+            self.assertEqual(audio['Driver'], [f'Audio/Driver/Driver_{stem}.bars'])
+            self.assertEqual(audio['DriverMenu'], [f'Audio/DriverMenu/MenuDriver_{stem}.bars'])
+
+    def test_grid_preserves_top_mip_for_both_emblem_sizes(self):
+        from tests.test_ctgp_pack import bntx
+
+        for fmt, top in ((0x1A06, 32768), (0x1C06, 65536)):
+            donor = bytearray(bntx({'badge': (fmt, 256, 256, 3, bytes(top + 4096))}))
+            struct.pack_into('<H', donor, layout.block(donor, 'badge') + 0x16, 9)
+            emblem = layout.grid_emblem(donor, 'badge')
+            self.assertEqual(ctgp_pack.bntx_textures(emblem)['badge'][:6], (fmt, 256, 256, 1, top, 3))
 
     def test_invalid_marker_or_duplicate_identity(self):
         self.install('first', id='Straße')
