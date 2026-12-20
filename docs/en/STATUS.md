@@ -40,7 +40,7 @@ Launcher setup in 0.7.0 starts with game files. One **Prepare game** action inst
 
 The project credits and profile links are at the bottom of **Support**.
 
-In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Download portable ZIP** verifies the archive and shows where it was saved for manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
+In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Update now** replaces the portable copy's files in place after verifying the ZIP, and puts the previous version back if the new one does not open. **Download portable ZIP** stays for a manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
 
 **Play → Saves → Import save** validates an extracted 4.0.1 account save, backs up the selected destination, and replaces the Regular or CTGP save. [Save import guide](GUIDE.md#importing-save-data)
 

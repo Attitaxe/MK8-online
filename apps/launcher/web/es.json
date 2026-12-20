@@ -546,7 +546,7 @@
   "Atualização disponível": "Actualización disponible",
   "As atualizações vêm dos Releases do projeto e passam por verificação SHA-256. Seus arquivos, builds e saves ficam.": "Las actualizaciones se descargan desde los Releases del proyecto y se verifican con SHA-256. Tus archivos, compilaciones y partidas guardadas se conservan.",
   "Baixar ZIP portátil": "Descargar ZIP portátil",
-  "Depois de baixar, feche o jogo e o launcher. Extraia só o Launcher.exe do ZIP e substitua o executável na pasta portátil. Mantenha portable.txt e a pasta portable.": "Después de descargarlo, cierra el juego y el lanzador. Extrae únicamente Launcher.exe del ZIP y reemplaza el ejecutable en tu carpeta portátil. Conserva portable.txt y la carpeta portable.",
+  "Atualizar agora troca os arquivos desta cópia portátil e reabre o launcher; portable.txt e a pasta portable (saves, configurações e builds) ficam. Se preferir, baixe o ZIP e, com o jogo e o launcher fechados, substitua só o Launcher.exe.": "Actualizar ahora reemplaza los archivos de esta copia portátil y vuelve a abrir el launcher; portable.txt y la carpeta portable (partidas, ajustes y builds) se mantienen. Si lo prefieres, descarga el ZIP y, con el juego y el launcher cerrados, reemplaza solo Launcher.exe.",
   "Abrir pasta de atualizações": "Abrir carpeta de actualizaciones",
   "ZIP portátil baixado e verificado.": "ZIP portátil descargado y verificado.",
   "Modo portátil": "Modo portátil",

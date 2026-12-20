@@ -1653,7 +1653,7 @@ class LauncherTests(unittest.TestCase):
 
         page.route("**/api/status", portable_status)
         page.route("**/api/update/check", lambda route: route.fulfill(json={"ok": True, "data": {
-            "available": True, "installable": False, "portable_zip": True, "managed": False,
+            "available": True, "installable": True, "portable_zip": True, "managed": False,
             "message": "Versão v0.7.0 disponível.",
         }}))
         page.route("**/api/update/portable", lambda route: route.fulfill(json={"ok": True, "data": {
@@ -1664,11 +1664,16 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator("#portable-storage")).to_be_visible()
         expect(page.locator("#portable-external-data")).to_be_hidden()
         expect(page.locator("#open-portable")).to_be_hidden()
-        expect(page.locator("#update-install")).to_be_hidden()
+        # (the portable copy updates in place; downloading the ZIP stays as a manual fallback)
+        expect(page.locator("#update-install")).to_be_visible()
+        expect(page.locator("#update-install")).to_be_disabled()
         expect(page.locator("#update-portable")).to_be_disabled()
+        expect(page.locator("#portable-update-help")).to_be_visible()
         page.locator("#update-check").click()
+        expect(page.locator("#update-install")).to_be_enabled()
         page.locator("#language").select_option("en")
         expect(page.locator("#update-portable")).to_have_text("Download portable ZIP")
+        expect(page.locator("#portable-update-help")).to_contain_text("Update now replaces the files of this portable copy")
         expect(page.locator("#update-state")).to_have_text("Version v0.7.0 is available.")
         page.locator("#update-portable").click()
         expect(page.locator("#portable-update-path")).to_have_text(archive)

@@ -1,5 +1,19 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
+
+Quem usa o ZIP portátil do Windows não conseguia atualizar pelo launcher. Até a 0.6.3, o botão ficava desativado com a mensagem de "edição de desenvolvimento". A partir da 0.7.0, **Baixar ZIP portátil** só salvava o arquivo para a troca manual. O setup instalado não tinha o problema: uma instalação 0.6.3 isolada se atualizou para a 0.8.1 pelo próprio `/api/update/install`, reabriu na 0.8.1 e manteve a pasta de dados.
+
+**Atualizar agora** passa a cobrir também a cópia portátil (`apps/launcher/src/update_portable.rs`). O launcher baixa o ZIP portátil da versão, confere o SHA-256 e o extrai em `portable/update-<nonce>/package`. Só são aceitos `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` e `portable.txt`, como arquivos comuns. Uma cópia do launcher em execução (`helper.exe`) espera ele fechar e troca os arquivos do pacote um a um, guardando cada arquivo anterior como `.mk8-old`. Depois abre o novo launcher. Ela apaga as cópias quando o novo launcher grava o próprio PID em `launcher.json`. Se um arquivo não puder ser trocado ou o novo launcher fechar durante a abertura, todos os arquivos voltam e o launcher anterior abre. `portable.txt` e `portable/` nunca são alterados. A próxima abertura apaga a pasta extraída. O ajudante é o launcher atual, não o novo, porque a 0.8.1 não conhece o comando de troca. O primeiro teste pegou isso: a 0.8.1 nova simplesmente abriu, sem fazer a troca.
+
+Testado no Windows 10 com uma build portátil deste ramo na versão `0.8.1-e2etest`:
+- **Atualização para o ZIP 0.8.1 publicado:** o `Launcher.exe` ficou idêntico ao do ZIP, a API respondeu 0.8.1, e `portable.txt` e um save de teste não mudaram. Nenhum `.mk8-old` sobrou.
+- **Novo launcher que fecha na hora:** os arquivos anteriores voltaram e o launcher antigo reabriu.
+- **Launcher antigo ainda aberto depois de 60 s:** nada mudou e o ajudante avisou.
+- **Arquivo extra no ZIP, ou pasta de troca fora de `portable/`:** recusados.
+
+**Baixar ZIP portátil** continua como alternativa manual. Launchers até a 0.8.1 ainda precisam de uma atualização manual.
+
 ## Dados antigos do jogo após atualizações (desenvolvimento sobre a 0.8.1)
 
 O teste manual no Windows usou o registro da build 0.8.0 e uma importação gerenciada 4.0.1 por hard links. O executável antigo estava ausente. O launcher 0.8.1 corrigido concluiu a compilação completa em 420,7 segundos. Os hashes do executável e de 119 arquivos conferiram. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Não havia pasta `game-data` antes nem depois, portanto esse teste verificou apenas o reaproveitamento.

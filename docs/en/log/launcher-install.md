@@ -1,5 +1,19 @@
 # Technical log — Launcher, installation and tools
 
+## Portable ZIP updates in place (#433, #325) — 2026-12-20
+
+Players on the Windows portable ZIP could not update from the launcher. Up to 0.6.3 the button stayed disabled with a "development edition" message; from 0.7.0 **Download portable ZIP** only saved the archive for a manual replacement. The installed setup was not affected: an isolated 0.6.3 install updated itself to 0.8.1 through its own `/api/update/install`, reopened at 0.8.1 and kept its data folder.
+
+**Update now** now also covers the portable copy (`apps/launcher/src/update_portable.rs`). The launcher downloads the release's portable ZIP, checks its SHA-256 and extracts it into `portable/update-<nonce>/package`. Only `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` and `portable.txt` are accepted, as regular files. A copy of the running launcher (`helper.exe`) then waits for it to exit and replaces the package files one by one, keeping each previous file as `.mk8-old`. It then starts the new launcher. It removes the copies once the new launcher writes its PID to `launcher.json`. If a file cannot be replaced or the new launcher closes while opening, every file goes back and the previous launcher opens. `portable.txt` and `portable/` are never written. The next start removes the extracted folder. The helper is the current launcher, not the new one, because 0.8.1 does not know the handoff command. The first test caught this when the new 0.8.1 simply opened instead of swapping.
+
+Tested on Windows 10 with a portable build of this branch at version `0.8.1-e2etest`:
+- **Update to the published 0.8.1 ZIP:** `Launcher.exe` matched the ZIP byte for byte, the API reported 0.8.1, and `portable.txt` and a test save were unchanged. No `.mk8-old` file remained.
+- **New launcher that exits at once:** the previous files were restored and the old launcher reopened.
+- **Old launcher still open after 60 s:** nothing changed and the helper reported it.
+- **Extra file in the ZIP, or a stage outside `portable/`:** refused.
+
+**Download portable ZIP** stays as a manual fallback. Launchers up to 0.8.1 still need one manual update.
+
 ## Old game data after updates (0.8.1 development)
 
 The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.
