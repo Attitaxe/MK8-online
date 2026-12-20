@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## O que havia no Booster Course Pass recusado (#225, #257) — 20/12/2026
+
+Dois relatores têm o mesmo pacote: uma NCA cnmt (712be827…) e uma NCA de conteúdo de 101.376 bytes (9bad1349…). A ferramenta nativa aceita os metadados como v65536, mas a RomFS extraída não corresponde ao `contents.dat` verificado. A importação continua recusando o pacote, então o jogo fica idêntico à edição verificada. Quando a RomFS extraída não passa no perfil, o log agora lista cada arquivo extraído com tamanho e SHA-256, marcado como igual, diferente ou fora do perfil. Conteúdo e chaves nunca são exibidos. Assim o próximo relatório distingue outra edição de uma cópia danificada. O `tests/test_dlc.py` confere as linhas para um `contents.dat` curto e outro do mesmo tamanho.
+
 ## Validação do Booster Course Pass (#225) — 14/12/2026
 
 O registro mais recente de #225 chega à validação de contents.dat após reconhecer o pacote reempacotado. A mensagem anterior podia indicar tamanho ou hash divergente. O novo detalhe distingue os dois sem exibir conteúdo nem chaves. Ambas as falhas preservam a instalação e a candidata anteriores. A importação e a reinstalação do pacote verificado passaram em uma cópia isolada. Os testes no Chromium verificaram as mensagens em inglês, espanhol e português brasileiro, inclusive a orientação sobre a versão v65536. O pacote do relator não estava disponível.
