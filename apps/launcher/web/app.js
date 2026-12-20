@@ -2675,6 +2675,7 @@ async function refreshStatus() {
   // Windows installs the verified AMD/NVIDIA components (Graphics); Linux builds them on the FSR page.
   const platformChanged = window.mk8Platform !== status.platform;
   window.mk8Platform = status.platform;
+  if ($("wii-pair-row")) $("wii-pair-row").hidden = status.platform !== "windows";
   if (platformChanged) updateGraphics();
   const fsrTab = document.querySelector('[data-tab="fsr"]');
   if (fsrTab) fsrTab.hidden = status.platform !== "linux";

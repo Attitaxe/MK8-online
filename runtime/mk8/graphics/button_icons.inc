@@ -21,6 +21,7 @@ static const char *stroke(char c) {
     case 'T': return "0080 4048";
     case '1': return "124048 1878";
     case '2': return "02206081830888";
+    case '-': return "0484";
     case 'S': return "0080880800";
     case '^': return "08408808";
     default: return NULL;
@@ -64,8 +65,9 @@ void texpatch_apply(int id, uint32_t lv, uint8_t *blocks, uint32_t w, uint32_t h
     if (!strcmp(label,"Circle")) label="O";
     if (!strcmp(label,"Square")) label="S";
     if (!strcmp(label,"Triangle")) label="^";
+    if (!strcmp(label,"Minus")) label="-";
     if (!label[0] || (label[1] ? (label[2] || !strchr("LR",label[0]) || !strchr("BT12",label[1]))
-                              : !strchr("ABXYOS^",label[0]))) return;
+                              : !strchr("ABXYOS^12-",label[0]))) return;
 
     // BC5 stores ink in red and opacity in green. Keep the original silhouette and border.
     const unsigned margin=w==40?8:12;

@@ -148,13 +148,6 @@ static void mk8_signal_styles(void) {''')
     text = replace(text, text[removed:end], '    case SDL_EVENT_GAMEPAD_REMOVED:\n        mk8_remove_assigned(e->gdevice.which);\n        break;\n')
     text = replace(text, 'SDL_Gamepad *device = i ? extra_pad[i - 1] : pad;',
                    'SDL_Gamepad *device = mk8_partner[i] ? mk8_partner[i] : *mk8_primary_slot(i);')
-    mark = '        memcpy(slot->pending[k], e->data, sizeof slot->pending[k]);'
-    text = replace(text, mark, mark + '''
-        if (mk8_partner[i]) {
-            // SDL's single right Joy-Con rotates X/Z for sideways use. Restore its upright grip.
-            slot->pending[k][0] = e->data[2];
-            slot->pending[k][2] = -e->data[0];
-        }''')
     # Keep discovery independently testable; use the same owner thread as SDL hotplug and rumble.
     marker = 'void input_handle_event(const SDL_Event *e) {'
     edit = (SOURCE / 'controller_edit.inc').read_text(encoding='utf-8')
@@ -166,6 +159,7 @@ static void mk8_signal_styles(void) {''')
     text = replace(text, marker, marker + '\n    mk8_edit_event(e);')
     shutil.copyfile(SOURCE.parent / 'support/controller_edit.h', runtime / 'controller_edit.h')
     shutil.copyfile(SOURCE.parent / 'support/controller_tips.h', runtime / 'controller_tips.h')
+    shutil.copyfile(SOURCE.parent / 'support/wii_input.h', runtime / 'wii_input.h')
     # Route the existing key bindings and both sticks to the selected guest player.
     text = replace(text, 'key_buttons | pad_buttons | touch_buttons_dpad()',
                    'mk8_player_keys(0).buttons | pad_buttons | touch_buttons_dpad()', 2)

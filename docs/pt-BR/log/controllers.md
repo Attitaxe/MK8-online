@@ -2,9 +2,33 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Pareamento no Windows e vibração
+
+Pressione o botão vermelho SYNC em um Wii Remote ou Wii U Pro Controller novo e selecione **Configurações → Configurações do launcher → Parear controle**. O Windows autentica o controle por Bluetooth e ativa o serviço HID. O launcher verifica a conexão e não remove pareamentos existentes. Se um pareamento antigo com PIN em branco impedir a reconexão, remova apenas esse controle no Windows antes de tentar novamente.
+
+O driver Wii da SDL aciona o motor com força máxima para qualquer vibração acima de zero. O runtime não envia vibração aos dispositivos Nintendo `057e:0306` e `057e:0330`. O teste virtual envia pulsos na intensidade máxima aos dois lados de cada modelo e verifica se um Pro Controller do Switch em outra posição ainda vibra.
+
+Com o launcher de teste no Windows 11 (`2780d008d186`), o Windows registrou o Wii U Pro como autenticado, salvo e conectado. O runtime `b45f946de53f` detectou o retorno do controle pelo menos três vezes na mesma corrida de Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 com intensidade de vibração em 100%. O teste de pareamento do Wii Remote Plus abaixo usou o mesmo protocolo fora do launcher.
+
+Após os testes físicos abaixo, a build Windows `4afe12abc2ed` estendeu as leituras corrigidas à navegação do F1 e à medição da zona morta. O teste virtual da navegação cobre o botão de confirmação mantido e um eixo deslocado na SDL. O F1 não foi testado com controle físico e não houve teste no Linux.
+
+## Wii Remote Plus
+
+Os dois controles Wii ignoram os botões pressionados nos primeiros 80 ms da conexão até serem soltos. O Wii Remote já reinicia o histórico dos sensores e usa a gravidade como referência para a direção. No Contra o Relógio em Mario Kart Stadium no Windows 11 (MK8D 4.0.1, runtime `08b1e6e28a35`), o jogo detectou duas reconexões. O jogador confirmou que religar o controle inclinado para a esquerda com 2 pressionado manteve a pausa. Um novo toque retomou o jogo, a direção voltou ao centro ao nivelar o controle e funcionou para os dois lados, e o motor não vibrou com a intensidade em 100%.
+
+Use o controle sem acessórios, com os botões voltados para você e o direcional à esquerda. No mapeamento padrão, **2** confirma e acelera, **1** volta e freia, **A** usa o item, o gatilho traseiro **B** pula e derrapa e **+** pausa. Na pausa, **−** alterna entre direção por movimento e pelo direcional. Home abre as configurações. Não há botão dedicado à visão traseira nem analógico direito.
+
+No Windows 11, o assistente clássico com PIN em branco conectou o controle por uma sessão. O Windows se lembrou do controle sem autenticá-lo. Depois de desligá-lo, pressionar 2 fez as luzes piscarem uma vez, sem reconexão. No segundo teste, substituímos esse pareamento pela autenticação Bluetooth do Windows com o botão vermelho SYNC e ativamos o serviço HID. O jogo não pareia nem remove dispositivos Bluetooth.
+
+A SDL 3.4.18 identificou o Nintendo 057e:0306 com 26 botões, nenhum hat e os dois sensores. O mapeamento padrão usava um hat inexistente. O runtime usa os botões próprios do controle, gira o direcional e aplica a mesma rotação X/Z à aceleração e à velocidade angular. O teste virtual cobre comandos, movimento, dicas e reconexão. Um jogador testou os menus e os dois modos de direção no Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 (runtime Windows `1b424fad1df0`). Depois do pareamento autenticado, o jogador desligou o controle, esperou dez segundos, ligou-o com 2 e confirmou a volta dos comandos e da direção por movimento na mesma corrida. As dicas comuns de 1, 2 e menos foram adicionadas depois desse teste de direção.
+
 ## Wii U Pro Controller
 
-No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico funcionou duas vezes. Pressione **Win+R**, execute `DevicePairingWizard.exe`, aperte o botão vermelho **SYNC** e selecione `Nintendo RVL-CNT-01-UC`. Deixe o PIN em branco e clique em **Avançar**. O Windows salvou o pareamento e a SDL reconheceu o Wii U Pro.
+No Windows 11 com MK8D 4.0.1 (runtime `08b1e6e28a35`), o Pro iniciou centralizado e usou a correção de centro físico em três reconexões. O jogador confirmou que manter A e o analógico pressionados ao religar não confirmou uma opção nem desviou a direção. Após soltar os comandos, a navegação e a direção funcionaram na seleção de personagem e no Contra o Relógio em Mario Kart Stadium.
+
+A SDL 3.4.18 usa a primeira leitura de cada eixo como centro. No teste de pareamento, segurar um analógico ao religar o controle deslocou esse centro. Quando há dados HID brutos, o runtime aguarda seis leituras estáveis perto do centro físico de cada eixo. Um analógico mantido para o lado fica neutro até ser solto. Na inicialização normal, o runtime fecha o leitor adicional. Se os dados brutos estiverem indisponíveis e houver desvio, desligue o controle, aguarde dez segundos e aperte A com os dois analógicos em repouso.
+
+No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico (`DevicePairingWizard.exe`) aceitou o PIN em branco duas vezes para `Nintendo RVL-CNT-01-UC`, mas o Windows salvou o pareamento sem autenticar o controle.
 
 No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
 

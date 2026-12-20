@@ -429,7 +429,7 @@ int main() {
             exe=root/'loop.exe'
             deps=DEPS
             result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
-                '-I'+str(root),'-I'+str(deps/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
+                '-I'+str(root),'-I'+str(deps/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),
                 str(ROOT/'tests/native_settings_event_loop.cpp'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
@@ -493,6 +493,7 @@ int main() {
     d.type=SDL_JOYSTICK_TYPE_GAMEPAD;d.naxes=SDL_GAMEPAD_AXIS_COUNT;d.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
     d.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;d.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;
     d.name="Settings live state test";
+    d.vendor_id=0x057e;d.product_id=0x0330;
     SDL_JoystickID ids[2];SDL_Joystick *sticks[2];SDL_Gamepad *pads[2];
     for(int i=0;i<2;i++) {
         ids[i]=SDL_AttachVirtualJoystick(&d);assert(ids[i]);
@@ -500,6 +501,19 @@ int main() {
         pads[i]=SDL_OpenGamepad(ids[i]);assert(pads[i]);
     }
     swapped=false;frame();
+    // An offset SDL axis and a held wake press must not move or confirm the menu.
+    Mk8WiiWake wake={};
+    wake.hid=(SDL_hid_device *)&wake;
+    wake.held=1u<<SDL_GAMEPAD_BUTTON_EAST;
+    SDL_PropertiesID props=SDL_GetGamepadProperties(pads[0]);
+    assert(SDL_SetPointerProperty(props,"mk8.wii.wake",&wake));
+    assert(mk8_wii_wake(pads[0])==&wake);
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,30000));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_EAST,true));frame();assert(!held);
+    wake.axis[0]=-30000;frame();assert(held==(1ull<<12));
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,0));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_EAST,false));
+    assert(SDL_ClearProperty(props,"mk8.wii.wake"));frame();assert(!held);
     // No guest P1 poll; releases can be absent while SDL handles are reassigned.
     for(int i=0;i<24;i++) {
         assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_DPAD_RIGHT,true));
@@ -535,7 +549,7 @@ int main() {
 ''',encoding='utf-8')
             exe=root/'test.exe'
             build=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
-                '-I'+str(DEPS/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
+                '-I'+str(DEPS/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),
                 str(root/'test.cpp'),str(DEPS/'lib/libSDL3.dll.a'),
                 '-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr[-3000:])

@@ -1055,6 +1055,30 @@ class SettingsModulesTests(unittest.TestCase):
         page.evaluate('refresh()')
         expect(page.locator('#play-game-language')).to_be_disabled()
 
+    def test_wii_pairing_is_windows_only_and_retries(self):
+        page = self.page
+        page.locator('#config-tab-launcher').click()
+        pair = page.locator('#wii-pair')
+        token = page.locator('meta[name="mk8-token"]').get_attribute('content')
+        state = page.request.get(self.url+'/api/status', headers={'X-MK8-Token':token}).json()['data']
+        page.route('**/api/status', lambda route: route.fulfill(json={'ok':True, 'data':state}))
+        for platform in ('linux', 'windows'):
+            state['platform'] = platform
+            page.evaluate('refresh()')
+            expect(pair).to_be_visible(visible=platform == 'windows')
+        # Never start real Bluetooth discovery from the browser suite.
+        requests = []
+        page.route('**/api/wii/pair', lambda route: requests.append(route))
+        for reply, message in [({'ok':False, 'error':'Falha'}, 'Falha'),
+                               ({'ok':True, 'data':'Wii U Pro Controller'}, 'Wii U Pro Controller conectado.')]:
+            pair.click()
+            expect(pair).to_be_disabled()
+            expect(page.locator('#wii-result')).to_contain_text('Bluetooth')
+            self.assertEqual(requests[0].request.method, 'POST')
+            requests.pop().fulfill(json=reply)
+            expect(pair).to_be_enabled()
+            expect(page.locator('#wii-result')).to_have_text(message)
+
     def test_discord_presence_on_by_default(self):
         page = self.page
         toggle = page.locator('#launcher-discord')

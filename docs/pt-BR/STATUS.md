@@ -22,7 +22,7 @@ O modo de depuração do launcher oferece quatro perfis para uma execução. Os 
 
 A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
 
-O runtime ativa por padrão o driver da SDL para o Wii U Pro Controller. Use `SDL_JOYSTICK_HIDAPI_WII=0` para desativá-lo, por exemplo ao usar uma DolphinBar. [Testes](log/controllers.md#wii-u-pro-controller)
+O runtime ativa por padrão o driver da SDL para o Wii U Pro Controller e o [Wii Remote Plus](log/controllers.md#wii-remote-plus). Os dois modelos ignoram os botões mantidos ao ligar e ficam com a vibração desativada. Com acesso aos dados HID brutos, o Wii U Pro recupera o centro dos analógicos ao soltá-los. No Windows, **Configurações → Configurações do launcher → Parear controle** pareia um controle novo por vez. Use `SDL_JOYSTICK_HIDAPI_WII=0` para desativá-lo, por exemplo ao usar uma DolphinBar. [Testes](log/controllers.md#wii-u-pro-controller)
 
 Um clique do mouse na tela de título mantém o controle do jogador 1. [Testes de controles](log/controllers.md)
 

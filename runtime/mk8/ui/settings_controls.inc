@@ -1,3 +1,4 @@
+#include "wii_input.h"
 extern "C" void mk8_settings_values_sync(void);
 extern "C" void mk8_publish_settings(bool overlay,uint64_t ticks);
 extern "C" void mk8_settings_page_fixed(uint64_t);
@@ -17,13 +18,13 @@ static void mk8_settings_poll(bool overlay) {
     for(int i=0;i<count;i++) {
         SDL_Gamepad *pad=SDL_GetGamepadFromID(ids[i]);
         if(!pad) continue;
-        if(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_EAST)) held|=swap ? 2 : 1;
-        if(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_SOUTH)) held|=swap ? 1 : 2;
-        if(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) held|=1ull<<6;
-        if(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) held|=1ull<<7;
+        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_EAST)) held|=swap ? 2 : 1;
+        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_SOUTH)) held|=swap ? 1 : 2;
+        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) held|=1ull<<6;
+        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) held|=1ull<<7;
         const SDL_GamepadButton directions[]={SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,SDL_GAMEPAD_BUTTON_DPAD_DOWN};
-        for(unsigned d=0;d<4;d++) if(SDL_GetGamepadButton(pad,directions[d])) held|=1ull<<(12+d);
-        int x=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX), y=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY);
+        for(unsigned d=0;d<4;d++) if(mk8_menu_button(pad,directions[d])) held|=1ull<<(12+d);
+        int x=mk8_stick_axis(pad,SDL_GAMEPAD_AXIS_LEFTX), y=mk8_stick_axis(pad,SDL_GAMEPAD_AXIS_LEFTY);
         if(x<-16000) held|=1ull<<12;
         if(x>16000) held|=1ull<<14;
         if(y<-16000) held|=1ull<<13;

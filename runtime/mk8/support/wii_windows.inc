@@ -1,14 +1,15 @@
 #include <bluetoothapis.h>
 
-// Zero until a Pro is seen, then its SDL instance ID or -1 while waiting for it to wake.
-static LONG wii_u_pro_id;
+// Zero until a Wii pad is seen, then its SDL instance ID or -1 while waiting for it to wake.
+static LONG wii_pad_id;
 
-static void observe_wii_u_pro(SDL_JoystickID id, bool added) {
-    if (SDL_GetJoystickVendorForID(id) != 0x057e || SDL_GetJoystickProductForID(id) != 0x0330 ||
+static void observe_wii_pad(SDL_JoystickID id, bool added) {
+    Uint16 pid = SDL_GetJoystickProductForID(id);
+    if (SDL_GetJoystickVendorForID(id) != 0x057e || (pid != 0x0306 && pid != 0x0330) ||
         SDL_IsJoystickVirtual(id)) return;
     const char *name = SDL_GetJoystickNameForID(id);
-    if (!name || SDL_strcmp(name, "Nintendo Wii U Pro Controller")) return;
-    InterlockedExchange(&wii_u_pro_id, (LONG)id);
+    if (!name || (SDL_strcmp(name, "Nintendo Wii U Pro Controller") && SDL_strcmp(name, "Nintendo Wii Remote"))) return;
+    InterlockedExchange(&wii_pad_id, (LONG)id);
     if (!added) return;
 
     // SDL 3.4.18 checks the Wii input timeout before OpenJoystick initializes its timer.
@@ -24,7 +25,7 @@ static void observe_wii_u_pro(SDL_JoystickID id, bool added) {
 }
 
 // Check the Windows connection cache without initiating discovery or pairing.
-static bool windows_wii_u_connected(void) {
+static bool windows_wii_connected(void) {
     HMODULE bt = LoadLibraryExW(L"bthprops.cpl", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!bt) return false;
     HBLUETOOTH_DEVICE_FIND (WINAPI *first)(const BLUETOOTH_DEVICE_SEARCH_PARAMS *, BLUETOOTH_DEVICE_INFO *) =
@@ -38,7 +39,8 @@ static bool windows_wii_u_connected(void) {
     bool found = false;
     if (search) {
         do {
-            found = info.fConnected && !wcscmp(info.szName, L"Nintendo RVL-CNT-01-UC");
+            found = info.fConnected && (!wcscmp(info.szName, L"Nintendo RVL-CNT-01-UC") ||
+                    !wcscmp(info.szName, L"Nintendo RVL-CNT-01") || !wcscmp(info.szName, L"Nintendo RVL-CNT-01-TR"));
         } while (!found && next(search, &info));
         close_find(search);
     }
@@ -46,13 +48,13 @@ static bool windows_wii_u_connected(void) {
     return found;
 }
 
-static void poll_wii_u_reconnect(void) {
+static void poll_wii_reconnect(void) {
     static Uint64 retry_at;
-    if (InterlockedCompareExchange(&wii_u_pro_id, 0, 0) != -1) return;
+    if (InterlockedCompareExchange(&wii_pad_id, 0, 0) != -1) return;
     Uint64 now = SDL_GetTicks();
     if (now < retry_at) return;
     retry_at = now + 1000;
-    if (!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, false) || !windows_wii_u_connected()) return;
+    if (!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, false) || !windows_wii_connected()) return;
 
     // Windows keeps the HID path across a power cycle. Refresh only the Wii driver,
     // and never detach another player's Wii Remote or Wii U Pro to do so.
