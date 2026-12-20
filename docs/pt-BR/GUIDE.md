@@ -276,6 +276,15 @@ Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do 
 
 ## Mods de RomFS
 
+**Explorar GameBanana** abre o catálogo público de MK8 Deluxe em **Jogar → Conteúdo adicional → Mods RomFS**. Ao abrir o catálogo, o launcher consulta o GameBanana para obter a lista e as imagens. A pesquisa envia o título e os filtros. Os mods locais continuam disponíveis sem internet.
+
+1. Escolha **Mods → Skins → Characters** e um piloto, **Courses** para pistas ou **Sons e música → Soundtrack** para músicas. As categorias vêm do GameBanana e mantêm os nomes originais. Em janelas estreitas, use o menu de categorias.
+2. Pesquise na categoria atual, ordene os resultados ou mude de página. **Pesquisar por nome da pista** preenche a busca por título. Mods que omitem o nome ou usam outra grafia podem ficar de fora.
+3. Abra a página do mod e confira os requisitos e as instruções do autor em **Ver no GameBanana**. Escolha **Baixar** ao lado do arquivo desejado. **Abrir downloads** mostra a pasta `gamebanana/` dentro da pasta de dados do launcher.
+4. Após baixar um ZIP, RAR ou 7Z, escolha **Instalar de um arquivo**, revise o nome sugerido ou selecione as pastas e confirme. O download por si só mantém a lista de mods instalados intacta.
+
+O launcher baixa arquivos ZIP, RAR e 7Z de até 4 GiB com as verificações do GameBanana concluídas e aprovadas. Confere o tamanho e a soma de verificação e mantém pelo menos 4 GiB livres. Essas verificações não garantem segurança nem compatibilidade. Prefira autores de confiança e confira se o mod funciona com RomFS na versão 4.0.1. O launcher reaproveita um arquivo idêntico. Se houver um arquivo diferente com o mesmo nome, mova-o antes de tentar novamente.
+
 Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um arquivo**, selecione um ZIP, RAR ou 7Z e informe o nome do mod. Use um arquivo sem senha e sem divisão em partes. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. RAR e 7Z exigem o leitor de arquivos compactados do sistema. Se estiver indisponível, use um ZIP ou instale manualmente. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
 
 Se houver várias pastas `romfs/`, **Escolher mods do pacote** substitui o campo de nome. Filtre por pasta ou seção e use **Selecionar visíveis** para acrescentar os resultados à seleção. **Limpar seleção** também desmarca as opções ocultas. Cada pasta pode ser ativada separadamente. O seletor numera nomes repetidos e mostra quantas das 128 vagas estão livres. Mods desativados também ocupam vagas.

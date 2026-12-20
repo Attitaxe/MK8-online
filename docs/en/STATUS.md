@@ -14,7 +14,7 @@ Infinity and Rustendo launches now allow local variants. Both use the same race 
 
 0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.
 
-The RomFS importer accepts ZIP, RAR and 7Z files. Collections offer individual folder selection and optional driver variants. Each folder starts disabled and counts toward the 128-mod limit.
+The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title, including soundtracks. Downloads stay separate from installed mods. The RomFS importer accepts ZIP, RAR and 7Z files. Collections offer individual folder selection and optional driver variants. Each folder starts disabled and counts toward the 128-mod limit.
 
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 

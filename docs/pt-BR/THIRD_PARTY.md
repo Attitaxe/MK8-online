@@ -16,9 +16,13 @@ O launcher usa [UniCase](https://github.com/seanmonstar/unicase) para comparar I
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)
 
-## libarchive
+## GameBanana
 
 Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive](https://www.libarchive.org/) do sistema (archiveint.dll no Windows ou libarchive.so.13 no Linux). O launcher não distribui essa biblioteca.
+
+O [GameBanana](https://gamebanana.com/games/6507) fornece os catálogos públicos de mods e sons de MK8 Deluxe pela API v11. As imagens de prévia vêm do servidor de imagens do serviço. Mods, descrições e imagens pertencem aos respectivos autores. O launcher oferece um link para a publicação original e não inclui arquivos da comunidade no pacote. Respeite os termos de cada autor.
+
+O [navegador de mods do OpenSmash](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) serviu de referência para a interface. A implementação usa o cliente HTTP e o importador RomFS do próprio launcher. A biblioteca [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) ([MIT](../licenses/md-5-MIT.txt) ou Apache-2.0) compara os dados com a soma de verificação publicada pelo GameBanana. Essa comparação detecta erros de transferência e não autentica o autor.
 
 ## Ícones dos serviços online
 

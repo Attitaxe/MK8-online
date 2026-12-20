@@ -74,11 +74,19 @@ The final LAN test used two local players on the Windows guest and one on an Ubu
 
 On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.
 
-## Local mod and collection imports
+## GameBanana browsing and downloads — 2026-12-20
 
-Python reads ZIPs and the system libarchive streams RAR and 7Z entries. The importer checks paths, file types, duplicate names, the RomFS root and free space before writing selected files into a temporary folder. It rejects changed headers or incorrect output lengths. The real RAR and 7Z tests installed 7 and 10 files respectively with identical paths and SHA-256 digests on Windows and Ubuntu.
+The RomFS mod panel opens the public MK8 Deluxe mod and sound catalogs on demand. API v11 supplies the category tree, including individual drivers. Courses has groups but no individual track IDs, so the track picker searches submission titles using the course names shared with Discord and Infinity.
 
-Both system readers accepted a damaged stored RAR4 file with the original length. The importer now reads the expected CRC32 from the legacy file header and checks it while streaming the selected data. Both systems rejected the damaged fixture and accepted valid single-file and multi-file samples.
+The launcher resolves file IDs again before downloading, checks the game and scan results, restricts redirects to GameBanana file servers and verifies the length and published checksum before saving under `gamebanana/`. It never replaces different files. Installation requires separate confirmation.
+
+Windows and Ubuntu tests used isolated profiles. Live searches returned 52 driver categories. ZIP, RAR and 7Z transfers, cancellation and conflicting filenames were checked. A soundtrack ZIP imported byte-for-byte and stayed disabled. Offline regressions cover filters, retry, paging, blocked files and the archive handoff.
+
+The same importer now handles local and downloaded ZIP, RAR and 7Z mods. Python reads ZIPs and the system libarchive streams RAR and 7Z entries. The importer checks paths, file types, duplicate names, the RomFS root and free space before writing selected files into a temporary folder. It rejects changed headers or incorrect output lengths. The real RAR and 7Z tests installed 7 and 10 files respectively with identical paths and SHA-256 digests on Windows and Ubuntu.
+
+Both system readers accepted a damaged stored RAR4 file with the original length. The importer now reads the expected CRC32 from the legacy file header and checks it while streaming the selected data. Both systems rejected the damaged fixture and accepted valid single-file and multi-file samples. The launcher also rechecks the listing’s visibility and file status before downloading and verifies the entire archive against the published checksum.
+
+In an isolated Windows 4.0.1 profile, a driver ZIP downloaded through the browser matched the reference archive byte for byte. The mod stayed disabled after import. Choosing Variant and enabling it added the driver to the original selector and loaded the model in the kart preview. Disabling it restored the stock selection flow. The original importer rejected collections with several `romfs/` folders.
 
 ### Selecting folders in a collection
 
