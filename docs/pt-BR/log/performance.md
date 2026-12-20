@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Texturas na entrada da pista (item 5 do plano): não é o custo neste PC; as esperas de oclusão são — 2026-12-20
+
+Mesmo PC (i3-10110U, UHD 620), Mario Kart Stadium, caches aquecidos, `LARECOMP_VK_PROF=1` mais uma build só de medição que cronometrou cada `vkCreateImageView` (`nfztmg9s`):
+
+| Janela de entrada (2 s) | Custo |
+| --- | --- |
+| Image views criadas | 2.775 em **7,7 ms** (0,003 ms cada) |
+| Envios de textura (132 MB, caminho simples, sem decodificar ASTC/BC na CPU) | ~100 ms |
+| Disso, hash completo + deswizzle (benchmark nativo nesta CPU: 9 e 6,5 GB/s) | ~37 ms |
+| Esperas de condição de oclusão (`conditional samples`) | **5 esperas, 202–210 ms** |
+
+Então `toolchain/view_batch.py` (criação de views em paralelo, ainda não portado) quase nada economizaria na Intel, e dividir o deswizzle em threads no máximo 10–20 ms espalhados por vários quadros; nenhum dos dois foi alterado. O pior quadro da entrada (291–331 ms) é execução de comandos (desenhos, chaves de pipeline, descriptor sets, montagem de programas) mais esperas da GPU.
+
+**Esperas de condição de oclusão na corrida inteira:** 1.818 esperas, 9,1 s por corrida no Stadium (de cerca de 85 s). `MK8_OCCL_KNOWN=1` (atalho exato para condição cujo outro relatório já foi resolvido) deixou 1.772 esperas e 9,2 s; `MK8_OCCL_GPU=1` deixou 1.897 e 9,6 s (`37kxnxnl`). O formato registrado é diferente do de oito jogadores para o qual esses foram feitos: um operando é um relatório ainda pendente na submissão atual, e o outro nunca foi escrito por um relatório nesta sessão (sem slot, sem sequência), com 1–8 queries entre eles. É a maior espera isolada medida neste PC e o próximo alvo para suavidade.
+
 ## Traduções mantidas entre atualizações: o cache de tradução identificado pelo tradutor — 2026-12-20
 
 Item 4 do plano. `cache/xlate.pack` era marcado com o tamanho e a data do executável do runtime, então toda build nova, mesmo sem mexer no tradutor de shaders, traduzia tudo de novo na primeira sessão (489 traduções, 1,25 s de tempo do tradutor numa corrida no Mario Kart Stadium, enquanto o prefetch espera por elas no caminho do quadro). A build agora grava `mk8_translator_id()` numa unidade própria (`toolchain/host.py`, `translator_id`): um hash das fontes preparadas do tradutor (`nvn/maxwell/`, `nvn/castle_blur.h`), de `runtime/mk8/graphics/translation_cache.c`, do compilador e das opções que mudam o código (não as pastas). O pacote é marcado com esse id (formato versão 4). Só essa unidade recompila quando o tradutor muda. Uma build sem o id volta ao tamanho e à data do executável.

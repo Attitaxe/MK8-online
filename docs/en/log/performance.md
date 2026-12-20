@@ -2,6 +2,21 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Textures on course entry (roadmap item 5): not the cost on this PC; occlusion waits are — 2026-12-20
+
+Same PC (i3-10110U, UHD 620), Mario Kart Stadium, warm caches, `LARECOMP_VK_PROF=1` plus a measurement-only build that timed each `vkCreateImageView` (`nfztmg9s`):
+
+| Entry window (2 s) | Cost |
+| --- | --- |
+| Image views created | 2,775 in **7.7 ms** (0.003 ms each) |
+| Texture uploads (132 MB, plain path, no CPU ASTC/BC decode) | ~100 ms |
+| Of that, full hash + deswizzle (native benchmark on this CPU: 9 and 6.5 GB/s) | ~37 ms |
+| Occlusion-condition waits (`conditional samples`) | **5 waits, 202–210 ms** |
+
+So `toolchain/view_batch.py` (parallel view creation, still unported) would save almost nothing on Intel, and spreading the deswizzle over threads at most 10–20 ms spread over several frames; neither was changed. The worst entry frame (291–331 ms) is command execution (draws, pipeline keys, descriptor sets, program builds) plus GPU waits.
+
+**Occlusion-condition waits over the whole race:** 1,818 waits, 9.1 s per Stadium race (of about 85 s). `MK8_OCCL_KNOWN=1` (exact shortcut for a condition whose other report already resolved) left 1,772 waits and 9.2 s; `MK8_OCCL_GPU=1` left 1,897 and 9.6 s (`37kxnxnl`). Their logged shape is different from the eight-player one those were made for: one operand is a report still pending in the current submission, and the other was never written by a report in this session (no slot, no sequence), with 1–8 queries between. This is the largest single wait measured on this PC and the next target for smoothness.
+
 ## Translations kept across updates: the translation cache keyed on the translator — 2026-12-20
 
 Roadmap item 4. `cache/xlate.pack` was stamped with the runtime executable's size and time, so every new build, even one that did not touch the shader translator, translated every shader again on its first session (489 translations, 1.25 s of translator time on one Mario Kart Stadium race, while the prefetch waits for them on the frame path). The build now writes `mk8_translator_id()` into its own unit (`toolchain/host.py`, `translator_id`): a hash of the prepared translator sources (`nvn/maxwell/`, `nvn/castle_blur.h`), of `runtime/mk8/graphics/translation_cache.c`, of the compiler and of the flags that change code (not folders). The pack is stamped with that id (format version 4). Only that unit recompiles when the translator changes. A build without the id falls back to the executable's size and time.
