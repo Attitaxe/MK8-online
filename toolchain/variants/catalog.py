@@ -213,7 +213,10 @@ def discover(root, base, labels, fleet, installed):
         folders = {}
         drivers = source / 'Driver'
         files = (
-            sorted(p for p in drivers.iterdir() if p.suffix.lower() == '.szs' and normal(p))
+            sorted(
+                (p for p in drivers.iterdir() if p.suffix.lower() == '.szs' and normal(p)),
+                key=lambda p: p.name.casefold(),
+            )
             if normal(drivers, True)
             else []
         )

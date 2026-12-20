@@ -1,5 +1,7 @@
 """Read only changed messages and character portraits from a pack's UI archives."""
 
+import os
+import re
 import struct
 
 from ctgp_pack import bntx_textures, msbt_read, rgba8_linear, sarc_read
@@ -37,6 +39,29 @@ def member(path, name, limit):
 
 def region(language):
     return {'pt-BR': 'EUpt', 'es': 'USes'}.get(language, 'USen')
+
+
+def game_region(user):
+    # result_name compares against the original text in the game's language. The launcher
+    # can use a different language. Mirror settings.c and desired_language.py for Auto.
+    regions = {
+        'ja': 'JPja', 'en-US': 'USen', 'es': 'EUes', 'es-419': 'USes', 'fr': 'EUfr',
+        'de': 'EUde', 'it': 'EUit', 'nl': 'EUnl', 'ru': 'EUru', 'ko': 'KRko',
+        'zh-CN': 'CNzh', 'zh-TW': 'TWzh', 'pt': 'EUpt',
+    }
+    code = 'auto'
+    ini = catalog.safe(user, 'mk8d.ini')
+    if ini and ini.stat().st_size <= 1 << 20:
+        for line in ini.read_text(encoding='utf-8', errors='replace').splitlines():
+            key, _, value = line.partition('=')
+            if key.strip() == 'language':
+                code = value.strip()
+    if code not in regions and os.name != 'nt':
+        locale = os.getenv('LC_ALL') or os.getenv('LC_MESSAGES') or os.getenv('LANG', '')
+        code = re.split('[_.@]', locale, 1)[0]
+        if code == 'zh':
+            code = 'zh-TW' if locale.startswith('zh_T') else 'zh-CN'
+    return regions.get(code, 'USen')
 
 
 def messages(path):

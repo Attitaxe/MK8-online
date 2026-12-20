@@ -92,6 +92,37 @@ class Variants(unittest.TestCase):
         write(source / 'UI/USes/message.sarc', sarc({'Common.msbt': bad}))
         self.assertEqual(embedded.changed_names(source, self.rom, 'es', {1002}), {1002: 'Other'})
 
+    def test_result_guard_uses_color_and_game_language_separately_from_the_launcher(self):
+        source = self.install('mix') / 'romfs'
+        for root in (source, self.rom):
+            write(root / 'Driver/Heyho.szs', model())
+            write(root / 'DriverTex/Heyho_Tex01.szs', b'color')
+        for code, original in [('USen', 'Green Shy Guy'), ('EUes', 'Shy Guy verde'), ('USes', 'Shy guy verde')]:
+            write(self.rom / f'UI/{code}/message.sarc', sarc({'Common.msbt': msbt({'1045': original, '1002': 'Luigi'})}))
+        write(source / 'UI/USen/message.sarc', sarc({'Common.msbt': msbt({'1045': 'Visitor'})}))
+        with patch.object(catalog, 'color_texture', return_value=True):
+            for code, expected in [('en-US', 'Green Shy Guy'), ('es', 'Shy Guy verde'), ('es-419', 'Shy guy verde')]:
+                write(self.mods.parent / 'mk8d.ini', f'language = {code}\n'.encode())
+                row, other = self.scan('mix')
+                fields = registration.DRIVER.unpack(registration.driver(row, []))
+                self.assertEqual(tuple(v.decode('utf-16le').rstrip('\0') for v in fields[-2:]), (expected, 'Visitor'))
+                self.assertEqual(other['name'], 'Luigi')
+
+    def test_pack_order_does_not_depend_on_path_comparison(self):
+        source = self.install('mix') / 'romfs'
+        for root in (source, self.rom):
+            for stem in ('DK', 'Daisy'):
+                write(root / f'Driver/{stem}.szs', model())
+        self.assertEqual([row['model'] for row in self.scan('mix')], ['Daisy', 'DK', 'Luigi'])
+
+    def test_automatic_result_language_follows_runtime_locale_precedence(self):
+        with patch.dict(os.environ, {'LANG': 'de_DE.UTF-8', 'LC_MESSAGES': 'pt_PT', 'LC_ALL': 'zh_TW.UTF-8'}):
+            self.assertEqual(embedded.game_region(self.local), 'USen' if WINDOWS else 'TWzh')
+            os.environ['LC_ALL'] = ''
+            self.assertEqual(embedded.game_region(self.local), 'USen' if WINDOWS else 'EUpt')
+            write(self.local / 'mk8d.ini', b'language = fr\nlanguage = ja\n')
+            self.assertEqual(embedded.game_region(self.local), 'JPja')
+
     def test_rgba_runs_preserve_texture_rows_including_padding(self):
         for side, height in [(17, 2), (52, 8), (64, 8), (128, 16)]:
             source = bytes(range(251)) * 262

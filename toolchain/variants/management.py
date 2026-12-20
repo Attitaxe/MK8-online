@@ -48,6 +48,8 @@ def resolve(drivers, root, rom, language, markers, links, pictures):
     for row in drivers:
         if row['status'] == 'active':
             groups[row['pack']].append(row)
+    if not groups:
+        return []
     collections = {pack for pack, group in groups.items() if distinct_models(group)}
 
     def choice(row):
@@ -83,11 +85,18 @@ def resolve(drivers, root, rom, language, markers, links, pictures):
         targets = [r for r in groups.get(link['target'], []) if r['model'] == link['driver']]
         apply(name, targets, link['roles'])
 
-    localized = catalog.safe(rom, f'UI/{embedded.region(language)}/message.sarc') if collections else None
-    display = game_names(rom, language) if localized else None
+    locale = embedded.game_region(root.parent)
+    stock = catalog.safe(rom, f'UI/{locale}/message.sarc')
+    results = embedded.messages(stock) if stock else None
+    display = results
+    ui = embedded.region(language)
+    if collections and locale != ui and catalog.safe(rom, f'UI/{ui}/message.sarc'):
+        display = game_names(rom, language)
     rows = []
     for pack, group in groups.items():
         for row in group:
+            if results:
+                row['name'] = results(embedded.message_id(row))
             manual = choice(row).get('label')
             if pack not in collections:
                 manual = manual or markers[pack].get('label')
