@@ -1,5 +1,13 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Pastas fora da página de código do Windows — 2026-12-20
+
+O `tar.exe` do Windows lê os argumentos na página de código ANSI. Um arquivo de teste numa pasta com caracteres cirílicos e japoneses falhou com "Error opening archive", enquanto nomes com acentos do português funcionaram. A primeira abertura do launcher (extração do payload) e a nova atualização portátil passavam ao tar o caminho completo do arquivo. Agora passam só o nome relativo: o payload fica na própria pasta de preparação, e o ZIP portátil é movido antes para a pasta da atualização. A pasta de trabalho, que o Windows define em Unicode, leva a pasta. Testes unitários extraem numa pasta `Пользователь-日本` e recusam um arquivo fora da pasta esperada.
+
+## Tradução do jogo fechando com 0xC0000409 (#424) — 2026-12-20
+
+Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`. O `gen.py` terminou com 3221226505 (0xC0000409), uma falha, e não um erro informado por ele, e outros PCs compilam a mesma entrada da 0.8.1. Cada gerador roda o próprio emulador Unicorn, e um deles traduzindo o `main` aqui usou cerca de 1,1 GB. O `generate.py` roda até três módulos em paralelo, junto com a preparação do runtime, então um PC com 8 GB pode ficar sem memória. Um módulo cujo gerador termina com falha (NTSTATUS 0xC… no Windows, sinal no Linux) agora é traduzido de novo sozinho, depois que os outros terminam. Erros informados pelo próprio gerador não são repetidos. Uma segunda falha para a build com uma dica sobre memória e arquivo de paginação. A pasta `*-pending-*` da tentativa que falhou é apagada. O `tests/test_generate_retry.py` cobre nova tentativa, sinal, erro informado e segunda falha. A memória de quem relatou não era conhecida, então falta de memória é a causa mais provável, não confirmada.
+
 ## Variantes cosméticas nativas
 
 Desenvolvimento sobre `fix-chore` em `b8a9542b`. O adaptador do 4.0.1 verifica 20 unidades de tradução originais antes de aplicar os hooks às cópias de compilação. A biblioteca principal importa `mk8_variant_overlay`. Só uma compilação compatível registra a biblioteca verificada `variant-codec` para o launcher. Atualizar apenas o host deixa as bibliotecas antigas do jogo sem esse recurso.
@@ -41,10 +49,6 @@ Antes da correção da prévia em tela dividida, em uma corrida no modo Mundial 
 Em uma corrida privada em LAN no Estádio Mario Kart, os dois PCs escolheram a mesma variante de piloto e variantes diferentes do Prancer. O piloto 0 era do anfitrião no Ubuntu e o piloto 1 era do convidado no Windows. Ambos completaram três voltas e voltaram à votação. Cada PC exibiu o piloto original do adversário e o retrato local correto nos resultados. Uma tentativa anterior com capturas a cada 120 quadros perdeu a conexão. A repetição com menos capturas terminou normalmente, mas a causa da desconexão continua sem confirmação.
 
 O teste final em LAN usou dois jogadores locais no Windows como convidado e um no Ubuntu como anfitrião, sem pastas de mods nem catálogo. O Windows associou os controles aos pilotos 1 e 2 e manteve o piloto 0 sem alterações. O convidado exibiu as duas variantes locais no menu, na corrida e nos resultados. O anfitrião exibiu os pilotos originais. Os dois PCs mostraram a mesma ordem de chegada e pontuação e voltaram à votação de pista após três voltas.
-
-## Tradução do jogo fechando com 0xC0000409 (#424) — 2026-12-20
-
-Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`. O `gen.py` terminou com 3221226505 (0xC0000409), uma falha, e não um erro informado por ele, e outros PCs compilam a mesma entrada da 0.8.1. Cada gerador roda o próprio emulador Unicorn, e um deles traduzindo o `main` aqui usou cerca de 1,1 GB. O `generate.py` roda até três módulos em paralelo, junto com a preparação do runtime, então um PC com 8 GB pode ficar sem memória. Um módulo cujo gerador termina com falha (NTSTATUS 0xC… no Windows, sinal no Linux) agora é traduzido de novo sozinho, depois que os outros terminam. Erros informados pelo próprio gerador não são repetidos. Uma segunda falha para a build com uma dica sobre memória e arquivo de paginação. A pasta `*-pending-*` da tentativa que falhou é apagada. O `tests/test_generate_retry.py` cobre nova tentativa, sinal, erro informado e segunda falha. A memória de quem relatou não era conhecida, então falta de memória é a causa mais provável, não confirmada.
 
 ## Link no Linux com runtime do GCC que o ld.lld não lê (#428) — 2026-12-20
 

@@ -1,5 +1,13 @@
 # Technical log — Launcher, installation and tools
 
+## Folders outside the Windows code page — 2026-12-20
+
+Windows' `tar.exe` reads its arguments in the ANSI code page. A test archive in a folder with Cyrillic and Japanese characters failed with "Error opening archive", while accented Portuguese names worked. The launcher's first start (payload unpack) and the new portable update both handed tar the archive's full path. They now pass only its relative name: the payload sits in its own preparation folder, and the portable ZIP is moved into the update folder first. The working directory, which Windows sets in Unicode, carries the folder. Unit tests extract into a `Пользователь-日本` folder and refuse an archive outside the expected folder.
+
+## Game translation crash with 0xC0000409 (#424) — 2026-12-20
+
+In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.
+
 ## Native cosmetic variants
 
 Development from `fix-chore` at `b8a9542b`. The 4.0.1 adapter checks 20 original translation units before applying hooks to build copies. The main library imports `mk8_variant_overlay`. Only a matching build records a verified `variant-codec` library for the launcher. Updating the host alone leaves older game libraries without this capability.
@@ -41,10 +49,6 @@ In a live Infinity Worldwide race on Windows before the split-screen preview cor
 In a private LAN race on Mario Kart Stadium, both PCs selected the same driver variant and different variants of the Prancer. The Ubuntu host owned racer 0 and the Windows guest owned racer 1. Both completed three laps and returned to voting. Each PC showed the other player's original driver and the correct local portrait on the results screen. An earlier run with captures every 120 frames disconnected. The repeat with fewer captures succeeded, but the cause of the disconnect is unconfirmed.
 
 The final LAN test used two local players on the Windows guest and one on an Ubuntu host with no mod folders or catalog. Windows assigned racers 1 and 2 to its controllers and left racer 0 unmodified. The guest showed both local variants in the menu, race and results. The host showed the original drivers. Both machines agreed on the finishing order and points and returned to course voting after three laps.
-
-## Game translation crash with 0xC0000409 (#424) — 2026-12-20
-
-In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.
 
 ## Linux link with GCC runtime that ld.lld cannot read (#428) — 2026-12-20
 

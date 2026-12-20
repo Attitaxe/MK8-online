@@ -515,6 +515,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache
     prepare_translation_cache(runtime)
+    from spirv_pack import prepare as prepare_spirv_pack
+    prepare_spirv_pack(runtime)
     from vertex_cache_age import prepare as prepare_vertex_cache_age
     prepare_vertex_cache_age(runtime)
     from texture_retire import prepare as prepare_texture_retire
