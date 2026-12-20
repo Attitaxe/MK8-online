@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Traduções mantidas entre atualizações: o cache de tradução identificado pelo tradutor — 2026-12-20
+
+Item 4 do plano. `cache/xlate.pack` era marcado com o tamanho e a data do executável do runtime, então toda build nova, mesmo sem mexer no tradutor de shaders, traduzia tudo de novo na primeira sessão (489 traduções, 1,25 s de tempo do tradutor numa corrida no Mario Kart Stadium, enquanto o prefetch espera por elas no caminho do quadro). A build agora grava `mk8_translator_id()` numa unidade própria (`toolchain/host.py`, `translator_id`): um hash das fontes preparadas do tradutor (`nvn/maxwell/`, `nvn/castle_blur.h`), de `runtime/mk8/graphics/translation_cache.c`, do compilador e das opções que mudam o código (não as pastas). O pacote é marcado com esse id (formato versão 4). Só essa unidade recompila quando o tradutor muda. Uma build sem o id volta ao tamanho e à data do executável.
+
+No mesmo PC: uma corrida preencheu um pacote novo (489 traduzidos), depois o executável foi religado (SHA-256 e data novos, mesmo tradutor), e a corrida seguinte o leu: **26 traduzidos** (variantes novas), 998 lidos. Pacotes existentes (versão 3) são substituídos uma vez, na primeira sessão depois desta atualização.
+
 ## Plano de engasgos de shader, itens 1–3: aquecimento por pista, pipelines prontos entregues ao jogo, estágios compilados juntos — 2026-12-20
 
 Mesmo PC (Intel Core i3-10110U, 2 núcleos / 4 threads, UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`, todas as corridas a partir do mesmo cache.

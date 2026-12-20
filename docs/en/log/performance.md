@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Translations kept across updates: the translation cache keyed on the translator — 2026-12-20
+
+Roadmap item 4. `cache/xlate.pack` was stamped with the runtime executable's size and time, so every new build, even one that did not touch the shader translator, translated every shader again on its first session (489 translations, 1.25 s of translator time on one Mario Kart Stadium race, while the prefetch waits for them on the frame path). The build now writes `mk8_translator_id()` into its own unit (`toolchain/host.py`, `translator_id`): a hash of the prepared translator sources (`nvn/maxwell/`, `nvn/castle_blur.h`), of `runtime/mk8/graphics/translation_cache.c`, of the compiler and of the flags that change code (not folders). The pack is stamped with that id (format version 4). Only that unit recompiles when the translator changes. A build without the id falls back to the executable's size and time.
+
+On the same PC: one race filled a new pack (489 translated), then the executable was relinked (new SHA-256 and time, same translator), and the next race read it: **26 translated** (new variants), 998 read. Existing packs (version 3) are replaced once, on the first session after this update.
+
 ## Shader stutter roadmap, items 1–3: per-course warm-up, built pipelines handed to the game, stages compiled together — 2026-12-20
 
 Same PC (Intel Core i3-10110U, 2 cores / 4 threads, UHD 620, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`, every race started from the same cache.

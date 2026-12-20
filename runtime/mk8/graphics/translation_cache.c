@@ -5,9 +5,12 @@
 // thread; the pipeline key needs the translated text), and compute shaders translate on the game thread.
 //
 // The key covers everything maxwell_translate reads: the shader header and the code words its own end scan reads
-// (replayed here), the ShaderKey, the translator globals and the runtime executable (size and time). Debug variables
-// that change the output bypass the cache. One file, cache/xlate.pack, opened once: a header with the runtime's stamp
-// (another runtime starts a new pack) and appended records. Each record carries the key, a second independent hash of
+// (replayed here), the ShaderKey, the translator globals and the translator itself: mk8_translator_id(), a hash of the
+// prepared translator sources, this file, the compiler and its flags that the build writes into its own unit
+// (toolchain/host.py), so that an update that does not touch the translator keeps every translation. A build without
+// that id (0) falls back to the runtime executable's size and time. Debug variables that change the output bypass the
+// cache. One file, cache/xlate.pack, opened once: a header with that stamp (another translator starts a new pack) and
+// appended records. Each record carries the key, a second independent hash of
 // it, a hash of its contents, the whole ShaderInfo and its strings; a record that does not check out is translated
 // again. A file per shader cost 0.2-0.6 ms to open (Windows), most of a translation. A tail cut short (a crash while
 // writing) ends the index there and is written over. MK8_TRANSLATION_CACHE=0: off.
@@ -24,13 +27,13 @@
 #include <sys/stat.h>
 
 #define XLATE_PACK "cache/xlate.pack"
-#define XLATE_VERSION 3u
+#define XLATE_VERSION 4u  // (4: stamped with the translator id rather than the executable)
 #define XLATE_MAX_BYTES (512ull << 20)  // (no more records past this; a full game's shaders are well under it)
 
 typedef struct {
     char magic[8];
     uint32_t version, info_size, key_size, pad;
-    uint64_t exe_size, exe_time;
+    uint64_t stamp[2];  // {translator id, TRANSLATOR_STAMP}, or {executable size, time} without an id
     uint8_t reserved[24];
 } PackHeader;
 
@@ -43,6 +46,10 @@ typedef struct {
 
 _Static_assert(sizeof(PackHeader) == 64, "pack header");
 _Static_assert(sizeof(RecordHeader) == 48, "record header");
+
+// The translator's id, written by the build into its own unit (toolchain/host.py, mk8_translator_id.c): 0 when unknown.
+uint64_t mk8_translator_id(void);
+#define TRANSLATOR_STAMP 0x544c5258494b384dull  // (marks a stamp that is a translator id, never an executable time)
 
 static const char PACK_MAGIC[8] = {'M', 'K', '8', 'X', 'P', 'A', 'C', 'K'};
 static const char RECORD_MAGIC[4] = {'X', 'R', 'E', 'C'};
@@ -156,17 +163,17 @@ static long index_get(uint64_t key) {
     return -1;
 }
 
-static bool header_matches(const PackHeader *h, uint64_t exe_size, uint64_t exe_time) {
+static bool header_matches(const PackHeader *h, const uint64_t stamp[2]) {
     return !memcmp(h->magic, PACK_MAGIC, 8) && h->version == XLATE_VERSION && h->info_size == sizeof(ShaderInfo) &&
-           h->key_size == sizeof(ShaderKey) && h->exe_size == exe_size && h->exe_time == exe_time;
+           h->key_size == sizeof(ShaderKey) && h->stamp[0] == stamp[0] && h->stamp[1] == stamp[1];
 }
 
-static FILE *pack_create(uint64_t exe_size, uint64_t exe_time) {
+static FILE *pack_create(const uint64_t stamp[2]) {
     mkdir("cache", 0755);
     FILE *f = fopen(XLATE_PACK, "w+b");
     if (!f) return NULL;
     PackHeader h = {.version = XLATE_VERSION, .info_size = sizeof(ShaderInfo), .key_size = sizeof(ShaderKey),
-                    .exe_size = exe_size, .exe_time = exe_time};
+                    .stamp = {stamp[0], stamp[1]}};
     memcpy(h.magic, PACK_MAGIC, 8);
     if (fwrite(&h, sizeof h, 1, f) != 1 || fflush(f) != 0) { fclose(f); return NULL; }
     return f;
@@ -177,16 +184,19 @@ static void init_once(void) {
                getenv("LARECOMP_NO_BRA_IF");
     const char *e = getenv("MK8_TRANSLATION_CACHE");
     g_on = !(e && !strcmp(e, "0"));
-    char exe[1024] = "";
-    struct stat sb;
-    if (g_on && !(plat_exe_path(exe, sizeof exe) && stat(exe, &sb) == 0)) g_on = false;  // (builds unknown: never reuse)
+    uint64_t stamp[2] = {mk8_translator_id(), TRANSLATOR_STAMP};
+    if (!stamp[0]) {  // (no id in this build: the executable's size and time, as before)
+        char exe[1024] = "";
+        struct stat sb;
+        if (g_on && !(plat_exe_path(exe, sizeof exe) && stat(exe, &sb) == 0)) g_on = false;  // (unknown: never reuse)
+        if (g_on) stamp[0] = (uint64_t)sb.st_size, stamp[1] = (uint64_t)sb.st_mtime;
+    }
     if (!g_on) { LOG("[mk8:xlate] translation cache off\n"); return; }
-    uint64_t exe_size = (uint64_t)sb.st_size, exe_time = (uint64_t)sb.st_mtime;
     PackHeader h;
     FILE *f = fopen(XLATE_PACK, "r+b");
-    bool reuse = f && fread(&h, sizeof h, 1, f) == 1 && header_matches(&h, exe_size, exe_time);
+    bool reuse = f && fread(&h, sizeof h, 1, f) == 1 && header_matches(&h, stamp);
     if (f && !reuse) fclose(f);
-    if (!reuse) f = pack_create(exe_size, exe_time);  // (another runtime's translations: none can be served)
+    if (!reuse) f = pack_create(stamp);  // (another translator's translations: none can be served)
     if (!f) { g_on = false; LOG("[mk8:xlate] translation cache off: %s cannot be written\n", XLATE_PACK); return; }
     long offset = sizeof(PackHeader);
     if (reuse) {
