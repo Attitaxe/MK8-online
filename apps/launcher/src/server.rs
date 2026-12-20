@@ -2466,7 +2466,7 @@ impl App {
                         .as_str()
                         .filter(|path| !path.is_empty())
                         .map(PathBuf::from)
-                        .ok_or("Selecione um arquivo ZIP do mod.")?;
+                        .ok_or("Selecione um mod em ZIP, RAR ou 7Z.")?;
                     let target = romfs_mods::prepare_import(&self.local, name()?)?;
                     drop(guards);
                     self.mod_import.language = self.tool_language();
@@ -2608,6 +2608,7 @@ impl App {
                     Some("saves") => self.local.join("user-no-mii"),
                     Some("save-backups") => self.local.join("save-backups"),
                     Some("mods") => crate::romfs_mods::folder(&self.local),
+                    Some("gamebanana") => crate::gamebanana::folder(&self.local)?,
                     Some("portable") => self
                         .portable_home
                         .as_deref()
@@ -2701,7 +2702,7 @@ impl App {
     }
 }
 
-fn api_response(req: Request, result: Result<Value>) {
+pub(crate) fn api_response(req: Request, result: Result<Value>) {
     let (code, data) = match result {
         Ok(value) => (200, json!({"ok":true,"data":value})),
         Err(error) => (400, json!({"ok":false,"error":error})),
@@ -2744,7 +2745,7 @@ pub(crate) fn response(req: Request, code: u16, text: String, mime: &str) {
 }
 fn binary_response(req: Request, code: u16, bytes: Vec<u8>, mime: &str) {
     let mut res = Response::from_data(bytes).with_status_code(code);
-    for (key,value) in [("Content-Type",mime),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")] {res.add_header(Header::from_bytes(key,value).unwrap());}
+    for (key,value) in [("Content-Type",mime),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob: https://images.gamebanana.com/img/ss/; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")] {res.add_header(Header::from_bytes(key,value).unwrap());}
     // The loop serves one request at a time. A body larger than the socket buffers waits for the page to read
     // it; the Mii creator reads the AFL only after FFL's wasm arrives from this same loop, so writing it here
     // froze every launcher request (issues #15/#16). Large bodies are written on their own thread.
@@ -2763,10 +2764,7 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     let language = value["language"].as_str().unwrap_or("en").to_string();
     let current = value["current"].as_str().unwrap_or("").to_string();
     let filter = match value["kind"].as_str() {
-        Some("mod-zip") => Some((
-            crate::language::pick(&language, "Mods ZIP", "ZIP mods", "Mods ZIP"),
-            &["zip"][..],
-        )),
+        Some("mod-zip") => Some(("Mods (ZIP, RAR, 7Z)", &["zip", "rar", "7z"][..])),
         Some("dlc") => Some((
             crate::language::pick(
                 &language,
@@ -2928,6 +2926,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
+    let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
         // A minimized webview may stop requesting status while the game is running.
         let mut req = if app.window.is_some() && app.game.is_some() {
@@ -3046,6 +3045,24 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                 200,
                 include_str!("../web/installation.css").into(),
                 "text/css; charset=utf-8",
+            );
+            continue;
+        }
+        if method == Method::Get && path == "/gamebanana.css" {
+            response(
+                req,
+                200,
+                include_str!("../web/gamebanana.css").into(),
+                "text/css; charset=utf-8",
+            );
+            continue;
+        }
+        if method == Method::Get && path == "/gamebanana.js" {
+            response(
+                req,
+                200,
+                include_str!("../web/gamebanana.js").into(),
+                "text/javascript; charset=utf-8",
             );
             continue;
         }
@@ -3368,6 +3385,10 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                     "application/json; charset=utf-8",
                 ),
             }
+            continue;
+        }
+        if method == Method::Post && path == "/api/gamebanana" {
+            gamebanana.handle(req, &app.local, &body);
             continue;
         }
         if method == Method::Post && path == "/api/update/check" {

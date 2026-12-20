@@ -274,7 +274,18 @@ If you imported the pack before 0.7.1, choose the same extracted CTGP folder wit
 
 ## RomFS mods
 
-Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from ZIP**, enter a name, and choose the ZIP. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
+**Browse GameBanana** opens the public MK8 Deluxe catalog from **Play → Additional Content → RomFS mods**. Opening it contacts GameBanana for listings and previews. Searches send the title and filters. You can still use local mods offline.
+
+1. Choose **Mods → Skins → Characters** and a driver, **Courses** for track mods, or **Sounds & music → Soundtrack** for music. Categories come from GameBanana and keep their original names. Use the category menu in a narrow window.
+2. Search within the current category, sort the results or change pages. **Search by track name** fills the title search. It can miss uploads that omit the name or use a different spelling.
+3. Open a listing and check **View on GameBanana** for requirements and author instructions. Choose **Download** next to the file you want. **Open downloads** shows the `gamebanana/` directory inside the launcher data folder.
+4. After downloading a ZIP, RAR or 7Z, choose **Install from file**, review the suggested name and confirm. Downloading alone leaves the installed list unchanged.
+
+The launcher downloads ZIP, RAR and 7Z files up to 4 GiB with completed, clean GameBanana checks. It verifies size and checksum and keeps at least 4 GiB free. These checks cannot guarantee safety or compatibility. Use trusted authors and check that the mod supports RomFS on 4.0.1. An identical download is reused. If a different file has the same name, move it aside before retrying.
+
+Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from file**, enter a name and select a ZIP, RAR or 7Z. Use one unencrypted, single-volume archive per mod. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. RAR and 7Z require the system archive reader. If it is unavailable, use a ZIP or install manually. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
+
+Several drivers can share one `romfs/` folder. They share one switch and in-game name. If an archive contains several `romfs/` folders, install each choice separately as `<unique name>/romfs/`. Combining them can overwrite costumes for the same driver. Images outside `romfs/` are ignored.
 
 Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
 
@@ -286,7 +297,7 @@ Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable p
 
 On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
 
-1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP or use an existing folder. New ZIPs start disabled. The **Enabled** switch and load order are independent of **Use as**.
+1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP, RAR or 7Z, or use an existing folder. New imports start disabled. The **Enabled** switch and load order are independent of **Use as**.
 2. Select the button under **Use as** to inspect the pack. **Replacement** applies the files across the game. For a supported driver, kart, tire or glider, choose **Variant** and optionally enter an **In-game name**. A blank name uses the folder name. Save and enable the pack.
 3. For a separate pack of portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
 4. Use **Start game** or **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.

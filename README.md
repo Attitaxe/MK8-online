@@ -92,7 +92,7 @@ Launcher game settings include short descriptions, lock while the game runs, and
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
 
-Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
+Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods. In **RomFS mods → Browse GameBanana**, search by title, browse categories and download files. Choose **Install from file** for compatible ZIP, RAR or 7Z mods. [Mod guide](docs/en/GUIDE.md#romfs-mods)
 
 On this development branch, prepare the game once. If your build predates the selector, choose **Install → Update build**. Open **Play → Additional content → RomFS mods**. Under **Use as**, choose [Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep a driver or part alongside the original. Use **Add-on** to link separate artwork or voices. Enable the packs and restart the game to apply changes.
 

@@ -276,7 +276,18 @@ Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do 
 
 ## Mods de RomFS
 
-Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um ZIP**, informe um nome e selecione o ZIP. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
+**Explorar GameBanana** abre o catálogo público de MK8 Deluxe em **Jogar → Conteúdo adicional → Mods RomFS**. Ao abrir o catálogo, o launcher consulta o GameBanana para obter a lista e as imagens. A pesquisa envia o título e os filtros. Os mods locais continuam disponíveis sem internet.
+
+1. Escolha **Mods → Skins → Characters** e um piloto, **Courses** para pistas ou **Sons e música → Soundtrack** para músicas. As categorias vêm do GameBanana e mantêm os nomes originais. Em janelas estreitas, use o menu de categorias.
+2. Pesquise na categoria atual, ordene os resultados ou mude de página. **Pesquisar por nome da pista** preenche a busca por título. Mods que omitem o nome ou usam outra grafia podem ficar de fora.
+3. Abra a página do mod e confira os requisitos e as instruções do autor em **Ver no GameBanana**. Escolha **Baixar** ao lado do arquivo desejado. **Abrir downloads** mostra a pasta `gamebanana/` dentro da pasta de dados do launcher.
+4. Após baixar um ZIP, RAR ou 7Z, escolha **Instalar de um arquivo**, revise o nome sugerido e confirme. O download por si só mantém a lista de mods instalados intacta.
+
+O launcher baixa arquivos ZIP, RAR e 7Z de até 4 GiB com as verificações do GameBanana concluídas e aprovadas. Confere o tamanho e a soma de verificação e mantém pelo menos 4 GiB livres. Essas verificações não garantem segurança nem compatibilidade. Prefira autores de confiança e confira se o mod funciona com RomFS na versão 4.0.1. O launcher reaproveita um arquivo idêntico. Se houver um arquivo diferente com o mesmo nome, mova-o antes de tentar novamente.
+
+Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um arquivo**, informe um nome e selecione um ZIP, RAR ou 7Z. Use um arquivo único por mod, sem senha e sem divisão em partes. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. RAR e 7Z exigem o leitor de arquivos compactados do sistema. Se estiver indisponível, use um ZIP ou instale manualmente. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
+
+Vários pilotos podem compartilhar uma pasta `romfs/`. Eles usam o mesmo nome no jogo e são ativados em conjunto. Se o pacote trouxer várias pastas `romfs/`, instale cada opção separadamente em `<nome exclusivo>/romfs/`. Juntar as pastas pode sobrescrever trajes do mesmo piloto. Imagens fora de `romfs/` são ignoradas.
 
 Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo. Quando uma falha deixa um registro de mods, o launcher tenta reproduzi-la automaticamente até a tela de título, offline e num perfil de teste. Ele desativa o mod ou a combinação que conseguiu isolar e mostra o resultado com a opção **Abrir log**. Se o teste não isolar a falha, a mensagem lista todos os mods ativos que foram desativados para recuperar o jogo. Falhas durante uma corrida ou online podem exigir o cenário original para reprodução.
 
@@ -288,7 +299,7 @@ Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e p
 
 Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
 
-1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP de confiança ou use uma pasta existente. Os mods instalados por ZIP começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
+1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP, RAR ou 7Z de confiança ou use uma pasta existente. Os mods importados começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
 2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Nome no jogo**, informe um nome ou deixe o campo vazio para usar o nome da pasta. Salve e ative o mod.
 3. Para um mod separado de retratos, vozes, cores dos veículos ou miniaturas de peças, configure primeiro o piloto. No mod separado, escolha **Complemento**, selecione a variante de destino e marque os arquivos desejados. Ative os dois mods. O complemento não cria uma opção própria no seletor.
 4. Use **Iniciar jogo** ou **Iniciar offline**. Selecione o piloto original para ver as opções ou pressione **X** no kart, pneu ou planador original. **L/R** mudam a página de pilotos. Para voltar à aparência do jogo, escolha o original. Os desbloqueios do jogo continuam valendo.

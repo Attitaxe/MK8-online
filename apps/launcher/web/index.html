@@ -12,11 +12,13 @@
     <link rel="stylesheet" href="/installation.css" />
     <link rel="stylesheet" href="/workspace.css" />
     <link rel="stylesheet" href="/fsr.css" />
+    <link rel="stylesheet" href="/gamebanana.css" />
     <script src="/i18n.js" defer></script>
     <script src="/app.js" defer></script>
     <script src="/workspace.js" defer></script>
     <script src="/installation.js" defer></script>
     <script src="/fsr.js" defer></script>
+    <script src="/gamebanana.js" defer></script>
   </head>
   <body>
     <div id="notice-popup" hidden>
@@ -116,16 +118,77 @@
         <button id="mod-crash-ok" type="button" class="primary" autofocus>OK</button>
       </div>
     </dialog>
+    <dialog id="gamebanana" aria-labelledby="gb-heading">
+      <header class="gb-heading">
+        <h2 id="gb-heading">GameBanana</h2><span>Mario Kart 8 Deluxe</span>
+        <button type="button" id="gb-folder" class="ghost" hidden>Abrir downloads</button>
+        <button type="button" id="gb-close" class="ghost" aria-label="Fechar">×</button>
+      </header>
+      <div id="gb-browser">
+        <aside>
+          <div id="gb-kinds">
+            <button data-kind="Mod" aria-pressed="true">Mods</button>
+            <button data-kind="Sound" aria-pressed="false">Sons e música</button>
+          </div>
+          <select id="gb-narrow" aria-label="Categorias"></select>
+          <nav id="gb-categories" aria-label="Categorias"></nav>
+          <label id="gb-track-filter" hidden>Pesquisar por nome da pista
+            <select id="gb-track"><option value="">Todas as pistas</option></select>
+          </label>
+        </aside>
+        <div class="gb-content">
+          <form id="gb-search" role="search">
+            <input id="gb-term" type="search" aria-label="Pesquisar por título" placeholder="Pesquisar por título" maxlength="100" autocomplete="off" />
+            <button type="submit" class="primary">Pesquisar</button>
+            <select id="gb-sort" aria-label="Ordenar por">
+              <option value="Newest">Mais recentes</option>
+              <option value="MostLiked">Mais curtidos</option>
+              <option value="MostDownloaded">Mais baixados</option>
+              <option value="LatestUpdated">Atualizados recentemente</option>
+            </select>
+          </form>
+          <div id="gb-grid" data-user-content></div>
+          <div class="gb-pager">
+            <span id="gb-count" role="status"></span>
+            <button id="gb-prev" class="ghost" aria-label="Página anterior" disabled>‹</button>
+            <span id="gb-page"></span>
+            <button id="gb-next" class="ghost" aria-label="Próxima página" disabled>›</button>
+          </div>
+        </div>
+      </div>
+      <div id="gb-detail" hidden>
+        <div class="gb-links">
+          <button id="gb-back" class="ghost">Voltar aos resultados</button>
+          <button id="gb-source" class="link">Ver no GameBanana</button>
+        </div>
+        <div class="gb-summary">
+          <div id="gb-selected" data-user-content></div>
+          <section aria-labelledby="gb-files-heading">
+            <h3 id="gb-files-heading">Arquivos</h3>
+            <p class="hint">Baixar não instala nem ativa o mod. Confira a compatibilidade e as instruções do autor antes de instalar.</p>
+            <div id="gb-files" data-user-content></div>
+            <div id="gb-progress" hidden>
+              <progress id="gb-bar" aria-label="Progresso do download"></progress>
+              <button id="gb-cancel" class="ghost">Cancelar</button>
+            </div>
+            <p id="gb-state" class="hint" role="status"></p>
+            <p id="gb-path" data-user-content hidden></p>
+            <button id="gb-install" class="primary" hidden>Instalar de um arquivo</button>
+          </section>
+        </div>
+      </div>
+      <p id="gb-error" class="error" role="alert" hidden></p>
+    </dialog>
     <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
       <form id="mod-edit-form">
-        <h2 id="mod-edit-title">Instalar de um ZIP</h2>
+        <h2 id="mod-edit-title">Instalar de um arquivo</h2>
         <label for="mod-name">Nome do mod</label>
         <input id="mod-name" type="text" maxlength="95" required autofocus>
         <div id="mod-zip-fields">
-          <label for="mod-zip">Arquivo ZIP</label>
+          <label for="mod-zip">Mod (ZIP, RAR ou 7Z)</label>
           <div class="row">
             <input id="mod-zip" type="text" spellcheck="false" required>
-            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo ZIP" hidden>Escolher</button>
+            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo de mod" hidden>Escolher</button>
           </div>
         </div>
         <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
@@ -693,7 +756,8 @@
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
               <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled>
                 <div class="row">
-                  <button type="button" class="ghost" id="install-mod">Instalar de um ZIP</button>
+                  <button type="button" id="browse-gamebanana">Explorar GameBanana</button>
+                  <button type="button" class="ghost" id="install-mod">Instalar de um arquivo</button>
                   <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
                   <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
                 </div>

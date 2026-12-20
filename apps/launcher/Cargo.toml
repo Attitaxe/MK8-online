@@ -20,6 +20,7 @@ mk8-transport = { path = "../../crates/transport" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+md-5 = "0.10" # GameBanana's file checksums
 rand.workspace = true
 libloading = "0.8"
 tiny_http = "0.12"
