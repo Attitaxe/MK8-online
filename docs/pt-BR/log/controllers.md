@@ -6,7 +6,11 @@
 
 No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
-A reconexão ainda é limitada no Windows. Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando e o jogo não recebeu um novo evento de adição de controle da SDL. Reiniciar o jogo com o controle ligado recuperou o botão A e o direcional sem repetir o pareamento. Um teste isolado com a SDL 3.4.18 reproduziu a perda de entrada.
+Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando. A SDL 3.4.18 não detectou mudança no caminho HID. Ao abrir o controle após alguns segundos, a SDL também verificava o prazo de entrada do Wii antes de iniciar o temporizador. Solicitar um relatório de estado antes de reabrir o controle recuperou a entrada no teste isolado.
+
+Após a desconexão do Wii U Pro, o runtime consulta uma vez por segundo o estado da conexão Bluetooth registrado pelo Windows e reinicializa o driver Wii quando o controle volta. A recuperação aguarda se outro Wii Remote ou Wii U Pro continuar ativo. A restauração da vaga também reaplica o mapeamento do direcional. O teste virtual reconecta o jogador 1 com um Pro Controller do Switch ainda atribuído ao jogador 2.
+
+Com o runtime `6e312683c21d`, o mesmo controle físico reconectou duas vezes na mesma sessão após dez segundos desligado. O jogador confirmou o botão A e o direcional na seleção de personagem, depois a direção, a aceleração e a pausa em uma corrida contra o tempo no Mario Kart Stadium. A SDL registrou as duas conexões sem reiniciar o jogo nem repetir o pareamento.
 
 O runtime ativa o driver Wii da SDL antes de inicializar os controles, salvo desativação explícita. O Wii Remote Plus pode informar os mesmos identificadores USB (`057e:0330`), por isso a seleção automática de ícones também confere o nome do dispositivo na SDL. O jogo recebe um controle completo e usa a ilustração do Pro Controller do Switch.
 

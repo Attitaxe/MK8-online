@@ -251,6 +251,7 @@ static void mk8_restore_seat(unsigned p) {
     mk8_partner[p] = handles[1];
     mk8_paired_slot[p] = handles[1] != NULL;
     for (int side=0; side<2 && handles[side]; ++side) {
+        mk8_fix_wii_u_dpad(handles[side]);
         grips[side].attached = SDL_GetGamepadID(handles[side]);
         mk8_rumble_attach(p + (1+EXTRA_PADS)*side, handles[side]);
     }

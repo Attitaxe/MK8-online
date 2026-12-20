@@ -1002,9 +1002,10 @@ static void check_wii_u_pro(void) {
     SDL_Joystick *j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
     assert(j);
     // Reproduce the Bluetooth mapping reported by SDL 3.4.18, including the absent hat.
-    assert(SDL_SetGamepadMapping(ids[PRO], "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+    const char *stock = "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
         "guide:b5,leftshoulder:b9,leftstick:b7,lefttrigger:a4,leftx:a0,lefty:a1,rightshoulder:b10,"
-        "rightstick:b8,righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,"));
+        "rightstick:b8,righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,";
+    assert(SDL_SetGamepadMapping(ids[PRO], stock));
     SDL_FlushEvent(SDL_EVENT_GAMEPAD_ADDED); // A controller already present at startup.
     scan_gamepads();
     char *mapping = SDL_GetGamepadMapping(pad);
@@ -1022,6 +1023,14 @@ static void check_wii_u_pro(void) {
     shoulders(sticks[PAIR_L]);
     assert(edit(MK8_EDIT_APPLY, 0, 0) == MK8_EDIT_APPLIED);
     assert(SDL_GetGamepadID(pad) == ids[PRO] && !mk8_camera_sideways(0));
+    // A new SDL attachment must reclaim P1 and restore the D-pad without disturbing P2.
+    detach_title_pad(PRO);
+    assert(!pad && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    ids[PRO] = SDL_AttachVirtualJoystick(&d);
+    j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+    assert(j && SDL_SetGamepadMapping(ids[PRO], stock));
+    pump();
+    assert(SDL_GetGamepadID(pad) == ids[PRO] && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
     const int directions[] = {BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT};
     for (unsigned i = 0; i < SDL_arraysize(directions); ++i) {
         assert(SDL_SetJoystickVirtualButton(j, 11 + i, true));

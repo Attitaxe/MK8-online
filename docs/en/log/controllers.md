@@ -6,7 +6,11 @@
 
 On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
-Reconnection remains limited on Windows. At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection. The player LEDs kept flashing and the running game received no new SDL gamepad event. Restarting the game with the controller awake restored A and the D-pad without pairing again. A standalone SDL 3.4.18 check reproduced the loss of input.
+At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection but left the LEDs flashing. SDL 3.4.18 saw no change to the HID path. A delayed open also hit the Wii input timeout before SDL initialized the timer. Requesting a status report before opening the returning controller restored input in a standalone test.
+
+After a Wii U Pro disconnects, the Windows runtime checks the cached Bluetooth connection once per second and refreshes the Wii driver on wake. Recovery waits if another Wii Remote or Wii U Pro is still active. Restoring the player slot also reapplies the D-pad bindings. A virtual test reconnects Player 1 with a Switch Pro still assigned to Player 2.
+
+With runtime `6e312683c21d`, the same physical controller reconnected twice in one session after ten seconds off. The player confirmed A and the D-pad at character select, then steering, acceleration and pause in a Mario Kart Stadium Time Trial. Both returns produced SDL gamepad-added events without restarting or pairing again.
 
 The runtime enables SDL's Wii driver before gamepad initialization unless explicitly disabled. A Wii Remote Plus can report the same USB identifiers (`057e:0330`), so automatic prompts also check SDL's device name. The game sees a full controller and uses its own Switch Pro diagram.
 
