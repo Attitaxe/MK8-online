@@ -12,6 +12,14 @@ Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`
 
 No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unknown file type" em `libgcc_s.so` e `libgcc.a` de `/usr/lib64/gcc/x86_64-pc-linux-gnu/16`. As 483 unidades nativas tinham compilado. O `toolchain/host.py` continua ligando o runtime e a biblioteca do jogo com o `ld.lld`. Só quando esse link falha com "unknown file type" e o `ld.bfd` está instalado é que ele tenta mais uma vez com `-fuse-ld=bfd`. O GNU ld vem com o binutils usado para compilar esse GCC. Outros erros de link, e sistemas em que o `ld.lld` funciona, mantêm o comportamento anterior. Se os dois linkers falharem, a mensagem e o `host-link.log` trazem as duas saídas. O `tests/test_host_link_fallback.py` cobre os cinco casos. Não havia máquina com CachyOS para confirmar; a próxima build de quem relatou vai confirmar.
 
+## Navegação e downloads do GameBanana — 2026-12-20
+
+O painel de mods RomFS abre sob demanda os catálogos públicos de mods e sons do MK8 Deluxe. A API v11 fornece as categorias, inclusive por piloto. A categoria Courses tem grupos, mas não há IDs por pista. O seletor de pistas pesquisa nos títulos das publicações com os nomes compartilhados com o Discord e o Infinity.
+
+O launcher consulta novamente o ID do arquivo antes de baixar, confere o jogo e o resultado das análises, restringe os redirecionamentos aos servidores de arquivos do GameBanana e verifica o tamanho e a soma publicada antes de salvar em `gamebanana/`. Arquivos diferentes são preservados. A importação de ZIP exige confirmação à parte.
+
+Os testes no Windows e no Ubuntu usaram perfis isolados. As consultas ao serviço retornaram 52 categorias de pilotos. Foram verificados downloads de ZIP, RAR e 7Z, cancelamento e conflitos de nomes. O áudio de um ZIP de trilha sonora foi importado sem alteração nos bytes e o mod ficou desativado. As regressões offline cobrem filtros, nova tentativa, paginação, arquivos bloqueados e envio do ZIP ao importador.
+
 ## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
 
 Quem usa o ZIP portátil do Windows não conseguia atualizar pelo launcher. Até a 0.6.3, o botão ficava desativado com a mensagem de "edição de desenvolvimento". A partir da 0.7.0, **Baixar ZIP portátil** só salvava o arquivo para a troca manual. O setup instalado não tinha o problema: uma instalação 0.6.3 isolada se atualizou para a 0.8.1 pelo próprio `/api/update/install`, reabriu na 0.8.1 e manteve a pasta de dados.

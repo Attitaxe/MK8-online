@@ -169,6 +169,83 @@ class LauncherTests(unittest.TestCase):
         page.locator("#language").select_option("pt-BR")
         page.close()
 
+    def test_gamebanana_filters_files_and_explicit_zip_handoff(self):
+        page = self.page()
+        page.locator("#language").select_option("en")
+        archive = Path(self.temporary.name) / "paint.zip"
+        with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+            package.writestr("romfs/Driver/paint.bin", b"test")
+        requests = []
+
+        def catalog(route):
+            req = route.request.post_data_json
+            requests.append(req)
+            action = req["action"]
+            if action == "courses":
+                return route.continue_()  # Local course names, no network.
+            if action == "categories":
+                tree = {
+                    None: [(1, "Skins", 1), (4, "Courses", 0)],
+                    1: [(2, "Characters", 1)], 2: [(3, "Mario", 0)],
+                }
+                rows = [(5, "Soundtrack", 0)] if req["kind"] == "Sound" else tree[req.get("parent")]
+                data = [dict(id=i, name=n, children=c) for i, n, c in rows]
+            elif action == "browse":
+                if sum(r["action"] == "browse" for r in requests) == 1:
+                    return route.fulfill(json={"ok": False, "error": "Resposta inválida do GameBanana."})
+                data = {"items": [dict(id=11, name="Test paint", category="Mario", author="<i>Author</i>")],
+                        "count": 13, "pages": 2}
+            elif action == "files":
+                data = {"files": [dict(id=8, name="old.exe", blocked="format"),
+                                  dict(id=9, name="paint.zip", size=archive.stat().st_size)]}
+            elif action == "download":
+                data = {"path": str(archive)}
+            else:
+                self.fail(req)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/gamebanana", catalog)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        self.assertEqual(requests, [])
+        page.get_by_role("button", name="Browse GameBanana").click()
+        dialog = page.locator("#gamebanana")
+        expect(dialog).to_contain_text("Invalid response from GameBanana.")
+        dialog.get_by_role("button", name="Try again").click()
+        expect(dialog.locator(".gb-by")).to_have_text("<i>Author</i>")
+        for category in ["Skins", "Characters", "Mario"]:
+            dialog.locator("#gb-categories").get_by_text(category, exact=True).click()
+        dialog.locator("#gb-term").fill("paint")
+        dialog.locator("#gb-term").press("Enter")
+        dialog.locator("#gb-sort").select_option("MostLiked")
+        dialog.locator("#gb-next").click()
+        expect(dialog.locator("#gb-page")).to_have_text("2 / 2")
+        self.assertIn(dict(action="browse", kind="Mod", category=3, search="paint",
+                           page=2, sort="MostLiked"), requests)
+        dialog.locator("#gb-categories").get_by_text("All mods").click()
+        dialog.locator("#gb-categories").get_by_text("Courses").click()
+        dialog.locator("#gb-track").select_option(label="Wii Wario's Gold Mine")
+        expect(dialog.locator("#gb-term")).to_have_value("Wario's Gold Mine")
+        dialog.get_by_role("button", name="Sounds & music").click()
+        dialog.locator("#gb-categories").get_by_text("Soundtrack").click()
+        for _ in range(2):
+            dialog.locator(".gb-tile").click()
+            expect(dialog.locator("#gb-files button")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(dialog.locator(".gb-tile")).to_be_focused()
+        dialog.locator(".gb-tile").click()
+        expect(dialog).to_contain_text("ZIP, RAR or 7Z only.")
+        expect(dialog.locator("#gb-files button")).to_have_count(1)
+        dialog.get_by_role("button", name="Download", exact=True).click()
+        expect(dialog.locator("#gb-install")).to_be_visible()
+        self.assertIn(dict(action="download", kind="Sound", id=11, file=9), requests)
+        dialog.locator("#gb-install").click()
+        expect(page.locator("#mod-name")).to_have_value("Test paint")
+        expect(page.locator("#mod-zip")).to_have_value(str(archive))
+        page.locator("#mod-edit-cancel").click()
+        self.assertFalse((Path(self.temporary.name) / "0/user-no-mii/mods/Test paint").exists())
+
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
         (mods / "Test Livery" / "romfs").mkdir(parents=True)

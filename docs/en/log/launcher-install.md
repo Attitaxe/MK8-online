@@ -12,6 +12,14 @@ In #424 (0.8.1 portable through RecompLauncher), the build stopped while transla
 
 On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.
 
+## GameBanana browsing and downloads — 2026-12-20
+
+The RomFS mod panel opens the public MK8 Deluxe mod and sound catalogs on demand. API v11 supplies the category tree, including individual drivers. Courses has groups but no individual track IDs, so the track picker searches submission titles using the course names shared with Discord and Infinity.
+
+The launcher resolves file IDs again before downloading, checks the game and scan results, restricts redirects to GameBanana file servers and verifies the length and published checksum before saving under `gamebanana/`. It never replaces different files. The existing ZIP importer requires separate confirmation.
+
+Windows and Ubuntu tests used isolated profiles. Live searches returned 52 driver categories. ZIP, RAR and 7Z transfers, cancellation and conflicting filenames were checked. A soundtrack ZIP imported byte-for-byte and stayed disabled. Offline regressions cover filters, retry, paging, blocked files and the ZIP handoff.
+
 ## Portable ZIP updates in place (#433, #325) — 2026-12-20
 
 Players on the Windows portable ZIP could not update from the launcher. Up to 0.6.3 the button stayed disabled with a "development edition" message; from 0.7.0 **Download portable ZIP** only saved the archive for a manual replacement. The installed setup was not affected: an isolated 0.6.3 install updated itself to 0.8.1 through its own `/api/update/install`, reopened at 0.8.1 and kept its data folder.

@@ -90,7 +90,7 @@ Launcher game settings include short descriptions, lock while the game runs, and
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
 
-Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
+Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods. In **RomFS mods → Browse GameBanana**, search by title, browse categories and download files. Choose **Install from ZIP** separately for compatible mods. [Mod guide](docs/en/GUIDE.md#romfs-mods)
 
 The Linux packages include the Booster Course Pass importer and its .NET runtime. If an earlier development build asks for the .NET 10 SDK during import, open the corrected launcher with your existing data folder and retry.
 

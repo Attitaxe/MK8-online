@@ -14,6 +14,12 @@ The pinned Windows x64 release is 1,053,696 bytes with SHA-256 `cbacf4eae2527bda
 
 The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11.3. [Project](https://github.com/twbs/icons/tree/v1.11.3) · [MIT license](../licenses/bootstrap-icons-MIT.txt)
 
+## GameBanana
+
+[GameBanana](https://gamebanana.com/games/6507) supplies the public MK8 Deluxe mod and sound catalogs through API v11. Previews come from its image server. Mods, descriptions and artwork belong to their respective authors. The launcher links to the original submission and ships no community downloads. Follow each author's terms.
+
+The [OpenSmash mod browser](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) was a design reference. This implementation uses the launcher's own HTTP client and RomFS importer. [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) (MIT or Apache-2.0) compares file bytes with the checksum published by GameBanana. This detects transfer errors and does not authenticate the author.
+
 ## Online service icons
 
 The launcher uses the supplied Steam and Infinity service marks to identify their Online selectors. The Rustendo mark was supplied by the maintainer for its selector.
