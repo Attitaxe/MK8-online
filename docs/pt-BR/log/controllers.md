@@ -10,7 +10,11 @@ O driver Wii da SDL aciona o motor com força máxima para qualquer vibração a
 
 Com o launcher de teste no Windows 11 (`2780d008d186`), o Windows registrou o Wii U Pro como autenticado, salvo e conectado. O runtime `b45f946de53f` detectou o retorno do controle pelo menos três vezes na mesma corrida de Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 com intensidade de vibração em 100%. O teste de pareamento do Wii Remote Plus abaixo usou o mesmo protocolo fora do launcher.
 
+Após os testes físicos abaixo, a build Windows `4afe12abc2ed` estendeu as leituras corrigidas à navegação do F1 e à medição da zona morta. O teste virtual da navegação cobre o botão de confirmação mantido e um eixo deslocado na SDL. O F1 não foi testado com controle físico e não houve teste no Linux.
+
 ## Wii Remote Plus
+
+Os dois controles Wii ignoram os botões pressionados nos primeiros 80 ms da conexão até serem soltos. O Wii Remote já reinicia o histórico dos sensores e usa a gravidade como referência para a direção. No Contra o Relógio em Mario Kart Stadium no Windows 11 (MK8D 4.0.1, runtime `08b1e6e28a35`), o jogo detectou duas reconexões. O jogador confirmou que religar o controle inclinado para a esquerda com 2 pressionado manteve a pausa. Um novo toque retomou o jogo, a direção voltou ao centro ao nivelar o controle e funcionou para os dois lados, e o motor não vibrou com a intensidade em 100%.
 
 Use o controle sem acessórios, com os botões voltados para você e o direcional à esquerda. No mapeamento padrão, **2** confirma e acelera, **1** volta e freia, **A** usa o item, o gatilho traseiro **B** pula e derrapa e **+** pausa. Na pausa, **−** alterna entre direção por movimento e pelo direcional. Home abre as configurações. Não há botão dedicado à visão traseira nem analógico direito.
 
@@ -20,7 +24,9 @@ A SDL 3.4.18 identificou o Nintendo 057e:0306 com 26 botões, nenhum hat e os do
 
 ## Wii U Pro Controller
 
-Deixe os dois analógicos em repouso ao iniciar ou reconectar. A SDL 3.4.18 usa a primeira leitura de cada eixo como centro. No novo teste de pareamento, o jogador confirmou que o controle não vibrou e voltou a responder após a reconexão. Ao segurar um analógico durante a reconexão, reproduziu o deslocamento do centro. Para corrigir, desligue o controle, aguarde dez segundos e aperte A sem tocar nos analógicos.
+No Windows 11 com MK8D 4.0.1 (runtime `08b1e6e28a35`), o Pro iniciou centralizado e usou a correção de centro físico em três reconexões. O jogador confirmou que manter A e o analógico pressionados ao religar não confirmou uma opção nem desviou a direção. Após soltar os comandos, a navegação e a direção funcionaram na seleção de personagem e no Contra o Relógio em Mario Kart Stadium.
+
+A SDL 3.4.18 usa a primeira leitura de cada eixo como centro. No teste de pareamento, segurar um analógico ao religar o controle deslocou esse centro. Quando há dados HID brutos, o runtime aguarda seis leituras estáveis perto do centro físico de cada eixo. Um analógico mantido para o lado fica neutro até ser solto. Na inicialização normal, o runtime fecha o leitor adicional. Se os dados brutos estiverem indisponíveis e houver desvio, desligue o controle, aguarde dez segundos e aperte A com os dois analógicos em repouso.
 
 No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico (`DevicePairingWizard.exe`) aceitou o PIN em branco duas vezes para `Nintendo RVL-CNT-01-UC`, mas o Windows salvou o pareamento sem autenticar o controle.
 

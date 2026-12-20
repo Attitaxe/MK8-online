@@ -987,6 +987,25 @@ void check_gameinput_title(SDL_JoystickID first, SDL_JoystickID second, uint32_t
     assert(mk8_assigned_keyboard()==0 && title_pad_seat(second)>0);
 }
 
+static void check_wii_wake_button(SDL_Joystick *j, int button) {
+    Mk8WiiWake *wake = mk8_wii_wake(pad);
+    assert(wake);
+    wake->opened = SDL_GetTicks();
+    assert(SDL_SetJoystickVirtualButton(j, button, true));
+    pump();
+    assert(!guest_buttons(0));
+    wake->opened -= 100;
+    recompute_pad();
+    assert(!guest_buttons(0));
+    assert(SDL_SetJoystickVirtualButton(j, button, false));
+    pump();
+    assert(SDL_SetJoystickVirtualButton(j, button, true));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_A));
+    assert(SDL_SetJoystickVirtualButton(j, button, false));
+    pump();
+}
+
 static void check_wii_remote(void) {
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
@@ -1013,6 +1032,7 @@ static void check_wii_remote(void) {
         if (!pass) scan_gamepads();
         pump();
         assert(pad && SDL_GetGamepadID(pad) == ids[PRO] && !mk8_wii_u_pro(pad));
+        check_wii_wake_button(j, 18);
         for (unsigned i = 0; i < SDL_arraysize(buttons); ++i) {
             assert(SDL_SetJoystickVirtualButton(j, buttons[i], true));
             pump();
@@ -1034,6 +1054,19 @@ static void check_wii_remote(void) {
 }
 
 static void check_wii_u_pro(void) {
+    // Synthetic 0x3d reports in LX, RX, LY, RY order, including both sticks held at wake.
+    Mk8WiiWake wake = {0};
+    Uint8 held[22] = {0x3d, 0x80,12, 0,4, 0,4, 0x80,12};
+    Uint8 rest[22] = {0x3d, 0x3b,8, 0xd9,7, 0xaf,7, 0xb2,7};
+    assert(!mk8_wii_report(&wake, held, 9));
+    for (int i=0; i<50; ++i) assert(mk8_wii_report(&wake, held, sizeof held));
+    assert(wake.corrected && !wake.center[0] && !wake.axis[0]);
+    for (int i=0; i<8; ++i) assert(mk8_wii_report(&wake, rest, sizeof rest));
+    assert(wake.center[0]==2107 && wake.center[1]==1967 && wake.center[2]==2009 && wake.center[3]==1970);
+    for (int i=0; i<50; ++i) assert(mk8_wii_report(&wake, held, sizeof held));
+    assert(wake.axis[0]==32767 && wake.axis[1]>30000 && wake.axis[2]<-30000 && wake.axis[3]==-32767);
+    assert(mk8_wii_report(&wake, rest, sizeof rest));
+    for (int i=0; i<4; ++i) assert(!wake.axis[i]);
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
     d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -1057,6 +1090,7 @@ static void check_wii_u_pro(void) {
     char *mapping = SDL_GetGamepadMapping(pad);
     assert(mapping && strstr(mapping, ",dpdown:h0.4,") && strstr(mapping, ",dpup:b11,"));
     SDL_free(mapping);
+    check_wii_wake_button(j, SDL_GAMEPAD_BUTTON_EAST);
     assert(SDL_SetJoystickVirtualButton(j, 11, true));
     pump();
     assert(guest_buttons(0) == (1ull << BIND_UP));
@@ -1077,6 +1111,7 @@ static void check_wii_u_pro(void) {
     assert(j && SDL_SetGamepadMapping(ids[PRO], stock));
     pump();
     assert(SDL_GetGamepadID(pad) == ids[PRO] && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    check_wii_wake_button(j, SDL_GAMEPAD_BUTTON_EAST);
     const int directions[] = {BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT};
     for (unsigned i = 0; i < SDL_arraysize(directions); ++i) {
         assert(SDL_SetJoystickVirtualButton(j, 11 + i, true));

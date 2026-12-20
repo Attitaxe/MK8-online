@@ -159,6 +159,7 @@ static void mk8_signal_styles(void) {''')
     text = replace(text, marker, marker + '\n    mk8_edit_event(e);')
     shutil.copyfile(SOURCE.parent / 'support/controller_edit.h', runtime / 'controller_edit.h')
     shutil.copyfile(SOURCE.parent / 'support/controller_tips.h', runtime / 'controller_tips.h')
+    shutil.copyfile(SOURCE.parent / 'support/wii_input.h', runtime / 'wii_input.h')
     # Route the existing key bindings and both sticks to the selected guest player.
     text = replace(text, 'key_buttons | pad_buttons | touch_buttons_dpad()',
                    'mk8_player_keys(0).buttons | pad_buttons | touch_buttons_dpad()', 2)

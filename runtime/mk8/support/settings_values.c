@@ -10,6 +10,7 @@
 #include "../ui/menu_language.h"
 #include <stdatomic.h>
 #include <SDL3/SDL.h>
+#include "wii_input.h"
 #include <string.h>
 
 #include "settings_catalog.h"
@@ -196,8 +197,8 @@ static void measure_drift(SDL_Gamepad *g,uint64_t now) {
     uint64_t elapsed=now-drift.start;
     if(elapsed<500) return;
     for(int i=0;i<4;i+=2) {
-        float x=SDL_GetGamepadAxis(g,(SDL_GamepadAxis)i);
-        float y=SDL_GetGamepadAxis(g,(SDL_GamepadAxis)(i+1));
+        float x=mk8_stick_axis(g,(SDL_GamepadAxis)i);
+        float y=mk8_stick_axis(g,(SDL_GamepadAxis)(i+1));
         drift.peak=fmaxf(drift.peak,sqrtf(x*x+y*y));
     }
     drift.samples++;
@@ -273,8 +274,8 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
         if(button) snprintf(v->value,sizeof v->value,"%s",button);
         else if(lt || rt) snprintf(v->value,sizeof v->value,"LT %d%%  RT %d%%",lt,rt);
         else snprintf(v->value,sizeof v->value,"L %d,%d  R %d,%d",
-            SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
-            SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
+            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
+            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
     }
     SDL_UnlockJoysticks();
 }

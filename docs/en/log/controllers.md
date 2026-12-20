@@ -10,7 +10,11 @@ SDL's Wii driver treats any nonzero vibration as full motor power. The runtime s
 
 With the Windows 11 test launcher (`2780d008d186`), Windows reported the Wii U Pro as authenticated, remembered and connected. Runtime `b45f946de53f` detected the returning controller at least three times in the same MK8D 4.0.1 Mario Kart Stadium Time Trial with vibration intensity set to 100%. The Wii Remote Plus pairing test below used the same protocol outside the launcher.
 
+After the physical tests below, Windows build `4afe12abc2ed` extended the corrected readings to F1 navigation and the dead-zone meter. The virtual navigation test covers a held confirm button and an offset SDL axis. No physical F1 or Linux test was performed.
+
 ## Wii Remote Plus
+
+Both Wii controllers ignore buttons held during the first 80 ms of a connection until released. The remote already resets sensor history and uses gravity for steering. In a Windows 11 Mario Kart Stadium Time Trial (MK8D 4.0.1, runtime `08b1e6e28a35`), the game detected two reconnections. The player confirmed that waking with 2 held and the remote tilted left kept the game paused. A fresh press resumed play, steering returned to neutral when level and worked both ways, and the motor stayed quiet at 100% intensity.
 
 Use the remote on its own, buttons facing you and D-pad on the left. With default bindings, **2** confirms and accelerates, **1** goes back and brakes, **A** uses an item, the rear **B** trigger hops and drifts, and **+** pauses. Use **−** in pause to switch between tilt and D-pad steering. Home opens settings. There is no dedicated rear-view button or right stick.
 
@@ -20,7 +24,9 @@ SDL 3.4.18 reported Nintendo 057e:0306, 26 buttons, no hat and both sensors. The
 
 ## Wii U Pro Controller
 
-Keep both sticks centered when starting or reconnecting. SDL 3.4.18 takes the first reading on each axis as its center. During the pairing retest the player confirmed silent rumble and working controls after reconnecting, and reproduced a shifted center by holding a stick during wake. To recover, power off, wait ten seconds and wake with A while leaving both sticks untouched.
+On Windows 11 with MK8D 4.0.1 (runtime `08b1e6e28a35`), the Pro started centered and used the physical center correction on three reconnects. The player verified that holding A and the stick through wake did not confirm a selection or leave a steering offset. Navigation and steering worked after release at character select and in a Mario Kart Stadium Time Trial.
+
+SDL 3.4.18 takes the first reading on each axis as its center. Holding a stick while waking the controller shifted that center in the pairing test. When raw HID reports are available, the runtime waits for six stable readings near the physical center of each axis. A stick held to one side remains neutral until released. A normal start closes the extra reader. If raw reports are unavailable and the stick drifts, power off, wait ten seconds and wake with A with both sticks at rest.
 
 On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard (`DevicePairingWizard.exe`) accepted an empty PIN twice for `Nintendo RVL-CNT-01-UC`, but Windows remembered the controller without authenticating it.
 
