@@ -1,5 +1,9 @@
 # Technical log — Launcher, installation and tools
 
+## Game translation crash with 0xC0000409 (#424) — 2026-12-20
+
+In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.
+
 ## Linux link with GCC runtime that ld.lld cannot read (#428) — 2026-12-20
 
 On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.

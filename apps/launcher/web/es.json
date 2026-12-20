@@ -214,6 +214,8 @@
   "Etapa: traduzir AArch64 para C e preparar runtime em paralelo.": "Paso: traducir AArch64 a C y preparar el runtime en paralelo.",
   "Geração C concluída em {0} s. Compilando código nativo.": "Generación de C completada en {0} s. Compilando código nativo.",
   "ld.lld não reconheceu as bibliotecas do GCC do sistema; ligando com o linker GNU (ld.bfd).": "ld.lld no reconoció las bibliotecas de GCC del sistema; enlazando con el enlazador GNU (ld.bfd).",
+  "O gerador de C fechou com erro enquanto traduzia módulos em paralelo; tentando de novo, um módulo por vez.": "El generador de C se cerró con un error mientras traducía módulos en paralelo; reintentando, un módulo a la vez.",
+  "O gerador de C fechou com erro de novo, traduzindo sozinho. Isso costuma indicar falta de memória: feche outros programas, confira o arquivo de paginação do Windows e tente de novo.": "El generador de C se cerró con un error otra vez, traduciendo solo. Suele indicar falta de memoria: cierra otros programas, revisa el archivo de paginación de Windows y vuelve a intentarlo.",
   "Compilação nativa concluída em {0} s.": "Compilación nativa completada en {0} s.",
   "Runtime e ligação: {0} s. Preparação total: {1} s.": "Runtime y enlazado: {0} s. Preparación total: {1} s.",
   "Runtime atualizado; biblioteca do jogo preservada. Gameplay não qualificado.": "Runtime actualizado; biblioteca del juego conservada. Jugabilidad no certificada.",
