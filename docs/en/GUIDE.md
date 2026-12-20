@@ -41,7 +41,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account): without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**, select [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then choose **Start game**. If you are signed out, the launcher opens the selected service’s sign-in page under **Online**. To play locally without an account, choose **Start offline** from the arrow. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -289,11 +289,13 @@ On development builds with selector support, a character or vehicle skin can sha
 1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP or use an existing folder. New ZIPs start disabled. The **Enabled** switch and load order are independent of **Use as**.
 2. Select the button under **Use as** to inspect the pack. **Replacement** applies the files across the game. For a supported driver, kart, tire or glider, choose **Variant** and optionally enter an **In-game name**. A blank name uses the folder name. Save and enable the pack.
 3. For a separate pack of portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
-4. Use **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
+4. Use **Start game** or **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
 
 Disable a mod to hide its choices. Switch back to **Replacement** to apply all its files globally. The launcher remembers the variant settings and keeps links when you rename a mod. Keep unrelated replacements in a different folder because the selector reserves the entire pack. Existing `variant.json` files still work.
 
-The selector supports up to four local players. It stays off for CTGP, 5–8 player mode, Infinity, Rustendo, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.
+The selector supports up to four local players. In a network race, each PC applies variants only to its own players. The game sends the original driver and part IDs. Other players see your base driver and parts even if they have the same packs. They don't need to install yours. **Replacement** mods still apply globally on the PC that runs them. Infinity and Rustendo support is experimental.
+
+The selector stays off for CTGP, 5–8 player mode, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.
 
 ## Console fonts
 

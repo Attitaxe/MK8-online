@@ -213,7 +213,10 @@ for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
         )
 
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'native compiler required')
-    def test_compiled_catalog_portraits_and_preferences(self):
+    def test_compiled_catalog_portraits_preferences_and_racers(self):
+        runtime = ROOT / 'upstream/smm2recomp/recomp/runtime'
+        if not (runtime / 'cpu.h').is_file():
+            self.skipTest('needs scripts/fetch-upstream.py smm2recomp')
         self.install('one')
         rows = self.scan('one')
         path = self.local / 'variants.bin'
@@ -226,6 +229,7 @@ for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
                 *TARGET_FLAGS,
                 '-UNDEBUG',
                 '-I' + str(ROOT / 'runtime/mk8/variants'),
+                '-I' + str(runtime),
                 ROOT / 'tests/fixtures/variants.c',
                 '-o',
                 exe,
@@ -234,11 +238,16 @@ for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
             check=True,
         )
 
-        def check(enabled):
-            env = dict(os.environ, MK8_VARIANT_CATALOG=str(path), MK8_VARIANT_PREFS=str(prefs))
-            subprocess.run([exe, str(int(enabled))], env=env, check=True)
+        env = dict(os.environ, MK8_VARIANT_CATALOG=str(path), MK8_VARIANT_PREFS=str(prefs))
+        for name in ('RECOMP_NET_BACKEND', 'RECOMP_RUSTENDO_NAT', 'LARECOMP_LAN_RELAY'):
+            env.pop(name, None)
 
-        check(True)
+        def check(enabled, **network):
+            subprocess.run([exe, str(int(enabled))], env=env | network, check=True)
+
+        check(True, RECOMP_NET_BACKEND='infinity')
+        check(True, RECOMP_NET_BACKEND='infinity', RECOMP_RUSTENDO_NAT='203.0.113.9')
+        check(True, LARECOMP_LAN_RELAY='127.0.0.1:4567')
         self.assertEqual(struct.unpack_from('<Q', prefs.read_bytes(), 16)[0], registration.pack_key(rows[0]))
         prefs.write_bytes(b'damaged')
         check(True)

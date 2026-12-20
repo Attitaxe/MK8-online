@@ -26,40 +26,52 @@ static atomic_uint choices[4], menu_pick[52];
 // A replay may retain slot 0 and load the live P1 kart into slot 1.
 // Models are loaded local-first. The HUD, actor table and lights use the room's racer order.
 static atomic_uint model_pad[12], race_pad[12];
+static _Atomic uint64_t positions[4], actors[4];
 unsigned variant_pad(unsigned slot) {
     return slot < 12 ? atomic_load(&model_pad[slot]) : 0;
 }
 static unsigned race_seat(unsigned player) {
-    if (player >= 12)
-        return ~0u;
-    if (!getenv("LARECOMP_LAN_RELAY"))
-        return player;
-    return atomic_load(&race_pad[player]) - 1u;
+    return player < 12 ? atomic_load(&race_pad[player]) - 1u : ~0u;
+}
+// Offline, LAN and internet all use the 4.0.1 race roster. A local human
+// needs a controller and local kart settings, regardless of the room order.
+unsigned variant_record_pad(uint64_t record, unsigned *player) {
+    if (!record || (record & 7))
+        return 0;
+    unsigned racer = LD32(record + 0x48);
+    if (player)
+        *player = racer;
+    if (racer >= 12 || LD32(record + 0x44) || LD32(record + 0x224))
+        return 0;
+    unsigned pad = LD32(record + 0x4c);
+    return pad < 4 ? pad + 1 : 0;
+}
+void variant_begin_roster(void) {
+    // Empty slots are skipped by the loader. Never carry an owner into a new race.
+    for (unsigned i = 0; i < 12; i++) {
+        atomic_store(&model_pad[i], 0);
+        atomic_store(&race_pad[i], 0);
+    }
+    for (unsigned i = 0; i < 4; i++) {
+        atomic_store(&positions[i], 0);
+        atomic_store(&actors[i], 0);
+    }
 }
 void variant_owner(unsigned slot, uint64_t record) {
     if (slot >= 12)
         return;
-    if (!record || (record & 7)) {
-        atomic_store(&model_pad[slot], 0);
-        return;
-    }
-    unsigned type = LD32(record + 0x44), player = LD32(record + 0x48), pad = LD32(record + 0x4c);
-    unsigned local = !type && pad < 4 ? pad + 1 : 0;
+    unsigned player = ~0u, local = variant_record_pad(record, &player);
     atomic_store(&model_pad[slot], local);
     if (player < 12)
         atomic_store(&race_pad[player], local);
-}
-static int local_seat(unsigned i) {
-    if (i < 4)
-        for (unsigned j = 0; j < 12; j++)
-            if (variant_pad(j) == i + 1)
-                return 1;
-    return 0;
+    const char *trace = getenv("MK8_TRACE_PADS");
+    if (trace && *trace == '1' && player < 12)
+        fprintf(stderr, "[variants] model=%u racer=%u type=%u kind=%u local=%u\n", slot, player,
+                LD32(record + 0x44), LD32(record + 0x224), local);
 }
 // The race audio system queues sounds and plays them later on a different thread.
 // Bind the source when the kart first registers its positional sound.
 _Thread_local uint64_t kart_actor;
-static _Atomic uint64_t positions[4], actors[4];
 void variant_actor(unsigned player, uint64_t actor) {
     if (!player)
         for (unsigned i = 0; i < 4; i++) {
@@ -73,6 +85,8 @@ void variant_actor(unsigned player, uint64_t actor) {
     atomic_store(&actors[seat], actor);
 }
 void variant_source(uint64_t actor, uint64_t pos) {
+    if (!actor)
+        return;
     for (unsigned i = 0; i < 4; i++)
         if (actor == atomic_load(&actors[i]) && pos && !atomic_load(&positions[i])) {
             atomic_store(&positions[i], pos);
@@ -86,8 +100,10 @@ static struct Vehicle {
     uint64_t slot;
     char hint[20], page[24];
 } vehicle[4];
+// Menus supply the controller directly, even when only P1's preview is reloading.
+// Race callers resolve the controller from a validated roster entry first.
 static unsigned selection(unsigned i, unsigned k, unsigned id) {
-    return local_seat(i) && k < 3 && id < 41 ? atomic_load(&assigned[i][k][id]) : 0;
+    return i < 4 && k < 3 && id < 41 ? atomic_load(&assigned[i][k][id]) : 0;
 }
 unsigned selected_body(unsigned player, unsigned id) {
     return selection(race_seat(player), 0, id);
@@ -169,13 +185,13 @@ int variant_voice(int menu, unsigned id) {
     extern _Thread_local uint64_t emitter;
     uint64_t pos = emitter ? LD64(emitter + 0x170) : 0;
     for (int i = 0; i < 4; i++)
-        if (pos && pos == atomic_load(&positions[i]) && local_seat(i))
+        if (pos && pos == atomic_load(&positions[i]))
             return menu == 2 ? selection(i, 0, id & 255) == (id >> 8) : atomic_load(&choices[i]) == id + 1;
     return 0;
 }
 static _Thread_local uint64_t page, win[4];
 int variant_model(unsigned index) {
-    return local_seat(index) ? atomic_load(&choices[index]) : 0;
+    return index < 4 ? atomic_load(&choices[index]) : 0;
 }
 int race_model(unsigned player) {
     return variant_model(race_seat(player));
@@ -373,8 +389,9 @@ static void variant_focus(uint64_t p, uint64_t e) {
         !((seats == 1 && layout == 0x2c) || (seats == 2 && layout == 0x2d) || (seats == 4 && layout == 0x2e)))
         return;
     if (p != page) {
-        for (unsigned j = 0; j < 12; j++)
-            atomic_store(&model_pad[j], j < seats ? j + 1 : 0);
+        variant_begin_roster();
+        for (unsigned j = 0; j < seats; j++)
+            atomic_store(&model_pad[j], j + 1);
         for (unsigned j = seats; j < 4; j++)
             atomic_store(&choices[j], 0);
         variant_leave();

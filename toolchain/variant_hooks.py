@@ -265,12 +265,13 @@ def hooks():
     for addr, reg, slot in [('884b38', 9, 20), ('882f74', 8, 22)]:
         line = f'    c->pc = c->x[{reg}]; c->x[30] = 0x7000{addr}ull; rt_dispatch(c);'
         # 884b38 receives a roster entry directly. The asynchronous worker uses a model slot.
-        owner = '(int)c->x[20]+1' if addr == '884b38' else f'variant_pad(c->x[{slot}])'
+        owner = 'variant_record_pad(c->x[8],NULL)' if addr == '884b38' else f'variant_pad(c->x[{slot}])'
         sub(
             185,
             line,
             f"""    {{ extern _Thread_local int variant_seat;
     extern unsigned variant_pad(unsigned);
+    extern unsigned variant_record_pad(uint64_t,unsigned *);
     int old=variant_seat;
     variant_seat={owner};
 {line}
@@ -292,7 +293,9 @@ def hooks():
         }
     }""",
     )
-    # 4.0.1, 882394 and 882430. The loader remaps a ghost to slot zero in View Ghost.
+    # 4.0.1, 8821c0 rebuilds the model roster. Both loader branches can skip empty slots.
+    add(185, '    FN_ENTER(0x70008821c0ull);', '    { extern void variant_begin_roster(void); variant_begin_roster(); }')
+    # 882394 and 882430. The loader remaps a ghost to slot zero in View Ghost.
     for reg in (26, 21):
         add(
             185,
@@ -349,11 +352,12 @@ extern int variant_icon_name(char *, unsigned, const char *);""",
         84,
         '    FN_ENTER(0x70004157b8ull);',
         r"""
+    extern unsigned variant_record_pad(uint64_t,unsigned *);
     uint64_t origin=c->x[30];
     unsigned player=!variants_enabled() ? ~0u : origin==0x70005207c4ull ? (unsigned)c->x[21] :
         origin==0x700050afd4ull || origin==0x7000519468ull ? (unsigned)c->x[20] :
         origin==0x7000517e68ull ? (unsigned)c->x[19] :
-        origin==0x70005237d4ull && c->x[25] ? LD32(c->x[25]+0x4c) : ~0u;""",
+        origin==0x70005237d4ull ? variant_record_pad(c->x[25],NULL)-1u : ~0u;""",
     )
     add(
         84,

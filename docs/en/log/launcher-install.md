@@ -16,6 +16,24 @@ The Windows launcher in Chromium and the Linux launcher in WebKitGTK on Ubuntu 2
 
 Automated game runs used scripted controls, a 1280×720 window and muted audio. The tester separately confirmed four-player play and audible playback on the preceding selector build. The management checks did not repeat those manual tests, public online services or LAN sessions. The installation remains experimental with `gameplay_verified=false`.
 
+### Local players in network races
+
+Infinity and Rustendo obtain sessions separately. Both launch the game with `RECOMP_NET_BACKEND=infinity`. The launcher now prepares variants for both. The game still sends the original driver and part IDs. No variant catalog, mod names or new messages are required by the other PC.
+
+MK8 4.0.1 loads models in local order, while the map, results, voices and headlights use racer numbers. The old lookup assumed that racer zero belonged to controller one outside the LAN relay. The selector now reads the racer number, controller and local player and kart types from the game roster. It clears previous owners and positional sound sources when the roster is rebuilt. Remote players, CPUs, ghosts and unknown owners keep their normal assets. With controller tracing on, `[variants]` records the model slot, zero-based racer and local controller number. Zero in the `local` field means no local controller.
+
+The compiled test assigns local controllers to racers 7 and 11 while a remote player occupies slot 0, then rebuilds a smaller roster. The old guest lookup failed this case. Automated runs on Windows and Ubuntu 24.04 used isolated profiles, muted audio and simulated services. On Ubuntu the launcher started the game through both services and generated identical catalogs. The single-player race on Mario Kart Stadium kept the variant on the local driver through results and assigned none to the 11 CPUs.
+
+Split-screen menus can reload one preview at a time. Clearing the roster during that refresh initially hid the second player's model even though the name and race were correct. The menu now uses its own controller index. The compiled test checks that a partial reload preserves the second player's driver and part in the menu while a remote racer with the same index keeps the originals. It also passed with AddressSanitizer and UndefinedBehaviorSanitizer on Ubuntu.
+
+After the correction, the Windows Play page and the Ubuntu launcher started the game and released the session with each simulated service. All four catalogs matched. On Ubuntu, skipping mods on Infinity or disabling all packs on Rustendo produced no catalog. A Windows four-player test reached the race with four local choices and eight CPUs. One pack uses an invisible driver. The game equipped its matching kart body automatically when unlocked. With that body locked, the standard kart appeared empty.
+
+In a live Infinity Worldwide race on Windows before the split-screen preview correction, model 0 belonged to racer 3 on controller 1. Racers 0, 1, 2 and 4 were remote. Their records had player type 1, kart type 2 and no local controller. The player finished the race and reported no issues. The other players' screens were unavailable. A live Rustendo race still needs verification.
+
+In a private LAN race on Mario Kart Stadium, both PCs selected the same driver variant and different variants of the Prancer. The Ubuntu host owned racer 0 and the Windows guest owned racer 1. Both completed three laps and returned to voting. Each PC showed the other player's original driver and the correct local portrait on the results screen. An earlier run with captures every 120 frames disconnected. The repeat with fewer captures succeeded, but the cause of the disconnect is unconfirmed.
+
+The final LAN test used two local players on the Windows guest and one on an Ubuntu host with no mod folders or catalog. Windows assigned racers 1 and 2 to its controllers and left racer 0 unmodified. The guest showed both local variants in the menu, race and results. The host showed the original drivers. Both machines agreed on the finishing order and points and returned to course voting after three laps.
+
 ## Old game data after updates (0.8.1 development)
 
 The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.

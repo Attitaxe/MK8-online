@@ -191,8 +191,6 @@ pub fn run() -> Result<i32> {
                 std::env::set_var("MK8_SETTINGS_ROMFS", output);
             }
         } else if !request.skip_romfs_mods
-            && seat.is_none()
-            && rustendo.is_none()
             && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
             && std::env::var_os("RECOMP_MOD_DIR").is_none()
         {
