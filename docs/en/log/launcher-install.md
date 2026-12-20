@@ -1,5 +1,9 @@
 # Technical log — Launcher, installation and tools
 
+## Folders outside the Windows code page — 2026-12-20
+
+Windows' `tar.exe` reads its arguments in the ANSI code page. A test archive in a folder with Cyrillic and Japanese characters failed with "Error opening archive", while accented Portuguese names worked. The launcher's first start (payload unpack) and the new portable update both handed tar the archive's full path. They now pass only its relative name: the payload sits in its own preparation folder, and the portable ZIP is moved into the update folder first. The working directory, which Windows sets in Unicode, carries the folder. Unit tests extract into a `Пользователь-日本` folder and refuse an archive outside the expected folder.
+
 ## Game translation crash with 0xC0000409 (#424) — 2026-12-20
 
 In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.

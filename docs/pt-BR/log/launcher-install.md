@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Pastas fora da página de código do Windows — 2026-12-20
+
+O `tar.exe` do Windows lê os argumentos na página de código ANSI. Um arquivo de teste numa pasta com caracteres cirílicos e japoneses falhou com "Error opening archive", enquanto nomes com acentos do português funcionaram. A primeira abertura do launcher (extração do payload) e a nova atualização portátil passavam ao tar o caminho completo do arquivo. Agora passam só o nome relativo: o payload fica na própria pasta de preparação, e o ZIP portátil é movido antes para a pasta da atualização. A pasta de trabalho, que o Windows define em Unicode, leva a pasta. Testes unitários extraem numa pasta `Пользователь-日本` e recusam um arquivo fora da pasta esperada.
+
 ## Tradução do jogo fechando com 0xC0000409 (#424) — 2026-12-20
 
 Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`. O `gen.py` terminou com 3221226505 (0xC0000409), uma falha, e não um erro informado por ele, e outros PCs compilam a mesma entrada da 0.8.1. Cada gerador roda o próprio emulador Unicorn, e um deles traduzindo o `main` aqui usou cerca de 1,1 GB. O `generate.py` roda até três módulos em paralelo, junto com a preparação do runtime, então um PC com 8 GB pode ficar sem memória. Um módulo cujo gerador termina com falha (NTSTATUS 0xC… no Windows, sinal no Linux) agora é traduzido de novo sozinho, depois que os outros terminam. Erros informados pelo próprio gerador não são repetidos. Uma segunda falha para a build com uma dica sobre memória e arquivo de paginação. A pasta `*-pending-*` da tentativa que falhou é apagada. O `tests/test_generate_retry.py` cobre nova tentativa, sinal, erro informado e segunda falha. A memória de quem relatou não era conhecida, então falta de memória é a causa mais provável, não confirmada.

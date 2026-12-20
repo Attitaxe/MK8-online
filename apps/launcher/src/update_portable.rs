@@ -98,7 +98,14 @@ fn validate_stage(stage: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// `archive` sits beside `stage` and is named relative to it: Windows' tar reads its arguments in the ANSI
+/// code page, so a folder outside it (Cyrillic or CJK on a Western Windows) could not be opened, while the
+/// working directory reaches it in Unicode.
 fn extract(archive: &Path, stage: &Path) -> io::Result<()> {
+    let name = archive
+        .file_name()
+        .filter(|_| archive.parent().is_some() && archive.parent() == stage.parent())
+        .ok_or_else(|| invalid("O ZIP portátil deve estar na pasta da atualização."))?;
     use std::os::windows::process::CommandExt;
     let tar =
         Path::new(&std::env::var_os("SystemRoot").ok_or_else(|| invalid("SystemRoot ausente."))?)
@@ -106,7 +113,7 @@ fn extract(archive: &Path, stage: &Path) -> io::Result<()> {
     // (-m: see main.rs extract_payload; Windows' bsdtar refuses absolute and ".." paths)
     let output = Command::new(tar)
         .arg("-xmf")
-        .arg(archive)
+        .arg(Path::new("..").join(name))
         .current_dir(stage)
         .creation_flags(0x0800_0000)
         .output()?;
@@ -136,7 +143,12 @@ fn prepare(local: &Path, release: &Release, expected: &str, headless: bool) -> i
     let started = (|| {
         let package = stage.join("package");
         fs::create_dir(&package)?;
-        extract(&archive, &package)?;
+        let staged = stage.join("package.zip");
+        if fs::rename(&archive, &staged).is_err() {
+            fs::copy(&archive, &staged)?;
+        }
+        extract(&staged, &package)?;
+        fs::remove_file(&staged)?;
         validate_stage(&package)?;
         let helper = stage.join(HELPER);
         fs::copy(std::env::current_exe()?, &helper)?;
@@ -423,6 +435,24 @@ mod tests {
         ));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// (see extract) The ZIP sits in the update folder, named relative to it, so a portable copy in a folder
+    /// outside the ANSI code page still updates.
+    #[test]
+    fn extract_works_in_a_folder_outside_the_ansi_code_page() {
+        let stage = temp("Пользователь-日本");
+        let package = stage.join("package");
+        fs::create_dir(&package).unwrap();
+        let archive = stage.join("package.zip");
+        fs::write(&archive, crate::tests::zip_1980("Launcher.exe", b"new")).unwrap();
+        extract(&archive, &package).unwrap();
+        assert_eq!(fs::read(package.join("Launcher.exe")).unwrap(), b"new");
+        let elsewhere = temp("elsewhere").join("package.zip");
+        fs::copy(&archive, &elsewhere).unwrap();
+        assert!(extract(&elsewhere, &package).is_err());
+        fs::remove_dir_all(elsewhere.parent().unwrap()).unwrap();
+        fs::remove_dir_all(stage).unwrap();
     }
 
     #[test]
