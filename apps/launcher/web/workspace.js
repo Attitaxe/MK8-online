@@ -23,6 +23,27 @@
   const presenceRow = document.createElement('div');
   i18n.html(presenceRow, '<label class="launcher-color-row" for="launcher-discord">Discord Rich Presence<input id="launcher-discord" type="checkbox" role="switch" aria-describedby="discord-hint" disabled></label><p class="hint" id="discord-hint"></p>');
   launcher.append(presenceRow);
+  const wii = document.createElement('div');
+  wii.id = 'wii-pair-row';
+  wii.hidden = window.mk8Platform !== 'windows';
+  i18n.html(wii, '<div class="launcher-color-row">Wii Remote / Wii U Pro Controller<button type="button" id="wii-pair" aria-describedby="wii-hint">Parear controle</button></div><p class="hint" id="wii-hint">Pressione o botão vermelho SYNC e selecione Parear controle. Deixe os dois analógicos em repouso ao conectar ou reconectar.</p><p role="status" id="wii-result" class="hint" hidden></p>');
+  launcher.append(wii);
+  const pair = get('wii-pair'), result = get('wii-result');
+  pair.onclick = async () => {
+    pair.disabled = true;
+    result.hidden = false;
+    result.classList.remove('error');
+    i18n.text(result, 'Procurando um controle por Bluetooth…');
+    try {
+      const model = await api('wii/pair', {});
+      i18n.text(result, model === 'Wii Remote' ? 'Wii Remote conectado.' : 'Wii U Pro Controller conectado.');
+    } catch (error) {
+      result.classList.add('error');
+      i18n.text(result, error.message);
+    } finally {
+      pair.disabled = false;
+    }
+  };
   const presence = get('launcher-discord');
   api('discord-presence').then(({ enabled, available }) => {
     // On by default; without an application ID the presence never runs, so the switch shows it off and locked.

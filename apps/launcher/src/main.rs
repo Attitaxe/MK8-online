@@ -46,6 +46,8 @@ mod startup;
 mod title_art;
 mod update;
 mod vulkan;
+#[cfg(windows)]
+mod wii_pair;
 
 use mk8_manifest::{save, Config};
 use serde_json::json;

@@ -2926,6 +2926,8 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
+    #[cfg(windows)]
+    let mut wii_pair: Option<std::thread::JoinHandle<()>> = None;
     let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
         // A minimized webview may stop requesting status while the game is running.
@@ -3384,6 +3386,22 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                     json!({"ok":false,"error":"Seletor de pastas disponível apenas na janela do Launcher."}).to_string(),
                     "application/json; charset=utf-8",
                 ),
+            }
+            continue;
+        }
+        #[cfg(windows)]
+        if method == Method::Post && path == "/api/wii/pair" {
+            if wii_pair.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(req, Err("Pareamento em andamento.".into()));
+            } else {
+                wii_pair = Some(std::thread::spawn(move || {
+                    api_response(
+                        req,
+                        crate::wii_pair::pair()
+                            .map(Value::from)
+                            .map_err(String::from),
+                    );
+                }));
             }
             continue;
         }

@@ -6,7 +6,7 @@
 
 ## Wii Remote Plus
 
-The [SDL 3.4.18 Wii driver](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) and physical input traces informed the sideways mapping. [Dolphin's Windows Bluetooth implementation](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) informed the separate SYNC pairing test. No Dolphin code ships with the runtime.
+The [SDL 3.4.18 Wii driver](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) and physical input traces informed the sideways mapping. [Dolphin's Windows Bluetooth implementation](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) and [BlueZ's controller identification](https://github.com/bluez/bluez/blob/master/plugins/autopair.c#L31-L62) document the red SYNC protocol. The launcher uses the Windows Bluetooth API through windows-sys. It ships no Dolphin or BlueZ code.
 
 ## DualSense USB haptics (Windows, optional)
 

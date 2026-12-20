@@ -2,17 +2,27 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Windows pairing and rumble
+
+Press the red SYNC button on one new Wii Remote or Wii U Pro Controller and select **Settings → Launcher settings → Pair controller**. Windows authenticates the controller over Bluetooth and enables its HID service. The launcher verifies the connection and never removes existing pairings. If an old blank-PIN pairing prevents reconnection, remove only that controller in Windows before retrying.
+
+SDL's Wii driver treats any nonzero vibration as full motor power. The runtime skips rumble output for Nintendo devices `057e:0306` and `057e:0330`. The virtual test sends full-strength pulses to both sides of each model and checks that a Switch Pro in another slot can still vibrate.
+
+With the Windows 11 test launcher (`2780d008d186`), Windows reported the Wii U Pro as authenticated, remembered and connected. Runtime `b45f946de53f` detected the returning controller at least three times in the same MK8D 4.0.1 Mario Kart Stadium Time Trial with vibration intensity set to 100%. The Wii Remote Plus pairing test below used the same protocol outside the launcher.
+
 ## Wii Remote Plus
 
 Use the remote on its own, buttons facing you and D-pad on the left. With default bindings, **2** confirms and accelerates, **1** goes back and brakes, **A** uses an item, the rear **B** trigger hops and drifts, and **+** pauses. Use **−** in pause to switch between tilt and D-pad steering. Home opens settings. There is no dedicated rear-view button or right stick.
 
-On Windows 11 the classic wizard above with a blank PIN connected the remote for one session. Windows remembered the remote without authenticating it. After power-off, pressing 2 flashed the LEDs once and did not reconnect. For the second test we replaced that pairing with a one-time Windows Bluetooth authentication using the red SYNC button and enabled the HID service. The game itself neither pairs nor forgets Bluetooth devices.
+On Windows 11 the classic wizard with a blank PIN connected the remote for one session. Windows remembered the remote without authenticating it. After power-off, pressing 2 flashed the LEDs once and did not reconnect. For the second test we replaced that pairing with a one-time Windows Bluetooth authentication using the red SYNC button and enabled the HID service. The game itself neither pairs nor forgets Bluetooth devices.
 
 SDL 3.4.18 reported Nintendo 057e:0306, 26 buttons, no hat and both sensors. The stock mapping referenced a missing hat. The runtime uses the dedicated remote buttons, rotates the D-pad and applies the same X/Z rotation to acceleration and angular velocity. The virtual fixture verifies input, motion, hints and reattachment. A player tested menu navigation and both steering modes in a Mario Kart Stadium Time Trial on MK8D 4.0.1 (Windows runtime `1b424fad1df0`). After authenticated pairing, the player powered off, waited ten seconds, woke the remote with 2 and confirmed that controls and tilt returned in the same race. The common 1/2 and minus prompts were added after this driving test.
 
 ## Wii U Pro Controller
 
-On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard worked twice. Press **Win+R**, run `DevicePairingWizard.exe`, press the red **SYNC** button and select `Nintendo RVL-CNT-01-UC`. Leave the PIN blank and choose **Next**. Windows remembered the controller and SDL recognized it as a Wii U Pro.
+Keep both sticks centered when starting or reconnecting. SDL 3.4.18 takes the first reading on each axis as its center. During the pairing retest the player confirmed silent rumble and working controls after reconnecting, and reproduced a shifted center by holding a stick during wake. To recover, power off, wait ten seconds and wake with A while leaving both sticks untouched.
+
+On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard (`DevicePairingWizard.exe`) accepted an empty PIN twice for `Nintendo RVL-CNT-01-UC`, but Windows remembered the controller without authenticating it.
 
 On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
