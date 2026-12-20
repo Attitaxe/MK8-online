@@ -4,6 +4,8 @@
 
 ## Wii U Pro Controller
 
+On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard worked twice. Press **Win+R**, run `DevicePairingWizard.exe`, press the red **SYNC** button and select `Nintendo RVL-CNT-01-UC`. Leave the PIN blank and choose **Next**. Windows remembered the controller and SDL recognized it as a Wii U Pro.
+
 On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
 At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection but left the LEDs flashing. SDL 3.4.18 saw no change to the HID path. A delayed open also hit the Wii input timeout before SDL initialized the timer. Requesting a status report before opening the returning controller restored input in a standalone test.

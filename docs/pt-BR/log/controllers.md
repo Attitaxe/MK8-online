@@ -4,6 +4,8 @@
 
 ## Wii U Pro Controller
 
+No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico funcionou duas vezes. Pressione **Win+R**, execute `DevicePairingWizard.exe`, aperte o botão vermelho **SYNC** e selecione `Nintendo RVL-CNT-01-UC`. Deixe o PIN em branco e clique em **Avançar**. O Windows salvou o pareamento e a SDL reconheceu o Wii U Pro.
+
 No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
 Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando. A SDL 3.4.18 não detectou mudança no caminho HID. Ao abrir o controle após alguns segundos, a SDL também verificava o prazo de entrada do Wii antes de iniciar o temporizador. Solicitar um relatório de estado antes de reabrir o controle recuperou a entrada no teste isolado.
