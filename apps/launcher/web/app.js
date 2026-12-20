@@ -999,11 +999,47 @@ function modButton(label, action, id, onclick, icon) {
   return button;
 }
 
+const modSearch = $("mod-search");
+const enabledOnly = $("mod-enabled-only");
+
+function filterInstalledMods() {
+  const query = modSearch.value.trim().toLowerCase();
+  const rows = $("romfs-mods-rows").rows;
+  let shown = 0;
+  for (const row of rows) {
+    row.hidden = !row.dataset.search.includes(query) || enabledOnly.checked && !row.querySelector(".addon-switch").checked;
+    if (!row.hidden) ++shown;
+  }
+  // Moving a mod would otherwise swap it with an invisible neighbor in the full load order.
+  const partial = shown !== rows.length;
+  for (let i = 0; i < rows.length; ++i) {
+    rows[i].querySelector('[data-mod-action="up"]').disabled = partial || i === 0;
+    rows[i].querySelector('[data-mod-action="down"]').disabled = partial || i === rows.length - 1;
+  }
+  $("romfs-mods-order").hidden = !shown;
+  i18n.text($("romfs-mods-order"), partial ? "Limpe os filtros para alterar a ordem dos mods."
+    : "Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.");
+  $("mod-no-matches").hidden = !!shown;
+  $("romfs-mods-rows").closest("table").hidden = !shown;
+  i18n.text($("mod-list-count"), `Exibindo ${shown} de ${rows.length}`);
+}
+
+function clearModFilters() {
+  modSearch.value = "";
+  enabledOnly.checked = false;
+  filterInstalledMods();
+}
+
+modSearch.oninput = enabledOnly.onchange = filterInstalledMods;
+$("mod-clear-filters").onclick = () => { clearModFilters(); modSearch.focus(); };
+
 function focusMod(id, action) {
   if (!id || document.activeElement !== document.body) return;
   const controls = [...$("romfs-mods-rows").querySelectorAll("[data-mod-id]")];
   const available = controls.filter(control => control.dataset.modId === id && !control.matches(":disabled"));
-  (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
+  const control = available.find(control => control.dataset.modAction === action) || available[0];
+  if (control?.closest("tr")?.hidden) modSearch.focus();
+  else control?.focus();
 }
 
 function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
@@ -1025,8 +1061,6 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
     position.textContent = String(index + 1);
     const up = modButton("Mover para cima", "up", id, () => updateRomfsMods({ action: "up", id }), "↑");
     const down = modButton("Mover para baixo", "down", id, () => updateRomfsMods({ action: "down", id }), "↓");
-    up.disabled = index === 0;
-    down.disabled = index === mods.length - 1;
     order.append(position, up, down);
     orderCell.append(order);
 
@@ -1069,6 +1103,7 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
       if (detail.textContent) name.append(detail);
     }
 
+    row.dataset.search = [...name.querySelectorAll("[data-user-content]")].map(el => el.textContent.toLowerCase()).join(" ");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.className = "addon-switch";
@@ -1097,6 +1132,8 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
   $("mods-recovery").hidden = !recovery;
   $("romfs-mods-table").hidden = !mods.length;
   $("romfs-mods-empty").hidden = mods.length > 0;
+  if (!mods.length || importedMod && !modsImporting) clearModFilters();
+  else filterInstalledMods();
   modsList.disabled = modsLocked || savingMod;
   if (importedMod && !modsImporting) {
     focusMod(importedMod, variant_support ? "configure" : "toggle");
@@ -1578,6 +1615,7 @@ $("recover-mods").onclick = async () => {
   }
 };
 $("review-crashed-mods").onclick = () => {
+  clearModFilters();
   if ($("play-content-panel").hidden) $("play-content").click();
   addonTabs.find(button => button.dataset.playAddon === "mods").click();
   $("play-mods").scrollIntoView({ block: "nearest" });

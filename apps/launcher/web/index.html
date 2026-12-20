@@ -730,7 +730,16 @@
                   <button id="recover-mods" type="button" class="ghost">Desativar mods sinalizados</button>
                 </div>
                 <div id="romfs-mods-table" hidden>
-                  <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
+                  <div class="row mod-filters">
+                    <input id="mod-search" type="search" aria-label="Buscar nos mods instalados" placeholder="Buscar nos mods instalados" spellcheck="false">
+                    <label><input id="mod-enabled-only" type="checkbox">Somente ativos</label>
+                    <span id="mod-list-count" role="status"></span>
+                  </div>
+                  <p id="romfs-mods-order" class="hint"></p>
+                  <div id="mod-no-matches" class="row" hidden>
+                    <span>Nenhum mod corresponde aos filtros.</span>
+                    <button type="button" class="link" id="mod-clear-filters">Limpar filtros</button>
+                  </div>
                   <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
                   <div class="mods-table-scroll">
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">

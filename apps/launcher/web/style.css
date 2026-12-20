@@ -496,6 +496,12 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #play-content-panel .file-tile:has(button[hidden]) input { grid-column: 1 / -1; }
 #play-content-panel #play-mods .hint { margin-block: .4rem .75rem; }
 #romfs-mods-list { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.mod-filters { gap: .65rem 1rem; margin-block: 1rem .65rem; }
+#mod-search { flex: 1 1 14rem; }
+.mod-filters label { flex-direction: row; align-items: center; gap: .5rem; color: var(--text); cursor: pointer; }
+#mod-enabled-only { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
+#mod-list-count { margin-inline-start: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+#mod-no-matches { justify-content: center; padding-block: 1rem; color: var(--muted); }
 .mods-table-scroll { overflow-x: auto; }
 #romfs-mods-list table { width: 100%; min-width: 27rem; border-collapse: collapse; text-align: left; }
 #romfs-mods-list th, #romfs-mods-list td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); }

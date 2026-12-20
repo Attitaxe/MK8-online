@@ -215,6 +215,57 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(file.read_bytes(), expected)
         self.assertFalse((mods / "Other").exists())
 
+    def test_installed_mod_filters_preserve_order_and_track_changes(self):
+        page = self.page(viewport={"width": 900, "height": 660})
+        page.locator("#language").select_option("en")
+        mods = [{"id": f"Pack {i}", "enabled": False} for i in range(120)]
+        mods.append({"id": "Mega Pack", "enabled": True})
+        listing = {"mods": mods, "crashed": [], "recovery": False, "variant_support": True,
+                   "variants": {"Mega Pack": {"active": True, "marker": {"label": "Galáxia"}}}}
+        changes = []
+
+        def respond(route):
+            change = route.request.post_data_json
+            if change:
+                changes.append(change)
+                mods[-1]["enabled"] = change["enabled"]
+            route.fulfill(json={"ok": True, "data": listing})
+
+        page.route("**/api/mods", respond)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        query = page.get_by_role("searchbox", name="Search installed mods")
+        enabled = page.get_by_role("checkbox", name="Enabled only")
+        count = page.locator("#mod-list-count")
+        rows = page.locator("#romfs-mods-rows tr:visible")
+        expect(rows).to_have_count(121)
+        query.fill("  pACk 10 ")
+        expect(rows).to_have_count(11)
+        enabled.check()
+        expect(rows).to_have_count(0)
+        expect(page.get_by_text("No mods match these filters.")).to_be_visible()
+        query.fill("GALÁXIA")
+        expect(count).to_have_text("Showing 1 of 121")
+        expect(rows.locator(".mod-order span")).to_have_text("121")
+        expect(rows.locator('[data-mod-action="up"]')).to_be_disabled()
+        query.fill("mega")
+        with page.expect_response("**/api/mods"):
+            page.locator("#refresh-mods").click()
+        expect(query).to_have_value("mega")
+        expect(enabled).to_be_checked()
+        expect(rows).to_have_count(1)
+        page.get_by_role("switch", name="Mega Pack").uncheck()
+        expect(count).to_have_text("Showing 0 of 121")
+        page.get_by_role("button", name="Clear filters").click()
+        expect(query).to_be_focused()
+        expect(query).to_have_value("")
+        expect(enabled).not_to_be_checked()
+        expect(rows).to_have_count(121)
+        expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
+        expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
+        self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
+
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
         (mods / "Test Livery" / "romfs").mkdir(parents=True)
