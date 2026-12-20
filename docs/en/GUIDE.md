@@ -284,7 +284,7 @@ Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable p
 
 ### Native cosmetic variants
 
-On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. An older game library needs a full preparation to gain the selector. You can then change packs and restart the game without compiling it again.
+On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
 
 1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP or use an existing folder. New ZIPs start disabled. The **Enabled** switch and load order are independent of **Use as**.
 2. Select the button under **Use as** to inspect the pack. **Replacement** applies the files across the game. For a supported driver, kart, tire or glider, choose **Variant** and optionally enter an **In-game name**. A blank name uses the folder name. Save and enable the pack.

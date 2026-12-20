@@ -286,7 +286,7 @@ Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e p
 
 ### Variantes cosméticas nativas
 
-Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Uma biblioteca antiga do jogo precisa de uma preparação completa para receber o seletor. Depois, basta trocar os mods e reiniciar o jogo.
+Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
 
 1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP de confiança ou use uma pasta existente. Os mods instalados por ZIP começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
 2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Nome no jogo**, informe um nome ou deixe o campo vazio para usar o nome da pasta. Salve e ative o mod.

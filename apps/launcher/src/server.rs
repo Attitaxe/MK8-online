@@ -1284,8 +1284,9 @@ impl App {
                 return true;
             }
             // An existing host can predate the capability fields within the same test version.
-            // A matching host alone does not establish that the guest calls the cadence hook.
+            // Cadence and variant hooks also require a compatible game library.
             !game.split_screen_60fps_supported
+                || !game.files.contains_key("variant-codec")
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
                 || (cfg!(windows) && !game.dualsense_hd_supported)
@@ -3951,6 +3952,7 @@ mod tests {
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
             "dualsense_hd_supported":true,"course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3958,6 +3960,11 @@ mod tests {
         candidate["split_screen_60fps_supported"] = json!(true);
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert_eq!(app.status()["candidate_stale"], false);
+        candidate["files"] = json!({});
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert_eq!(app.status()["candidate_stale"], true);
+        assert!(!app.candidate_outdated());
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         candidate
             .as_object_mut()
             .unwrap()
@@ -4042,7 +4049,8 @@ mod tests {
         )
         .unwrap();
         save(&root.join("candidate.json"), &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
-            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
+            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1},
+            "files":{"variant-codec":{"path":"fixture.codec","sha256":hash,"bytes":1}},
             "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,
