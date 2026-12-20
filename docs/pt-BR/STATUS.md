@@ -1,6 +1,12 @@
 # Estado do projeto
 
+**Coleções grandes de pilotos.** O jogo agora reserva espaço para os retratos e as miniaturas de kart adicionais na inicialização. O launcher reconhece os oito pilotos de DLC com arquivos numerados e associa retratos avulsos ao piloto e à cor. Conjuntos grandes podem usar ícones menores na seleção para respeitar o limite do menu. Em grades com quatro ou sete opções, pressione para baixo na coluna do meio para selecionar a última opção centralizada. Escolha **Instalar → Atualizar a build** para aplicar a correção do minimapa e o redimensionamento dos retratos.
+
 **Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Em [Mods RomFS](GUIDE.md#variantes-cosméticas-nativas) já é possível gerenciar substituições, variantes, nomes no jogo e complementos. A ordem e a ativação dos mods continuam valendo. Os testes de atualização com os pacotes do launcher preservaram os saves, as configurações e as substituições existentes a partir da versão 0.8.0 no Windows e da 0.7.1 no Ubuntu 24.04. A partida com quatro jogadores e o áudio foram confirmados manualmente na compilação anterior do seletor. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
+
+**Vários pilotos em um mod.** Uma única pasta `romfs/` já pode oferecer pilotos e cores separadamente. Em **Usar como → Variante**, filtre, ative ou renomeie cada opção. O seletor lê nomes e retratos alterados nos arquivos de menu compatíveis da versão 4.0.1. Com as duas coletâneas de teste ativas, registrou 238 opções e preservou os retratos originais.
+
+A lista de mods instalados permite combinar a busca por nome com **Somente ativos**. Os filtros preservam a posição de cada mod e bloqueiam a reordenação enquanto houver linhas ocultas.
 
 O launcher agora permite variantes locais com Infinity e Rustendo. Os dois usam a mesma lista de pilotos da corrida para identificar os controles locais. Um jogador completou uma corrida no modo Mundial do Infinity real pelo Windows com o primeiro controle associado ao quarto piloto e os quatro adversários identificados como remotos. O teste do Rustendo usou apenas um serviço simulado.
 
@@ -8,7 +14,7 @@ O launcher agora permite variantes locais com Infinity e Rustendo. Os dois usam 
 
 A 0.8.1 é a versão pública atual ([notas](../releases/0.8.1.md)). A página **Jogar** escolhe **Infinity** ou **Rustendo (Experimental)** ao lado de **Iniciar jogo**, com o ping de cada servidor, e o launcher recomenda o que responde mais rápido. **Configurações → Vídeo → Qualidade gráfica** oferece Original (o padrão), Médio (resolução interna 75%, FSR 1, pular quadros) e Leve (50%, sem bloom); a janela e a resolução da tela nunca mudam. Pular quadros em corrida solo agora pula só as vistas com jogador: numa Intel UHD 620 em 1080p levou o Mario Kart Stadium de 30,5 para 37,4 FPS, e o Médio segura 58 FPS com 97% da velocidade do jogo ([log de desempenho](log/performance.md)). Em 1x essa GPU não mantém a velocidade total: a corrida avança um passo por quadro.
 
-O launcher permite [explorar o GameBanana](GUIDE.md#mods-de-romfs) por categoria e título, inclusive para trilhas sonoras. Os downloads ficam separados dos mods instalados. O importador RomFS aceita arquivos ZIP, RAR e 7Z. Mods novos começam desativados.
+O launcher permite [explorar o GameBanana](GUIDE.md#mods-de-romfs) por categoria e título, inclusive para trilhas sonoras. Os downloads ficam separados dos mods instalados. O importador RomFS aceita arquivos ZIP, RAR e 7Z. Em coletâneas, é possível escolher pastas e usar os pilotos como variantes. Cada pasta começa desativada e conta no limite de 128 mods.
 
 A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
 

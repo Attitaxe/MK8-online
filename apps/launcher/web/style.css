@@ -496,6 +496,12 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #play-content-panel .file-tile:has(button[hidden]) input { grid-column: 1 / -1; }
 #play-content-panel #play-mods .hint { margin-block: .4rem .75rem; }
 #romfs-mods-list { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.mod-filters { gap: .65rem 1rem; margin-block: 1rem .65rem; }
+#mod-search { flex: 1 1 14rem; }
+.mod-filters label { flex-direction: row; align-items: center; gap: .5rem; color: var(--text); cursor: pointer; }
+#mod-enabled-only { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
+#mod-list-count { margin-inline-start: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+#mod-no-matches { justify-content: center; padding-block: 1rem; color: var(--muted); }
 .mods-table-scroll { overflow-x: auto; }
 #romfs-mods-list table { width: 100%; min-width: 27rem; border-collapse: collapse; text-align: left; }
 #romfs-mods-list th, #romfs-mods-list td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); }
@@ -534,6 +540,50 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #mod-usage-dialog :is(#mod-link-fields, #mod-variant-name, #mod-link-assets, .row) { margin-top: 1rem; }
 #mod-link-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
 #mod-link-roles label { flex-direction: row; gap: .45rem; align-items: center; color: var(--text); cursor: pointer; }
+#mod-usage-dialog:has(#mod-drivers:not([hidden])) { width: min(46rem, 94vw); }
+.mod-drivers-heading, .mod-drivers-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
+.mod-drivers-heading { justify-content: space-between; }
+#mod-driver-count { color: var(--accent); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.mod-drivers-tools input { min-width: 0; flex: 1 1 11rem; }
+.mod-drivers-tools button { font-size: .84rem; padding: .5rem; }
+.mod-driver-head, #mod-driver-list > div {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: .7rem;
+  padding: .45rem .75rem;
+}
+.mod-driver-head { color: var(--muted); font-size: .82rem; }
+#mod-driver-list:not(:empty) {
+  --rows-height: clamp(7rem, 92vh - 30rem, 26rem);
+  max-height: var(--rows-height); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--control-radius);
+}
+#mod-driver-list:has(> :nth-child(8)) { height: var(--rows-height); }
+#mod-driver-list > div + div { border-top: 1px solid var(--line); }
+#mod-driver-list > div:hover, #mod-driver-list > div:focus-within { background: var(--surface-2); }
+#mod-driver-list label { flex-direction: row; align-items: center; gap: .65rem; font-size: .9rem; color: var(--text); cursor: pointer; }
+#mod-driver-list :is(canvas, .missing) { width: 2.45rem; height: 2.45rem; flex: none; }
+#mod-driver-list .missing { display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px dashed var(--line-2); color: var(--muted); font-weight: bold; }
+#mod-driver-list label:has(:disabled) { cursor: default; }
+#mod-driver-list label:not(:has(:checked)) { color: var(--muted); }
+#mod-driver-list label:not(:has(:checked)) canvas { opacity: .55; }
+#mod-driver-list small { display: block; font-size: .78rem; color: var(--muted); }
+#mod-driver-list > div > small { color: var(--warn); }
+#mod-driver-list input[type=text] { width: 100%; min-width: 0; font-size: .88rem; padding: .5rem .65rem; }
+#mod-driver-list input:enabled::placeholder { color: var(--text); opacity: .88; }
+#mod-usage-dialog #mod-driver-empty { margin: 1rem; }
+#mod-usage-dialog #mod-usage-help { margin: .6rem 0 0; }
+@media (min-width: 40rem) {
+  #mod-usage-dialog:has(#mod-drivers:not([hidden])) .mod-mode {
+    display: inline-flex; vertical-align: top; width: calc(50% - .4rem); min-height: 5.3rem;
+  }
+}
+@media (max-width: 34rem) {
+  .mod-drivers-tools input { flex-basis: 100%; }
+  .mod-driver-head { display: none; }
+  #mod-driver-list > div { grid-template-columns: 1fr; gap: .3rem; }
+}
+@media (max-width: 40rem) {
+  #mod-driver-list:not(:empty) { --rows-height: clamp(7rem, 92vh - 35rem, 23rem); }
+}
 @media (max-width: 1050px) {
   #romfs-mods-list .mod-actions { flex-direction: column; align-items: stretch; }
   #romfs-mods-list th[scope=row] { min-width: 7rem; }
@@ -545,6 +595,23 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #mod-edit-dialog input { width: 100%; min-width: 0; }
 #mod-edit-dialog #mod-zip-fields .row { flex-wrap: nowrap; margin-top: 0; }
 #mod-edit-dialog #mod-zip-fields .row button { flex: none; }
+#mod-edit-dialog:has(#mod-collection:not([hidden])) { width: min(43rem, 94vw); }
+#mod-collection .row input { flex: 1 1 12rem; }
+#mod-collection .row button { font-size: .88rem; padding: .55rem .65rem; }
+#mod-choices { max-height: clamp(8rem, 100vh - 26rem, 24rem); overflow: auto; margin-top: .7rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--control-radius); }
+#mod-edit-dialog #mod-collection label { display: flex; flex-direction: row; align-items: center; gap: .75rem; margin: 0; cursor: pointer; overflow-wrap: anywhere; color: var(--text); font-size: .95rem; }
+#mod-edit-dialog #mod-choices label { padding: .55rem .75rem; }
+#mod-choices label + label { border-top: 1px solid var(--line); }
+#mod-choices label:hover, #mod-choices label:focus-within { background: var(--surface-2); }
+#mod-choices label:has(:checked) { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+#mod-choices small { display: block; color: var(--muted); margin-top: .12rem; }
+#mod-edit-dialog input[type=checkbox] { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+#mod-collection p { margin: .65rem 0; }
+#mod-collection #mod-count { font-weight: 600; }
+@media (max-width: 34rem) {
+  #mod-collection .row input { flex-basis: 100%; }
+  #mod-choices { max-height: clamp(8rem, 100vh - 31rem, 16rem); }
+}
 #play-content-panel details { margin-top: .8rem; color: var(--muted); }
 #play-content-panel details summary { cursor: pointer; }
 #play-content-panel .hint:empty { display: none; }

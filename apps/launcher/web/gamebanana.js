@@ -280,6 +280,7 @@
     openModEditor();
     $("mod-zip").value = $("gb-path").textContent;
     $("mod-name").value = selected.name.replace(/[\\/:*?"<>|=#\x00-\x1f]/g, " ").trim().replace(/^\.+|\.+$/g, "").slice(0, 60);
+    $("mod-zip").dispatchEvent(new Event("input"));
   };
   $("gb-source").onclick = () => request("source", { kind, id: selected.id }).catch(err => error(err.message));
   $("gb-folder").onclick = () => api("open", { what: "gamebanana" }).catch(err => error(err.message));

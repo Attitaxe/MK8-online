@@ -1,19 +1,23 @@
 """Read the launcher's mod order and resolve 4.0.1 driver replacements without modifying installs."""
 
 import hashlib
+import os
+import re
 import stat
 import struct
 from pathlib import Path
 
 from ctgp_pack import PackError, bntx_textures
 
-from .archives import unpack as yaz0_decode
+from .archives import fits_image, unpack as yaz0_decode
 
 # Driver ID, file stem, kart suffix, localized UI key and English display name are distinct.
 models = """Mario Luigi Peach Daisy Yoshi Kinopio Kinopico Nokonoko Koopa DK Wario Waluigi Rosetta MetalMario
 MetalPeach Jugem Heyho BbMario BbLuigi BbPeach BbDaisy BbRosetta Larry Lemmy Wendy Ludwig Iggy Roy Morton
 Mii TanukiMario Link AnimalBoyA Shizue CatPeach HoneKoopa AnimalGirlA GoldMario Karon KoopaJr KingTeresa
 SplatoonGirl SplatoonBoy LinkBotw DrvChr01 Kameck BossPakkun Hanachan DiddyKong FK Kinopeach Pauline""".split()
+# Keep the IDs used by saved choices and links. DLC models, suits and voice banks use numbered files.
+driver_stems = models[:44] + [f'DrvChr{i:02d}' for i in range(1, 9)]
 kart = """Mro Lig Pch Dsy Ysi Kno Knc Nok Kop Dkg Wro Wlg Rst MroM PchG Jgm Hyh MroB LigB PchB DsyB RstB
 Lry Lmy Wdy Ldw Igy Roy Mtn Mii MroT Lnk Mrb Shz PchC KopB Mrg MroG Krn KopJ Ktr Spg Spb LnkB Dch01
 Dch02 Dch03 Dch04 Dch05 Dch06 Dch07 Dch08""".split()
@@ -26,6 +30,7 @@ names = (
 assert len(models) == len(kart) == len(short) == len(names) == 52
 costumes = {29}
 colors = {'Yoshi': 9, 'Heyho': 9, 'DrvChr01': 9, 'SplatoonGirl': 3, 'SplatoonBoy': 3}
+driver_keys = set(models) - colors.keys() | {f'{m}:{i}' for m, count in colors.items() for i in range(count)}
 ui_stems = {'Jugem': 'Jugemu', 'MetalPeach': 'PGoldPeach', 'DrvChr01': 'Catherine'}
 parts = 'K_Std K_Skl B_Std V_Atv G_Std K_Fml K_Ten K_Shp K_Snk B_Mgp K_Gla B_Sct K_Kpc V_Spl V_Tnd G_Umb'.split()
 paint = (
@@ -67,13 +72,30 @@ def normal(p, folder=False):
     )
 
 
-def safe(root, relative):
+def safe(root, relative, *, folder=False):
     p = root
     for name in Path(relative).parts:
         if name in ('.', '..') or Path(name).anchor or not normal(p, True):
             return None
         p = p / name
-    return p if normal(p) else None
+    return p if normal(p, folder) else None
+
+
+def available(source, rel, folders):
+    # A collection can probe thousands of missing companion files. Enumerate each directory
+    # once per scan, then still validate every existing path with safe() before reading it.
+    parent, name = rel.rsplit('/', 1)
+    if parent not in folders:
+        path = safe(source, parent, folder=True)
+        folders[parent] = set()
+        if path:
+            with os.scandir(path) as files:
+                for entry in files:
+                    if len(folders[parent]) >= 4096:
+                        folders[parent] = None
+                        break
+                    folders[parent].add(os.path.normcase(entry.name))
+    return folders[parent] is None or os.path.normcase(name) in folders[parent]
 
 
 def sha(path):
@@ -158,18 +180,48 @@ def color_texture(path, original):
     return bool(keys) and (not original or keys >= names(original))
 
 
+def loose_portraits(source, model):
+    """A costume name can vary between the menu, map and results filenames."""
+    found = {}
+    ui = source / 'UI'
+    if not normal(ui, True):
+        return found
+    for path in ui.iterdir():
+        match = re.fullmatch(r'tc_(Chara|MapChara|CharaMap|edChara)_(.+)\^[l^]\.png', path.name)
+        if not match or not normal(path):
+            continue
+        role, stem = match.groups()
+        if role == 'CharaMap':
+            role = 'MapChara'
+        color = None
+        if model in colors and stem not in driver_stems and re.search(r'[0-9]{2}$', stem):
+            stem, color = stem[:-2], int(stem[-2:])
+        if stem in driver_stems:
+            stem = models[driver_stems.index(stem)]
+        if (stem in models or stem in ui_stems.values()) and stem not in (model, ui_stems.get(model)):
+            continue
+        if artwork(path, role):
+            by_role = found.setdefault(color, {})
+            by_role[role] = path if role not in by_role else None
+    return {key: {role: path for role, path in group.items() if path} for key, group in found.items()}
+
+
 def discover(root, base, labels, fleet, installed):
     rows = []
     for name in installed:
         source = root / name / 'romfs'
+        folders = {}
         drivers = source / 'Driver'
         files = (
-            sorted(p for p in drivers.iterdir() if p.suffix.lower() == '.szs' and normal(p))
+            sorted(
+                (p for p in drivers.iterdir() if p.suffix.lower() == '.szs' and normal(p)),
+                key=lambda p: p.name.casefold(),
+            )
             if normal(drivers, True)
             else []
         )
         suits = {p.stem[:-4]: p for p in files if p.stem.endswith('Suit')}
-        files = [p for p in files if p.stem in models]
+        files = [p for p in files if p.stem in driver_stems]
         models_present = {p.stem for p in files}
         if normal(source / 'DriverTex', True):
             for model, count in colors.items():
@@ -184,10 +236,10 @@ def discover(root, base, labels, fleet, installed):
             and len({sha(p) for p in files}) == 1
         )
         for path in files:
-            model = path.stem
+            i = driver_stems.index(path.stem)
+            model = models[i]
             row = dict(pack=name, model=model, status='unsupported driver')
             rows.append(row)
-            i = models.index(model)
             row['slot'] = i
             if i in costumes:
                 row['status'] = 'native costume or unlock'
@@ -212,14 +264,12 @@ def discover(root, base, labels, fleet, installed):
                 continue
             ui = ui_stems.get(model, model)
             tag = 'V' + format(i, '02x') if len(model) > 2 else 'V' + str(i)
-            found = {'model': path}
-            if (
-                model in suits
-                and (base / 'Driver' / suits[model].name).is_file()
-                and driver_status(suits[model]) == 'active'
-            ):
-                found['suit'] = suits[model]
-            for role, (rel, _) in supplemental(root, name, model):
+            loose = loose_portraits(source, model) if len(files) == 1 else {}
+            found = {'model': path, **loose.get(None, {})}
+            suit = suits.get(path.stem)
+            if suit and (base / 'Driver' / suit.name).is_file() and driver_status(suit) == 'active':
+                found['suit'] = suit
+            for role, (rel, _) in supplemental(root, name, model, folders=folders):
                 if not shared and rel in ('UI/CSS.png', 'UI/Map.png', 'UI/Common.png'):
                     continue
                 found[role] = source / rel
@@ -247,12 +297,14 @@ def discover(root, base, labels, fleet, installed):
                     if tex and (
                         not original or not color_texture(tex, original if row.get('stock_model') else None)
                     ):
-                        rows.append(dict(pack=name, model=model, color=color, status='invalid color texture'))
+                        rows.append(dict(pack=name, model=model, slot=i, color=color, status='invalid color texture'))
                         continue
-                    art = dict(found)
+                    art = {**found, **loose.get(color, {})}
                     if tex:
                         art['texture'] = tex
-                    for role, (rel, _) in supplemental(root, name, model, color):
+                    for role, (rel, _) in supplemental(root, name, model, color, folders=folders):
+                        if not shared and rel in (f'UI/{stem}{color:02d}.png' for _, _, stem, _ in portraits):
+                            continue
                         art[role] = source / rel
                     suffix = f'{color:02d}'
                     emblem = kart[i] if model == 'Heyho' else kart[i] + suffix
@@ -272,6 +324,11 @@ def discover(root, base, labels, fleet, installed):
                         )
                     )
     return rows
+
+
+def choice_key(row):
+    # Same identity fields as registration.pack_key, scoped to drivers within one pack.
+    return row['model'] + (f":{row['color']}" if 'color' in row else '')
 
 
 # 4.0.1 menu order, independently checked against the pinned main string tables.
@@ -377,7 +434,7 @@ def artwork(path, role):
         w = next((w for _, k, _, w in portraits if k == role), 200)
         with path.open('rb') as f:
             hdr = f.read(24)
-        return hdr[:8] == b'\x89PNG\r\n\x1a\n' and hdr[16:24] == struct.pack('>II', w, 128 if w == 200 else w)
+        return fits_image(hdr, w, 128 if w == 200 else w)
     data = path.read_bytes()
     try:
         nx = data.find(b'NX  ')
@@ -478,7 +535,7 @@ def role_files(model, color=None):
             ],
         )
     for folder, prefix in [('Driver', 'Driver_'), ('DriverMenu', 'MenuDriver_')]:
-        yield folder, [f'Audio/{folder}/{prefix}{model}.bars']
+        yield folder, [f'Audio/{folder}/{prefix}{driver_stems[i]}.bars']
     for j, key in enumerate(paint):
         tag = kart[i]
         if color is not None:
@@ -498,10 +555,14 @@ def role_files(model, color=None):
         )
 
 
-def supplemental(root, name, model, color=None):
+def supplemental(root, name, model, color=None, *, folders=None):
     source = root / name / 'romfs'
+    if folders is None:
+        folders = {}
     for role, paths in role_files(model, color):
         for rel in paths:
+            if not available(source, rel, folders):
+                continue
             p = safe(source, rel)
             if not p or p.stat().st_size > 64 * 1024**2:
                 continue
@@ -511,18 +572,6 @@ def supplemental(root, name, model, color=None):
                 continue
             yield role, (rel, sha(p))
             break
-
-
-def associate(rows, root, links):
-    for name, link in links.items():
-        for row in rows:
-            if row['status'] != 'active' or row['pack'] != link['target'] or row['model'] != link['driver']:
-                continue
-            for role, (rel, digest) in supplemental(root, name, row['model'], row.get('color')):
-                if role in link['roles']:
-                    row['assets'][role] = rel
-                    row['digest'][role] = digest
-                    row.setdefault('sources', {})[role] = name
 
 
 def register(rows):
@@ -539,7 +588,7 @@ def register(rows):
         if len(r['model']) == 2:
             suffix = next(short_tags, None)
             if suffix is None:
-                raise ValueError('Too many DK variants for two-character aliases')
+                raise ValueError('Too many DK and Funky Kong variants for two-character aliases')
             r['tag'] = 'V' + suffix
         elif uid != slot:
             r['tag'] = f'V{uid:02x}'

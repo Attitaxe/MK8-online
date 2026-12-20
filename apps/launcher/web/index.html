@@ -182,8 +182,10 @@
     <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
       <form id="mod-edit-form">
         <h2 id="mod-edit-title">Instalar de um arquivo</h2>
-        <label for="mod-name">Nome do mod</label>
-        <input id="mod-name" type="text" maxlength="95" required autofocus>
+        <div id="mod-name-fields">
+          <label for="mod-name">Nome do mod</label>
+          <input id="mod-name" type="text" maxlength="95" required autofocus>
+        </div>
         <div id="mod-zip-fields">
           <label for="mod-zip">Mod (ZIP, RAR ou 7Z)</label>
           <div class="row">
@@ -191,6 +193,19 @@
             <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo de mod" hidden>Escolher</button>
           </div>
         </div>
+        <p id="mod-reading" class="hint" role="status" hidden>Lendo o pacote…</p>
+        <section id="mod-collection" hidden>
+          <div class="row">
+            <input id="mod-filter" type="search" aria-label="Filtrar pastas" placeholder="Filtrar pastas">
+            <button id="mod-select" type="button" class="ghost">Selecionar visíveis</button>
+            <button id="mod-clear" type="button" class="link">Limpar seleção</button>
+          </div>
+          <div id="mod-choices" data-user-content></div>
+          <p id="mod-empty" class="hint" hidden>Nenhuma pasta encontrada.</p>
+          <p id="mod-count" class="hint" role="status"></p>
+          <label id="mod-variants-field"><input id="mod-variants" type="checkbox">Usar os pilotos como variantes</label>
+          <p class="hint">Cada pasta será instalada como um mod separado e desativado.</p>
+        </section>
         <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
         <div class="row">
           <button id="mod-edit-cancel" type="button" class="ghost">Cancelar</button>
@@ -216,9 +231,22 @@
             <input type="radio" name="mode" value="link">
             <span><strong>Complemento</strong>Usa estes arquivos apenas com uma variante de piloto.</span>
           </label>
-          <label id="mod-variant-name">Nome no jogo
+          <label id="mod-variant-name"><span id="mod-variant-name-title">Nome no jogo</span>
             <input id="mod-variant-label" maxlength="56" type="text" spellcheck="false">
           </label>
+          <section id="mod-drivers" aria-labelledby="mod-drivers-title" hidden>
+            <div class="mod-drivers-heading">
+              <strong id="mod-drivers-title">Pilotos do pacote</strong>
+              <span id="mod-driver-count" role="status"></span>
+            </div>
+            <div class="mod-drivers-tools">
+              <input type="search" id="mod-driver-filter" aria-label="Filtrar por nome ou piloto" placeholder="Filtrar por nome ou piloto">
+              <button type="button" id="mod-driver-select" class="ghost">Selecionar visíveis</button>
+              <button type="button" id="mod-driver-clear" class="link">Desmarcar visíveis</button>
+            </div>
+            <div class="mod-driver-head"><span>Piloto original</span><span>Nome no jogo</span></div>
+            <div id="mod-driver-list"><p id="mod-driver-empty" class="hint" hidden>Nenhum piloto encontrado.</p></div>
+          </section>
           <div id="mod-link-fields">
             <label>Variante de destino
               <select id="mod-link-target" required><option value="">Escolha uma variante</option></select>
@@ -766,7 +794,16 @@
                   <button id="recover-mods" type="button" class="ghost">Desativar mods sinalizados</button>
                 </div>
                 <div id="romfs-mods-table" hidden>
-                  <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
+                  <div class="row mod-filters">
+                    <input id="mod-search" type="search" aria-label="Buscar nos mods instalados" placeholder="Buscar nos mods instalados" spellcheck="false">
+                    <label><input id="mod-enabled-only" type="checkbox">Somente ativos</label>
+                    <span id="mod-list-count" role="status"></span>
+                  </div>
+                  <p id="romfs-mods-order" class="hint"></p>
+                  <div id="mod-no-matches" class="row" hidden>
+                    <span>Nenhum mod corresponde aos filtros.</span>
+                    <button type="button" class="link" id="mod-clear-filters">Limpar filtros</button>
+                  </div>
                   <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
                   <div class="mods-table-scroll">
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">

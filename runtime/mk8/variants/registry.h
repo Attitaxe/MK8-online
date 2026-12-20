@@ -200,6 +200,11 @@ int variants_enabled(void) {
     const struct Header *h = &variants()->h;
     return h->drivers || h->vehicles;
 }
+// Common holds both minimap and results icons. The menu holds the grid and kart thumbnails.
+unsigned variant_icon_slots(int menu) {
+    const struct Header *h = &variants()->h;
+    return menu ? h->drivers + h->thumbs : 2 * h->drivers;
+}
 int hidden_lamps(unsigned id, unsigned uid) {
     return uid && uid <= variants()->h.vehicles && fleet[uid].id == id && fleet[uid].hide;
 }

@@ -13,6 +13,7 @@ ORIGINAL = {
     39: '856d93d5730fbd4679c3cac1e599f2fbb72f44513f075992b1b94026792fbcce',
     43: '3d3ac64cbefbc3ac33d2ab8838dfee065be0c0bc1be50af5dac32c033697bb7a',
     78: '1747939c15bd64f57f465d97b8e316601ad4c10d065cbf39fde5b6a1da14a167',
+    82: 'bcacfa659a58ddf02404e9923512e29ae324fa507b9187ba8fd7218660389f13',
     84: 'e12f3b7f0fe95b474b9ad0e36a2c55746693197cac9e7188d517027b15fafcc4',
     90: 'c4453bf41ffb70113caa06960f8a9b054237598c99becf4c69727bccd9c98643',
     92: 'e9121a1dd2c77d067c9ef5d886bb9120641a2fae8b53139aa1330fee84dabea4',
@@ -317,6 +318,13 @@ def hooks():
    c->x[%d]=vehicle_key(LD64(c->x[19]+0xd38),%d,c->x[%d]);}"""
             % (reg, kind, reg),
         )
+    # W3 sizes both the name pool and the texture array before the 4.0.1 preload loops.
+    for slots, menu in ((0x126, 0), (0x176, 1)):
+        add(
+            82,
+            f'    c->x[3] = (uint32_t)({slots:#x}ull);',
+            f'        extern unsigned variant_icon_slots(int);\n        c->x[3] += variant_icon_slots({menu});',
+        )
     raw(
         84,
         '#include "cpu.h"',
@@ -458,7 +466,7 @@ extern int variant_icon_name(char *, unsigned, const char *);""",
         """    { uint64_t ea = c->x[21] + 0x110ull; c->v[0] = LD32(ea); }
     (void)(subs32(c, (uint32_t)c->x[9], (uint32_t)((uint32_t)c->x[8])));
     fp_op_s(c, FOP_ADD, 1, 1, 4);""",
-        '    {extern void center_row(uint64_t,unsigned,unsigned,void*);center_row(c->x[21],c->x[8],0,&c->v[1]);}',
+        '    {extern void center_row(uint64_t,unsigned,unsigned,void*);center_row(c->x[21],c->x[8],LD32(c->x[21]+0x168),&c->v[1]);}',
     )
     site = '    c->x[30] = 0x700046b040ull; f_7000453f94(c);'
     sub(92, site, '    {extern void grid_cells(Cpu *);grid_cells(c); }\n' + site)

@@ -20,8 +20,14 @@ YAZ_EXPORT int portrait(const uint8_t *src, unsigned size, uint8_t *dst, unsigne
     if (!surface)
         return 0;
     int ok = surface->w == (int)w && surface->h == (int)h;
-    SDL_Surface *rgba = ok ? SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32) : NULL;
+    int shrink = w == h && surface->w == surface->h && surface->w > (int)w && surface->w <= 256;
+    SDL_Surface *rgba = ok || shrink ? SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32) : NULL;
     SDL_DestroySurface(surface);
+    if (rgba && shrink) {
+        SDL_Surface *scaled = SDL_ScaleSurface(rgba, (int)w, (int)h, SDL_SCALEMODE_LINEAR);
+        SDL_DestroySurface(rgba);
+        rgba = scaled;
+    }
     if (!rgba)
         return 0;
     for (unsigned y = 0; y < h; y++)
