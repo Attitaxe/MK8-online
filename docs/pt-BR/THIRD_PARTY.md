@@ -22,7 +22,7 @@ Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive]
 
 O [GameBanana](https://gamebanana.com/games/6507) fornece os catálogos públicos de mods e sons de MK8 Deluxe pela API v11. As imagens de prévia vêm do servidor de imagens do serviço. Mods, descrições e imagens pertencem aos respectivos autores. O launcher oferece um link para a publicação original e não inclui arquivos da comunidade no pacote. Respeite os termos de cada autor.
 
-O [navegador de mods do OpenSmash](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) serviu de referência para a interface. A implementação usa o cliente HTTP e o importador RomFS do próprio launcher. A biblioteca [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) (MIT ou Apache-2.0) compara os dados com a soma de verificação publicada pelo GameBanana. Essa comparação detecta erros de transferência e não autentica o autor.
+O [navegador de mods do OpenSmash](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) serviu de referência para a interface. A implementação usa o cliente HTTP e o importador RomFS do próprio launcher. A biblioteca [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) ([MIT](../licenses/md-5-MIT.txt) ou Apache-2.0) compara os dados com a soma de verificação publicada pelo GameBanana. Essa comparação detecta erros de transferência e não autentica o autor.
 
 ## Ícones dos serviços online
 

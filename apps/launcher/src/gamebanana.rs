@@ -253,6 +253,15 @@ fn thumbnail(row: &Value) -> Option<String> {
     .then(|| format!("{base}/{file}"))
 }
 
+fn visible(row: &Value) -> bool {
+    row["_aGame"]["_idRow"] == GAME
+        && row["_sInitialVisibility"] == "show"
+        && row["_bIsObsolete"] != true
+        && row["_bIsPrivate"] != true
+        && row["_bIsTrashed"] != true
+        && row["_bIsWithheld"] != true
+}
+
 fn listings(data: &Value) -> Result<Value> {
     let rows = data["_aRecords"].as_array().ok_or(INVALID)?;
     let meta = &data["_aMetadata"];
@@ -264,12 +273,10 @@ fn listings(data: &Value) -> Result<Value> {
     let items = rows
         .iter()
         .filter(|r| {
-            r["_aGame"]["_idRow"] == GAME
+            visible(r)
                 && r["_idRow"].is_u64()
                 && r["_sName"].is_string()
                 && r["_bHasContentRatings"] == false
-                && r["_sInitialVisibility"] == "show"
-                && r["_bIsObsolete"] != true
         })
         .map(|r| {
             let category = r["_aSubCategory"]["_sName"]
@@ -286,11 +293,9 @@ fn listings(data: &Value) -> Result<Value> {
 }
 
 fn details(kind: Kind, id: Id, transfer: &Transfer) -> Result<Value> {
-    let data = transfer.fetch(&format!(
-        "{}/{id}?_csvProperties=_aGame,_aFiles,_sDescription,_bIsObsolete",
-        kind.model()
-    ))?;
-    if data["_aGame"]["_idRow"] != GAME || data["_bIsObsolete"] == true {
+    // The property endpoint omits visibility. Recheck the public profile on every download.
+    let data = transfer.fetch(&format!("{}/{id}/ProfilePage", kind.model()))?;
+    if !visible(&data) || data["_idRow"] != id.get() {
         return Err(UNAVAILABLE.into());
     }
     Ok(data)
@@ -613,6 +618,9 @@ mod tests {
             ("_bHasContentRatings", json!(true)),
             ("_sInitialVisibility", json!("hide")),
             ("_bIsObsolete", json!(true)),
+            ("_bIsWithheld", json!(true)),
+            ("_bIsTrashed", json!(true)),
+            ("_bIsPrivate", json!(true)),
         ] {
             input["_aRecords"][0] = item.clone();
             input["_aRecords"][0][key] = bad;
