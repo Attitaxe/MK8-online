@@ -999,6 +999,8 @@ static void check_wii_remote(void) {
     d.product_id = 0x0306;
     d.name = "Nintendo Wii Remote";
     d.nbuttons = 26;
+    d.userdata = &buzzing[PRO];
+    d.Rumble = rumble;
     const char *stock = "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
         "guide:b5,start:b6,x:b2,y:b3,";
     const int buttons[] = {18, 17, 15, 16, 20, 19, 25, 24, 22, 23};
@@ -1025,6 +1027,8 @@ static void check_wii_remote(void) {
         assert(!strcmp(mk8_prompt_label(0), "2") && !strcmp(mk8_prompt_label(1), "1"));
         assert(!strcmp(mk8_prompt_label(3), "Minus") && !strcmp(mk8_prompt_label(5), "B"));
         check_motion(0, PRO, true);
+        check_pulse(0, 0, DEVICE_COUNT);
+        check_pulse(0, 1, DEVICE_COUNT);
         detach_title_pad(PRO);
     }
 }
@@ -1098,7 +1102,9 @@ static void check_wii_u_pro(void) {
     assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHTX, -16000));
     pump();
     expect_sticks(0, 24000, 0, -16000, 0);
-    check_pulse(0, 0, PRO);
+    check_pulse(0, 0, DEVICE_COUNT);
+    check_pulse(0, 1, DEVICE_COUNT);
+    check_pulse(1, 0, PAIR_L);
     detach_title_pad(PRO);
     detach_title_pad(PAIR_L);
 

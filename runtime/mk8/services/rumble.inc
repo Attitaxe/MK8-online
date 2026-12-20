@@ -320,6 +320,8 @@ static void mk8_rumble_attach(int player, SDL_Gamepad *device) {
         SDL_JoystickID id = SDL_GetGamepadID(device);
         Uint16 product = SDL_GetGamepadProduct(device);
         bool nintendo = SDL_GetGamepadVendor(device) == 0x057e;
+        // Wii Remotes and Wii U Pro use an on/off motor even at the lowest nonzero gain.
+        if (nintendo && (product == 0x0306 || product == 0x0330)) return;
         bool joycon = nintendo && product >= 0x2006 && product <= 0x2008;
         struct Mk8RumblePad *p = &mk8_rumble_pads[player];
         // Calibrate Joy-Con motor output without changing the guest's requested values.
