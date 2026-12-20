@@ -169,6 +169,52 @@ class LauncherTests(unittest.TestCase):
         page.locator("#language").select_option("pt-BR")
         page.close()
 
+    def test_collection_filters_keep_choices_and_check_the_remaining_slots(self):
+        folder = Path(self.temporary.name) / "0"
+        mods = folder / "user-no-mii" / "mods"
+        archive = folder / "collection.zip"
+        with ZipFile(archive, "w") as z:
+            z.writestr("Group A/Test/romfs/Driver/test.szs", b"first")
+            z.writestr("Group B/Test/romfs/Driver/test.szs", b"second")
+            z.writestr("Other/romfs/Audio/unused.bin", b"unselected")
+        for i in range(126):
+            path = mods / ("occupied-%d" % i)
+            path.mkdir(parents=True)
+            self.addCleanup(path.rmdir)
+        page = self.page(viewport={"width": 390, "height": 760})
+        page.locator("#language").select_option("en")
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.locator("#install-mod").click()
+        page.locator("#mod-zip").fill(str(archive))
+        expect(page.locator("#mod-name")).to_be_hidden()
+        expect(page.locator("#mod-variants")).to_be_hidden()
+        expect(page.locator("#mod-count")).to_have_text("0 of 3 selected · 2 available slots")
+        self.assertTrue(page.locator("#mod-edit-dialog").evaluate("d => d.scrollWidth <= d.clientWidth"))
+        submit = page.locator("#mod-edit-submit")
+        expect(submit).to_be_disabled()
+        page.locator("#mod-select").click()
+        expect(submit).to_be_disabled()
+        page.locator("#mod-clear").click()
+        for term in ("Group B", "Group A"):
+            page.locator("#mod-filter").fill(term)
+            page.locator("#mod-select").click()
+        expect(page.locator("#mod-count")).to_have_text("2 of 3 selected · 2 available slots")
+        submit.click()
+        for name, expected in (("Test", b"first"), ("Test (2)", b"second")):
+            switch = page.get_by_role("switch", name=name, exact=True)
+            expect(switch).to_be_enabled(timeout=20000)
+            expect(switch).not_to_be_checked()
+            target = mods / name
+            self.addCleanup(target.rmdir)
+            self.addCleanup((target / "romfs").rmdir)
+            self.addCleanup((target / "romfs/Driver").rmdir)
+            file = target / "romfs/Driver/test.szs"
+            self.addCleanup(file.unlink)
+            self.assertEqual(file.read_bytes(), expected)
+        self.assertFalse((mods / "Other").exists())
+
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
         (mods / "Test Livery" / "romfs").mkdir(parents=True)

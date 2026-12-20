@@ -1,4 +1,7 @@
-"""Install the RomFS files from a ZIP, RAR or 7Z archive into a fresh mod folder."""
+"""Inspect ZIP, RAR and 7Z archives and stage each chosen RomFS in its own fresh folder."""
+from contextlib import ExitStack
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -148,64 +151,123 @@ def entry_path(name, kind):
     return tuple(fields)
 
 
-def contents(entries):
-    files = []
-    roots = set()
-    loose = set()
+CHANGED = "A seleção não corresponde ao pacote. Selecione o arquivo de novo."
+
+
+def groups(entries):
+    roots, loose = {}, {}
     for index, (name, mode, _) in enumerate(entries):
         path = entry_path(name, mode)
         keys = tuple(part.casefold() for part in path)
         if (name.endswith(("/", "\\")) or stat.S_ISDIR(mode)
                 or any(part.startswith(".") or part in SKIP for part in keys)):
             continue
-        files.append((index, path))
         if "romfs" in keys[:-1]:
-            roots.add(path[:keys.index("romfs") + 1])
+            depth = keys.index("romfs") + 1
+            group = roots
         elif (asset := next((i for i, key in enumerate(keys[:-1]) if key in ASSET_FOLDERS), None)) is not None:
-            loose.add(path[:asset])
+            depth = asset
+            group = loose
+        else:
+            continue
+        group.setdefault(path[:depth], {})[index] = path[depth:]
     candidates = roots or loose
-    if len(candidates) > 1:
-        raise ValueError("O pacote contém mais de uma pasta de mod. Separe os mods em pacotes individuais.")
     if not candidates:
         raise ValueError("Não encontrei arquivos RomFS no pacote.")
-    root = next(iter(candidates))
-    selected = {}
-    names = set()
-    for index, path in files:
-        if path[:len(root)] != root or len(path) <= len(root):
-            continue
-        relative = path[len(root):]
-        if not roots and relative[0].casefold() not in ASSET_FOLDERS:
-            continue
-        key = tuple(part.casefold() for part in relative)
-        if key in names:
+    result = []
+    for root, files in sorted(candidates.items()):
+        names = {tuple(part.casefold() for part in path) for path in files.values()}
+        if len(names) != len(files):
             raise ValueError("O pacote contém caminhos de arquivos duplicados.")
-        names.add(key)
-        selected[index] = relative
-    if not selected:
-        raise ValueError("Não encontrei arquivos RomFS no pacote.")
-    return selected
+        folder = root[:-1] if roots else root
+        driver = any(len(k) == 2 and k[0] in ("driver", "drivertex") and k[1].endswith(".szs") for k in names)
+        result.append((folder, files, driver))
+    return result
 
 
-def install(package, target):
+def contents(entries):
+    parts = groups(entries)
+    if len(parts) != 1:
+        raise ValueError("O pacote contém mais de uma pasta de mod. Separe os mods em pacotes individuais.")
+    return parts[0][1]
+
+
+def read_package(package):
     if not package.is_file() or package.suffix.lower() not in (".zip", ".rar", ".7z"):
         raise ValueError("Selecione um mod em ZIP, RAR ou 7Z.")
     try:
-        entries = [metadata for metadata, _ in members(package)]
-        selected = contents(entries)
-        required = sum(entries[i][2] for i in selected)
-        if shutil.disk_usage(target.parent).free < required + (4 << 30):
+        return [metadata for metadata, _ in members(package)]
+    except (BadZipFile, NotImplementedError, RuntimeError, UnicodeError) as error:
+        raise ValueError(READ_ERROR) from error
+
+
+def stamp(entries):
+    # A picker index must still name the same folder when the user confirms.
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+
+
+def inspect_package(package):
+    entries = read_package(package)
+    parts = groups(entries)
+    if len(parts) == 1:
+        return {}
+    choices = [dict(folder="/".join(root), driver=driver) for root, _, driver in parts]
+    return dict(stamp=stamp(entries), choices=choices)
+
+
+def selection(entries, target, plan):
+    if plan is None:
+        return [(target, contents(entries), False)]
+    parts = groups(entries)
+    if (len(parts) < 2 or not isinstance(plan, dict) or plan.get("stamp") != stamp(entries)
+            or not isinstance(plan.get("items"), list) or not 1 <= len(plan["items"]) <= 128
+            or not isinstance(plan.get("variants"), bool)):
+        raise ValueError(CHANGED)
+    selected, ids, names = [], set(), set()
+    for item in plan["items"]:
+        if not isinstance(item, list) or len(item) != 2:
+            raise ValueError(CHANGED)
+        index, name = item
+        if (type(index) is not int or not 0 <= index < len(parts) or index in ids
+                or not isinstance(name, str) or entry_path(name, stat.S_IFDIR) != (name,)
+                or name.startswith((".", "#")) or not name.isprintable()
+                or "=" in name or name != name.strip() or len(name.encode()) >= 96 or name.casefold() in names):
+            raise ValueError(CHANGED)
+        ids.add(index)
+        names.add(name.casefold())
+        _, files, driver = parts[index]
+        variant = driver and plan["variants"]
+        if variant and len(name.encode("utf-16le")) > 112:
+            raise ValueError("Nome de mod inválido.")
+        selected.append((target / name, files, variant))
+    return selected
+
+
+def install(package, target, plan=None):
+    try:
+        entries = read_package(package)
+        selected = selection(entries, target, plan)
+        parent = selected[0][0].parent
+        required = sum(entries[i][2] for _, files, _ in selected for i in files)
+        if shutil.disk_usage(parent).free < required + (4 << 30):
             raise ValueError("Espaço insuficiente para instalar o mod e preservar a reserva de 4 GiB.")
-        with tempfile.TemporaryDirectory(prefix=".import-", dir=target.parent) as scratch:
-            staged = Path(scratch) / "romfs"
+        with tempfile.TemporaryDirectory(prefix=".import-", dir=parent) as scratch:
+            destinations = {}
+            for j, (_, files, variant) in enumerate(selected):
+                staged = Path(scratch) / str(j)
+                staged.mkdir()
+                for i, path in files.items():
+                    destinations[i] = (staged / "romfs").joinpath(*path)
+                if variant:
+                    (staged / "variant.json").write_text("{}", encoding="utf-8")
             # Solid archives must be read in order. Reject changed headers between passes.
             count = 0
             for i, (metadata, copy) in enumerate(members(package)):
                 if i >= len(entries) or metadata != entries[i]:
                     raise ValueError(READ_ERROR)
                 count += 1
-                if i in selected:
-                    dest = staged.joinpath(*selected[i])
+                if i in destinations:
+                    dest = destinations[i]
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     with dest.open("xb") as output:
                         copy(output)
@@ -213,12 +275,16 @@ def install(package, target):
                             raise ValueError(READ_ERROR)
             if count != len(entries):
                 raise ValueError(READ_ERROR)
-            target.mkdir()
-            try:
-                staged.rename(target / "romfs")
-            except OSError:
-                target.rmdir()
-                raise
+            # Reserve every folder before publishing. Undo only paths made by this import.
+            with ExitStack() as rollback:
+                for dest, _, _ in selected:
+                    dest.mkdir()
+                    rollback.callback(dest.rmdir)
+                for j, (dest, _, _) in enumerate(selected):
+                    for item in list((Path(scratch) / str(j)).iterdir()):
+                        published = item.rename(dest / item.name)
+                        rollback.callback(published.rename, item)
+                rollback.pop_all()
     except FileExistsError as error:
         raise ValueError("Já existe um mod ou caminho com esse nome.") from error
     except (BadZipFile, NotImplementedError, RuntimeError, UnicodeError) as error:
@@ -226,4 +292,14 @@ def install(package, target):
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--inspect":
+        try:
+            print(json.dumps(inspect_package(Path(sys.argv[2]))))
+        except ValueError as error:
+            print(json.dumps({"error": str(error)}))
+    else:
+        try:
+            install(Path(sys.argv[1]), Path(sys.argv[2]), json.loads(sys.argv[3]) if len(sys.argv) > 3 else None)
+        except ValueError as error:
+            translations = json.loads(sys.argv[4]) if len(sys.argv) > 4 else {}
+            raise ValueError(translations.get(str(error), str(error))) from None

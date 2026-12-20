@@ -938,6 +938,8 @@ let savingMod = false;
 let modsRequest = 0;
 let modsImporting = false;
 let importedMod = null;
+let installedModNames = [];
+let variantSupport = false;
 let modsCrash = false;
 let editModId = null;
 let deleteModId = null;
@@ -1005,6 +1007,8 @@ function focusMod(id, action) {
 }
 
 function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
+  installedModNames = mods.map(mod => mod.id);
+  variantSupport = variant_support;
   const focused = document.activeElement?.dataset;
   const flagged = new Set(crashed);
   const usage = new Map(Object.entries(variants));
@@ -1271,8 +1275,8 @@ async function updateRomfsMods(change, errorField) {
   renderStartButton();
   try {
     if (change.action === "import") {
-      await api("mods/import", { name: change.name, path: change.path });
-      importedMod = change.name;
+      await api("mods/import", { name: change.name, path: change.path, selection: change.selection });
+      importedMod = change.selection?.items[0][1] || change.name;
       updateModImport({ state: "running" });
     } else {
       renderRomfsMods(await api("mods", change));
@@ -1299,7 +1303,7 @@ function updateModImport(job) {
   const status = $("romfs-mod-import-status");
   status.hidden = !modsImporting && !["done", "failed"].includes(job.state);
   status.classList.toggle("error", job.state === "failed");
-  const message = { running: "Instalando mod RomFS…", done: "Mod instalado. Ative-o na lista para usar.", failed: job.detail };
+  const message = { running: "Instalando mod RomFS…", done: "Instalação concluída. Ative os mods na lista para usá-los.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
   if (wasInstalling && !modsImporting) {
     if (job.state !== "done") importedMod = null;
@@ -1307,9 +1311,114 @@ function updateModImport(job) {
   }
 }
 
+let collection = null;
+let scanRequest = 0;
+let scanning = Promise.resolve();
+const modChoices = $("mod-choices");
+
+function resetCollection() {
+  ++scanRequest;
+  collection = null;
+  modChoices.replaceChildren();
+  $("mod-filter").value = "";
+  $("mod-collection").hidden = $("mod-reading").hidden = $("mod-edit-error").hidden = true;
+  $("mod-name-fields").hidden = $("mod-name").disabled = $("mod-edit-submit").disabled = false;
+  i18n.text($("mod-edit-title"), editModId === null ? "Instalar de um arquivo" : "Renomear mod");
+}
+
+function countChoices() {
+  const count = modChoices.querySelectorAll(":checked").length;
+  const full = count > collection.slots;
+  $("mod-count").classList.toggle("error", full);
+  $("mod-edit-submit").disabled = !count || full;
+  $("mod-clear").disabled = !count;
+  i18n.text($("mod-count"), `Selecionadas: ${count} de ${collection.choices.length} · Vagas disponíveis: ${collection.slots}`);
+}
+
+function showCollection(data) {
+  collection = data;
+  $("mod-name-fields").hidden = $("mod-name").disabled = true;
+  $("mod-collection").hidden = false;
+  i18n.text($("mod-edit-title"), "Escolher mods do pacote");
+  $("mod-variants-field").hidden = !(variantSupport && data.choices.some(c => c.driver));
+  $("mod-variants").checked = !$("mod-variants-field").hidden;
+  const used = new Set(installedModNames.map(name => name.toUpperCase()));
+  data.choices.forEach(({ folder }, index) => {
+    const parts = folder.split("/");
+    const leaf = parts.pop();
+    // Leave room for a duplicate suffix in the 56-unit label and 95-byte folder ID.
+    const chars = Array.from(leaf.replace(/[=#\p{C}\p{Z}]/gu, c => c === " " ? c : "-")).slice(0, 49);
+    while (chars.join("").length > 49 || new TextEncoder().encode(chars.join("")).length > 88) chars.pop();
+    const stem = chars.join("").trim().replace(/[\s.]+$/, "") || "Mod";
+    let name = stem;
+    for (let suffix = 2; used.has(name.toUpperCase()); ++suffix) name = stem + " (" + suffix + ")";
+    used.add(name.toUpperCase());
+    const row = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = name;
+    input.dataset.index = index;
+    const title = document.createElement("span");
+    title.textContent = name;
+    const parent = document.createElement("small");
+    parent.textContent = name === leaf ? parts.join(" / ") : folder;
+    if (parent.textContent) title.append(parent);
+    row.append(input, title);
+    modChoices.append(row);
+  });
+  $("mod-select").disabled = false;
+  $("mod-empty").hidden = true;
+  modChoices.hidden = false;
+  countChoices();
+  $("mod-filter").focus();
+  $("mod-zip").scrollLeft = $("mod-zip").scrollWidth;
+}
+
+$("mod-filter").oninput = event => {
+  const query = event.target.value.toLowerCase().trim();
+  for (const row of modChoices.children) row.hidden = !row.textContent.toLowerCase().includes(query);
+  const empty = !modChoices.querySelector("label:not([hidden])");
+  modChoices.hidden = empty;
+  $("mod-empty").hidden = !empty;
+  $("mod-select").disabled = empty;
+};
+modChoices.onchange = countChoices;
+$("mod-select").onclick = () => {
+  for (const input of modChoices.querySelectorAll("label:not([hidden]) input")) input.checked = true;
+  countChoices();
+};
+$("mod-clear").onclick = () => {
+  for (const input of modChoices.querySelectorAll(":checked")) input.checked = false;
+  countChoices();
+};
+modEditDialog.addEventListener("close", () => ++scanRequest);
+$("mod-zip").oninput = () => {
+  resetCollection();
+  const path = $("mod-zip").value.trim();
+  if (!/\.(zip|rar|7z)$/i.test(path)) return;
+  const request = scanRequest;
+  $("mod-reading").hidden = false;
+  $("mod-edit-submit").disabled = true;
+  scanning = scanning.then(async () => {
+    if (request !== scanRequest) return;
+    try {
+      const data = await api("mods/inspect", { path });
+      if (request !== scanRequest) return;
+      if (data.choices) showCollection(data);
+      else $("mod-edit-submit").disabled = false;
+    } catch (error) {
+      if (request !== scanRequest) return;
+      $("mod-edit-error").hidden = false;
+      i18n.text($("mod-edit-error"), error.message);
+    } finally {
+      if (request === scanRequest) $("mod-reading").hidden = true;
+    }
+  });
+};
+
 function openModEditor(id = null) {
   editModId = id;
-  $("mod-edit-error").hidden = true;
+  resetCollection();
   $("mod-zip-fields").hidden = id !== null;
   $("mod-zip").disabled = id !== null;
   $("mod-name").value = id || "";
@@ -1318,7 +1427,6 @@ function openModEditor(id = null) {
     field.classList.remove("missing-field");
     field.removeAttribute("aria-invalid");
   }
-  i18n.text($("mod-edit-title"), id === null ? "Instalar de um arquivo" : "Renomear mod");
   i18n.text($("mod-edit-submit"), id === null ? "Instalar" : "Salvar");
   modEditDialog.showModal();
   $("mod-name").focus();
@@ -1336,9 +1444,14 @@ for (const input of ["mod-name", "mod-zip"])
   });
 $("mod-edit-form").onsubmit = async event => {
   event.preventDefault();
+  if ($("mod-edit-submit").disabled) return;
   const name = $("mod-name").value.trim();
   const change = editModId === null ? { action: "import", name, path: $("mod-zip").value.trim() }
     : { action: "rename", id: editModId, name };
+  if (collection) {
+    const items = [...modChoices.querySelectorAll(":checked")].map(input => [Number(input.dataset.index), input.value]);
+    change.selection = { stamp: collection.stamp, items, variants: $("mod-variants").checked };
+  }
   if (await updateRomfsMods(change, $("mod-edit-error"))) {
     modEditDialog.close();
     focusMod(name, "rename");

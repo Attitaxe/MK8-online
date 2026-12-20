@@ -316,6 +316,7 @@ impl Setup {
         local: &Path,
         package: &Path,
         target: &Path,
+        selection: Option<&crate::romfs_mods::Selection>,
     ) -> Result<(), String> {
         let python = local_python(root);
         if !python.is_file() {
@@ -336,17 +337,23 @@ impl Setup {
                 )
             })
             .collect();
-        let script = format!(
-            "import json\ntranslations = json.loads({:?})\ntry:\n exec(compile({:?}, 'import_mod.py', 'exec'))\nexcept ValueError as error:\n raise ValueError(translations.get(str(error), str(error))) from None\n",
-            serde_json::to_string(&translations).unwrap(), script,
-        );
+        // Keep the script out of the Windows command line so a full collection fits.
+        let script = root.join("toolchain/import_mod.py");
         // (-I ignores PYTHONUTF8/PYTHONIOENCODING, which spawn_current sets: -X utf8 keeps the translated
         // messages UTF-8 in mods-import.log instead of the Windows code page)
         let step = Step::new(
             "Instalação de mod RomFS",
             python,
             &[
-                &"-I", &"-X", &"utf8", &"-u", &"-c", &script, &package, &target,
+                &"-I",
+                &"-X",
+                &"utf8",
+                &"-u",
+                &script,
+                &package,
+                &target,
+                &serde_json::to_string(&selection).unwrap(),
+                &serde_json::to_string(&translations).unwrap(),
             ],
         );
         self.start_steps_guarded(root, local, vec![step], &local.join("mods-import.log"))

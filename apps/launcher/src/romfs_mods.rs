@@ -1,12 +1,15 @@
 pub(crate) mod variants;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    process::Command,
 };
+use unicase::UniCase;
 
 const MAX_MODS: usize = 128; // runtime usermods.c
 
@@ -236,22 +239,30 @@ pub(crate) fn checked_folder(local: &Path, create: bool) -> Result<PathBuf, Stri
     Ok(dir)
 }
 
-fn check_destination(
-    dir: &Path,
-    name: &str,
-    renamed_from: Option<&str>,
-) -> Result<PathBuf, String> {
-    if !valid_new_id(name) {
-        return Err("Nome de mod inválido.".into());
-    }
-    for item in fs::read_dir(dir).map_err(|error| error.to_string())? {
-        let item = item.map_err(|error| error.to_string())?;
-        let existing = item.file_name();
-        if existing.eq_ignore_ascii_case(name) && existing.to_str() != renamed_from {
+fn check_names(dir: &Path, names: &[&str], renamed_from: Option<&str>) -> Result<usize, String> {
+    let mut ids = BTreeSet::new();
+    for &name in names {
+        if !valid_new_id(name) {
+            return Err("Nome de mod inválido.".into());
+        }
+        if !ids.insert(UniCase::new(name)) {
             return Err("Já existe um mod com esse nome.".into());
         }
     }
-    Ok(dir.join(name))
+    let mut slots = MAX_MODS;
+    for item in fs::read_dir(dir).map_err(|error| error.to_string())? {
+        let item = item.map_err(|error| error.to_string())?;
+        let existing = item.file_name();
+        if let Some(id) = existing.to_str() {
+            if ids.contains(&UniCase::new(id)) && Some(id) != renamed_from {
+                return Err("Já existe um mod com esse nome.".into());
+            }
+        }
+        if !existing.to_string_lossy().starts_with('.') && item.path().is_dir() {
+            slots = slots.saturating_sub(1);
+        }
+    }
+    Ok(slots)
 }
 
 fn swap_file(path: &Path, content: &[u8]) -> Result<(), String> {
@@ -333,7 +344,8 @@ pub fn edit(local: &Path, change: Edit<'_>) -> Result<(), String> {
             }
             let from = dir.join(id);
             checked_dir(&from, false)?;
-            let to = check_destination(&dir, name, Some(id))?;
+            check_names(&dir, &[name], Some(id))?;
+            let to = dir.join(name);
             variants::pin_identity(&from, id, name)?;
             let mut crashed = crashed_ids(&dir).map_err(|error| error.to_string())?;
             if crashed.iter().any(|item| item == id) {
@@ -400,34 +412,96 @@ pub(crate) fn disable_after_crash(local: &Path, ids: &[String]) -> Result<(), St
     Ok(())
 }
 
-pub fn prepare_import(local: &Path, name: &str) -> Result<PathBuf, String> {
-    let dir = checked_folder(local, true)?;
-    let target = check_destination(&dir, name, None)?;
-    let mut folders = 0;
-    for item in fs::read_dir(&dir).map_err(|error| error.to_string())? {
-        let item = item.map_err(|error| error.to_string())?;
-        if !item.file_name().to_string_lossy().starts_with('.') && item.path().is_dir() {
-            folders += 1;
-        }
+#[derive(Deserialize, Serialize)]
+pub struct Selection {
+    stamp: String,
+    items: Vec<(usize, String)>,
+    variants: bool,
+}
+
+pub fn inspect(root: &Path, local: &Path, body: &str) -> Result<Value, String> {
+    let request: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+    let path = request["path"]
+        .as_str()
+        .ok_or("Selecione um mod em ZIP, RAR ou 7Z.")?;
+    let python = crate::setup::local_python(root);
+    if !python.is_file() {
+        return Err("Prepare as ferramentas antes de instalar um mod.".into());
     }
-    if folders >= MAX_MODS {
+    let mut command = Command::new(python);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let result = command
+        .args(["-I", "-X", "utf8"])
+        .arg(root.join("toolchain/import_mod.py"))
+        .args(["--inspect", path])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let mut data: Value = serde_json::from_slice(&result.stdout)
+        .map_err(|_| "Não foi possível ler o arquivo do mod. Confira o formato, a integridade e se está sem senha.")?;
+    if let Some(error) = data["error"].as_str() {
+        return Err(error.to_owned());
+    }
+    if data["choices"].is_array() {
+        let slots = if folder(local).exists() {
+            check_names(&checked_folder(local, false)?, &[], None)?
+        } else {
+            MAX_MODS
+        };
+        data["slots"] = slots.into();
+    }
+    Ok(data)
+}
+
+pub fn prepare_import(
+    local: &Path,
+    name: Option<&str>,
+    selection: Option<&Selection>,
+) -> Result<PathBuf, String> {
+    let names = match selection {
+        Some(plan) => {
+            if plan.stamp.len() != 64
+                || !plan.stamp.bytes().all(|b| b.is_ascii_hexdigit())
+                || plan.items.is_empty()
+            {
+                return Err(
+                    "A seleção não corresponde ao pacote. Selecione o arquivo de novo.".into(),
+                );
+            }
+            plan.items
+                .iter()
+                .map(|(_, name)| name.as_str())
+                .collect::<Vec<_>>()
+        }
+        None => vec![name.ok_or("Nome de mod inválido.")?],
+    };
+    let dir = checked_folder(local, true)?;
+    if names.len() > check_names(&dir, &names, None)? {
         return Err("Limite de mods RomFS atingido.".into());
     }
     let ini = read_ini(&dir).map_err(|error| error.to_string())?;
-    // A previously removed folder can leave an enabled entry with the same name.
+    // New folders default to off. Remove stale entries so reinstalling cannot enable one.
     let clean: Vec<_> = ini
         .split_inclusive(|&byte| byte == b'\n')
-        .filter(|line| !entry(line).is_some_and(|(id, _)| id.eq_ignore_ascii_case(name)))
+        .filter(|line| {
+            !entry(line)
+                .is_some_and(|(id, _)| names.iter().any(|name| id.eq_ignore_ascii_case(name)))
+        })
         .flatten()
         .copied()
         .collect();
+    if clean != ini {
+        swap_file(&dir.join("mods.ini"), &clean)?;
+    }
+    // Pin the current order before new, unlisted folders are appended alphabetically.
     let before = catalog(&dir, &clean).map_err(|error| error.to_string())?;
-    let mut after = before.clone();
-    after.push(Mod {
-        id: name.to_owned(),
-        enabled: false,
-        line: None,
-    });
-    save_order(&dir, &clean, &before, &after)?;
-    Ok(target)
+    save_order(&dir, &clean, &before, &before)?;
+    Ok(if selection.is_some() {
+        dir
+    } else {
+        dir.join(names[0])
+    })
 }

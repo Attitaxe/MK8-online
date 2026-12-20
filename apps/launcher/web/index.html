@@ -119,8 +119,10 @@
     <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
       <form id="mod-edit-form">
         <h2 id="mod-edit-title">Instalar de um arquivo</h2>
-        <label for="mod-name">Nome do mod</label>
-        <input id="mod-name" type="text" maxlength="95" required autofocus>
+        <div id="mod-name-fields">
+          <label for="mod-name">Nome do mod</label>
+          <input id="mod-name" type="text" maxlength="95" required autofocus>
+        </div>
         <div id="mod-zip-fields">
           <label for="mod-zip">Mod (ZIP, RAR ou 7Z)</label>
           <div class="row">
@@ -128,6 +130,19 @@
             <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo de mod" hidden>Escolher</button>
           </div>
         </div>
+        <p id="mod-reading" class="hint" role="status" hidden>Lendo o pacote…</p>
+        <section id="mod-collection" hidden>
+          <div class="row">
+            <input id="mod-filter" type="search" aria-label="Filtrar pastas" placeholder="Filtrar pastas">
+            <button id="mod-select" type="button" class="ghost">Selecionar visíveis</button>
+            <button id="mod-clear" type="button" class="link">Limpar seleção</button>
+          </div>
+          <div id="mod-choices" data-user-content></div>
+          <p id="mod-empty" class="hint" hidden>Nenhuma pasta encontrada.</p>
+          <p id="mod-count" class="hint" role="status"></p>
+          <label id="mod-variants-field"><input id="mod-variants" type="checkbox">Usar os pilotos como variantes</label>
+          <p class="hint">Cada pasta será instalada como um mod separado e desativado.</p>
+        </section>
         <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
         <div class="row">
           <button id="mod-edit-cancel" type="button" class="ghost">Cancelar</button>

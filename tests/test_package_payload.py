@@ -28,6 +28,7 @@ class PackagePayloadTests(unittest.TestCase):
                 'runtime/mk8/graphics/castle_blur.h',
                 'toolchain/castle_bloom.py',
                 'toolchain/castle_blur.py',
+                'toolchain/import_mod.py',
                 'runtime/mk8/support/settings_values.h',
                 'runtime/mk8/support/settings_values.c',
                 'runtime/mk8/support/mod_presets.inc',

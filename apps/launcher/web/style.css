@@ -545,6 +545,23 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #mod-edit-dialog input { width: 100%; min-width: 0; }
 #mod-edit-dialog #mod-zip-fields .row { flex-wrap: nowrap; margin-top: 0; }
 #mod-edit-dialog #mod-zip-fields .row button { flex: none; }
+#mod-edit-dialog:has(#mod-collection:not([hidden])) { width: min(43rem, 94vw); }
+#mod-collection .row input { flex: 1 1 12rem; }
+#mod-collection .row button { font-size: .88rem; padding: .55rem .65rem; }
+#mod-choices { max-height: clamp(8rem, 100vh - 26rem, 24rem); overflow: auto; margin-top: .7rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--control-radius); }
+#mod-edit-dialog #mod-collection label { display: flex; flex-direction: row; align-items: center; gap: .75rem; margin: 0; cursor: pointer; overflow-wrap: anywhere; color: var(--text); font-size: .95rem; }
+#mod-edit-dialog #mod-choices label { padding: .55rem .75rem; }
+#mod-choices label + label { border-top: 1px solid var(--line); }
+#mod-choices label:hover, #mod-choices label:focus-within { background: var(--surface-2); }
+#mod-choices label:has(:checked) { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+#mod-choices small { display: block; color: var(--muted); margin-top: .12rem; }
+#mod-edit-dialog input[type=checkbox] { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+#mod-collection p { margin: .65rem 0; }
+#mod-collection #mod-count { font-weight: 600; }
+@media (max-width: 34rem) {
+  #mod-collection .row input { flex-basis: 100%; }
+  #mod-choices { max-height: clamp(8rem, 100vh - 31rem, 16rem); }
+}
 #play-content-panel details { margin-top: .8rem; color: var(--muted); }
 #play-content-panel details summary { cursor: pointer; }
 #play-content-panel .hint:empty { display: none; }

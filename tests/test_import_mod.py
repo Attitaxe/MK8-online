@@ -21,6 +21,47 @@ SEVEN_Z = b64decode("N3q8ryccAAMS7rkrEQAAAAAAAACIAAAAAAAAAIxIQZQAMp4IRoEzduc8cV/
 
 
 class ModZipTests(unittest.TestCase):
+    def test_collection_selects_only_requested_folders_and_marks_only_drivers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / "set.zip"
+            with ZipFile(archive, "w") as z:
+                z.writestr("B/romfs/Driver/Toad.szs", b"b")
+                z.writestr("A/romfs/Driver/Mario.szs", b"a")
+                z.writestr("A/variant.json", b"untrusted")
+                z.writestr("Tracks/C/romfs/Course/c.szs", b"c")
+            scan = import_mod.inspect_package(archive)
+            self.assertEqual([c["folder"] for c in scan["choices"]], ["A", "B", "Tracks/C"])
+            plan = dict(stamp=scan["stamp"], items=[[2, "Track"], [0, "Água"]], variants=True)
+            import_mod.install(archive, root, plan)
+            self.assertEqual((root / "Água/romfs/Driver/Mario.szs").read_bytes(), b"a")
+            self.assertEqual((root / "Água/variant.json").read_text(), "{}")
+            self.assertEqual((root / "Track/romfs/Course/c.szs").read_bytes(), b"c")
+            self.assertFalse((root / "Track/variant.json").exists())
+            self.assertFalse((root / "B").exists())
+            plan.update(items=[[1, "B"]], variants=False)
+            import_mod.install(archive, root, plan)
+            self.assertFalse((root / "B/variant.json").exists())
+
+    def test_collection_rejects_changed_choices_and_rolls_back_a_late_collision(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / "set.zip"
+            with ZipFile(archive, "w") as z:
+                z.writestr("A/Driver/a", b"a")
+                z.writestr("B/Driver/b", b"b")
+            stamp = import_mod.inspect_package(archive)["stamp"]
+            for items in ([], [[2, "A"]], [[0, "A"], [0, "B"]], [[0, "Straße"], [1, "STRASSE"]],
+                          [[0, "../escape"]], [[0, "dir/"]], [[0, "A"], [1, "set.zip"]]):
+                with self.subTest(items=items), self.assertRaises(ValueError):
+                    import_mod.install(archive, root, dict(stamp=stamp, items=items, variants=False))
+                self.assertEqual(list(root.iterdir()), [archive])
+            with ZipFile(archive, "a") as z:
+                z.writestr("0/Driver/first", b"first")
+            with self.assertRaisesRegex(ValueError, "seleção"):
+                import_mod.install(archive, root, dict(stamp=stamp, items=[[0, "A"]], variants=False))
+            self.assertEqual(list(root.iterdir()), [archive])
+
     def test_stored_rar4_corruption_with_unchanged_size(self):
         with tempfile.TemporaryDirectory() as folder:
             archive = Path(folder) / "damaged.rar"
@@ -67,6 +108,7 @@ class ModZipTests(unittest.TestCase):
                     package.writestr(root + "Audio/test.bin", b"audio")
                     package.writestr("Manual.txt", b"instructions")
                 target = path / "Test Mod"
+                self.assertEqual(import_mod.inspect_package(archive), {})
                 import_mod.install(archive, target)
                 self.assertEqual((target / "romfs/Driver/test.bin").read_bytes(), b"driver")
                 self.assertEqual((target / "romfs/Audio/test.bin").read_bytes(), b"audio")
