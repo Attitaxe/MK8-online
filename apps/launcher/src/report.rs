@@ -33,6 +33,20 @@ pub fn record_launch_failure(local: &Path, executable: &Path, error: &str) {
     }
 }
 
+/// A launch that worked but may misbehave (for example, the game started with Steam's overlay).
+pub fn record_launch_notice(local: &Path, notice: &str) {
+    let path = local.join("launch.log");
+    if crate::debug_options::plain(&path).is_ok() {
+        let _ = fs::write(
+            path,
+            redact(&format!(
+                "[launch] notice (unix time {})\n[launch] {notice}\n",
+                stamp()
+            )),
+        );
+    }
+}
+
 /// Ask the live runtime for a bounded scheduler snapshot before archiving game.log.
 pub fn capture_hang(local: &Path) -> &'static str {
     let signal = local.join("hang-request");

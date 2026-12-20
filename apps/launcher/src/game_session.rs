@@ -2,7 +2,7 @@
 use mk8_build_manager::{acquire_game, supervisor};
 use mk8_manifest::{Installation, Result};
 use serde::{Deserialize, Serialize};
-use std::{path::PathBuf, process::Child};
+use std::path::PathBuf;
 
 #[derive(Serialize, Deserialize)]
 pub struct Request {
@@ -112,8 +112,11 @@ pub fn request_close(pid: u32) -> Result<()> {
     }
 }
 
-pub fn spawn(request: &Request) -> Result<(Child, u32)> {
-    supervisor::spawn_game(request).inspect_err(|error| {
+pub fn spawn(request: &Request) -> Result<(supervisor::GameProcess, u32)> {
+    supervisor::spawn_game(request, |notice| {
+        crate::report::record_launch_notice(&request.local, notice)
+    })
+    .inspect_err(|error| {
         crate::report::record_launch_failure(
             &request.local,
             &request.install.executable.path,
@@ -174,8 +177,10 @@ pub fn run() -> Result<i32> {
         .map_err(|e| format!("configure debug options: {e}"))?;
     let overlay_language = crate::language::selected(&request.local, &request.browser_language);
     std::env::set_var("MK8_UI_LANGUAGE", &overlay_language);
-    std::env::set_var("MK8_SETTINGS_LANGUAGE", overlay_language);
+    std::env::set_var("MK8_SETTINGS_LANGUAGE", &overlay_language);
     std::env::remove_var("MK8_SETTINGS_ROMFS");
+    std::env::remove_var("MK8_VARIANT_CATALOG");
+    std::env::remove_var("MK8_VARIANT_PREFS");
     if wrench_layout {
         if let Some(pack) = mk8_installer::ctgp::launch_overlay(&request.local, &request.install)
             .map_err(|e| format!("locate CTGP overlay: {e}"))?
@@ -185,6 +190,11 @@ pub fn run() -> Result<i32> {
             {
                 std::env::set_var("MK8_SETTINGS_ROMFS", output);
             }
+        } else if !request.skip_romfs_mods
+            && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
+            && std::env::var_os("RECOMP_MOD_DIR").is_none()
+        {
+            prepare_variants(&request, &overlay_language)?;
         }
     }
     let signal = request.local.join("open-rooms");
@@ -309,6 +319,55 @@ pub fn run() -> Result<i32> {
     }
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
+}
+
+fn prepare_variants(request: &Request, language: &str) -> Result<()> {
+    // Older game libraries may share a new host. Only a compatible preparation has this file.
+    let Some(codec) = request.install.files.get("variant-codec") else {
+        return Ok(());
+    };
+    let names = crate::romfs_mods::enabled_variants(&request.local).map_err(|e| e.to_string())?;
+    if names.is_empty() {
+        return Ok(());
+    }
+    let settings = request
+        .install
+        .files
+        .get("settings-layout")
+        .and_then(|file| file.path.parent())
+        .ok_or("Caminho do layout do menu inválido.")?;
+    let result = crate::romfs_mods::variants::command(&request.root)
+        .arg(&request.local)
+        .arg(request.install.data_root.join("extracted/romfs"))
+        .arg(settings)
+        .arg(&codec.path)
+        .arg(language)
+        .args(names)
+        .output()
+        .map_err(|e| format!("prepare variants: {e}"))?;
+    if !result.status.success() {
+        let error = String::from_utf8_lossy(&result.stderr);
+        let message = crate::language::pick(
+            language,
+            "Não foi possível preparar as variantes. Verifique ou desative os mods.",
+            "Could not prepare variants. Check or disable the selected mods.",
+            "No se pudieron preparar las variantes. Revisa o desactiva los mods.",
+        );
+        return Err(format!(
+            "{message} {}",
+            error.lines().last().unwrap_or_default()
+        ));
+    }
+    if String::from_utf8_lossy(&result.stdout).lines().last() == Some("ready") {
+        let cache = request.local.join("derived/variants/current");
+        std::env::set_var("MK8_VARIANT_CATALOG", cache.join("variants.bin"));
+        std::env::set_var("MK8_SETTINGS_ROMFS", cache.join("romfs"));
+        std::env::set_var(
+            "MK8_VARIANT_PREFS",
+            request.local.join("user-no-mii/variant-choices.bin"),
+        );
+    }
+    Ok(())
 }
 
 fn ctgp_menu_overlay(request: &Request, pack: &std::path::Path) -> Result<Option<PathBuf>> {

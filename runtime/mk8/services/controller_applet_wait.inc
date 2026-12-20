@@ -12,15 +12,19 @@ static _Atomic bool mk8_lan_enrolling;
 enum { MK8_LAN_PENDING=1, MK8_LAN_WORKER, MK8_LAN_DONE, MK8_LAN_CANCEL };
 static _Atomic int mk8_lan_gate;
 static _Atomic Uint64 mk8_lan_heartbeat;
-static bool mk8_lan_clear_second;
+static int mk8_applet_clear_row, mk8_applet_clear_end;  // draft rows [row, end) to clear before listening (0: none)
+static _Atomic unsigned mk8_applet_order;  // players and title visit of the last confirmed 5-8 player order
+static _Atomic unsigned mk8_title_visit;  // (title_input.inc)
 static _Atomic unsigned mk8_applet_roster;
 static int mk8_applet_row;
+static int mk8_applet_hidden;  // controllers Steam Input keeps from the game (#261), counted when the editor opens
 static Uint64 mk8_applet_notice_at, mk8_applet_held, mk8_applet_exit_deadline;
 
 void menu_notice(const char *, double);
 void kernel_host_wait_begin(void);
 void kernel_host_wait_end(void);
 bool mk8_title_manual_input(void);
+int mk8_eight_players(void);
 
 unsigned mk8_controller_join_players(void) {
     int players = atomic_load(&mk8_applet_request);
@@ -90,7 +94,10 @@ int mk8_controller_applet_wait(int min, int max, int live) {
         kernel_host_wait_end();
         return gate==MK8_LAN_DONE && (mk8_live_seats()&seats)==seats ? min : 0;
     }
-    if ((mk8_live_seats() & seats) == seats) return min;
+    // 5-8 players: startup seats every controller in device order. Ask once per title visit, keeping P1.
+    bool reorder = min > 4 && mk8_eight_players();
+    unsigned order = (unsigned)min | atomic_load(&mk8_title_visit) << 4;
+    if ((mk8_live_seats() & seats) == seats && (!reorder || atomic_load(&mk8_applet_order) == order)) return min;
     int idle = 0;
     if (!atomic_compare_exchange_strong(&mk8_applet_request, &idle, min)) return 0;
     Uint64 start = SDL_GetTicks();
@@ -108,7 +115,9 @@ int mk8_controller_applet_wait(int min, int max, int live) {
     bool applied = state == MK8_APPLET_APPLIED;
     if (applied || state == MK8_APPLET_CANCELLED)
         atomic_compare_exchange_strong(&mk8_applet_request, &state, 0);
-    return applied && (mk8_live_seats() & seats) == seats ? min : 0;
+    applied = applied && (mk8_live_seats() & seats) == seats;
+    if (applied && reorder) atomic_store(&mk8_applet_order, order);
+    return applied ? min : 0;
 }
 
 static bool mk8_applet_key(const SDL_Event *e) {
@@ -176,9 +185,17 @@ void mk8_edit_pump(void) {
         if (mk8_edit_command(MK8_EDIT_BEGIN,players,0)) {
             mk8_applet_pad_back = false;
             mk8_applet_editing = true;
-            mk8_lan_clear_second = mk8_lan_enrolling;
+            // LAN registration clears row 1 only, whatever `players` is; 5-8 players clear rows 1..players-1.
+            mk8_applet_clear_row = mk8_lan_enrolling || (players > 4 && mk8_eight_players()) ? 1 : 0;
+            mk8_applet_clear_end = mk8_lan_enrolling ? 2 : players;
             mk8_applet_exit_deadline = 0;
             mk8_applet_row = -2;
+#ifdef _WIN32
+            extern int mk8_steam_hidden_controllers(int seats);
+            mk8_applet_hidden = mk8_steam_hidden_controllers(players);
+            if (mk8_applet_hidden)
+                LOG("[hid] %d controller(s) hidden by Steam Input; the game cannot see them\n", mk8_applet_hidden);
+#endif
             mk8_applet_notice_at = SDL_GetTicks()+400;
             mk8_applet_resync = true;
             return;
@@ -204,9 +221,10 @@ void mk8_edit_pump(void) {
         return;
     }
     if (state == MK8_EDIT_PENDING) return;
-    if (mk8_lan_clear_second) {
+    if (mk8_applet_clear_row && mk8_applet_clear_row < mk8_applet_clear_end) {
         // Opening Join (2 players) is a new P2 registration, including when discovery already filled P2.
-        if (mk8_edit_command(MK8_EDIT_CLEAR,1,0)) mk8_lan_clear_second=false;
+        // With 5-8 players everyone after P1 joins again, in the order they press L + R.
+        if (mk8_edit_command(MK8_EDIT_CLEAR,mk8_applet_clear_row,0)) ++mk8_applet_clear_row;
         return;
     }
     mk8_applet_keyboard_free = mk8_editor.keyboard < 0;
@@ -231,9 +249,11 @@ void mk8_edit_pump(void) {
     }
     if (mk8_controller_layout_available() && mk8_applet_row<0 && now<mk8_applet_notice_at) return;
     if (row != mk8_applet_row || now >= mk8_applet_notice_at) {
-        char prompt[168];
-        if (row < players) SDL_snprintf(prompt,sizeof prompt,"Player %d of %d: press L + R or SL + SR to join.\n%sEsc or P1 Back: cancel.",
-            row+1, players, mk8_editor.keyboard < 0 ? "Enter: use keyboard.   " : "");
+        char prompt[320];
+        if (row < players) SDL_snprintf(prompt,sizeof prompt,"Player %d of %d: press L + R or SL + SR to join.\n%sEsc or P1 Back: cancel.%s",
+            row+1, players, mk8_editor.keyboard < 0 ? "Enter: use keyboard.   " : "",
+            mk8_applet_hidden ? "\nSteam Input is hiding controllers from the game. Disable Steam Input for this game in Steam, "
+                                "or play without Steam." : "");
         else SDL_snprintf(prompt,sizeof prompt,"%d players ready. P1 Confirm: OK.",players);
         menu_notice(prompt,2);
         mk8_applet_row = row;

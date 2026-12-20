@@ -135,6 +135,45 @@
         </div>
       </form>
     </dialog>
+    <dialog id="mod-usage-dialog" class="confirmation-dialog" aria-labelledby="mod-usage-title">
+      <form id="mod-usage-form">
+        <h2 id="mod-usage-title" data-user-content></h2>
+        <p id="mod-usage-detected" class="hint" role="status"></p>
+        <fieldset id="mod-usage-options" hidden>
+          <legend>Usar como</legend>
+          <label class="mod-mode">
+            <input type="radio" name="mode" value="replacement">
+            <span><strong>Substituição</strong>Aplica os arquivos do mod em todo o jogo.</span>
+          </label>
+          <label class="mod-mode" id="mod-variant-option">
+            <input type="radio" name="mode" value="variant">
+            <span><strong>Variante</strong><span id="mod-variant-hint"></span></span>
+          </label>
+          <label class="mod-mode" id="mod-link-option">
+            <input type="radio" name="mode" value="link">
+            <span><strong>Complemento</strong>Usa estes arquivos apenas com uma variante de piloto.</span>
+          </label>
+          <label id="mod-variant-name">Nome no jogo
+            <input id="mod-variant-label" maxlength="56" type="text" spellcheck="false">
+          </label>
+          <div id="mod-link-fields">
+            <label>Variante de destino
+              <select id="mod-link-target" required><option value="">Escolha uma variante</option></select>
+            </label>
+            <fieldset id="mod-link-assets">
+              <legend>Arquivos a vincular</legend>
+              <div id="mod-link-roles"></div>
+            </fieldset>
+          </div>
+        </fieldset>
+        <p class="hint" id="mod-usage-help" hidden></p>
+        <p id="mod-usage-error" class="hint error" role="alert" hidden></p>
+        <div class="row">
+          <button id="mod-usage-cancel" type="button" class="ghost">Cancelar</button>
+          <button id="mod-usage-save" type="submit" class="primary" disabled>Salvar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="mod-delete-dialog" class="confirmation-dialog" aria-labelledby="mod-delete-title" aria-describedby="mod-delete-warning">
       <h2 id="mod-delete-title">Excluir mod</h2>
       <p id="mod-delete-warning"></p>
@@ -522,6 +561,10 @@
                   <button id="play-offline" type="button" disabled>Iniciar offline</button>
                 </div>
               </div>
+              <div id="play-network" class="play-network" role="radiogroup" aria-label="Servidor online" hidden>
+                <button type="button" role="radio" aria-checked="true" data-network="infinity"><img src="/service-icons/infinity.png" alt="" width="22" height="22"><span class="play-network-name">Infinity</span><small class="play-network-ms"></small></button>
+                <button type="button" role="radio" aria-checked="false" data-network="rustendo"><img src="/service-icons/rustendo.png" alt="" width="22" height="22"><span class="play-network-name">Rustendo</span><span class="service-badge">Experimental</span><small class="play-network-ms"></small></button>
+              </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
               <div id="play-server" class="play-server" hidden>
                 <span id="play-server-name" role="status"></span>
@@ -660,9 +703,10 @@
                 </div>
                 <div id="romfs-mods-table" hidden>
                   <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
+                  <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
                   <div class="mods-table-scroll">
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">
-                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
+                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th id="mod-usage-column" scope="col">Usar como</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
                       <tbody id="romfs-mods-rows"></tbody>
                     </table>
                   </div>
@@ -803,11 +847,11 @@
               <div class="row">
                 <button id="update-check" class="ghost">Verificar atualizações</button>
                 <button id="update-install" class="primary" disabled>Atualizar agora</button>
-                <button id="update-portable" class="primary" hidden disabled>Baixar ZIP portátil</button>
+                <button id="update-portable" class="ghost" hidden disabled>Baixar ZIP portátil</button>
               </div>
               <p id="update-help" class="fine">As atualizações vêm dos Releases do projeto e passam por verificação SHA-256. Seus arquivos, builds e saves ficam.</p>
               <div id="portable-update-help" hidden>
-                <p class="fine">Depois de baixar, feche o jogo e o launcher. Extraia só o Launcher.exe do ZIP e substitua o executável na pasta portátil. Mantenha portable.txt e a pasta portable.</p>
+                <p class="fine">Atualizar agora troca os arquivos desta cópia portátil e reabre o launcher; portable.txt e a pasta portable (saves, configurações e builds) ficam. Se preferir, baixe o ZIP e, com o jogo e o launcher fechados, substitua só o Launcher.exe.</p>
                 <p id="portable-update-saved" hidden><code class="storage-path" id="portable-update-path" data-user-content></code></p>
                 <button id="open-updates" class="ghost" hidden>Abrir pasta de atualizações</button>
               </div>

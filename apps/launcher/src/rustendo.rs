@@ -644,7 +644,14 @@ mod tests {
         assert!(crate::infinity::usable_ticket("abc.DEF-1_2"));
         assert!(!crate::infinity::usable_ticket(""));
         assert!(!crate::infinity::usable_ticket("a b"));
-        assert!(!crate::infinity::usable_ticket(&"a".repeat(400)));
+        // Rustendo's longer JWT and base64 tokens are taken; beyond what the runtime reads, not.
+        assert!(crate::infinity::usable_ticket(&format!(
+            "{}.{}+/=",
+            "a".repeat(600),
+            "b".repeat(400)
+        )));
+        assert!(!crate::infinity::usable_ticket(&"a".repeat(2048)));
+        assert!(!crate::infinity::usable_ticket("a\"b"));
     }
 
     #[test]

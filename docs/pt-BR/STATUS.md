@@ -1,10 +1,20 @@
 # Estado do projeto
 
+**Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Em [Mods RomFS](GUIDE.md#variantes-cosméticas-nativas) já é possível gerenciar substituições, variantes, nomes no jogo e complementos. A ordem e a ativação dos mods continuam valendo. Os testes de atualização com os pacotes do launcher preservaram os saves, as configurações e as substituições existentes a partir da versão 0.8.0 no Windows e da 0.7.1 no Ubuntu 24.04. A partida com quatro jogadores e o áudio foram confirmados manualmente na compilação anterior do seletor. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
+
+O launcher agora permite variantes locais com Infinity e Rustendo. Os dois usam a mesma lista de pilotos da corrida para identificar os controles locais. Um jogador completou uma corrida no modo Mundial do Infinity real pelo Windows com o primeiro controle associado ao quarto piloto e os quatro adversários identificados como remotos. O teste do Rustendo usou apenas um serviço simulado.
+
+**Limpeza dos dados do jogo.** A compilação completa verifica espelhos redundantes em `game-data` após publicar a nova instalação. Atualizações só do runtime preservam os espelhos. O [registro de instalação](log/launcher-install.md) detalha as verificações e os limites dos testes.
+
+A 0.8.1 é a versão pública atual ([notas](../releases/0.8.1.md)). A página **Jogar** escolhe **Infinity** ou **Rustendo (Experimental)** ao lado de **Iniciar jogo**, com o ping de cada servidor, e o launcher recomenda o que responde mais rápido. **Configurações → Vídeo → Qualidade gráfica** oferece Original (o padrão), Médio (resolução interna 75%, FSR 1, pular quadros) e Leve (50%, sem bloom); a janela e a resolução da tela nunca mudam. Pular quadros em corrida solo agora pula só as vistas com jogador: numa Intel UHD 620 em 1080p levou o Mario Kart Stadium de 30,5 para 37,4 FPS, e o Médio segura 58 FPS com 97% da velocidade do jogo ([log de desempenho](log/performance.md)). Em 1x essa GPU não mantém a velocidade total: a corrida avança um passo por quadro.
+
 A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
 
 O modo de depuração do launcher oferece quatro perfis para uma execução. Os relatórios manuais e de falha incluem os dados de hardware disponíveis e os diagnósticos solicitados. [Como usar](GUIDE.md#relatar-um-problema). Com o runtime atualizado, **F10** registra até três incidentes por execução. A inclusão de imagens do jogo é opcional. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
 
 A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
+
+Um clique do mouse na tela de título mantém o controle do jogador 1. [Testes de controles](log/controllers.md)
 
 Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
 
@@ -16,7 +26,7 @@ Controles XInput podem receber movimento de um servidor DSU local. Veja o [guia 
 
 Os pacotes Linux de desenvolvimento reutilizam o importador de DLC incluído mesmo quando montados a partir de uma cópia do repositório no Windows. A importação e a reinstalação passaram no Ubuntu 24.04 via WSL sem o SDK .NET do sistema no PATH.
 
-[English](../en/STATUS.md) · **Português** · Atualizado em 16/12/2026 · Versão pública 0.8.0 · [Notas da 0.8.0](../releases/0.8.0.md)
+[English](../en/STATUS.md) · **Português** · Atualizado em 18/12/2026 · Versão pública 0.8.1 · [Notas da 0.8.1](../releases/0.8.1.md)
 
 Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação. A autorização gráfica ainda precisa de teste real.
 
@@ -24,9 +34,9 @@ No Linux sem Python 3.12, o launcher da 0.8.0 instala o interpretador privado se
 
 Se o instalador encontrar outro AppImage de mesmo nome e conteúdo diferente, ele mostra o caminho e preserva o arquivo. Escolha outra pasta do programa. Uma cópia idêntica pode ser reutilizada. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
-A 0.8.0 é a versão pública atual. **Iniciar jogo** entra no online do Infinity, em **beta**: o launcher faz login com o Discord, reserva um lugar no servidor escolhido (ou na fila dele) e abre o jogo; **Iniciar offline** continua na seta. O Nextendo, cujo serviço está fora do ar, foi retirado; o **Rustendo** aparece em Online como em breve. A versão traz também o Discord Rich Presence opcional, a vibração HD do DualSense por USB no Windows, o movimento via DSU para controles XInput (#377), a opção do Home para a Steam, a correção do travamento do F1 ao trocar para o teclado (#368), erros mais claros do driver Intel, do Passe de Pistas Extras e de pacote incompleto (#340, #225) e a tela dividida experimental para 5 a 8 jogadores. Gráficos, estabilidade e FPS em PCs mais antigos foram um foco principal: num notebook com Intel UHD 620, os dados de vértices vêm do cache da GPU, os resultados de computação ficam na GPU e as pistas não piscam mais quadros corrompidos na entrada. O Rustendo, servidor próprio, está em desenvolvimento como possível alternativa; os dois serviços estão em beta. O jogo entre duas casas pelo Infinity ainda está em testes. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.8.0.md)
+Na 0.8.0, a versão pública anterior, **Iniciar jogo** entrava no online do Infinity, em **beta**: o launcher faz login com o Discord, reserva um lugar no servidor escolhido (ou na fila dele) e abre o jogo; **Iniciar offline** continua na seta. O Nextendo, cujo serviço está fora do ar, foi retirado; o **Rustendo** aparece em Online como em breve. A versão traz também o Discord Rich Presence opcional, a vibração HD do DualSense por USB no Windows, o movimento via DSU para controles XInput (#377), a opção do Home para a Steam, a correção do travamento do F1 ao trocar para o teclado (#368), erros mais claros do driver Intel, do Passe de Pistas Extras e de pacote incompleto (#340, #225) e a tela dividida experimental para 5 a 8 jogadores. Gráficos, estabilidade e FPS em PCs mais antigos foram um foco principal: num notebook com Intel UHD 620, os dados de vértices vêm do cache da GPU, os resultados de computação ficam na GPU e as pistas não piscam mais quadros corrompidos na entrada. O Rustendo, servidor próprio, está em desenvolvimento como possível alternativa; os dois serviços estão em beta. O jogo entre duas casas pelo Infinity ainda está em testes. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.8.0.md)
 
-A 0.7.1, versão pública anterior, trouxe a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
+A 0.7.1 trouxe a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
 
 Esta página é o resumo atual. Investigações datadas, medições e evidências por issue ficam no [registro técnico](log/README.md). As pendências estão no [roteiro](ROADMAP.md).
 
@@ -34,11 +44,11 @@ A instalação pelo launcher da 0.7.0 começa pelos arquivos do jogo. A ação *
 
 Os créditos do projeto e os links dos perfis estão no fim da página **Suporte**.
 
-No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados ficam fora dela. No Windows, **Baixar ZIP portátil** verifica o arquivo e mostra onde ele foi salvo para substituir o `Launcher.exe` manualmente. [Registro do launcher](log/launcher-install.md#modo-portátil-do-windows-no-suporte)
+No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados ficam fora dela. No Windows, **Atualizar agora** troca os arquivos da cópia portátil no lugar depois de verificar o ZIP, e devolve a versão anterior se a nova não abrir. **Baixar ZIP portátil** continua para substituir o `Launcher.exe` manualmente. [Registro do launcher](log/launcher-install.md#modo-portátil-do-windows-no-suporte)
 
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
-A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
+A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar. Após uma compilação bem-sucedida com pacotes, o launcher seleciona `imports/mk8-4.0.1/extracted` na pasta de dados para recompilações futuras.
 **Iniciar jogo** entra no online do Infinity. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** entra no rustendo.network e joga no nosso próprio servidor, ainda **experimental**; entrar na sala de um amigo pela lista de amigos ainda não funciona. O launcher recomenda o servidor que responde mais rápido da sua conexão; os dois continuam liberados.
 
 
@@ -56,7 +66,7 @@ A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página
 
 **Perfil Mii** usa um menu suspenso para os perfis salvos e pede confirmação para excluir o perfil selecionado. **Configurações** separa os controles do jogo da paleta e do estilo dos cantos do launcher. Os padrões do primeiro uso são Original 16:9, zona morta de 10%, vibração de 25% e o limite original de 30 FPS em tela dividida com três ou quatro jogadores. A opção Bloom mostra a N64 Rainbow Road em 16:9.
 
-As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
+As configurações do jogo usam uma barra fixa para salvar, um controle de volume e diagramas para os ícones de botões e o mapeamento do controle. Os botões compartilhados dos menus acompanham automaticamente o controle Xbox ou PlayStation do jogador 1. Também é possível escolher os ícones em Controles sem alterar o mapeamento. O launcher bloqueia essas opções durante a execução e lê os valores gravados quando o jogo fecha ou o processo muda.
 
 No pacote Windows da prévia 0.7.0, a [leitura de um amiibo sintético](log/mii.md#desbloqueio-de-traje-amiibo-e-persistência-na-070) desbloqueou o traje de corrida do Mario, que continuou disponível após reiniciar o jogo.
 

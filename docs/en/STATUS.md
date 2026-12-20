@@ -1,10 +1,20 @@
 # Project status
 
+**Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+
+Infinity and Rustendo launches now allow local variants. Both use the same race roster to identify local controllers. A player completed a live Infinity Worldwide race on Windows with controller one assigned to the fourth racer and all four opponents identified as remote. Rustendo has only been tested with a simulated service.
+
+**Game data cleanup.** Full builds now check for redundant `game-data` mirrors after publishing the new installation. Runtime-only updates leave them alone. The [installation log](log/launcher-install.md) describes the checks and test limits.
+
+0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.
+
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
 Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
+
+A mouse click at the title screen keeps the current player 1 controller. [Controller tests](log/controllers.md)
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
@@ -16,7 +26,7 @@ XInput users can add motion from one local DSU server. See the [controller guide
 
 The Linux development packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-16 · Public release 0.8.0 · [0.8.0 release notes](../releases/0.8.0.md)
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-18 · Public release 0.8.1 · [0.8.1 release notes](../releases/0.8.1.md)
 
 Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. Desktop authorization still needs a live test.
 
@@ -24,9 +34,9 @@ On Linux without Python 3.12, the 0.8.0 launcher installs its private interprete
 
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
-0.8.0 is the current public release. **Start game** plays online on Infinity, in **beta**: the launcher signs in with Discord, takes a place on the chosen server (or in its line) and opens the game; **Start offline** stays under the arrow. Nextendo, whose service is offline, is removed; **Rustendo** appears under Online as coming soon. The release also brings optional Discord Rich Presence, DualSense HD Rumble over USB on Windows, DSU motion for XInput controllers (#377), a Home toggle for Steam, the F1 keyboard crash fix (#368), clearer Intel driver, Booster Course Pass and incomplete package errors (#340, #225) and experimental 5–8 player split-screen. Graphics, stability and FPS on older PCs were a main focus: on an Intel UHD 620 laptop, vertex data comes from the GPU cache, compute results stay on the GPU and courses no longer flash corrupted frames at entry. Rustendo, our own server, is in development as a possible alternative; both services are in beta. Play between two homes on Infinity is still being tested. The game remains experimental and is not 100% finished. [Full notes](../releases/0.8.0.md)
+In 0.8.0, the previous public release, **Start game** played online on Infinity, in **beta**: the launcher signs in with Discord, takes a place on the chosen server (or in its line) and opens the game; **Start offline** stays under the arrow. Nextendo, whose service is offline, is removed; **Rustendo** appears under Online as coming soon. The release also brings optional Discord Rich Presence, DualSense HD Rumble over USB on Windows, DSU motion for XInput controllers (#377), a Home toggle for Steam, the F1 keyboard crash fix (#368), clearer Intel driver, Booster Course Pass and incomplete package errors (#340, #225) and experimental 5–8 player split-screen. Graphics, stability and FPS on older PCs were a main focus: on an Intel UHD 620 laptop, vertex data comes from the GPU cache, compute results stay on the GPU and courses no longer flash corrupted frames at entry. Rustendo, our own server, is in development as a possible alternative; both services are in beta. Play between two homes on Infinity is still being tested. The game remains experimental and is not 100% finished. [Full notes](../releases/0.8.0.md)
 
-0.7.1, the previous public release, brought the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
+0.7.1 brought the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
@@ -34,11 +44,11 @@ Launcher setup in 0.7.0 starts with game files. One **Prepare game** action inst
 
 The project credits and profile links are at the bottom of **Support**.
 
-In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Download portable ZIP** verifies the archive and shows where it was saved for manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
+In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Update now** replaces the portable copy's files in place after verifying the ZIP, and puts the previous version back if the new one does not open. **Download portable ZIP** stays for a manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
 
 **Play → Saves → Import save** validates an extracted 4.0.1 account save, backs up the selected destination, and replaces the Regular or CTGP save. [Save import guide](GUIDE.md#importing-save-data)
 
-The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play.
+The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play. After a successful package build, the launcher selects `imports/mk8-4.0.1/extracted` in your data folder for future rebuilds.
 **Start game** plays online on Infinity. **Start offline**, from the arrow, plays without it. **Online → Steam** and LAN Play in the game also race friends. **Online → Rustendo** signs in to rustendo.network and plays on our own server, still **experimental**; joining a friend's room from the friends list doesn't work yet. The launcher recommends the server that answers faster from your connection; both stay open.
 
 The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs ZIP mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result.
@@ -55,7 +65,7 @@ The 3D preview starts when you open the Mii editor. On Linux, if the WebKit page
 
 **Mii Profile** uses a dropdown for saved profiles and a confirmation dialog to delete the selected profile. **Settings** separates in-game controls from the launcher color scheme and corner style. First-run defaults are Original 16:9, 10% stick dead zone, 25% rumble intensity, and the original 30 FPS cap in three- and four-player split-screen. The Bloom setting previews N64 Rainbow Road in 16:9.
 
-Game settings use a fixed save bar, a single volume slider and controller diagrams for button icons and gamepad binding. The launcher locks these settings while the game runs and reads the saved values when it closes or the game process changes.
+Game settings use a fixed save bar, a single volume slider and controller diagrams for button icons and gamepad binding. Shared menu buttons follow Player 1’s Xbox or PlayStation controller automatically. You can also select a button family in Controls without changing the bindings. The launcher locks these settings while the game runs and reads the saved values when it closes or the game process changes.
 
 In the packaged Windows 0.7.0 preview, a [synthetic amiibo scan](log/mii.md#amiibo-suit-unlock-and-save-persistence-in-070) unlocked the Mario racing suit and the unlock persisted after restarting the game.
 

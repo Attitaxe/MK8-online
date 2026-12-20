@@ -2,6 +2,52 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Shader stutter with a warm cache: one SPIR-V pack instead of a file per shader — 2026-12-20
+
+Same PC (Intel UHD 620 laptop, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`. A measurement-only build (timers around each step of a program and pipeline build, logged every 2 s) showed where shader work goes once every cache is warm:
+
+| Step (warm caches, per call) | Cost |
+| --- | --- |
+| Reading a shader's SPIR-V file from `cache/spirv/` | 1 ms on entering the course, often 5–50 ms during the race, 1.7–1.9 ms on average |
+| Creating a pipeline from the driver's cache | 0.4–0.7 ms |
+| Creating a shader module | 0.03 ms |
+| Compiling GLSL to SPIR-V (a shader the cache does not have yet) | 70–110 ms |
+| Translating Maxwell to GLSL (`cache/xlate.pack` miss) | 0.9–2 ms |
+
+The upstream cache opens one file per stage of each program and touches it (`utime`) so that its pruning keeps it. Reading those files took more build-thread time than the driver spent creating all the course's pipelines (597 ms for 602 reads against 147 ms for 511 pipelines on entry). During the race a program waiting on such a read makes its draws wait (non-scalable targets) or be skipped for a few frames. The translation cache had already measured the same per-file open cost on Windows and chose one pack file.
+
+`toolchain/spirv_pack.py` with `runtime/mk8/graphics/spirv_pack.c` does the same for SPIR-V. `cache/spirv.pack` is opened once and indexed in memory, and a hit costs a seek and a read. Each record carries the upstream key (stage and GLSL source), a second hash of the source and a hash of the words; a record that does not check out is compiled again and stored as a new one. A shader the pack does not have is still looked for in `cache/spirv/`, so an existing cache moves into the pack as it is used, with nothing compiled again. A tail cut short by a crash is written over. Past 768 MB the pack starts again empty (translator changes leave old records behind). `MK8_SPIRV_PACK=0` keeps the per-file cache.
+
+Alternated warm runs, same course and cache content (the runtimes differ only by the pack):
+
+| Run | SPIR-V reads | Program builds | GLSL compiles (new variants) | Worst frame | Skipped draws on the course |
+| --- | --- | --- | --- | --- | --- |
+| Pack (`ej199kgs`) | 1,093 in 204 ms (0.19 ms each) | 565 in 2,669 ms | 21 in 2,245 ms | 294 ms | 4,391 |
+| Files (`lbm59kwe`) | 1,165 in 2,245 ms (1.93 ms each) | 592 in 5,085 ms | 31 in 2,725 ms | 434 ms | 5,695 |
+| Files (`yywtpdj3`) | 1,102 in 1,824 ms (1.66 ms each) | 557 in 3,566 ms | 22 in 1,595 ms | 593 ms | 6,530 |
+
+Without the GLSL compiles, program builds fall from 2.0–2.4 s to 0.4 s per race. The final frames show the same scene rendered intact, and the logs have no errors. Averages (51–54 FPS) stay limited by this GPU and its 15 W budget, which runs hot after several races in a row.
+
+Other findings on the same runs:
+
+- **The course entry stall with a warm cache is not only shaders.** The worst frame (`LARECOMP_VK_PROF=1`, 456 ms) breaks down into 400 ms of command execution, 108 ms of it waiting on the GPU; that 2 s window spent 135 ms waiting for programs, 52 ms building pipeline keys and 88 ms on textures (100 MB uploaded, 2,565 image views created).
+- **Each race still meets 14–31 shader variants that its cache does not have.** 37 of the 49 new ones in one run had already appeared in other runs: which variants a race shows depends on the run, and a player's cache gathers them over time. Each costs 70–110 ms of GLSL compile on a build thread.
+- **`MK8_PIPELINE_WARM=1` after an update.** The translation cache is tied to the runtime executable (size and time), so every new build translates again. With the translation cache removed and recipes kept, the replay rebuilt 641 recipes in 4 s at the title screen, and course entry stayed the same (369 vs 430 ms): translation is not what this stall waits on.
+
+### Roadmap for shader stutter
+
+In order of expected gain on what was measured:
+
+1. **Per-course warm-up during the loading screen.** Tag each recipe in `cache/pipeline_recipes2.bin` with the course it was recorded on, and when a course starts loading (`mk8_course_folder`) build its programs and pipelines on the build pool before the first frame. This moves the full waits for non-scalable targets (shadow and cube maps, `toolchain/prefetch_nowait.py`) into the loading screen. It only works for courses already played; nothing from the game is shipped.
+2. **Hand replayed pipelines to the game instead of destroying them.** Today the replay fills the driver's cache and destroys the pipeline, so the game still pays a 0.4–0.7 ms creation per pipeline per session. A pool keyed by the pipeline key without its program pointer, plus a hash of each stage's GLSL, would let `build_pipeline` take a ready pipeline (pipeline layouts built from the same SPIR-V are compatible). This costs memory, so it suits PCs with more RAM.
+3. **GLSL compile of new variants (70–110 ms each).** Compile them at a lower priority than reads, and on PCs with many cores in parallel with each other (today they share the build pool). Measure `shaderc` optimization level zero against a direct glslang call.
+4. **Translation cache key.** Key `cache/xlate.pack` on a fingerprint of the translator sources computed at build time, instead of the executable's size and time, so that an update that does not touch the translator keeps the translations.
+5. **Texture uploads on entry (100 MB, 2,565 views).** Spread uploads over the intro flyover or move them to a transfer queue; measure `toolchain/view_batch.py` (not ported) on Intel, where view creation may cost more than the 0.06 ms measured on AMD.
+6. **Long term: `VK_EXT_graphics_pipeline_library`.** Build vertex input, pre-rasterization, fragment and output libraries separately and fast-link them at the draw (as DXVK does), then optimize in the background. No draw would wait or be skipped for a pipeline. A large refactor of `exec.c`, behind a capability check.
+7. **Translator in parallel.** `translate_lock` keeps one translation at a time; a translator without shared state would let cold caches (first course visits) translate on every build worker.
+
+For weaker PCs these lower the build-thread load that competes with the game for 2–4 cores (with `toolchain/build_priority.py`, dynamic resolution and frame skipping). For stronger PCs, items 1, 2 and 6 remove the remaining waits on a warm cache.
+
 ## CPUs with few cores: the shader build pool — 2026-12-07
 
 The pool that builds shaders and pipelines had `logical cores − 4` threads (at least 4) at normal priority. On a 4-thread CPU those 4 competed with the game's threads for the cores; a process limited to 4 cores of a larger CPU even got 16.
@@ -532,3 +578,43 @@ Translation cache hits skip the translator lock. Heap bounds are set at renderer
 ## Draw and upload costs (#357)
 
 The renderer skips irrelevant shadow scans and rejects non-overlapping ranges before checking marked pages. Video uploads reuse the pending allocation and retain the old frame if growth fails. Above-cap vertex uploads keep using transient copies. The proposed second heap import mixed offsets with absolute addresses and did not check the bind result. The optional pipeline catalog now holds 8192 recipes.
+
+## Lighter graphics at 1080p on the Intel UHD 620 — 2026-12-18
+
+Goal: a lighter game at 1080p without lowering the resolution. Same PC (i3-10110U, Intel UHD 620), Mario Kart Stadium Time Trial, frames 1500–4300, the warm-up run's shader cache copied into each run, FSR 1, `scripts/test-race.py --set` (new: overrides a setting in the session copy only).
+
+| Run | Mean FPS (frames) | Course average | Game speed | 1% low |
+| --- | --- | --- | --- | --- |
+| 1x (1080p), original | 36.4 | 38.0 | 63% | 23 |
+| 1x, shadow maps at 50% | 36.1 | — | — | — |
+| 1x, shadow maps at 25% | 35.9 | — | — | — |
+| 1x, bloom off | 34.7 | 36.7 | 61% | 21 |
+| 1x, Light preset (bloom off + frame skipping) | 35.7 | 36.9 | 61% | 22 |
+| 75% internal, FSR 1 | 58.1 | 57.0 | 95% | 28 |
+| 50% internal, FSR 1 | 59.1 | 58.7 | 98% | 51 |
+
+- The shadow maps (one 2048×2048 depth target, format `0x34`, and a 1024×1024 two-layer one, `0x32`) were drawn smaller as scalable targets of their own factor. No gain, and no visible change on the kart's shadow at 25%: the experiment was removed.
+- Bloom and frame skipping are within run-to-run noise. Even the menu runs at 33 FPS at 1x: this GPU is limited by the pixels drawn per frame, so the internal resolution is what changes the frame rate. At 75% the image keeps karts, items, HUD and minimap sharp; text on billboards is softer.
+
+## Frame skipping in solo races skipped one view and drew three — 2026-12-18
+
+The race renderer keeps four view slots even in a solo race. With Video → Frame skipping on, the scheduler doubled the cadence of every slot; on an off turn the player's view reused its cached image (state 1), but the three empty slots have no cache and became "draw" (state 2), so the option drew three views nobody sees. A temporary per-view trace showed `v0 cache … state 1 | v1-v3 cache 0 state 2`. `mk8_frame_skip_view` now limits the doubled cadence to views with a player (the race rules' screen count, the same field the split-screen cadence reads); empty slots keep the game's own state.
+
+Same PC (Intel UHD 620), Mario Kart Stadium Time Trial at 1x (1080p), warm cache, runs alternated to cancel thermal drift:
+
+| Frame skipping | Course average | Game speed |
+| --- | --- | --- |
+| On | 36.9 | 61% |
+| Off | 30.5 | 51% |
+| On | 37.9 | 63% |
+| Off | 30.5 | 51% |
+
+Every other frame now takes 0.7 ms of translation instead of ~17 ms, but still ~20 ms in total: the GPU still runs the screen-wide post-processing (bloom, composition, the 640×360 copy the stadium screens read) and catches up on the previous frame. Race images showed the kart, items, HUD and minimap intact. Default Off is unchanged.
+
+### Further frame skipping at 1x, and the Medium preset — 2026-12-18
+
+What the GPU still does on a skipped tick: 3–4 screen-wide passes (composition to 1080p, the HDR copy, the 640×360 copy the stadium screens read, HUD, final copy), about 5 ms, against ~65 passes and ~1,200 draws on a drawn tick. A skipped tick still takes 16–22 ms: it waits for the previous drawn tick on the GPU, and never goes under the 60 Hz present. MK8 also lowers its own scene resolution under load (1695×953, 1582×890 and 1440×810 seen in one race).
+
+Experiment, not kept: drawing the solo view one tick in three while behind (alternated runs, frame skipping on, 1x): 41.6 and 40.2 FPS (69% and 67% game speed) against 37.9 and 36.9 (63% and 61%) for one in two, with the scene updating ~15–20 times a second. Skipping the screen-wide passes too would save at most ~5 ms per two ticks. At 1x this GPU cannot hold full game speed.
+
+Medium preset (75% internal, FSR 1) on the same race: frame skipping off 52.8 FPS (88% game speed, 1% low 41); on 58.1 FPS (97%, 1% low 36).

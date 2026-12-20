@@ -515,6 +515,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache
     prepare_translation_cache(runtime)
+    from spirv_pack import prepare as prepare_spirv_pack
+    prepare_spirv_pack(runtime)
     from vertex_cache_age import prepare as prepare_vertex_cache_age
     prepare_vertex_cache_age(runtime)
     from texture_retire import prepare as prepare_texture_retire
@@ -824,6 +826,30 @@ def run(args, log, env):
         raise ValueError(f'{log.name}:\n' + result.stderr.decode('utf-8', 'replace')[-6000:])
 
 
+LLD_FALLBACK = 'ld.lld não reconheceu as bibliotecas do GCC do sistema; ligando com o linker GNU (ld.bfd).'
+
+
+def link_linux(args, log, env, which=shutil.which):
+    """Links with ld.lld, or with the system's GNU linker when ld.lld cannot read the GCC runtime.
+
+    (#428) CachyOS ships GCC 16 runtime libraries (libgcc.a, libgcc_s.so) that its ld.lld rejects as
+    "unknown file type". GNU ld comes with the GCC that built them and reads them; every other failure
+    and every system where ld.lld works keep the ld.lld result.
+    """
+    try:
+        run(args, log, env)
+    except ValueError as error:
+        if 'unknown file type' not in str(error) or not which('ld.bfd'):
+            raise
+        print(LLD_FALLBACK, flush=True)
+        first = log.read_bytes()
+        try:
+            run(['-fuse-ld=bfd' if a == '-fuse-ld=lld' else a for a in args], log, env)
+        except ValueError as retry:
+            log.write_bytes(first + b'\n--- ld.bfd ---\n' + log.read_bytes())
+            raise ValueError(f'{error}\n\nld.bfd:\n{retry}') from None
+
+
 def prepared_headers(runtime):
     # Prepared C/C++ units include both declarations and implementation fragments.
     return {'prepared/'+str(p.relative_to(runtime)): digest(p)
@@ -855,7 +881,7 @@ def build_host(source, output, workers=None, game_library=None):
         # Export only the shared runtime ABI used by the generated game code.
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
-        exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
+        exported.extend(['mk8_variant_overlay', 'mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view'])
         from eight_players import EXPORTS as eight_player_exports
         exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',
@@ -961,7 +987,7 @@ def build_host(source, output, workers=None, game_library=None):
     exe = output/HOST_NAME
     if not WINDOWS:
         pending = exe.with_suffix('.pending')
-        run([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
+        link_linux([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
              '-o', pending, *linux_libraries(), '-Wl,-rpath,'+str(LINUX_SDK/'lib'), '-lpthread', '-ldl', '-lm',
              '-Wl,-z,stack-size=268435456'], output/'host-link.log', env)
         if game_library is not None:
@@ -1198,7 +1224,7 @@ def link_elf_game(archive, output, source, library, env):
     require_space(output, 4 * 1024**3 + sum(p.stat().st_size for p in objects.glob('*/*.o')))
     diagnostics = ROOT/'runtime/mk8/support/ubsan_report.c'
     pending = library.with_suffix('.pending.so')
-    run([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
+    link_linux([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
          '-DGAMELIB_ID="'+GAME_ABI_ID+'"', '-I'+str(source/'runtime'),
          '-o', pending, diagnostics, '-Wl,--whole-archive', archive, '-Wl,--no-whole-archive'], output/'game-link.log', env)
     pending.replace(library)

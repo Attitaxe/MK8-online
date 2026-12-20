@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Ícones compartilhados dos menus (#423)
+
+O runtime identifica pelo conteúdo as oito texturas comuns de botões da versão 4.0.1 (A, B, X, Y, L, R, ZL, ZR) após o deswizzle. Durante o envio à GPU, troca o símbolo com o mesmo mapeamento usado nas dicas do controle. Mudanças de família ou de mapeamento invalidam os ícones em cache. O modo automático mantém a arte original para o teclado e controles desconhecidos. Joy-Con individual na horizontal, texturas personalizadas e mapeamentos sem suporte preservam a arte original.
+
+## Clique do mouse na tela de título
+
+Na tela de título do MK8 4.0.1, um clique selecionava o teclado e deslocava o controle do jogador 1 para outra vaga. Agora o clique confirma o controle ou o par de Joy-Con atual. Se a primeira vaga estiver sem controle, o clique seleciona o teclado. A seleção pelo teclado, pelo toque e na entrada direta em salas LAN permanece igual.
+
+Na base `8378f457`, as novas verificações falharam em dois cenários do título e na simulação do GameInput com Steam. Após a correção, os 43 cenários de `test_mixed_gamepads.py` passaram com dispositivos SDL virtuais, inclusive o clique antes do primeiro botão do controle. O usuário confirmou que o controle continuou funcionando após clicar na tela de título na build local com a Entrada Steam ativa.
+
 ## Linhas extras no F1 após o suporte a oito jogadores — 15/12/2026
 
 O layout compartilhado de configurações mostrava as oito linhas de início. O F1 só atualiza as cinco primeiras, deixando a sexta na altura do painel de ajuda. As linhas 6–8 agora começam ocultas até a configuração de controles solicitá-las. Nas builds existentes é preciso gerar novamente o layout de configurações. Foram verificados o layout empacotado do MK8 4.0.1 usado pelas páginas de cursor e transição e o teste compilado com oito vagas. Ainda falta confirmar a aparência no jogo.

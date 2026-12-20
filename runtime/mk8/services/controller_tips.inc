@@ -10,6 +10,20 @@ static SDL_SpinLock mk8_tip_lock;
 static Mk8TipSnapshot mk8_tip_snapshot;
 static SDL_JoystickID mk8_tip_p1, mk8_tip_owner;
 static _Atomic int mk8_tip_icons;
+static _Atomic uint32_t mk8_prompt_revision;
+static int mk8_prompt_family;
+
+uint32_t texpatch_generation(void) { return mk8_prompt_revision; }
+
+// Common menu textures are shared by all players, like the P1 navigation hints.
+const char *mk8_prompt_label(unsigned index) {
+    static const int slots[]={BIND_A,BIND_B,BIND_X,BIND_Y,BIND_L,BIND_R,BIND_ZL,BIND_ZR};
+    SDL_LockSpinlock(&mk8_tip_lock);
+    const char *label=mk8_prompt_family && index<sizeof slots/sizeof *slots ?
+        bind_pad_label(mk8_tip_snapshot.buttons[slots[index]],mk8_prompt_family) : NULL;
+    SDL_UnlockSpinlock(&mk8_tip_lock);
+    return label;
+}
 void mk8_tip_icon_choice(int icons) { mk8_tip_icons=icons; }
 void mk8_tip_bindings(int16_t *keys, int16_t *buttons);
 
@@ -104,7 +118,16 @@ void mk8_tip_sync(void) {
     }
     atomic_store(&mk8_draft_navigation,navigation);
     mk8_tip_bindings(snap.keys,snap.buttons);
+    int family=snap.p1.source==MK8_TIP_XBOX ? 1 : snap.p1.source==MK8_TIP_PLAYSTATION ? 2 : 0;
+    if (snap.p1.source==MK8_TIP_NONE || snap.p1.source==MK8_TIP_KEYBOARD) {
+        int choice=mk8_tip_icons;
+        family=choice==PROMPTS_XBOX ? 1 : choice==PROMPTS_PLAYSTATION ? 2 : 0;
+    }
     SDL_LockSpinlock(&mk8_tip_lock);
+    if (family!=mk8_prompt_family || (family && memcmp(snap.buttons,mk8_tip_snapshot.buttons,sizeof snap.buttons))) {
+        mk8_prompt_family=family;
+        ++mk8_prompt_revision;
+    }
     mk8_tip_snapshot=snap;
     SDL_UnlockSpinlock(&mk8_tip_lock);
 }

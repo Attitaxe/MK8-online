@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -492,6 +493,44 @@ class InfinityTests(unittest.TestCase):
         expect(row).to_have_text("Official0/50Selected server")
         self.wait(lambda: not (folder / "infinity-session").exists())
         self.assertNotIn("ticket.seat", (folder / "game.log").read_text())
+
+    def test_play_page_picks_infinity_or_rustendo(self):
+        # Neither server answers the latency check here: Infinity until the player picks.
+        with mock.patch.dict(os.environ, MK8_LATENCY_INFINITY="127.0.0.1:9", MK8_LATENCY_RUSTENDO="127.0.0.1:9"):
+            page = self.launcher()
+        folder = self.folder / "a"
+        self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        self.build(folder, infinity=True)
+        page.locator('[data-tab="play"]').click()
+        choice = page.locator("#play-network")
+        infinity, rustendo = choice.locator('[data-network="infinity"]'), choice.locator('[data-network="rustendo"]')
+        expect(choice).to_be_visible()
+        expect(infinity).to_have_attribute("aria-checked", "true")
+        expect(rustendo.locator(".service-badge")).to_have_text("Experimental")
+        expect(page.locator("#play-beta")).to_have_text(
+            "Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
+
+        rustendo.click()
+        expect(rustendo).to_have_attribute("aria-checked", "true")
+        expect(infinity).to_have_attribute("aria-checked", "false")
+        expect(page.locator("#play-beta")).to_have_text(
+            "Start game plays online on Rustendo. To play without internet, use Start offline from the arrow.")
+        expect(page.locator("#play-server-name")).to_have_text("You are not signed in to Rustendo.")
+        expect(page.locator("#play-server-change")).to_have_text("Rustendo account")
+        # Without a Rustendo account, Start game opens its sign-in in Online (nothing of Infinity is asked).
+        page.locator("#play-main").click()
+        expect(page.locator("#online-rustendo-panel")).to_be_visible()
+        expect(page.locator("#notice")).to_have_text("Sign in to Rustendo to play.")
+        self.assertEqual(self.fake.called("tokens"), [])
+
+        # The choice is kept for the next start, and Infinity is one click away.
+        page.reload()
+        page.locator('[data-tab="play"]').click()
+        expect(rustendo).to_have_attribute("aria-checked", "true")
+        infinity.click()
+        expect(page.locator("#play-beta")).to_have_text(
+            "Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
+        expect(page.locator("#play-server-change")).to_have_text("Change server")
 
     def test_rustendo_tab_offers_sign_in(self):
         page = self.launcher()

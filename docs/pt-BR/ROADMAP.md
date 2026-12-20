@@ -6,6 +6,14 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real · **[próximo]** planejado para depois desta versão.
 
+## Versão 0.8.1
+
+- **[validação] Rustendo entre casas.** Entrar e jogar pelo launcher funciona; a sala de um amigo ainda não chega ao jogo.
+- **[validação] Perfis gráficos em outras GPUs fracas.** Medido só numa Intel UHD 620; confirmar Médio e Leve em outras GPUs integradas e mais antigas.
+- **[validação] Áudio 5.1** em sistemas surround reais.
+- **[visível] Velocidade total em 1x em GPUs fracas.** A corrida avança um passo por quadro, então uma GPU que não desenha 60 FPS deixa a corrida lenta. Pular quadros desenha a cena a cada dois quadros, mas o quadro pulado ainda espera a GPU; o Médio é a resposta hoje.
+- **[próximo] Fim de quadro mais barato.** As cópias de tela cheia no fim de cada quadro custam ~1,3 ms cada na UHD 620; verificar quais o jogo nunca lê.
+
 ## Versão 0.8.0
 
 - **[validação] Infinity entre duas casas.** **Iniciar jogo** entra no online do Infinity (beta). Duas instâncias no mesmo PC correram num servidor local, por conexão direta e pelo relay. Falta: uma corrida entre duas casas pelo servidor oficial, Room ID e amigos entre casas, o relay pela internet e o Linux.

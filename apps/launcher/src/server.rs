@@ -72,7 +72,7 @@ pub struct App {
     internet_room: Option<InternetRoom>,
     steam_room: Option<SteamRoom>,
     gateway: Option<Gateway>,
-    game: Option<Child>,
+    game: Option<mk8_build_manager::supervisor::GameProcess>,
     game_runtime_pid: Option<u32>,
     game_started: Option<SystemTime>,
     offline_play: bool,
@@ -1284,8 +1284,9 @@ impl App {
                 return true;
             }
             // An existing host can predate the capability fields within the same test version.
-            // A matching host alone does not establish that the guest calls the cadence hook.
+            // Cadence and variant hooks also require a compatible game library.
             !game.split_screen_60fps_supported
+                || !game.files.contains_key("variant-codec")
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
                 || (cfg!(windows) && !game.dualsense_hd_supported)
@@ -1346,6 +1347,10 @@ impl App {
             .or_else(|| self.steam_room.as_ref().map(|room| room.code.clone()))
             .or(p2p_code);
         let mut status = json!({"dlc":dlc,"dlc_import":self.dlc_import.status(),"ctgp":ctgp,"ctgp_import":self.ctgp_import.status(),"mii_preparation":mii_preparation,"package_import":package_import,"import_ready":package_import && imported.is_dir(),"room_menu":self.room_menu,"setup":self.setup.status(),"tools":self.tools,"tools_ready":self.tools.iter().all(|c|c["ok"]==true),"native_dialogs":self.window.is_some(),"build":build,"candidate":candidate_exists,"candidate_stale":candidate_stale,"candidate_version":candidate_version,"game_exit":self.game_exit,"installed":install.is_some(),"profile":install.as_ref().map(|i|&i.profile),"gameplay_verified":install.as_ref().is_some_and(|i|i.gameplay_verified),"game_pid":self.game.as_ref().map(|c|c.id()),"session":{"hosting":self.host.is_some(),"internet_available":relay::url().is_some(),"room_code":room_code,"stun_endpoint":self.host.as_ref().and_then(|h|h.stun_endpoint.map(|e|e.to_string())),"steam_available":steam_status.dll_found,"steam_active":self.steam_room.is_some(),"steam_lobby_id":self.steam_room.as_ref().map(|r|r.lobby_id.to_string()),"steam_persona":steam_status.persona,"steam_ready":steam_status.ready,"steam_invites":self.steam_invites.len(),"steam_error":self.steam_error,"pending_play":self.pending_play.map(|play| play.role),"steam_auto_join":self.steam_auto_join,"relay":self.host.as_ref().map(|h|h.address.to_string()),"participants":self.host.as_ref().map(|h|h.connected()).unwrap_or(0),"connected":self.gateway.as_ref().is_some_and(|g|g.connected()),"slot":self.gateway.as_ref().map(|g|g.slot),"bridge_port":self.gateway.as_ref().map(|g|g.local_addr.port()),"diagnostic_only":install.is_none() && self.candidate().is_none()},"checks":mk8_installer::inspect(&paths),"files":game_files(&self.config, package_import && imported.is_dir()),"upstream":"Runtime local","root":self.root,"version":update::CURRENT,"updates":{"configured":update::repository().is_some(),"installable":update::installable(self.portable_home.is_some())},"last_report":self.last_report,"data_dir":self.local,"windowed":self.window.is_some(),"platform":std::env::consts::OS});
+        // Resolve on every launch so a moved portable installation keeps using its own import.
+        if package_import && imported.is_dir() && candidate.is_some() {
+            status["files"]["import_folder"] = json!(Path::new(&paths.exefs).parent());
+        }
         // (the launcher refuses to start a build made by another version, and the UI keeps only Install and Support open)
         status["candidate_outdated"] = json!(
             candidate_exists
@@ -2435,9 +2440,10 @@ impl App {
                 }
                 Ok(json!({"message":"Sessão encerrada."}))
             }
-            ("GET", "/api/mods") => Ok(json!(
-                crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-            )),
+            ("GET", "/api/mods") => crate::romfs_mods::variants::listing(
+                &self.local,
+                self.installation().or_else(|| self.candidate()).as_ref(),
+            ),
             ("POST", "/api/mods/crash/ack") => {
                 self.mod_crash_notice = None;
                 Ok(json!(null))
@@ -2469,7 +2475,17 @@ impl App {
                     return Ok(self.mod_import.status());
                 }
                 let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
+                let install = self.installation().or_else(|| self.candidate());
                 let edit = match value["action"].as_str() {
+                    Some("inspect" | "configure") => {
+                        return romfs_mods::variants::manage(
+                            &self.root,
+                            &self.local,
+                            install.as_ref(),
+                            &self.tool_language(),
+                            &value,
+                        )
+                    }
                     None | Some("toggle") => Edit::Toggle(
                         id()?,
                         value["enabled"]
@@ -2484,9 +2500,7 @@ impl App {
                     _ => return Err("Ação de mod inválida.".into()),
                 };
                 romfs_mods::edit(&self.local, edit)?;
-                Ok(json!(
-                    romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-                ))
+                romfs_mods::variants::listing(&self.local, install.as_ref())
             }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -3401,13 +3415,29 @@ mod tests {
             expected
         );
         assert!(crate::romfs_mods::any_enabled(&root));
+        assert!(crate::romfs_mods::enabled_variants(&root)
+            .unwrap()
+            .is_empty());
+        for name in ["Paint", "Água"] {
+            fs::write(mods.join(name).join("variant.json"), "{}").unwrap();
+        }
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint"]
+        );
 
         let toggle = r#"{"id":"Água","enabled":true}"#;
+        let replace = r#"{"action":"configure","id":"Paint","mode":"replacement","previous":{"active":true,"marker":{}}}"#;
         let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
         assert!(app.handle(&Method::Post, "/api/mods", toggle).is_err());
+        assert!(app.handle(&Method::Post, "/api/mods", replace).is_err());
         drop(guards);
         let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
         assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint", "Água"]
+        );
         assert_eq!(
             fs::read(mods.join("mods.ini")).unwrap(),
             [before.as_slice(), "New=0\nÁgua=1\n".as_bytes()].concat(),
@@ -3430,6 +3460,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(renamed["mods"][1], json!({"id":"Water","enabled":true}));
+        assert_eq!(renamed["variants"]["Water"]["marker"]["id"], "Água");
         assert_eq!(renamed["crashed"], json!(["Paint", "Water"]));
         assert!(mods.join("Water/romfs").is_dir());
         assert!(!mods.join("Água").exists());
@@ -3560,13 +3591,13 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    fn discord_presence_requires_opt_in_and_survives_restart() {
+    fn discord_presence_is_on_by_default_and_survives_restart() {
         let root = std::env::temp_dir().join(format!("mk8-discord-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let app = || App::new(root.clone(), root.clone(), Config::default(), None);
         let endpoint = "/api/discord-presence";
         let read = || app().handle(&Method::Get, endpoint, "").unwrap()["enabled"].clone();
-        assert_eq!(read(), false);
+        assert_eq!(read(), true); // (on by default: no choice saved yet)
         assert!(app()
             .handle(&Method::Post, endpoint, r#"{"enabled":"yes"}"#)
             .is_err());
@@ -3576,7 +3607,11 @@ mod tests {
             assert_eq!(read(), flag);
             assert_eq!(crate::discord::enabled(&root), flag);
         }
+        // Turning it off survives a restart; a damaged choice file falls back to the default.
+        assert!(!crate::discord::enabled(&root));
         fs::write(root.join("discord-presence.json"), "broken").unwrap();
+        assert!(crate::discord::enabled(&root));
+        fs::write(root.join("discord-presence.json"), "x".repeat(64)).unwrap();
         assert!(!crate::discord::enabled(&root));
         fs::remove_dir_all(root).unwrap();
     }
@@ -3731,7 +3766,7 @@ mod tests {
             }
             let mut child = test_shell("exit 0", "exit 0").spawn().unwrap();
             child.wait().unwrap();
-            app.game = Some(child);
+            app.game = Some(child.into());
             app.prepare_steam_join().unwrap();
             assert!(!app.session_busy());
             assert!(app.pending_play.is_none());
@@ -3763,7 +3798,8 @@ mod tests {
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::null())
                 .spawn()
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let rejected = app.prepare_steam_join().is_err();
         let still_running = app.game.as_mut().unwrap().try_wait().unwrap().is_none();
@@ -3874,6 +3910,38 @@ mod tests {
     }
 
     #[test]
+    fn package_rebuild_finds_local_import_after_packages_are_removed() {
+        let root = std::env::temp_dir().join(format!("mk8-reuse-import-{}", std::process::id()));
+        let import = root.join("imports/mk8-4.0.1");
+        fs::create_dir_all(import.join("extracted")).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        app.config.base_package = "removed.nsp".into();
+        app.config.update_package = "removed-update.nsz".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
+        save(
+            &root.join("candidate.json"),
+            &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
+                "executable":{"path":"fixture.exe","sha256":"a".repeat(64),"bytes":1},
+                "files":{}, "data_root":import,"shader_root":".","gameplay_verified":false}),
+        )
+        .unwrap();
+        let status = app.status();
+        assert_eq!(status["candidate_stale"], true);
+        assert_eq!(
+            status["files"]["import_folder"],
+            json!(import.join("extracted"))
+        );
+        fs::remove_dir(import.join("extracted")).unwrap();
+        assert_eq!(app.status()["files"]["import_folder"], json!(import));
+        app.config.base_package.clear();
+        app.config.update_package.clear();
+        app.config.exefs = "custom/exefs".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_build_from_another_launcher_version_cannot_be_played() {
         let root = std::env::temp_dir().join(format!("mk8-outdated-build-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
@@ -3920,6 +3988,7 @@ mod tests {
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
             "dualsense_hd_supported":true,"course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3927,6 +3996,11 @@ mod tests {
         candidate["split_screen_60fps_supported"] = json!(true);
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert_eq!(app.status()["candidate_stale"], false);
+        candidate["files"] = json!({});
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert_eq!(app.status()["candidate_stale"], true);
+        assert!(!app.candidate_outdated());
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         candidate
             .as_object_mut()
             .unwrap()
@@ -4011,7 +4085,8 @@ mod tests {
         )
         .unwrap();
         save(&root.join("candidate.json"), &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
-            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
+            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1},
+            "files":{"variant-codec":{"path":"fixture.codec","sha256":hash,"bytes":1}},
             "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,

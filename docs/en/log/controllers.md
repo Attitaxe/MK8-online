@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Shared menu prompts (#423)
+
+The runtime matches the eight common 4.0.1 button textures (A, B, X, Y, L, R, ZL, ZR) by content after deswizzling. It changes the label on upload using the same binding snapshot as the controller hints. Changes to the family or bindings invalidate cached prompts. Automatic mode keeps the original artwork for keyboard and unrecognized controllers. Single sideways Joy-Cons, custom textures and unsupported bindings retain their original artwork.
+
+## Mouse clicks at the title screen
+
+On the MK8 4.0.1 title screen, a click used to select the keyboard and move the player 1 controller to another slot. A click now confirms the current controller or Joy-Con pair. With no controller in the first slot, it selects the keyboard. Keyboard, touch and direct LAN room selection are unchanged.
+
+At base commit `8378f457`, the new checks failed in two title scenarios and in the simulated Steam GameInput scenario. After the fix, all 43 scenarios in `test_mixed_gamepads.py` passed with virtual SDL devices, including a click before the first controller press. The tester confirmed that the controller still worked after clicking the title screen in the local build with Steam Input enabled.
+
 ## Extra rows in F1 after eight-player support — 2026-12-15
 
 The shared Settings layout initially showed all eight rows. F1 updates only the first five, leaving row 6 at the same height as the help panel. Rows 6–8 now start hidden until controller setup requests them. Regenerate the settings layout for existing builds. Verified the packed MK8 4.0.1 layout used by both cursor and fader pages and the compiled eight-seat controller test. In-game appearance still needs confirmation.

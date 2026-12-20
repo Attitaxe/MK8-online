@@ -12,6 +12,8 @@
 
 static char g_pack[1024];
 static _Atomic bool g_controller_layout;
+static _Atomic bool g_variant_overlay;
+bool mk8_variant_overlay(void) { return g_variant_overlay; }
 static _Atomic enum { LAYOUT_PENDING, LAYOUT_PRESENT, LAYOUT_MISSING } g_settings_layout;
 bool mk8_settings_layout_available(void) { return g_settings_layout==LAYOUT_PRESENT; }
 bool mk8_settings_layout_unavailable(void) { return g_settings_layout==LAYOUT_MISSING; }
@@ -45,6 +47,9 @@ static const char *game_layouts(bool user_common, bool user_menu) {
     bool conflict=user_common || user_menu || has_layout(mod,"/romfs","common") || has_layout(mod,"/romfs","menu") ||
                   ((custom_common || custom_menu) && !(combined && *combined));
     const char *settings = conflict ? NULL : mk8_settings_romfs_overlay();
+    // Never run the selector against another mod's native panes.
+    const char *catalog = getenv("MK8_VARIANT_CATALOG");
+    g_variant_overlay = settings && combined && *combined && catalog && *catalog;
     g_settings_layout=settings ? LAYOUT_PRESENT : LAYOUT_MISSING;
     if (!settings) {
         // Keep a mod's own common.sarc intact. Older builds may lack the standalone layout.

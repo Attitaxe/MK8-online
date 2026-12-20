@@ -136,6 +136,9 @@ class LauncherTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         selectors = page.locator("#play .play-shortcuts")
         before = selectors.bounding_box()
+        # The server picker sits right under Start game; the options panel floats over it without moving it.
+        network = page.locator("#play-network")
+        below = network.bounding_box() if network.is_visible() else before
         toggle = page.locator("#play-options")
         panel = page.locator("#play-options-panel")
         offline = page.locator("#play-offline")
@@ -146,11 +149,13 @@ class LauncherTests(unittest.TestCase):
         expect(panel).to_have_css("animation-name", "play-options-slide")
         panel.evaluate("node => Promise.all(node.getAnimations().map(animation => animation.finished))")
         self.assertEqual(selectors.bounding_box(), before)
+        if network.is_visible():
+            self.assertEqual(network.bounding_box(), below)
         start_box, offline_box = start.bounding_box(), offline.bounding_box()
         self.assertAlmostEqual(offline_box["x"] - start_box["x"], 13.5, delta=1)
         self.assertEqual(offline_box["x"] + offline_box["width"], start_box["x"] + start_box["width"])
         self.assertEqual(offline_box["y"], start_box["y"] + start_box["height"])
-        self.assertGreater(offline_box["y"] + offline_box["height"], before["y"])
+        self.assertGreater(offline_box["y"] + offline_box["height"], below["y"])
         page.keyboard.press("Escape")
         expect(toggle).to_be_focused()
         expect(offline).to_be_hidden()
@@ -197,6 +202,67 @@ class LauncherTests(unittest.TestCase):
         page.evaluate("refresh()")
         expect(mod).to_be_enabled()
         expect(mod).not_to_be_checked()
+
+    def test_launcher_romfs_variant_settings_and_explicit_links(self):
+        page = self.page(viewport={"width": 850, "height": 620})
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        packs = [{"id": "Paint", "enabled": True}, {"id": "Icons", "enabled": False}]
+        listing = {"mods": packs, "variants": {}, "variant_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {}, "parts": [], "links": [], "extra": False}
+                if change["id"] == "Paint":
+                    data["drivers"] = {"Luigi": "Luigi"}
+                else:
+                    data["links"] = [{"pack": "Paint", "name": "Luigi", "driver": "Luigi",
+                                      "roles": ["Chara", "MapChara"]}]
+            elif change:
+                calls.append(change)
+                if change.get("mode") == "variant":
+                    listing["variants"]["Paint"] = {"active": True, "marker": {"id": "Straße", "label": change["label"]}}
+                elif change.get("mode") == "link":
+                    listing["variants"]["Icons"] = {"active": True, "marker": {
+                        "target": "STRASSE", "driver": "Luigi", "roles": change["roles"]}}
+                    listing["variant_targets"] = {"Icons": "Paint"}
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Replacement Paint").click()
+        dialog = page.get_by_role("dialog", name="Paint")
+        expect(dialog).to_contain_text("Luigi")
+        dialog.get_by_role("radio", name=re.compile("^Variant")).check()
+        dialog.get_by_label("In-game name").fill("Paint <Test>")
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_role("button", name="Variant Paint")).to_be_enabled()
+        expect(page.get_by_text("Paint <Test>", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Replacement Icons").click()
+        dialog = page.get_by_role("dialog", name="Icons")
+        dialog.get_by_role("radio", name=re.compile("^Add-on")).check()
+        save = dialog.get_by_role("button", name="Save")
+        expect(save).to_be_disabled()
+        dialog.get_by_label("Target variant").select_option(label="Paint · Luigi")
+        dialog.get_by_label("Minimap").uncheck()
+        save.click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls, [
+            {"action": "configure", "id": "Paint", "previous": None, "mode": "variant", "label": "Paint <Test>"},
+            {"action": "configure", "id": "Icons", "previous": None, "mode": "link",
+             "target": "Paint", "driver": "Luigi", "roles": ["Chara"]},
+        ])
+        expect(page.get_by_role("switch", name="Icons")).not_to_be_checked()
+        expect(page.get_by_text("→ Paint", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Add-on Icons").click()
+        expect(dialog.get_by_label("Target variant")).to_have_value("0")
+        expect(dialog.get_by_label("Minimap")).not_to_be_checked()
 
     def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
         page = self.page(index=1)
@@ -1648,7 +1714,7 @@ class LauncherTests(unittest.TestCase):
 
         page.route("**/api/status", portable_status)
         page.route("**/api/update/check", lambda route: route.fulfill(json={"ok": True, "data": {
-            "available": True, "installable": False, "portable_zip": True, "managed": False,
+            "available": True, "installable": True, "portable_zip": True, "managed": False,
             "message": "Versão v0.7.0 disponível.",
         }}))
         page.route("**/api/update/portable", lambda route: route.fulfill(json={"ok": True, "data": {
@@ -1659,11 +1725,16 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator("#portable-storage")).to_be_visible()
         expect(page.locator("#portable-external-data")).to_be_hidden()
         expect(page.locator("#open-portable")).to_be_hidden()
-        expect(page.locator("#update-install")).to_be_hidden()
+        # (the portable copy updates in place; downloading the ZIP stays as a manual fallback)
+        expect(page.locator("#update-install")).to_be_visible()
+        expect(page.locator("#update-install")).to_be_disabled()
         expect(page.locator("#update-portable")).to_be_disabled()
+        expect(page.locator("#portable-update-help")).to_be_visible()
         page.locator("#update-check").click()
+        expect(page.locator("#update-install")).to_be_enabled()
         page.locator("#language").select_option("en")
         expect(page.locator("#update-portable")).to_have_text("Download portable ZIP")
+        expect(page.locator("#portable-update-help")).to_contain_text("Update now replaces the files of this portable copy")
         expect(page.locator("#update-state")).to_have_text("Version v0.7.0 is available.")
         page.locator("#update-portable").click()
         expect(page.locator("#portable-update-path")).to_have_text(archive)

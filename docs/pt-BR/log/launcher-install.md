@@ -1,5 +1,91 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Reutilização de uma importação por pacotes
+
+O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.
+
+## Pastas fora da página de código do Windows — 2026-12-20
+
+O `tar.exe` do Windows lê os argumentos na página de código ANSI. Um arquivo de teste numa pasta com caracteres cirílicos e japoneses falhou com "Error opening archive", enquanto nomes com acentos do português funcionaram. A primeira abertura do launcher (extração do payload) e a nova atualização portátil passavam ao tar o caminho completo do arquivo. Agora passam só o nome relativo: o payload fica na própria pasta de preparação, e o ZIP portátil é movido antes para a pasta da atualização. A pasta de trabalho, que o Windows define em Unicode, leva a pasta. Testes unitários extraem numa pasta `Пользователь-日本` e recusam um arquivo fora da pasta esperada.
+
+## Tradução do jogo fechando com 0xC0000409 (#424) — 2026-12-20
+
+Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`. O `gen.py` terminou com 3221226505 (0xC0000409), uma falha, e não um erro informado por ele, e outros PCs compilam a mesma entrada da 0.8.1. Cada gerador roda o próprio emulador Unicorn, e um deles traduzindo o `main` aqui usou cerca de 1,1 GB. O `generate.py` roda até três módulos em paralelo, junto com a preparação do runtime, então um PC com 8 GB pode ficar sem memória. Um módulo cujo gerador termina com falha (NTSTATUS 0xC… no Windows, sinal no Linux) agora é traduzido de novo sozinho, depois que os outros terminam. Erros informados pelo próprio gerador não são repetidos. Uma segunda falha para a build com uma dica sobre memória e arquivo de paginação. A pasta `*-pending-*` da tentativa que falhou é apagada. O `tests/test_generate_retry.py` cobre nova tentativa, sinal, erro informado e segunda falha. A memória de quem relatou não era conhecida, então falta de memória é a causa mais provável, não confirmada.
+
+## Variantes cosméticas nativas
+
+Desenvolvimento sobre `fix-chore` em `b8a9542b`. O adaptador do 4.0.1 verifica 20 unidades de tradução originais antes de aplicar os hooks às cópias de compilação. A biblioteca principal importa `mk8_variant_overlay`. Só uma compilação compatível registra a biblioteca verificada `variant-codec` para o launcher. Atualizar apenas o host deixa as bibliotecas antigas do jogo sem esse recurso.
+
+Com o bloqueio do jogo adquirido, o launcher passa os mods ativos com `variant.json` ao Python local na ordem de RomFS. O overlay normal ignora as pastas marcadas. As consultas de variantes só são ativadas quando o layout nativo está montado. Sem mods marcados ativos, a inicialização pula o catálogo. O jogo mantém os IDs originais de piloto e peça. As escolhas locais usam chaves estáveis em `user-no-mii/variant-choices.bin`.
+
+O launcher gera o menu combinado, os nomes alternativos dos recursos e o catálogo `MK8V0001` em `derived/variants/current`. Confere as entradas e saídas antes de reutilizá-las e prepara as mudanças à parte. Um arquivo inesperado bloqueia a substituição. Após uma mudança, o seletor precisa de uma nova execução do jogo. Os mods de exemplo ficam fora da compilação e do pacote do launcher.
+
+No Windows e no Ubuntu 24.04, a preparação e a execução offline pelo launcher usaram cópias isoladas de uma importação existente. A interface web no Windows desativou e reativou o mesmo mod e iniciou as duas partidas offline sem mudar o registro da compilação. Roy original e a variante chegaram aos resultados em Mario Kart Stadium. Os dois sistemas geraram o mesmo catálogo binário para 17 pastas ativas, com 23 opções de piloto, quatro peças, seis miniaturas de kart e 247 clipes de voz. O teste dos Villagers revelou um retrato original incorreto. As duas consultas de ícones agora usam a capacidade verificada de 64 bytes do buffer.
+
+A tabela de mods RomFS lê os marcadores pequenos ao listar os mods. Ao abrir **Usar como**, o launcher verifica a pasta com as mesmas rotinas de identificação de pilotos, peças e recursos usadas ao iniciar o jogo. O launcher confere o destino e os recursos selecionados novamente ao salvar. O bloqueio de operações impede alterações durante a partida. Ao voltar para **Substituição**, o launcher guarda a configuração em `variant.json.disabled`. Renomear o mod preserva o ID usado pelos vínculos e escolhas salvas. A ativação e a ordem continuam em `mods.ini`.
+
+O launcher e o catálogo comparam IDs com a mesma regra de equivalência de maiúsculas e minúsculas do Unicode. A conversão para minúsculas aceitava `Straße` e `Strasse` juntos no editor e bloqueava o início do jogo. Ao configurar um mod novo, o launcher atribui outro ID se o nome da pasta coincidir com um ID reservado, inclusive o de uma substituição. Os IDs existentes e as escolhas salvas ficam intactos. O launcher também resolve o destino dos complementos antes de exibi-los.
+
+Em um perfil com IDs duplicados de um launcher anterior, a lista podia mostrar o mod desativado enquanto o jogo usava o ativo. A lista e o seletor de destino do complemento agora usam o único mod ativo com o ID repetido e omitem destinos ambíguos. Um destino desativado com ID único continua visível para edição do vínculo.
+
+Os pacotes de `3f58262d` atualizaram cópias isoladas de importações do jogo 4.0.1 preparadas pelo launcher 0.8.0 no Windows e pelo 0.7.1 no Ubuntu 24.04. Ambos recusaram a biblioteca incompatível, fizeram a preparação completa com o cache de objetos do compilador e preservaram os 27 arquivos acompanhados em cada cópia, incluindo saves, configurações e uma substituição ativa. Mudar esse mod para Variante exibiu as duas opções e gravou a mesma preferência nos dois sistemas. Em outro teste, com versões iguais, o aviso de atualização não aparecia. A ausência de `variant-codec` agora oferece **Atualizar a build** mesmo quando as versões coincidem, sem forçar uma divergência de versão nem mudar as configurações dos mods.
+
+Os pacotes de `be3e95ed` prepararam a versão 4.0.1 com o cache de objetos do jogo vazio no Windows e no Ubuntu 24.04. A atualização de uma instalação compatível para `5a772e6b` reaproveitou a biblioteca do jogo nos dois sistemas e preservou os 150 arquivos acompanhados em cada perfil, incluindo os 17 mods, o vínculo do complemento e a escolha salva. No Windows, o teste do pacote portátil podia falhar na limpeza porque o executável continuava em uso após o fim do processo. Agora o teste aguarda até dez segundos pelo acesso de escrita sem alterar o arquivo.
+
+Os testes usaram o launcher do Windows com Chromium e o do Linux com WebKitGTK no Ubuntu 24.04. Nos dois sistemas foi possível trocar o modo, editar um vínculo de retratos e mudar o nome exibido ao lado de Roy no seletor nativo. No Windows, instalar o modelo e os demais arquivos por dois ZIPs produziu os mesmos 12 hashes do mod completo. O complemento forneceu os dois bancos de voz, os retratos, o emblema e as cores do kart. Um mod separado de miniaturas ofereceu apenas o grupo de miniaturas. O launcher recusou recursos incompatíveis e alterações feitas com uma configuração desatualizada.
+
+Os testes automatizados do jogo usaram comandos programados, janela de 1280×720 e áudio silenciado. O responsável pelo teste confirmou separadamente a partida com quatro jogadores e a reprodução do áudio na compilação anterior do seletor. A verificação do gerenciamento não repetiu os testes manuais, as sessões em LAN nem os serviços online públicos. A instalação continua experimental com `gameplay_verified=false`.
+
+### Jogadores locais em corridas em rede
+
+Infinity e Rustendo obtêm as sessões separadamente. Ambos iniciam o jogo com `RECOMP_NET_BACKEND=infinity`. O launcher agora prepara variantes nos dois casos. O jogo continua enviando os IDs originais de piloto e peças. O outro PC dispensa o catálogo de variantes, os nomes dos mods e quaisquer mensagens novas.
+
+O MK8 4.0.1 carrega os modelos na ordem local, enquanto o mapa, os resultados, as vozes e os faróis usam os números dos pilotos. Fora do relay de LAN, a consulta antiga atribuía o piloto zero ao primeiro controle. Agora o seletor lê o número do piloto, o controle e os tipos de jogador e kart na lista da corrida. Ao recriar a lista, limpa os vínculos e as fontes de áudio posicional anteriores. Pilotos remotos, CPUs, fantasmas e pilotos sem identificação local mantêm os recursos normais. Com o diagnóstico de controles ativo, `[variants]` registra o índice do modelo, o número do piloto a partir de zero e o controle local. Zero no campo `local` indica ausência de controle local.
+
+O teste compilado atribui os controles locais aos pilotos 7 e 11, com um jogador remoto na posição 0, e depois recria uma lista menor. A consulta antiga falhava nesse caso para o convidado. Os testes automatizados no Windows e no Ubuntu 24.04 usaram perfis isolados, áudio silenciado e serviços simulados. No Ubuntu o launcher iniciou o jogo pelos dois serviços e gerou catálogos idênticos. Na corrida individual no Estádio Mario Kart, a variante ficou com o piloto local até o resultado e nenhum dos 11 pilotos da CPU recebeu uma variante.
+
+Em tela dividida, o menu pode recarregar uma prévia por vez. A limpeza da lista durante essa atualização chegou a ocultar o modelo do segundo jogador, embora o nome e a corrida estivessem corretos. Agora o menu usa o índice do próprio controle. O teste compilado verifica se a atualização parcial mantém o piloto e a peça do segundo jogador no menu enquanto um piloto remoto com o mesmo índice mantém os originais. Também passou com AddressSanitizer e UndefinedBehaviorSanitizer no Ubuntu.
+
+Depois da correção, a página Jogar no Windows e o launcher no Ubuntu iniciaram o jogo e liberaram a sessão com cada serviço simulado. Os quatro catálogos foram idênticos. No Ubuntu, iniciar sem mods no Infinity ou desativar todos os pacotes no Rustendo deixou o jogo sem catálogo. Um teste no Windows chegou à corrida com quatro escolhas locais e oito pilotos da CPU. Um dos mods usa um piloto invisível. O jogo equipou a carroceria correspondente automaticamente quando ela estava desbloqueada. Com essa carroceria bloqueada, o kart padrão apareceu vazio.
+
+Antes da correção da prévia em tela dividida, em uma corrida no modo Mundial do Infinity real pelo Windows, o modelo 0 correspondia ao piloto 3 no controle 1. Os pilotos 0, 1, 2 e 4 eram remotos. Seus registros indicavam tipo de jogador 1, tipo de kart 2 e nenhum controle local. O jogador terminou a corrida sem relatar problemas. As telas dos adversários não estavam disponíveis. Falta verificar uma corrida no Rustendo real.
+
+Em uma corrida privada em LAN no Estádio Mario Kart, os dois PCs escolheram a mesma variante de piloto e variantes diferentes do Prancer. O piloto 0 era do anfitrião no Ubuntu e o piloto 1 era do convidado no Windows. Ambos completaram três voltas e voltaram à votação. Cada PC exibiu o piloto original do adversário e o retrato local correto nos resultados. Uma tentativa anterior com capturas a cada 120 quadros perdeu a conexão. A repetição com menos capturas terminou normalmente, mas a causa da desconexão continua sem confirmação.
+
+O teste final em LAN usou dois jogadores locais no Windows como convidado e um no Ubuntu como anfitrião, sem pastas de mods nem catálogo. O Windows associou os controles aos pilotos 1 e 2 e manteve o piloto 0 sem alterações. O convidado exibiu as duas variantes locais no menu, na corrida e nos resultados. O anfitrião exibiu os pilotos originais. Os dois PCs mostraram a mesma ordem de chegada e pontuação e voltaram à votação de pista após três voltas.
+
+## Link no Linux com runtime do GCC que o ld.lld não lê (#428) — 2026-12-20
+
+No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unknown file type" em `libgcc_s.so` e `libgcc.a` de `/usr/lib64/gcc/x86_64-pc-linux-gnu/16`. As 483 unidades nativas tinham compilado. O `toolchain/host.py` continua ligando o runtime e a biblioteca do jogo com o `ld.lld`. Só quando esse link falha com "unknown file type" e o `ld.bfd` está instalado é que ele tenta mais uma vez com `-fuse-ld=bfd`. O GNU ld vem com o binutils usado para compilar esse GCC. Outros erros de link, e sistemas em que o `ld.lld` funciona, mantêm o comportamento anterior. Se os dois linkers falharem, a mensagem e o `host-link.log` trazem as duas saídas. O `tests/test_host_link_fallback.py` cobre os cinco casos. Não havia máquina com CachyOS para confirmar; a próxima build de quem relatou vai confirmar.
+
+## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
+
+Quem usa o ZIP portátil do Windows não conseguia atualizar pelo launcher. Até a 0.6.3, o botão ficava desativado com a mensagem de "edição de desenvolvimento". A partir da 0.7.0, **Baixar ZIP portátil** só salvava o arquivo para a troca manual. O setup instalado não tinha o problema: uma instalação 0.6.3 isolada se atualizou para a 0.8.1 pelo próprio `/api/update/install`, reabriu na 0.8.1 e manteve a pasta de dados.
+
+**Atualizar agora** passa a cobrir também a cópia portátil (`apps/launcher/src/update_portable.rs`). O launcher baixa o ZIP portátil da versão, confere o SHA-256 e o extrai em `portable/update-<nonce>/package`. Só são aceitos `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` e `portable.txt`, como arquivos comuns. Uma cópia do launcher em execução (`helper.exe`) espera ele fechar e troca os arquivos do pacote um a um, guardando cada arquivo anterior como `.mk8-old`. Depois abre o novo launcher. Ela apaga as cópias quando o novo launcher grava o próprio PID em `launcher.json`. Se um arquivo não puder ser trocado ou o novo launcher fechar durante a abertura, todos os arquivos voltam e o launcher anterior abre. `portable.txt` e `portable/` nunca são alterados. A próxima abertura apaga a pasta extraída. O ajudante é o launcher atual, não o novo, porque a 0.8.1 não conhece o comando de troca. O primeiro teste pegou isso: a 0.8.1 nova simplesmente abriu, sem fazer a troca.
+
+Testado no Windows 10 com uma build portátil deste ramo na versão `0.8.1-e2etest`:
+- **Atualização para o ZIP 0.8.1 publicado:** o `Launcher.exe` ficou idêntico ao do ZIP, a API respondeu 0.8.1, e `portable.txt` e um save de teste não mudaram. Nenhum `.mk8-old` sobrou.
+- **Novo launcher que fecha na hora:** os arquivos anteriores voltaram e o launcher antigo reabriu.
+- **Launcher antigo ainda aberto depois de 60 s:** nada mudou e o ajudante avisou.
+- **Arquivo extra no ZIP, ou pasta de troca fora de `portable/`:** recusados.
+
+**Baixar ZIP portátil** continua como alternativa manual. Launchers até a 0.8.1 ainda precisam de uma atualização manual.
+
+## Dados antigos do jogo após atualizações (desenvolvimento sobre a 0.8.1)
+
+O teste manual no Windows usou o registro da build 0.8.0 e uma importação gerenciada 4.0.1 por hard links. O executável antigo estava ausente. O launcher 0.8.1 corrigido concluiu a compilação completa em 420,7 segundos. Os hashes do executável e de 119 arquivos conferiram. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Não havia pasta `game-data` antes nem depois, portanto esse teste verificou apenas o reaproveitamento.
+
+O segundo teste no Windows simulou uma versão e uma chave de build guest antigas com três pastas duplicadas parciais (nove arquivos cada, 32.041.563 bytes no total). A atualização completa terminou em 60,9 segundos e deixou `game-data` vazia. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Os hashes do executável e de 119 arquivos conferiram com o novo manifesto.
+
+Em teste no Windows com quatro espelhos sintéticos (três hard links e uma cópia independente de 1 MiB), um recibo incompatível do guest acionou a compilação completa. O bloqueio da publicação preservou o candidato anterior e deixou cinco pastas. Após nova tentativa bem-sucedida, a versão 168b32c8 manteve as cinco e a versão corrigida preservou apenas a ativa. Contando o original, o arquivo de teste tinha duas identidades distintas antes da limpeza e uma depois. O teste simulou a validação do jogo, a compilação e a ligação. As verificações de versão do launcher rodaram separadamente.
+
+Importações antigas e pastas externas usam os primeiros 16 dígitos hexadecimais da identidade da build para nomear o espelho. Mudanças nas ferramentas podem alterar essa identidade. Importações gerenciadas novas já usam os próprios arquivos extraídos. Várias entradas de 11 GiB podem compartilhar blocos por hard links.
+
+Após publicar `candidate.json`, a compilação completa compara os espelhos inativos com os arquivos ativos pela identidade do arquivo e, para arquivos distintos, pelo tamanho e SHA-256. Entradas selecionadas, links, DLC antigo, arquivos extras e conteúdo diferente impedem a remoção. Testes sintéticos cobrem hard links e cópias independentes. A economia física nas instalações relatadas continua desconhecida.
+
+Um teste de regressão reproduziu a perda de um arquivo adicionado ou substituído durante o cálculo dos hashes. A limpeza agora confere novamente a identidade, o tamanho e a data de modificação antes de excluir cada arquivo verificado e remove apenas diretórios vazios. Na simulação de bloqueio de um arquivo do RomFS, a nova tentativa conseguiu excluí-lo. Os 65 testes selecionados passaram no Windows. No teste manual final no Windows, o responsável pelo teste confirmou que a atualização removeu três pastas duplicadas e preservou uma cópia modificada e uma pasta sem relação com o jogo.
+
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
 ## F1 e mods instalados

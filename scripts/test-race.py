@@ -168,6 +168,11 @@ def run(args):
     shutil.copytree(source / 'save', data / 'save')
     ini = (source / 'mk8d.ini').read_text(encoding='utf-8')
     ini = re.sub(r'^frame_gen\s*=.*$', 'frame_gen = off', ini, flags=re.M)
+    for key, value in args.set:  # the session's copy only: the player's settings stay as they are
+        line = f'{key} = {value}'
+        ini, found = re.subn(rf'^{re.escape(key)}\s*=.*$', lambda _: line, ini, flags=re.M)
+        if not found:
+            ini = ini.rstrip('\n') + '\n' + line + '\n'
     (data / 'mk8d.ini').write_text(ini, encoding='utf-8')
     if args.cache_from:
         shutil.copytree(args.cache_from, data / 'cache')
@@ -205,7 +210,7 @@ def run(args):
             resources = '\\\\' + resources[8:] if resources.startswith('\\\\?\\UNC\\') else resources[4:]
         env.update(MK8_EXPERIMENTAL_NO_MII='0', MK8_MII_RESOURCE_DIR=resources)
     (session / 'run.json').write_text(json.dumps({
-        'candidate': candidate['identity'], 'mode': args.mode, 'options': args.env,
+        'candidate': candidate['identity'], 'mode': args.mode, 'options': args.env, 'settings': args.set,
         'course': args.course, 'cup': args.cup, 'track': args.track,
         'input': env.get('LARECOMP_INPUT'), 'last_frame': None if args.interactive else args.last_frame,
         'interactive': args.interactive,
@@ -258,6 +263,8 @@ if __name__ == '__main__':
     parser.add_argument('--cup', choices=CUPS, default='mushroom', help='Time Trial cup (with --track)')
     parser.add_argument('--track', type=int, choices=range(4), help='Track 0-3 of --cup (overrides --course)')
     parser.add_argument('--env', action='append', default=[], type=lambda x: x.split('=', 1))
+    parser.add_argument('--set', action='append', default=[], type=lambda x: [part.strip() for part in x.split('=', 1)],
+                        help='Override a game setting (mk8d.ini key=value) in the session copy, e.g. resolution=1')
     parser.add_argument('--candidate', type=Path, help='candidate.json of another data folder (e.g. a fresh build)')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()

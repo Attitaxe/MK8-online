@@ -3,7 +3,8 @@
 //! The repository comes from `MK8_UPDATE_REPO` (`owner/name`), set when the release is packaged or at launch.
 //! The newest non-draft release is used, pre-releases included, because the project is experimental.
 //! The published package must match its GitHub SHA-256 digest or the adjacent checksum file.
-//! Windows runs setup silently or saves a portable ZIP for manual replacement.
+//! Windows runs setup silently, or replaces the portable ZIP's files in place after the launcher exits
+//! (update_portable.rs); "Download portable ZIP" stays as a manual fallback.
 //! Linux replaces its current package after the launcher exits.
 use mk8_manifest::{hash_file, Result};
 use serde_json::{json, Value};
@@ -17,6 +18,13 @@ use std::{
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{is_handoff, mark_ready, recover_interrupted, run_handoff};
+#[cfg(windows)]
+#[path = "update_portable.rs"]
+mod portable_update;
+#[cfg(windows)]
+pub use portable_update::{
+    is_handoff as is_portable_handoff, run_handoff as run_portable_handoff, tidy as tidy_portable,
+};
 
 /// The package version, with "-<short commit>" on CI builds that are not a release (build.rs).
 pub const CURRENT: &str = env!("MK8_LAUNCHER_VERSION");
@@ -45,8 +53,12 @@ pub fn managed_externally() -> bool {
 
 pub fn installable(portable: bool) -> bool {
     // RecompLauncher's manifest contract: a game must not replace itself.
-    if managed_externally() || portable_zip(portable) {
+    if managed_externally() {
         return false;
+    }
+    // (the portable ZIP replaces its own files in place: update_portable.rs)
+    if portable_zip(portable) {
+        return true;
     }
     #[cfg(target_os = "linux")]
     {
@@ -232,7 +244,17 @@ pub fn download_and_start(local: &Path, portable: bool) -> Result<PathBuf> {
         return Err("O RecompLauncher gerencia esta instalação: atualize por ele.".into());
     }
     if portable_zip(portable) {
-        return Err("Use Baixar ZIP portátil para atualizar esta cópia.".into());
+        let (release, expected) = verified_release(true)?;
+        #[cfg(windows)]
+        {
+            let headless = std::env::args().any(|a| a == "--headless" || a == "--no-browser");
+            return portable_update::start(local, &release, &expected, headless);
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (release, expected);
+            return Err("Esta instalação não oferece atualização automática.".into());
+        }
     }
     if !installable(portable) {
         #[cfg(target_os = "linux")]

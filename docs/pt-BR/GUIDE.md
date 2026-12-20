@@ -41,7 +41,7 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora** e depois **Iniciar jogo**. **Iniciar jogo** entra no online do [Infinity](#conta-infinity): sem conta, ele abre o login em **Online → Infinity**. Escolha **Iniciar offline** pela seta para iniciar sem integração online, por exemplo quando o Infinity falhar. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Escolha **Jogar agora**, selecione [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. Se você não estiver conectado, o launcher abre a página de login do serviço escolhido em **Online**. Para jogar localmente sem uma conta, escolha **Iniciar offline** pela seta. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
@@ -55,7 +55,7 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 ## Discord Rich Presence
 
-O Discord Rich Presence vem desativado. Em **Configurações → Configurações do launcher**, ative **Discord Rich Presence** para mostrar **Jogando MK8 Online** com o ícone do projeto, o título do jogo e o tempo de partida. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, `MK8_DISCORD_APP_ID` foi definido como `0` ou com um valor inválido.
+O Discord Rich Presence vem ativado: enquanto você joga, o Discord mostra **Jogando MK8 Online** com o ícone do projeto, o título do jogo e o tempo de partida. Para esconder, desative **Discord Rich Presence** em **Configurações → Configurações do launcher**. As alterações valem na próxima vez que iniciar o jogo. Abra o Discord para desktop e permita o compartilhamento de atividades. Se a opção estiver indisponível, `MK8_DISCORD_APP_ID` foi definido como `0` ou com um valor inválido.
 
 ## Atualização, modo portátil e desinstalação
 
@@ -65,7 +65,7 @@ O Discord Rich Presence vem desativado. Em **Configurações → Configurações
 
 **Começar com o ZIP portátil do Windows.** Extraia `MK8-online-<versão>-windows-x64-portable.zip` (`MK8-online-<versão>-portable.zip` até a 0.6.4) numa pasta gravável antes de abrir `Launcher.exe`. O arquivo `portable.txt` incluído ativa o modo portátil. Na primeira abertura, o launcher cria `portable/` ao lado do executável para os arquivos do launcher, ferramentas e dados do jogo. Por padrão, saves e ajustes ficam em `portable/data/`. Abra sempre o launcher na mesma pasta extraída. Uma instalação comum separada mantém seus próprios dados.
 
-**Atualizar uma cópia portátil.** Em **Suporte**, verifique se há atualizações e escolha **Baixar ZIP portátil**. O launcher confere o download com o SHA-256 da versão e mostra onde salvou o ZIP. Abra essa pasta, feche o jogo e o launcher e substitua apenas o `Launcher.exe` pelo arquivo do novo ZIP. Mantenha `portable.txt` e `portable/`. Reabra o launcher e escolha **Atualizar a build** se solicitado. Em versões antigas do launcher, baixe o ZIP portátil nos Releases do GitHub e siga os mesmos passos de substituição.
+**Atualizar uma cópia portátil.** Em **Suporte**, verifique se há atualizações e escolha **Atualizar agora**. O launcher baixa o novo ZIP portátil, confere com o SHA-256 da versão, fecha, troca os próprios arquivos na mesma pasta e abre de novo. `portable.txt` e `portable/` (saves, configurações e builds) ficam como estão. Se a nova versão não abrir, a anterior volta para o lugar e abre no lugar dela. Depois escolha **Atualizar a build** se solicitado. **Baixar ZIP portátil** continua disponível para atualizar à mão: feche o jogo e o launcher e substitua apenas o `Launcher.exe` pelo arquivo do novo ZIP. Launchers até a 0.8.1 não conseguem se substituir; atualize esses uma vez à mão pelos Releases do GitHub, com os mesmos passos.
 
 **Mover ou fazer backup de uma cópia portátil.** Abra o launcher uma vez antes de movê-lo. Em **Suporte → Modo portátil**, escolha **Abrir pasta portátil**. Feche o jogo e o launcher e copie ou mova a pasta inteira, incluindo `Launcher.exe`, `portable.txt` e `portable/`. Abra a cópia no novo local para corrigir os caminhos internos e o ambiente Python. O launcher guarda os metadados anteriores em `portable/.relocation-backups/`. Aponte os atalhos da área de trabalho ou da Steam para o novo executável. Arquivos selecionados fora de `portable/` continuam nos caminhos originais. Se usar `--data-dir` fora da pasta portátil, faça backup dessa pasta separadamente e mantenha o atalho apontando para ela.
 
@@ -125,6 +125,8 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
 
+**Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** desenha o jogo em 75% da tela e **Leve** em 50%, ampliados com AMD FSR 1; janela, tela cheia e a resolução da tela ficam como estão. Numa Intel UHD 620 isso levou uma corrida de 38 para 57 FPS; sombras menores ou Bloom desligado não mudaram nada lá. Os dois também ligam Pular quadros, que numa corrida desenha a cada dois quadros só enquanto o PC atrasa, e o jogo mantém a velocidade; o Leve também desliga o Bloom. Karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
+
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
 **Geração de quadros (experimental, desligada por padrão):** interpola uma imagem entre quadros reais, mantendo o jogo a 60 Hz. Exige monitor de alta frequência e folga na GPU, e não elimina engasgos de shaders.
@@ -137,9 +139,9 @@ Controles compatíveis com a SDL, teclado e controles do Switch são suportados.
 
 Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
-**Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Uma tecla, um clique ou um toque seleciona o teclado (**K** também funciona). Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
+**Escolher o jogador 1:** na tela de título, pressione um botão no controle desejado. Um clique do mouse mantém o controle do jogador 1. Se o jogador 1 estiver sem controle, o clique seleciona o teclado. Para escolher o teclado, pressione uma tecla como **K** ou toque na tela sensível ao toque. Pressione **SL** ou **SR** para um Joy-Con na horizontal. Com um Joy-Con esquerdo e um direito, um botão frontal seleciona o par; com várias metades conectadas, segure **L** no esquerdo e **R** no direito que deseja combinar e solte os dois. Volte ao título para escolher de novo.
 
-**Adicionar jogadores:** ao entrar na seleção de personagens, **Controller assignment** destaca a primeira vaga. Pressione **L + R** no controle, **SL + SR** num Joy-Con na horizontal ou **Enter** num teclado disponível para entrar. **Cancel**, **Esc** ou o botão Voltar do jogador 1 cancelam; quando todos entrarem, o jogador 1 confirma com **OK**.
+**Adicionar jogadores:** ao entrar na seleção de personagens, **Controller assignment** destaca a primeira vaga. Pressione **L + R** no controle, **SL + SR** num Joy-Con na horizontal ou **Enter** num teclado disponível para entrar. **Cancel**, **Esc** ou o botão Voltar do jogador 1 cancelam; quando todos entrarem, o jogador 1 confirma com **OK**. Com cinco a oito jogadores, a tela abre na primeira vez depois da tela de título mesmo com todos os controles já conectados: o jogador 1 continua, e os demais entram de novo na ordem em que pressionarem **L + R**. Volte à tela de título para escolher a ordem de novo.
 
 **Reatribuir:** na seleção de personagens, com dois a quatro jogadores locais, pressione **+** no controle do jogador 1 (ou a tecla de Start, ou clique em **−/+**) para abrir o menu de controles. Selecione uma linha para atribuir um controle livre ou trocar dois jogadores e use **Apply**.
 
@@ -281,6 +283,23 @@ Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudan�
 Os mods ativos carregam com **Iniciar jogo** e com **Iniciar offline**. No online, use apenas mods cosméticos.
 
 Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
+
+### Variantes cosméticas nativas
+
+Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
+
+1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP de confiança ou use uma pasta existente. Os mods instalados por ZIP começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
+2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Nome no jogo**, informe um nome ou deixe o campo vazio para usar o nome da pasta. Salve e ative o mod.
+3. Para um mod separado de retratos, vozes, cores dos veículos ou miniaturas de peças, configure primeiro o piloto. No mod separado, escolha **Complemento**, selecione a variante de destino e marque os arquivos desejados. Ative os dois mods. O complemento não cria uma opção própria no seletor.
+4. Use **Iniciar jogo** ou **Iniciar offline**. Selecione o piloto original para ver as opções ou pressione **X** no kart, pneu ou planador original. **L/R** mudam a página de pilotos. Para voltar à aparência do jogo, escolha o original. Os desbloqueios do jogo continuam valendo.
+
+Desative o mod para ocultar as opções dele. Volte a **Substituição** para aplicar todos os arquivos globalmente. O launcher guarda a configuração da variante e preserva os vínculos ao renomear o mod. Mantenha as demais substituições em outra pasta, pois o seletor reserva o mod inteiro. Arquivos `variant.json` existentes continuam funcionando.
+
+Se uma instalação antiga indicar um ID de variante duplicado, deixe apenas uma das variantes em conflito ativa e confira os complementos dela antes de jogar. Renomear a pasta preserva o ID.
+
+O seletor aceita até quatro jogadores locais. Em uma corrida em rede, cada PC aplica as variantes apenas aos seus jogadores locais. O jogo envia os IDs originais de piloto e peças. Os demais jogadores veem seu piloto e suas peças originais mesmo que tenham os mesmos mods. Eles não precisam instalar os seus. Mods em **Substituição** continuam valendo para todos os pilotos no PC em que estão ativos. O suporte a Infinity e Rustendo é experimental.
+
+O seletor fica desligado com CTGP, modo de 5–8 jogadores, partidas sem mods ou layouts de menu conflitantes. Neste runtime os mods marcados ficam fora das substituições globais mesmo com o seletor desligado. Roupas de Mii não são compatíveis. Se a preparação falhar, confira o marcador e desative o mod afetado. As preferências cosméticas ficam separadas dos saves.
 
 ## Fontes do console
 
