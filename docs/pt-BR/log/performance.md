@@ -2,6 +2,28 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Plano de engasgos de shader, itens 1–3: aquecimento por pista, pipelines prontos entregues ao jogo, estágios compilados juntos — 2026-12-20
+
+Mesmo PC (Intel Core i3-10110U, 2 núcleos / 4 threads, UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`, todas as corridas a partir do mesmo cache.
+
+**Itens 1 e 2** (`toolchain/pipeline_warm.py`, `runtime/mk8/graphics/pipeline_warm.c`) substituem o replay antigo (`cache/pipeline_recipes2.bin`, que levava bytes de shader do jogo e destruía o que montava):
+- Cada pipeline que o jogo cria é gravado uma vez por pista (a pasta do último arquivo `Course/<nome>/` lido) em `cache/pipeline_recipes3.bin`: a identidade de cada estágio no pacote de SPIR-V e a chave do pipeline sem o ponteiro do programa. Sem bytes do jogo nem texto de shader; uma receita só se remonta a partir do `cache/spirv.pack` desta própria máquina.
+- Quando uma pista começa a carregar, threads de prioridade mínima montam as receitas dela a partir do pacote (sem tradução, sem compilar GLSL) e as guardam num pool. `build_pipeline` pega o que já está pronto para os mesmos estágios e a mesma chave em vez de criá-lo: mesmo SPIR-V, mesma chave, mesmas informações de criação, então a renderização não muda. O jogo nunca espera o aquecimento; um pipeline que ele não terminou é o jogo quem monta. Os que nenhum desenho usou são destruídos quando a próxima pista carrega.
+- Finais danificados do catálogo são sobrescritos; outro tamanho de chave recomeça o arquivo.
+
+**Item 3** (`toolchain/stage_compile.py`, `runtime/mk8/graphics/stage_compile.c`): `compile_program` procura cada estágio no cache de SPIR-V primeiro; quando um estágio de vértice e um de fragmento novos precisam ser compilados de GLSL (70–110 ms cada), o de fragmento roda numa thread auxiliar ao mesmo tempo (uma auxiliar a partir de 3 núcleos lógicos, na prioridade do pool de builds). Mesmo trabalho, mesmo SPIR-V. `MK8_PARALLEL_STAGES=0` desliga.
+
+Três corridas alternadas de cada jeito:
+
+| Corridas | Pipelines pegos do aquecimento | Pior quadro na entrada | Desenhos pulados, primeiros 10 s |
+| --- | --- | --- | --- |
+| Aquecimento e estágios juntos (`a_v21cjo`, `qstooxfl`, `loz6wwat`) | 482–516, nenhum montado atrasado | 278 / 433 / 459 ms | 3.222 / 4.288 / 980 |
+| Nenhum dos dois (`sw7p8686`, `2_2odv2a`, `tm2ngu7j`) | — | 337 / 353 / 460 ms | 847 / 2.286 / 1.037 |
+
+O aquecimento montou os 526 pipelines da pista em 0,31 s da tela de carregamento, e os 117 do menu foram todos usados. Mesmo assim, **não houve ganho mensurável neste PC**: o travamento na entrada e os desenhos pulados vêm da montagem dos *programas* do jogo (consulta de tradução, SPIR-V, módulos, cerca de 380 programas na entrada), que o aquecimento não consegue fazer sem o código do jogo, e variam muito entre corridas idênticas. Só 2–4 dos 8–16 programas compilados de GLSL por corrida tinham os dois estágios novos. Por isso o aquecimento é **opcional** (`MK8_PIPELINE_WARM=1`); os estágios em paralelo ficam ligados. Nenhum erro nos logs; quadros finais renderizados intactos.
+
+Próximo passo para esse travamento: deixar a montagem de programas mais barata ou adiantada (o item 4 mantém as traduções entre atualizações; o item 6, bibliotecas de pipeline, elimina a espera por programa).
+
 ## Engasgos de shader com cache aquecido: um pacote de SPIR-V no lugar de um arquivo por shader — 2026-12-20
 
 Mesmo PC (notebook com Intel UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`. Uma build só de medição (cronômetros em cada etapa da montagem de programas e pipelines, registrados a cada 2 s) mostrou para onde vai o trabalho de shader com todos os caches aquecidos:

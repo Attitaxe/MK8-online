@@ -31,6 +31,8 @@ bool mk8_spirv_has(uint64_t key);
 size_t mk8_spirv_pack_entries(void);
 long mk8_spirv_pack_record(uint64_t key);
 void mk8_spirv_pack_counts(uint64_t *read, uint64_t *stored);
+void mk8_spirv_take_identity(uint64_t out[2]);
+uint32_t *mk8_spirv_load_checked(uint64_t key, uint64_t check, size_t *nwords);
 void rt_log(const char *fmt, ...) { va_list a; va_start(a, fmt); vprintf(fmt, a); va_end(a); }
 uint64_t plat_now_ns(void) { struct timespec t; timespec_get(&t, TIME_UTC); return (uint64_t)t.tv_sec * 1000000000ull + t.tv_nsec; }
 
@@ -88,6 +90,17 @@ int main(int argc, char **argv) {
     CHECK(mk8_spirv_store(KB, SB, 1, b, 300, true) && mk8_spirv_pack_entries() == 2, 6);
     got = mk8_spirv_load(KB, SB, 1, &n);
     CHECK(same(got, n, b, 300), 7);
+    // a lookup leaves its identity to the thread (hit or miss, then forgotten); the identity alone reads it back
+    uint64_t idb[2], ida[2], none[2];
+    mk8_spirv_take_identity(idb);
+    mk8_spirv_take_identity(none);
+    CHECK(idb[0] == KB && idb[1] && !none[0] && !none[1], 30);
+    CHECK(!mk8_spirv_load(0x4444, SA, 0, &n), 31);
+    mk8_spirv_take_identity(ida);
+    CHECK(ida[0] == 0x4444 && ida[1] && ida[1] != idb[1], 32);
+    got = mk8_spirv_load_checked(KB, idb[1], &n);
+    CHECK(same(got, n, b, 300), 33);
+    CHECK(!mk8_spirv_load_checked(KB, idb[1] ^ 1, &n) && !mk8_spirv_load_checked(KA, idb[1], &n), 34);
     // not SPIR-V, too short, no key: never stored or never served
     uint32_t junk[16] = {0};
     CHECK(mk8_spirv_store(0x9999, SA, 0, junk, 16, false) && !mk8_spirv_load(0x9999, SA, 0, &n), 8);
@@ -119,8 +132,8 @@ class SpirvPackTests(unittest.TestCase):
             shaders.write_text(spirv_pack.INCLUDE + spirv_pack.LOAD + spirv_pack.CACHED, encoding='utf-8')
             with self.assertRaises(ValueError):
                 spirv_pack.prepare(Path(folder))
-            shaders.write_text(spirv_pack.INCLUDE + spirv_pack.LOAD + spirv_pack.STORE + spirv_pack.CACHED,
-                               encoding='utf-8')
+            shaders.write_text(spirv_pack.INCLUDE + spirv_pack.LOAD + spirv_pack.STORE + spirv_pack.CACHED
+                               + spirv_pack.GLSL_TO_SPIRV, encoding='utf-8')
             spirv_pack.prepare(Path(folder))
             once = shaders.read_text(encoding='utf-8')
             spirv_pack.prepare(Path(folder))  # (a second preparation changes nothing)

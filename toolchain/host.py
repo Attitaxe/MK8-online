@@ -481,6 +481,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_pipeline_cache_save(runtime)
     from point_size import prepare as prepare_point_size
     prepare_point_size(runtime)
+    from stage_compile import prepare as prepare_stage_compile
+    prepare_stage_compile(runtime)  # (before pipeline_warm.py, which records the stage identities it keeps)
     from pipeline_warm import prepare as prepare_pipeline_warm
     prepare_pipeline_warm(runtime)
     from descriptor_cache import prepare as prepare_descriptor_cache

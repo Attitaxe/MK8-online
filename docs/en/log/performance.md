@@ -2,6 +2,28 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Shader stutter roadmap, items 1–3: per-course warm-up, built pipelines handed to the game, stages compiled together — 2026-12-20
+
+Same PC (Intel Core i3-10110U, 2 cores / 4 threads, UHD 620, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`, every race started from the same cache.
+
+**Items 1 and 2** (`toolchain/pipeline_warm.py`, `runtime/mk8/graphics/pipeline_warm.c`) replace the old replay (`cache/pipeline_recipes2.bin`, which carried guest shader bytes and destroyed what it built):
+- Every pipeline the game creates is recorded once per course (the folder of the last `Course/<name>/` file read) in `cache/pipeline_recipes3.bin`: the SPIR-V pack identity of each stage and the pipeline key without the program pointer. No guest bytes or shader text; a recipe can only be rebuilt from this machine's own `cache/spirv.pack`.
+- When a course starts loading, lowest-priority threads build that course's recipes from the pack (no translation, no GLSL compile) and keep them in a pool. `build_pipeline` takes the one already built for the same stages and key instead of creating it: same SPIR-V, same key, same create info, so rendering is unchanged. The game never waits for the warm-up; a pipeline it has not finished is the game's to build. Pipelines no draw took are destroyed when the next course loads.
+- Damaged catalog tails are written over; another key size starts the file again.
+
+**Item 3** (`toolchain/stage_compile.py`, `runtime/mk8/graphics/stage_compile.c`): `compile_program` looks every stage up in the SPIR-V cache first; when a new vertex and fragment stage must both be compiled from GLSL (70–110 ms each), the fragment one runs on a helper thread meanwhile (one helper from 3 logical cores up, at the build pool's priority). Same work, same SPIR-V. `MK8_PARALLEL_STAGES=0` turns it off.
+
+Three alternated races each way:
+
+| Runs | Pipelines taken from the warm-up | Worst frame on entry | Skipped draws, first 10 s |
+| --- | --- | --- | --- |
+| Warm-up and stages together (`a_v21cjo`, `qstooxfl`, `loz6wwat`) | 482–516, none built late | 278 / 433 / 459 ms | 3,222 / 4,288 / 980 |
+| Neither (`sw7p8686`, `2_2odv2a`, `tm2ngu7j`) | — | 337 / 353 / 460 ms | 847 / 2,286 / 1,037 |
+
+The warm-up built the course's 526 pipelines in 0.31 s of the loading screen, and the menu's 117 were all taken. It still gave **no measurable gain on this PC**: the entry stall and the skipped draws come from the game's *program* builds (translation lookup, SPIR-V, modules, about 380 programs on entry), which the warm-up cannot make without the game's code, and they vary widely between identical runs. Only 2–4 of the 8–16 programs compiled from GLSL per race had both stages new. So the warm-up is **opt-in** (`MK8_PIPELINE_WARM=1`); parallel stages stay on. No errors in any log; final frames rendered intact.
+
+Next for this stall: make program builds cheaper or earlier (item 4 keeps translations across updates; item 6, pipeline libraries, removes the per-program wait entirely).
+
 ## Shader stutter with a warm cache: one SPIR-V pack instead of a file per shader — 2026-12-20
 
 Same PC (Intel UHD 620 laptop, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`. A measurement-only build (timers around each step of a program and pipeline build, logged every 2 s) showed where shader work goes once every cache is warm:
