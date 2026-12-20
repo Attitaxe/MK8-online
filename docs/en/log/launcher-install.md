@@ -1,5 +1,9 @@
 # Technical log — Launcher, installation and tools
 
+## Reusing a package import
+
+The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.
+
 ## Folders outside the Windows code page — 2026-12-20
 
 Windows' `tar.exe` reads its arguments in the ANSI code page. A test archive in a folder with Cyrillic and Japanese characters failed with "Error opening archive", while accented Portuguese names worked. The launcher's first start (payload unpack) and the new portable update both handed tar the archive's full path. They now pass only its relative name: the payload sits in its own preparation folder, and the portable ZIP is moved into the update folder first. The working directory, which Windows sets in Unicode, carries the folder. Unit tests extract into a `Пользователь-日本` folder and refuse an archive outside the expected folder.

@@ -50,7 +50,7 @@ No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados
 
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 
-A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar.
+A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas separadas. Para uma pasta, ela mostra o executável, os recursos e a versão detectada nos metadados antes da preparação. Instalar tem duas etapas, Arquivos do jogo e Preparar jogo. Instalações e atualizações posteriores de conteúdo ficam em Jogar. Após uma compilação bem-sucedida com pacotes, o launcher seleciona `imports/mk8-4.0.1/extracted` na pasta de dados para recompilações futuras.
 **Iniciar jogo** entra no online do Infinity. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** entra no rustendo.network e joga no nosso próprio servidor, ainda **experimental**; entrar na sala de um amigo pela lista de amigos ainda não funciona. O launcher recomenda o servidor que responde mais rápido da sua conexão; os dois continuam liberados.
 
 

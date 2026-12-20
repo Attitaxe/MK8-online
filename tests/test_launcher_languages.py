@@ -538,6 +538,50 @@ class LanguageTests(unittest.TestCase):
         status.update(candidate=False, candidate_stale=False)
         page.evaluate("refresh()")
         expect(rebuild).to_have_text("Prepare game")
+
+        # A primeira compilação com pacotes oferece a limpeza somente depois do sucesso.
+        config.update(base_package="base.nsp", update_package="update.nsz", exefs="")
+        status["files"].update(folder=False, base_ok=True, update_ok=True)
+        page.reload()
+        expect(page.locator("#source-packages")).to_be_checked()
+        status["build"].update(state="running", percent=50)
+        page.evaluate("refresh()")
+        status["build"].update(state="failed")
+        page.evaluate("refresh()")
+        expect(page.locator("#notice")).not_to_contain_text("free up space")
+        status["build"].update(state="running")
+        page.evaluate("refresh()")
+        folder = "C:/fixture/imports/mk8-4.0.1/extracted"
+        status["files"].update(import_folder=folder, imported=True)
+        status.update(candidate=True)
+        status["build"].update(state="candidate", percent=100)
+        page.evaluate("refresh()")
+        expect(page.locator("#source-folder")).to_be_checked()
+        expect(page.locator("#game-folder")).to_have_value(folder)
+        expect(page.locator("#notice")).to_contain_text("free up space")
+        page.locator("#notice-close").click()
+        page.evaluate("refresh()")
+        expect(page.locator("#notice-popup")).to_be_hidden()
+
+        # Após atualizar e remover os pacotes, preservar a validação da importação.
+        status.update(candidate_stale=True, candidate_outdated=True)
+        status["files"].update(base_ok=False, update_ok=False, keys_ok=False)
+        status["build"].update(state="idle")
+        page.reload()
+        expect(page.locator("#source-folder")).to_be_checked()
+        expect(page.locator("#game-folder")).to_have_value(folder)
+        expect(page.locator("#notice")).not_to_contain_text("free up space")
+        expect(rebuild).to_have_text("Update build")
+        requests.clear()
+        page.locator("#flow-step-1").click()
+        rebuild.click()
+        page.wait_for_function("!busy")
+        self.assertEqual([path for path, body in requests if body is not None and
+                          path in ("/api/config", "/api/game-folder", "/api/prepare")], ["/api/prepare"])
+        status["checks"] = [{"name": "RomFS extraído", "ok": False, "detail": "Missing"}]
+        page.reload()
+        page.evaluate("refresh()")
+        expect(page.locator("#source-packages")).to_be_checked()
         self.assertEqual(errors, [])
 
     def test_uninstaller_uses_saved_language_and_requires_full_removal_confirmation(self):

@@ -84,6 +84,8 @@ The launcher saves your package and key paths automatically in **Game files**.
 
 If you select an already extracted game folder, use one with the 4.0.1 update applied. The launcher checks its `control.nacp` before preparing the build.
 
+After a successful package build, the launcher selects `imports/mk8-4.0.1/extracted` in your data folder for future rebuilds. Keep that folder. You can remove local copies of the base and update packages if you have backups. Installed DLC is reused separately from `dlc`. Keep the DLC package and keys backed up for a fresh import or repair.
+
 Under **Settings → In-game settings → Controls**, adjust the stick dead zone and rumble intensity or select a binding and press the new input.
 Under **Image**, preview bloom on N64 Rainbow Road or enable 60 FPS for three to eight local players. 0.8.0 also offers **Experimental → 5–8 player local split-screen**. Save the setting and restart the game. This mode enables parallel draw recording by default on compatible configurations. See the [graphics guide](docs/en/GUIDE.md#graphics).
 Launcher game settings include short descriptions, lock while the game runs, and refresh from the game when it closes. To delete a saved Mii, select it in **Mii Profile** and confirm using the trash button.
