@@ -2,6 +2,52 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Engasgos de shader com cache aquecido: um pacote de SPIR-V no lugar de um arquivo por shader — 2026-12-20
+
+Mesmo PC (notebook com Intel UHD 620, Windows 10), Mario Kart Stadium com `scripts/test-race.py time-trial --last-frame 7200`. Uma build só de medição (cronômetros em cada etapa da montagem de programas e pipelines, registrados a cada 2 s) mostrou para onde vai o trabalho de shader com todos os caches aquecidos:
+
+| Etapa (caches aquecidos, por chamada) | Custo |
+| --- | --- |
+| Ler o arquivo SPIR-V de um shader em `cache/spirv/` | 1 ms ao entrar na pista, muitas vezes 5–50 ms durante a corrida, 1,7–1,9 ms em média |
+| Criar um pipeline a partir do cache do driver | 0,4–0,7 ms |
+| Criar um módulo de shader | 0,03 ms |
+| Compilar GLSL para SPIR-V (shader que o cache ainda não tem) | 70–110 ms |
+| Traduzir Maxwell para GLSL (falta em `cache/xlate.pack`) | 0,9–2 ms |
+
+O cache original abre um arquivo por estágio de cada programa e o toca (`utime`) para que a limpeza o mantenha. Ler esses arquivos tomou mais tempo das threads de montagem do que o driver gastou criando todos os pipelines da pista (597 ms para 602 leituras contra 147 ms para 511 pipelines na entrada). Durante a corrida, um programa à espera de uma dessas leituras faz seus desenhos esperarem (alvos não escaláveis) ou serem pulados por alguns quadros. O cache de tradução já tinha medido o mesmo custo de abertura por arquivo no Windows e escolhido um único arquivo de pacote.
+
+`toolchain/spirv_pack.py` com `runtime/mk8/graphics/spirv_pack.c` faz o mesmo para o SPIR-V. `cache/spirv.pack` é aberto uma vez e indexado na memória, e um acerto custa um posicionamento e uma leitura. Cada registro leva a chave original (estágio e fonte GLSL), um segundo hash da fonte e um hash das palavras; um registro que não confere é compilado de novo e gravado como novo. Um shader que o pacote não tem ainda é procurado em `cache/spirv/`, então um cache existente passa para o pacote conforme é usado, sem compilar nada de novo. Um final cortado por uma falha é sobrescrito. Acima de 768 MB o pacote recomeça vazio (mudanças no tradutor deixam registros antigos para trás). `MK8_SPIRV_PACK=0` mantém o cache por arquivo.
+
+Corridas alternadas com cache aquecido, mesma pista e mesmo conteúdo de cache (os runtimes diferem só pelo pacote):
+
+| Corrida | Leituras de SPIR-V | Montagens de programa | Compilações GLSL (variantes novas) | Pior quadro | Desenhos pulados na pista |
+| --- | --- | --- | --- | --- | --- |
+| Pacote (`ej199kgs`) | 1.093 em 204 ms (0,19 ms cada) | 565 em 2.669 ms | 21 em 2.245 ms | 294 ms | 4.391 |
+| Arquivos (`lbm59kwe`) | 1.165 em 2.245 ms (1,93 ms cada) | 592 em 5.085 ms | 31 em 2.725 ms | 434 ms | 5.695 |
+| Arquivos (`yywtpdj3`) | 1.102 em 1.824 ms (1,66 ms cada) | 557 em 3.566 ms | 22 em 1.595 ms | 593 ms | 6.530 |
+
+Sem as compilações GLSL, as montagens de programa caem de 2,0–2,4 s para 0,4 s por corrida. Os quadros finais mostram a mesma cena renderizada intacta, e os registros não têm erros. As médias (51–54 FPS) continuam limitadas por esta GPU e seus 15 W, que esquenta depois de várias corridas seguidas.
+
+Outros achados nas mesmas corridas:
+
+- **O travamento na entrada da pista com cache aquecido não é só shader.** O pior quadro (`LARECOMP_VK_PROF=1`, 456 ms) se divide em 400 ms de execução de comandos, 108 ms deles esperando a GPU; essa janela de 2 s gastou 135 ms esperando programas, 52 ms montando chaves de pipeline e 88 ms em texturas (100 MB enviados, 2.565 vistas de imagem criadas).
+- **Cada corrida ainda encontra 14–31 variantes de shader que o cache não tem.** 37 das 49 novas de uma corrida já tinham aparecido em outras: as variantes que uma corrida mostra dependem da corrida, e o cache de um jogador as reúne com o tempo. Cada uma custa 70–110 ms de compilação GLSL numa thread de montagem.
+- **`MK8_PIPELINE_WARM=1` depois de uma atualização.** O cache de tradução está ligado ao executável do runtime (tamanho e data), então cada build nova traduz de novo. Com o cache de tradução removido e as receitas mantidas, a reprodução remontou 641 receitas em 4 s na tela de título, e a entrada na pista ficou igual (369 contra 430 ms): não é a tradução que esse travamento espera.
+
+### Plano para os engasgos de shader
+
+Em ordem de ganho esperado sobre o que foi medido:
+
+1. **Aquecimento por pista durante a tela de carregamento.** Marcar cada receita de `cache/pipeline_recipes2.bin` com a pista em que foi gravada e, quando uma pista começa a carregar (`mk8_course_folder`), montar seus programas e pipelines no grupo de montagem antes do primeiro quadro. Isso leva as esperas completas dos alvos não escaláveis (mapas de sombra e cubo, `toolchain/prefetch_nowait.py`) para a tela de carregamento. Só vale para pistas já jogadas; nada do jogo é distribuído.
+2. **Entregar ao jogo os pipelines reproduzidos em vez de destruí-los.** Hoje a reprodução enche o cache do driver e destrói o pipeline, então o jogo ainda paga 0,4–0,7 ms de criação por pipeline em cada sessão. Um conjunto indexado pela chave do pipeline sem o ponteiro do programa, mais um hash do GLSL de cada estágio, deixaria `build_pipeline` pegar um pipeline pronto (layouts montados do mesmo SPIR-V são compatíveis). Custa memória, então serve para PCs com mais RAM.
+3. **Compilação GLSL de variantes novas (70–110 ms cada).** Compilá-las com prioridade abaixo das leituras e, em PCs com muitos núcleos, em paralelo entre si (hoje dividem o grupo de montagem). Medir o nível de otimização zero do `shaderc` contra uma chamada direta ao glslang.
+4. **Chave do cache de tradução.** Chavear `cache/xlate.pack` por uma impressão digital das fontes do tradutor calculada na build, em vez do tamanho e da data do executável, para que uma atualização que não mexe no tradutor mantenha as traduções.
+5. **Envio de texturas na entrada (100 MB, 2.565 vistas).** Espalhar os envios pelo sobrevoo de abertura ou levá-los para uma fila de transferência; medir `toolchain/view_batch.py` (não portado) na Intel, onde criar vistas pode custar mais que os 0,06 ms medidos na AMD.
+6. **Longo prazo: `VK_EXT_graphics_pipeline_library`.** Montar separadamente as bibliotecas de entrada de vértices, pré-rasterização, fragmento e saída e ligá-las rapidamente no desenho (como o DXVK faz), otimizando depois em segundo plano. Nenhum desenho esperaria nem seria pulado por um pipeline. Uma refatoração grande de `exec.c`, atrás de uma verificação de suporte.
+7. **Tradutor em paralelo.** `translate_lock` permite uma tradução por vez; um tradutor sem estado compartilhado deixaria caches frios (primeiras visitas a uma pista) traduzirem em todas as threads de montagem.
+
+Para PCs mais fracos, esses itens reduzem a carga das threads de montagem que disputa 2–4 núcleos com o jogo (junto de `toolchain/build_priority.py`, resolução dinâmica e pular quadros). Para PCs mais fortes, os itens 1, 2 e 6 removem as esperas que restam com cache aquecido.
+
 ## CPUs com poucos núcleos: pool de compilação de shaders — 07/12/2026
 
 O pool que compila shaders e pipelines tinha `núcleos lógicos − 4` threads (no mínimo 4) em prioridade normal. Numa CPU de 4 threads, essas 4 disputavam os núcleos com as threads do jogo; um processo limitado a 4 núcleos de uma CPU maior chegava a receber 16.
