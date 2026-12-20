@@ -276,22 +276,36 @@ Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do 
 
 ## Mods de RomFS
 
-Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um ZIP**, informe um nome e selecione o ZIP. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
+Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um arquivo**, selecione um ZIP, RAR ou 7Z e informe o nome do mod. Use um arquivo sem senha e sem divisão em partes. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. RAR e 7Z exigem o leitor de arquivos compactados do sistema. Se estiver indisponível, use um ZIP ou instale manualmente. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
+
+Se houver várias pastas `romfs/`, **Escolher mods do pacote** substitui o campo de nome. Filtre por pasta ou seção e use **Selecionar visíveis** para acrescentar os resultados à seleção. **Limpar seleção** também desmarca as opções ocultas. Cada pasta pode ser ativada separadamente. O seletor numera nomes repetidos e mostra quantas das 128 vagas estão livres. Mods desativados também ocupam vagas.
+
+Em builds com o seletor nativo, deixe **Usar os pilotos como variantes** marcado para escolher os pilotos compatíveis ao lado dos originais. Desmarque para usar essas pastas como substituições comuns. Ative os mods desejados após a instalação. Uma coletânea com uma só pasta `romfs/` é instalada como um único mod. Depois da instalação, escolha os pilotos em **Usar como → Variante**.
+
+O importador procura retratos PNG ao lado da pasta `romfs/` de cada piloto. Para um único modelo, reconhece `tc_Chara_…^l.png` (seleção), `tc_MapChara_…^l.png` (minimapa) e `tc_edChara_…^l.png` (resultados), inclusive para cores numeradas. Os PNGs correspondentes em `romfs/UI/` têm prioridade sobre os retratos dos arquivos de menu. O jogo usa um ícone genérico para cada retrato ausente. Os originais ficam intactos. Se o conjunto ultrapassar o limite do menu, o launcher tenta miniaturas de seleção de 96 e depois de 64 pixels. Se ainda faltar espaço, desative algumas variantes.
+
+Use **Buscar nos mods instalados** para localizar um mod pelo nome. Marque **Somente ativos** para limitar a busca aos mods ativos. Os números continuam indicando a ordem de carregamento completa. Se houver linhas ocultas, limpe os filtros para mudar a ordem dos mods.
 
 Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo. Quando uma falha deixa um registro de mods, o launcher tenta reproduzi-la automaticamente até a tela de título, offline e num perfil de teste. Ele desativa o mod ou a combinação que conseguiu isolar e mostra o resultado com a opção **Abrir log**. Se o teste não isolar a falha, a mensagem lista todos os mods ativos que foram desativados para recuperar o jogo. Falhas durante uma corrida ou online podem exigir o cenário original para reprodução.
 
 Os mods ativos carregam com **Iniciar jogo** e com **Iniciar offline**. No online, use apenas mods cosméticos.
 
-Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
+Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod em **Substituição** que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
 
 ### Variantes cosméticas nativas
 
 Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
 
-1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP de confiança ou use uma pasta existente. Os mods instalados por ZIP começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
-2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Nome no jogo**, informe um nome ou deixe o campo vazio para usar o nome da pasta. Salve e ative o mod.
-3. Para um mod separado de retratos, vozes, cores dos veículos ou miniaturas de peças, configure primeiro o piloto. No mod separado, escolha **Complemento**, selecione a variante de destino e marque os arquivos desejados. Ative os dois mods. O complemento não cria uma opção própria no seletor.
+1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP, RAR ou 7Z de confiança ou use uma pasta existente. Os mods importados começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
+2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Pilotos do pacote**, escolha os pilotos ou as cores e edite os nomes. **Selecionar visíveis** e **Desmarcar visíveis** afetam só as linhas exibidas pelo filtro. As linhas indisponíveis explicam o motivo. Salve e ative o mod.
+3. Para um mod separado de nomes, retratos, vozes, cores dos veículos ou miniaturas de peças, configure primeiro o piloto. No mod separado, escolha **Complemento**, selecione a variante de destino e marque os arquivos desejados. Ative os dois mods. O complemento não cria uma opção própria no seletor.
 4. Use **Iniciar jogo** ou **Iniciar offline**. Selecione o piloto original para ver as opções ou pressione **X** no kart, pneu ou planador original. **L/R** mudam a página de pilotos. Para voltar à aparência do jogo, escolha o original. Os desbloqueios do jogo continuam valendo.
+
+O seletor compara os arquivos de menu do mod com os da instalação 4.0.1. Ele usa os nomes e retratos alterados de modelos e cores compatíveis e mantém os menus e os demais pilotos intactos. Cada piloto pode ter retratos diferentes na seleção, no minimapa e nos resultados. Os complementos vinculados têm prioridade para os recursos escolhidos.
+
+O nome que você digita para cada piloto tem prioridade. Apague o texto para voltar ao nome sugerido. O launcher procura o nome no seu idioma e depois em inglês. Se a coletânea não alterar o nome, o seletor combina o nome do pacote com o piloto ou a cor original. Quando várias opções usam o mesmo modelo, elas mantêm o nome do pacote até você definir nomes individuais.
+
+Mantenha os nomes originais dos arquivos dos pilotos de DLC. O seletor reconhece `Driver/DrvChr01.szs` a `Driver/DrvChr08.szs` e os arquivos numerados correspondentes de trajes e vozes. Por exemplo, um mod com `Driver/DrvChr08.szs` aparece entre as opções da Pauline.
 
 Desative o mod para ocultar as opções dele. Volte a **Substituição** para aplicar todos os arquivos globalmente. O launcher guarda a configuração da variante e preserva os vínculos ao renomear o mod. Mantenha as demais substituições em outra pasta, pois o seletor reserva o mod inteiro. Arquivos `variant.json` existentes continuam funcionando.
 

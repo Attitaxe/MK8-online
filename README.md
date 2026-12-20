@@ -92,9 +92,9 @@ Launcher game settings include short descriptions, lock while the game runs, and
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
 
-Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
+Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods. Choose **Install from file** for ZIP, RAR or 7Z mods. For collections, select the folders to install. Search installed mods by name or select **Enabled only**. [Mod guide](docs/en/GUIDE.md#romfs-mods)
 
-On this development branch, prepare the game once. To apply the latest selector and minimap fixes to an existing build, choose **Install → Update build**. Open **Play → Additional content → RomFS mods**. Under **Use as**, choose [Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep a driver or part alongside the original. Use **Add-on** to link separate artwork or voices. Enable the packs and restart the game to apply changes.
+On this development branch, prepare the game once. To apply the latest selector and minimap fixes to an existing build, choose **Install → Update build**. Open **Play → Additional content → RomFS mods**. Under **Use as**, choose [Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep a driver or part alongside the original. The selector recognizes all eight numbered DLC drivers. When several drivers share one mod, choose which ones to show and edit their names under **Drivers in this pack**. The selector reads matching portraits from PNGs and the pack’s menu archives. Use **Add-on** for separate artwork or voice packs. Enable the packs and restart the game to apply changes.
 
 In multiplayer, your variants stay on your PC. Other players receive the original driver and part IDs. Infinity and Rustendo support is experimental.
 
