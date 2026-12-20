@@ -2,6 +2,21 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Occlusion conditions after a counter reset decided by the GPU — 2026-12-20
+
+The previous section found 9.1 s of occlusion-condition waits per Stadium race on the UHD 620. A measurement build counted the shape of every waiting condition (3,000 of 3,000, races `84qsk922` and `44q2sevo`): `ResetCounter`, one occlusion query, a `SAMPLES_PASSED` report still pending in the submission being recorded, compared in mode 1 ("render if different") with an operand that no report writes and that holds 0. After the reset the report holds exactly that one query's samples, so the condition is "did the query count any samples". `toolchain/conditional_gpu.py` now copies that query's result into the predicate buffer and records the following draws under `VK_EXT_conditional_rendering`, as its opt-in path already did for other shapes. The decision is the same one the CPU made after the wait; the CPU still receives the exact report values when the submission retires.
+
+On by default where the extension exists. `MK8_OCCL_GPU=0` restores the wait; `MK8_OCCL_GPU=1` keeps its meaning (all eligible shapes). Where parallel command recording is requested (eight players, `MK8_PARALLEL_RECORD`), the wait stays by default, because that recorder cannot replay these predicates and would turn itself off (checked: with `MK8_PARALLEL_RECORD=1` the log shows recording on and the GPU conditions "off (parallel recording)").
+
+Same PC, warm caches, same build, alternated (`MK8_OCCL_GPU=0` for off):
+
+| Mario Kart Stadium | Average fps | 1% low | Frames over 33 ms | Worst |
+| --- | --- | --- | --- | --- |
+| On (`koou_afm`, `_krdjx6s`) | 55.0 / 54.6 | 27 / 27 | 248 / 131 | 608 / 708 ms |
+| Off (`l7wfhyys`, `1tu56inp`) | 52.6 / 51.7 | 25 / 24 | 375 / 536 | 999 / 848 ms |
+
+With `LARECOMP_VK_PROF=1` (`h1d06qp0`): 0 conditional waits over the course (1,818 waits / 9.1 s before), 20,000+ conditions decided by the GPU, 53.2 fps against 48.1 in the profiled run before the change. The course-entry frame itself (254–342 ms) did not improve: there it is command execution. Images at frames 6800 and 7200 show distant racers and light glows as before (positions differ between runs, so no pixel comparison). `tests/test_conditional_gpu.py` checks the shape, the defaults and the parallel-recording precedence.
+
 ## Textures on course entry (roadmap item 5): not the cost on this PC; occlusion waits are — 2026-12-20
 
 Same PC (i3-10110U, UHD 620), Mario Kart Stadium, warm caches, `LARECOMP_VK_PROF=1` plus a measurement-only build that timed each `vkCreateImageView` (`nfztmg9s`):

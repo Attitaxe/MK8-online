@@ -70,9 +70,23 @@ class PreparedSourceTests(unittest.TestCase):
         self.assertIn('mk8_ck_state = mode ? strcmp(mode, "0") != 0 : (eight && *eight && strcmp(eight, "0") != 0);', body)
         self.assertLess(self.exec.index('static Mk8CrSeen mk8_cr_seen['), self.exec.index('static void mk8_oq_resolve(Mk8Oq *o)'))
 
-    def test_off_unless_requested(self):
+    def test_reset_shape_by_default_and_others_opt_in(self):
         body = self.exec[self.exec.index('static bool mk8_cr_enabled(void)'):]
-        self.assertIn('bool want = mode && *mode && strcmp(mode, "0") != 0;', body)
+        self.assertIn('bool want = mk8_cr_all || (!mode && !recording);', body)
+        # Parallel recording keeps priority where it is requested (it turns itself off when this is on).
+        self.assertIn('bool recording = rec ? strcmp(rec, "0") != 0 : eight && *eight && strcmp(eight, "0") != 0;', body)
+        self.assertIn('mk8_cr_all = mode && *mode && strcmp(mode, "0") != 0;', body)
+        try_ = self.exec[self.exec.index('static bool mk8_cr_try('):self.exec.index('static bool mk8_cr_draw_begin(')]
+        # The reset shape: ResetCounter right before the pending report, one query since, the other operand 0.
+        shape = try_.index('if (kp > 0 && !o->rep_out[kp - 1] && o->rep_after[kp] == o->rep_after[kp - 1] + 1 && fin[0] == 0 && o->pool) {')
+        self.assertIn('query = o->rep_after[kp - 1];', try_[shape:])
+        self.assertIn('eligible = reset_shape = query < o->n;', try_[shape:])
+        self.assertIn('const uint64_t *fin = sa >= 0 ? q + 2 : q;', try_)
+        # The older shapes stay behind MK8_OCCL_GPU=1.
+        self.assertLess(shape, try_.index('} else if (mk8_cr_all) {'))
+        self.assertIn('} else if (mk8_cr_all && sa >= 0 && sa == sb && ka != kb) {', try_)
+        # The reset clears the running total, so the report after it holds that query alone (as on the CPU path).
+        self.assertIn('} else { base = 0; sum = 0; mk8_cr_resets++; }', self.exec)
         self.assertIn('ext[n_ext++] = VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME;', self.device)
         self.assertIn('const char *ext[24];', self.device)
 

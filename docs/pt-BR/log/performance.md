@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Condições de oclusão depois de um reset do contador decididas pela GPU — 2026-12-20
+
+A seção anterior encontrou 9,1 s de esperas de condição de oclusão por corrida no Stadium na UHD 620. Uma build de medição contou o formato de cada condição que esperou (3.000 de 3.000, corridas `84qsk922` e `44q2sevo`): `ResetCounter`, uma consulta de oclusão, um relatório `SAMPLES_PASSED` ainda pendente no envio em gravação, comparado no modo 1 ("desenhar se diferente") com um operando que nenhum relatório escreve e que vale 0. Depois do reset o relatório contém exatamente as amostras dessa consulta, então a condição é "a consulta contou alguma amostra". `toolchain/conditional_gpu.py` agora copia o resultado dessa consulta para o buffer de predicado e grava os desenhos seguintes sob `VK_EXT_conditional_rendering`, como o caminho opcional já fazia para outros formatos. A decisão é a mesma que a CPU tomava depois da espera; a CPU continua recebendo os valores exatos dos relatórios quando o envio termina.
+
+Ligado por padrão onde a extensão existe. `MK8_OCCL_GPU=0` volta à espera; `MK8_OCCL_GPU=1` mantém o significado (todos os formatos elegíveis). Onde a gravação paralela de comandos é pedida (oito jogadores, `MK8_PARALLEL_RECORD`), a espera continua por padrão, porque esse gravador não reproduz esses predicados e se desligaria (verificado: com `MK8_PARALLEL_RECORD=1` o log mostra a gravação ligada e as condições na GPU "off (parallel recording)").
+
+Mesmo PC, caches aquecidos, mesma build, alternadas (`MK8_OCCL_GPU=0` para desligado):
+
+| Mario Kart Stadium | FPS médio | 1% low | Quadros acima de 33 ms | Pior |
+| --- | --- | --- | --- | --- |
+| Ligado (`koou_afm`, `_krdjx6s`) | 55,0 / 54,6 | 27 / 27 | 248 / 131 | 608 / 708 ms |
+| Desligado (`l7wfhyys`, `1tu56inp`) | 52,6 / 51,7 | 25 / 24 | 375 / 536 | 999 / 848 ms |
+
+Com `LARECOMP_VK_PROF=1` (`h1d06qp0`): 0 esperas condicionais na pista (1.818 esperas / 9,1 s antes), mais de 20.000 condições decididas pela GPU, 53,2 fps contra 48,1 na corrida com perfil antes da mudança. O quadro de entrada na pista em si (254–342 ms) não melhorou: ali é a execução de comandos. As imagens nos quadros 6800 e 7200 mostram corredores distantes e brilhos de luz como antes (as posições mudam entre execuções, então sem comparação de pixels). `tests/test_conditional_gpu.py` verifica o formato, os padrões e a precedência da gravação paralela.
+
 ## Texturas na entrada da pista (item 5 do plano): não é o custo neste PC; as esperas de oclusão são — 2026-12-20
 
 Mesmo PC (i3-10110U, UHD 620), Mario Kart Stadium, caches aquecidos, `LARECOMP_VK_PROF=1` mais uma build só de medição que cronometrou cada `vkCreateImageView` (`nfztmg9s`):
