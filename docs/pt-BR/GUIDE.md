@@ -295,6 +295,8 @@ Nas compilações de desenvolvimento com o seletor, uma aparência alternativa d
 
 Desative o mod para ocultar as opções dele. Volte a **Substituição** para aplicar todos os arquivos globalmente. O launcher guarda a configuração da variante e preserva os vínculos ao renomear o mod. Mantenha as demais substituições em outra pasta, pois o seletor reserva o mod inteiro. Arquivos `variant.json` existentes continuam funcionando.
 
+Se uma instalação antiga indicar um ID de variante duplicado, deixe apenas uma das variantes em conflito ativa e confira os complementos dela antes de jogar. Renomear a pasta preserva o ID.
+
 O seletor aceita até quatro jogadores locais. Em uma corrida em rede, cada PC aplica as variantes apenas aos seus jogadores locais. O jogo envia os IDs originais de piloto e peças. Os demais jogadores veem seu piloto e suas peças originais mesmo que tenham os mesmos mods. Eles não precisam instalar os seus. Mods em **Substituição** continuam valendo para todos os pilotos no PC em que estão ativos. O suporte a Infinity e Rustendo é experimental.
 
 O seletor fica desligado com CTGP, modo de 5–8 jogadores, partidas sem mods ou layouts de menu conflitantes. Neste runtime os mods marcados ficam fora das substituições globais mesmo com o seletor desligado. Roupas de Mii não são compatíveis. Se a preparação falhar, confira o marcador e desative o mod afetado. As preferências cosméticas ficam separadas dos saves.

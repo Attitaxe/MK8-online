@@ -293,6 +293,8 @@ On development builds with selector support, a character or vehicle skin can sha
 
 Disable a mod to hide its choices. Switch back to **Replacement** to apply all its files globally. The launcher remembers the variant settings and keeps links when you rename a mod. Keep unrelated replacements in a different folder because the selector reserves the entire pack. Existing `variant.json` files still work.
 
+If an older setup reports a duplicate variant ID, leave only one of the conflicting variants enabled and check its add-ons before playing. Renaming a folder preserves its ID.
+
 The selector supports up to four local players. In a network race, each PC applies variants only to its own players. The game sends the original driver and part IDs. Other players see your base driver and parts even if they have the same packs. They don't need to install yours. **Replacement** mods still apply globally on the PC that runs them. Infinity and Rustendo support is experimental.
 
 The selector stays off for CTGP, 5–8 player mode, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.

@@ -3,7 +3,12 @@ use super::{checked_dir, checked_folder, folder, is_link, list, swap_file, List}
 use mk8_manifest::{verify, Installation, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashMap, fs, io, path::Path, process::Command};
+use std::{
+    collections::{HashMap, HashSet},
+    fs, io,
+    path::Path,
+    process::Command,
+};
 use unicase::UniCase;
 
 const ACTIVE: &str = "variant.json";
@@ -113,37 +118,52 @@ fn state(active: bool, marker: &Marker) -> Value {
     json!({"active": active, "marker": marker})
 }
 
+fn markers<'a>(dir: &Path, mods: &'a List) -> (Value, HashMap<UniCase<String>, &'a str>) {
+    let mut markers = json!({});
+    let mut owners = HashMap::new();
+    for item in &mods.mods {
+        match read(&dir.join(&item.id)) {
+            Ok(Some((active, marker))) => {
+                markers[&item.id] = state(active, &marker);
+                if active && marker.target.is_none() {
+                    let key = UniCase::new(marker.key(&item.id).to_owned());
+                    owners.entry(key).or_insert_with(Vec::new).push(item);
+                }
+            }
+            Ok(None) => (),
+            Err(_) => markers[&item.id] = json!({"invalid":true}),
+        }
+    }
+    // Keep a single disabled target visible. With legacy duplicates, only the
+    // enabled pack can own the link, and load order must never break a tie.
+    let targets = owners
+        .into_iter()
+        .filter_map(|(key, packs)| {
+            let mut choices = packs.iter().filter(|p| packs.len() == 1 || p.enabled);
+            let owner = choices.next()?;
+            choices.next().is_none().then_some((key, owner.id.as_str()))
+        })
+        .collect();
+    (markers, targets)
+}
+
 pub(crate) fn listing(local: &Path, install: Option<&Installation>) -> Result<Value> {
     let mods = list(local).map_err(|e| e.to_string())?;
     let mut data = json!(mods);
     data["variant_support"] =
         json!(install.is_some_and(|game| game.files.contains_key("variant-codec")));
-    let mut markers = json!({});
-    let mut targets = HashMap::new();
-    let mut links = Vec::new();
+    data["variants"] = json!({});
+    data["variant_targets"] = json!({});
     if !mods.mods.is_empty() {
-        let dir = checked_folder(local, false)?;
+        let (entries, targets) = markers(&checked_folder(local, false)?, &mods);
         for item in &mods.mods {
-            match read(&dir.join(&item.id)) {
-                Ok(Some((active, marker))) => {
-                    markers[&item.id] = state(active, &marker);
-                    if let Some(target) = marker.target {
-                        links.push((&item.id, UniCase::new(target)));
-                    } else if active {
-                        targets.insert(UniCase::new(marker.key(&item.id).to_owned()), &item.id);
-                    }
+            if let Some(target) = entries[&item.id]["marker"]["target"].as_str() {
+                if let Some(pack) = targets.get(&UniCase::new(target.to_owned())) {
+                    data["variant_targets"][&item.id] = json!(pack);
                 }
-                Ok(None) => (),
-                Err(_) => markers[&item.id] = json!({"invalid":true}),
             }
         }
-    }
-    data["variants"] = markers;
-    data["variant_targets"] = json!({});
-    for (id, target) in links {
-        if let Some(pack) = targets.get(&target) {
-            data["variant_targets"][id] = json!(pack);
-        }
+        data["variants"] = entries;
     }
     Ok(data)
 }
@@ -189,13 +209,12 @@ fn inspect(
     let dir = folder(local);
     let codec = install.files.get("variant-codec").ok_or(UNAVAILABLE)?;
     verify(codec)?;
-    let targets = mods.mods.iter().filter(|item| {
-        item.id != name
-            && matches!(
-                read(&dir.join(&item.id)),
-                Ok(Some((true, Marker { target: None, .. })))
-            )
-    });
+    let (_, owners) = markers(&dir, mods);
+    let owners: HashSet<_> = owners.into_values().collect();
+    let targets = mods
+        .mods
+        .iter()
+        .filter(|item| item.id != name && owners.contains(item.id.as_str()));
     let output = command(root)
         .arg("--inspect")
         .arg(local)
@@ -367,6 +386,20 @@ mod tests {
         let data = listing(&base, None).unwrap();
         assert_eq!(data["variant_targets"]["Icons"], "Renamed");
         assert_eq!(data["variants"]["Renamed"]["marker"]["id"], "Straße");
+        // Older launchers could save both IDs. A disabled pack must not steal a live link.
+        fs::write(dir.join("Strasse").join(ACTIVE), "{}").unwrap();
+        assert_eq!(
+            listing(&base, None).unwrap()["variant_targets"]["Icons"],
+            "Strasse"
+        );
+        fs::write(dir.join("mods.ini"), "Strasse=1\nIcons=1\nRenamed=1\n").unwrap();
+        assert_eq!(listing(&base, None).unwrap()["variant_targets"], json!({}));
+        fs::write(dir.join("mods.ini"), "Strasse=0\nIcons=1\nRenamed=1\n").unwrap();
+        assert_eq!(
+            listing(&base, None).unwrap()["variant_targets"]["Icons"],
+            "Renamed"
+        );
+        fs::remove_file(dir.join("Strasse").join(ACTIVE)).unwrap();
         fs::rename(original.join(ACTIVE), original.join(STORED)).unwrap();
         assert_eq!(listing(&base, None).unwrap()["variant_targets"], json!({}));
         let mods = list(&base).unwrap();
