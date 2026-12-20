@@ -141,8 +141,8 @@ def prepare(local, rom, settings, codec, language, names):
 
 
 if __name__ == '__main__' and sys.argv[1] == '--inspect':
-    local, rom, codec, language, name, label, *candidates = sys.argv[2:]
-    if label and not catalog.valid_label(label):
+    local, rom, codec, language, name, labels, *candidates = sys.argv[2:]
+    if not all(catalog.valid_label(label) for label in json.loads(labels)):
         sys.exit(3)
     archives.load(Path(codec))
     print(json.dumps(management.describe(Path(local) / 'user-no-mii/mods', Path(rom), language, name, candidates)))

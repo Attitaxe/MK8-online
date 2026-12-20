@@ -1,8 +1,9 @@
 """Resolve enabled driver choices and inspect installed mods without editing the pack."""
+import base64
 import hashlib
 from collections import defaultdict
 
-from . import catalog, embedded
+from . import archives, catalog, embedded
 from .embedded import DRIVERS, game_names
 
 PARTS = (
@@ -129,8 +130,20 @@ def describe(root, rom, language, name, candidates):
     for row in rows:
         custom = matches.get(row.get('ui'), {})
         portraits = [role for _, role, _, _ in catalog.portraits if role in row.get('assets', {}) or role in custom]
-        choices.append(dict(id=catalog.choice_key(row), base=base_name(row, display), status=row['status'],
-                            name=custom.get('Name'), portraits=portraits))
+        item = dict(id=catalog.choice_key(row), base=base_name(row, display), status=row['status'],
+                    name=custom.get('Name'), portraits=portraits)
+        if len(rows) > 1 and 'Chara' in portraits:
+            # Send only fixed-size RGBA pixels. Never hand the webview a path or an original mod file.
+            if 'Chara' in row['assets']:
+                path = catalog.asset(root, rom, row, 'Chara')
+                pixels = archives.image(path, 128, 128, optional=True)
+            else:
+                pixels = custom['Chara']
+            if pixels:
+                item['preview'] = base64.b64encode(archives.scale_portrait(pixels, 48)).decode('ascii')
+            else:
+                portraits.remove('Chara')
+        choices.append(item)
     extra = not items and any(catalog.normal(source / sub, True) for sub in ('UI', 'Audio', 'Kart'))
     if extra:
         # Many packs can share a driver. Read the companion files just once per costume.

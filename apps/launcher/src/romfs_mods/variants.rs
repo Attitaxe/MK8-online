@@ -4,7 +4,7 @@ use mk8_manifest::{verify, Installation, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs, io,
     path::Path,
     process::Command,
@@ -18,6 +18,18 @@ const UNAVAILABLE: &str = "Prepare o jogo com esta versão do launcher para usar
 const BAD_LABEL: &str = "Escolha um nome de até 56 caracteres para o jogo.";
 const INCOMPATIBLE: &str =
     "A opção escolhida não combina com os arquivos deste mod. Verifique a lista novamente.";
+const MAX_MARKER: u64 = 32 * 1024;
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Preference {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    disabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+}
+
+type Preferences = BTreeMap<String, Preference>;
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +44,8 @@ struct Marker {
     driver: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     roles: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    choices: Preferences,
 }
 
 impl Marker {
@@ -68,7 +82,7 @@ fn read(dir: &Path) -> Result<Option<(bool, Marker)>> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e.to_string()),
         };
-        if result.is_some() || !meta.is_file() || is_link(&meta) || meta.len() > 16384 {
+        if result.is_some() || !meta.is_file() || is_link(&meta) || meta.len() > MAX_MARKER {
             return Err(INVALID.into());
         }
         let bytes = fs::read(path).map_err(|e| e.to_string())?;
@@ -86,6 +100,14 @@ fn read(dir: &Path) -> Result<Option<(bool, Marker)>> {
                 (None, None, None) | (Some(_), Some(_), Some(_))
             )
             || data.roles.as_ref().is_some_and(Vec::is_empty)
+            || data.choices.len() > 96
+            || data.choices.values().any(|p| {
+                p.label.as_ref().is_some_and(|s| {
+                    s.trim().is_empty()
+                        || s.encode_utf16().count() > 56
+                        || s.chars().any(char::is_control)
+                })
+            })
         {
             return Err(INVALID.into());
         }
@@ -190,8 +212,19 @@ struct Link {
 }
 
 #[derive(Deserialize, Serialize)]
+struct DriverChoice {
+    id: String,
+    base: String,
+    status: String,
+    name: Option<String>,
+    portraits: Vec<String>,
+    preview: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
 struct Options {
-    drivers: std::collections::BTreeMap<String, String>,
+    drivers: BTreeMap<String, String>,
+    choices: Vec<DriverChoice>,
     parts: Vec<String>,
     links: Vec<Link>,
     extra: bool,
@@ -203,7 +236,7 @@ fn inspect(
     install: &Installation,
     language: &str,
     name: &str,
-    label: &str,
+    labels: &[&str],
     mods: &List,
 ) -> Result<Options> {
     let dir = folder(local);
@@ -222,7 +255,7 @@ fn inspect(
         .arg(&codec.path)
         .arg(language)
         .arg(name)
-        .arg(label)
+        .arg(json!(labels).to_string())
         .args(targets.map(|m| &m.id))
         .output()
         .map_err(|e| e.to_string())?;
@@ -244,10 +277,28 @@ fn update(
     mut marker: Marker,
     options: &Options,
     change: &Value,
+    preferences: Option<Preferences>,
 ) -> Result<Marker> {
     match change["mode"].as_str() {
         Some("variant") if !options.drivers.is_empty() || !options.parts.is_empty() => {
             let title = change["label"].as_str().ok_or(INCOMPATIBLE)?.trim();
+            if let Some(mut edits) = preferences {
+                // Require the same selectable rows we just inspected. Preserve overrides for
+                // unavailable costumes so that updating a pack cannot discard those edits.
+                let mut selected = false;
+                for choice in options.choices.iter().filter(|c| c.status == "active") {
+                    let pref = edits.remove(&choice.id).ok_or(INCOMPATIBLE)?;
+                    selected |= !pref.disabled;
+                    if pref.disabled || pref.label.is_some() {
+                        marker.choices.insert(choice.id.clone(), pref);
+                    } else {
+                        marker.choices.remove(&choice.id);
+                    }
+                }
+                if !edits.is_empty() || (!selected && options.parts.is_empty()) {
+                    return Err(INCOMPATIBLE.into());
+                }
+            }
             marker.label = (!title.is_empty()).then(|| title.to_owned());
             marker.target = None;
             marker.driver = None;
@@ -318,26 +369,40 @@ pub(crate) fn manage(
             fs::rename(live, stored).map_err(|e| e.to_string())?;
         }
     } else {
-        let label = if change["mode"] == "variant" {
+        let mut labels = Vec::new();
+        let mut preferences = None;
+        if change["mode"] == "variant" {
             let title = change["label"].as_str().ok_or(INCOMPATIBLE)?.trim();
-            if title.encode_utf16().count() > 56 || title.contains('\0') {
+            labels.push(if title.is_empty() { name } else { title });
+            if let Some(edits) = change.get("choices") {
+                let parsed: Preferences =
+                    serde_json::from_value(edits.clone()).map_err(|_| INCOMPATIBLE)?;
+                if parsed.len() > 96 {
+                    return Err(INCOMPATIBLE.into());
+                }
+                preferences = Some(parsed);
+                labels.extend(
+                    preferences
+                        .iter()
+                        .flat_map(|p| p.values())
+                        .filter_map(|p| p.label.as_deref()),
+                );
+            }
+            if labels.iter().any(|s| {
+                s.trim().is_empty()
+                    || s.encode_utf16().count() > 56
+                    || s.chars().any(char::is_control)
+            }) {
                 return Err(BAD_LABEL.into());
             }
-            if title.is_empty() {
-                name
-            } else {
-                title
-            }
-        } else {
-            ""
-        };
+        }
         let options = inspect(
             root,
             local,
             install.ok_or(UNAVAILABLE)?,
             language,
             name,
-            label,
+            &labels,
             &mods,
         )?;
         if change["action"] == "inspect" {
@@ -351,12 +416,14 @@ pub(crate) fn manage(
             current.map(|(_, m)| m).unwrap_or_default(),
             &options,
             change,
+            preferences,
         )?;
         marker.reserve_id(&dir, &mods, name, new)?;
-        swap_file(
-            if restore { &stored } else { &live },
-            json!(marker).to_string().as_bytes(),
-        )?;
+        let encoded = serde_json::to_vec(&marker).map_err(|_| INVALID)?;
+        if encoded.len() > MAX_MARKER as usize {
+            return Err(INVALID.into());
+        }
+        swap_file(if restore { &stored } else { &live }, &encoded)?;
         if restore {
             fs::rename(stored, live).map_err(|e| e.to_string())?;
         }
@@ -367,6 +434,55 @@ pub(crate) fn manage(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn driver_edits_require_the_same_active_costumes_and_keep_pack_identity() {
+        let options: Options = serde_json::from_value(json!({
+            "drivers":{"Yoshi":"Yoshi"},"parts":[],"links":[],"extra":false,
+            "choices":[
+                {"id":"Yoshi:0","base":"Yoshi","status":"active","portraits":[]},
+                {"id":"Yoshi:1","base":"Red Yoshi","status":"active","portraits":["Chara"]},
+                {"id":"SplatoonGirl","base":"Inkling Girl","status":"requires paired kart","portraits":[]}
+            ]
+        })).unwrap();
+        let save = |marker, edits: Value| {
+            update(
+                Path::new("."),
+                "Folder",
+                marker,
+                &options,
+                &json!({"mode":"variant","label":""}),
+                Some(serde_json::from_value(edits).unwrap()),
+            )
+        };
+        let marker =
+            serde_json::from_value(json!({"id":"kept","choices":{"Luigi":{"label":"Later"}}}))
+                .unwrap();
+        let changed = save(
+            marker,
+            json!({"Yoshi:0":{"disabled":true},"Yoshi:1":{"label":"Nova"}}),
+        )
+        .unwrap();
+        assert_eq!(changed.key("Folder"), "kept");
+        assert_eq!(
+            json!(changed)["choices"],
+            json!({
+                "Yoshi:0":{"disabled":true},"Yoshi:1":{"label":"Nova"},"Luigi":{"label":"Later"}
+            })
+        );
+        let reset = save(changed, json!({"Yoshi:0":{},"Yoshi:1":{}})).unwrap();
+        assert_eq!(json!(reset)["choices"], json!({"Luigi":{"label":"Later"}}));
+        for stale in [
+            json!({"Yoshi:0":{}}),
+            json!({"Yoshi:0":{},"Yoshi:1":{},"SplatoonGirl":{}}),
+            json!({"Yoshi:0":{"disabled":true},"Yoshi:1":{"disabled":true}}),
+        ] {
+            assert!(save(Marker::default(), stale).is_err());
+        }
+        assert!(
+            serde_json::from_value::<Preferences>(json!({"Yoshi:1":{"file":"other"}})).is_err()
+        );
+    }
 
     #[test]
     fn unicode_ids_keep_links_and_reserve_disabled_packs() {
@@ -428,6 +544,7 @@ mod tests {
         assert_eq!(current["variant_support"], false);
         let options = Options {
             drivers: Default::default(),
+            choices: vec![],
             parts: vec![],
             extra: true,
             links: vec![Link {
@@ -438,7 +555,7 @@ mod tests {
             }],
         };
         let mut link = json!({"mode":"link","driver":"Luigi","target":"A","roles":["Chara"]});
-        let attach = |v: &Value| update(&dir, "Art", Marker::default(), &options, v);
+        let attach = |v: &Value| update(&dir, "Art", Marker::default(), &options, v, None);
         let linked = attach(&link).unwrap();
         assert_eq!(linked.target.as_deref(), Some("A"));
         assert_eq!(linked.roles.unwrap(), ["Chara"]);

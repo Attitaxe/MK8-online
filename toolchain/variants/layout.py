@@ -14,7 +14,7 @@ from ctgp_pack import (
     sarc_write,
 )
 
-from .archives import MENU_BUDGET, add_icons, check_menu, compress, image, menu_growth
+from .archives import MENU_BUDGET, add_icons, check_menu, compress, image, menu_growth, scale_portrait
 from .archives import unpack as yaz0_decode
 from .catalog import aliases, pages, paint, part_keys, parts, portraits
 
@@ -128,13 +128,7 @@ def build(rows, asset, rom, settings, root, language, pictures):
         elif role in row['assets']:
             pix = image(asset(row, role), w, h, optional=True)
         if pix is None or (w < 128 and len(pix) == 128 * 128 * 4):
-            original = sample if pix is None else pix
-            pix = bytes(
-                original[((y * 128 // h) * 128 + (x * 128 // w)) * 4 + c]
-                for y in range(h)
-                for x in range(w)
-                for c in range(4)
-            )
+            pix = scale_portrait(sample if pix is None else pix, w)
         assert len(pix) == 4 * w * h
         out = bytearray(size)
         for y in range(h):

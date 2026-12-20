@@ -33,6 +33,18 @@ def image(path, w, h, *, optional=False):
     return pixels.raw
 
 
+def scale_portrait(pixels, side):
+    """Nearest-neighbor downsampling for the native grid and launcher previews."""
+    if len(pixels) != 128 * 128 * 4 or not 0 < side <= 128:
+        raise ValueError('Invalid portrait size')
+    return b''.join(
+        pixels[i:i + 4]
+        for y in range(side)
+        for x in range(side)
+        for i in [((y * 128 // side) * 128 + x * 128 // side) * 4]
+    )
+
+
 def unpack(data):
     if len(data) < 16 or data[:4] != b'Yaz0':
         raise ValueError('Expected Yaz0 archive')

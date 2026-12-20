@@ -175,6 +175,8 @@ class Variants(unittest.TestCase):
                 f'tc_Chara_{key}^l': (0xb06, 128, 128, 4, color * 65536) for key in ('Luigi', 'Peach')
             })
         result = management.describe(self.mods, self.rom, 'en', 'collection', [])
+        import base64
+        self.assertEqual(base64.b64decode(result['choices'][0].pop('preview')), b'b' * (48 * 48 * 4))
         self.assertEqual(result['choices'], [
             dict(id='Luigi', base='Luigi', status='active', name='One', portraits=['Chara']),
             dict(id='Mario', base='Mario', status='active', name=None, portraits=[]),

@@ -1112,7 +1112,7 @@ usageDialog.addEventListener("cancel", event => { if (savingMod) event.preventDe
 
 function showModRoles(link, selected) {
   const labels = {
-    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados",
+    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados", Name: "Nome no jogo",
     DriverMenu: "Voz no menu", Driver: "Voz na corrida", paint0: "Emblema",
     paint: "Cores dos veículos", thumb: "Miniaturas das peças",
   };
@@ -1142,6 +1142,102 @@ function showModRoles(link, selected) {
   }
 }
 
+function driverPreferences(choices, marker, title, refresh) {
+  const list = $("mod-driver-list");
+  const empty = $("mod-driver-empty");
+  const filter = $("mod-driver-filter");
+  const select = $("mod-driver-select");
+  const clear = $("mod-driver-clear");
+  const rows = [];
+  filter.value = "";
+  list.replaceChildren();
+  for (const choice of choices) {
+    const saved = marker.choices?.[choice.id];
+    const active = choice.status === "active";
+    const row = document.createElement("div");
+    const original = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = active && !saved?.disabled;
+    check.disabled = !active;
+    check.setAttribute("aria-label", choice.base);
+    const icon = document.createElement(choice.preview ? "canvas" : "span");
+    icon.setAttribute("aria-hidden", "true");
+    if (choice.preview) {
+      icon.width = icon.height = 48;
+      const pixels = Uint8ClampedArray.from(atob(choice.preview), ch => ch.charCodeAt(0));
+      icon.getContext("2d").putImageData(new ImageData(pixels, 48, 48), 0, 0);
+    } else {
+      icon.className = "missing";
+      icon.textContent = active ? "?" : "–";
+    }
+    const info = document.createElement("span");
+    const base = document.createElement("span");
+    base.dataset.userContent = "";
+    base.textContent = choice.base;
+    info.append(base);
+    original.append(check, icon, info);
+    row.append(original);
+    const label = document.createElement("input");
+    if (active) {
+      const detail = document.createElement("small");
+      i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
+      const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
+      detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      info.append(detail);
+      label.type = "text";
+      label.maxLength = 56;
+      label.spellcheck = false;
+      label.placeholder = choice.name || title + " — " + choice.base;
+      label.value = saved?.label || "";
+      label.dataset.userContent = "";
+      label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
+      row.append(label);
+    } else {
+      const problem = document.createElement("small");
+      i18n.text(problem, choice.status === "requires paired kart" ? "Requer um kart compatível."
+        : choice.status === "invalid color texture" ? "Textura de cor inválida." : "Modelo incompatível.");
+      row.append(problem);
+    }
+    rows.push({ choice, row, check, label });
+    list.append(row);
+  }
+  const available = rows.filter(r => !r.check.disabled);
+  function mark(checked) {
+    for (const { row, check } of available) if (!row.hidden) check.checked = checked;
+    refresh();
+  }
+  list.append(empty);
+  list.scrollTop = 0;
+  select.onclick = () => mark(true);
+  clear.onclick = () => mark(false);
+  filter.oninput = () => {
+    const text = filter.value.trim().toLowerCase();
+    for (const { choice, row, label } of rows) {
+      row.hidden = ![choice.base, choice.name, label.value, label.placeholder].some(v => v?.toLowerCase().includes(text));
+    }
+    list.scrollTop = 0;
+    refresh();
+  };
+  filter.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+  return {
+    update() {
+      const count = available.filter(r => r.check.checked).length;
+      i18n.text($("mod-driver-count"), `${count} de ${available.length} selecionados`);
+      for (const { check, label } of available) label.disabled = !check.checked;
+      select.disabled = !available.some(r => !r.row.hidden && !r.check.checked);
+      clear.disabled = !available.some(r => !r.row.hidden && r.check.checked);
+      empty.hidden = rows.some(r => !r.row.hidden);
+      return count;
+    },
+    values() {
+      return Object.fromEntries(available.map(({ choice, check, label }) => [choice.id, {
+        disabled: !check.checked, label: label.value.trim() || undefined,
+      }]));
+    },
+  };
+}
+
 async function openModUsage(id, enabled, current, entry, target, mods) {
   const request = ++inspection;
   const marker = entry?.marker || {};
@@ -1154,6 +1250,8 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   const label = $("mod-variant-label");
   const select = $("mod-link-target");
   $("mod-usage-title").textContent = id;
+  $("mod-drivers").hidden = true;
+  usageDialog.scrollTop = 0;
   options.hidden = help.hidden = error.hidden = save.disabled = true;
   usageForm.onsubmit = event => event.preventDefault();
   i18n.text(status, "Analisando arquivos do mod…");
@@ -1169,24 +1267,30 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     return;
   }
   if (request !== inspection || !usageDialog.open) return;
-  const { drivers, parts, links, extra } = result;
+  const { drivers, parts, links, extra, choices = [] } = result;
+  const active = choices.filter(c => c.status === "active");
+  const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
+  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, refreshUsage) : null;
   const detected = [...Object.values(drivers), ...parts];
   const variant = detected.length > 0;
   if (variant) {
-    i18n.text(status, `Mod para ${detected.join(" · ")}`);
+    i18n.text(status, multiple ? `${active.length} compatíveis · ${choices.length - active.length} indisponíveis`
+      : `Mod para ${detected.join(" · ")}`);
     i18n.text($("mod-variant-hint"), !parts.length
       ? "Selecione o piloto original para escolher a aparência."
       : parts.length === detected.length
         ? "Pressione X na peça original para escolher a aparência."
         : "Selecione o piloto original ou pressione X na peça original para escolher a aparência.");
   } else if (links.length) i18n.text(status, "Vincule os arquivos a uma variante de piloto.");
+  else if (choices.some(c => c.status === "requires paired kart")) i18n.text(status, "Requer um kart compatível.");
   else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
   else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
   options.hidden = false;
   options.disabled = false;
   $("mod-variant-option").hidden = !variant;
   $("mod-link-option").hidden = !links.length;
-  label.placeholder = id;
+  i18n.text($("mod-variant-name-title"), multiple ? "Nome do pacote" : "Nome no jogo");
+  label.placeholder = !multiple && active[0]?.name || id;
   label.value = marker.label || "";
   select.length = 1;
   select.value = "";
@@ -1206,14 +1310,18 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   function refreshUsage() {
     const mode = usageForm.elements.mode.value;
     const link = links[select.value];
-    $("mod-variant-name").hidden = label.disabled = mode !== "variant";
+    $("mod-variant-name").hidden = label.disabled = mode !== "variant"
+      || multiple && !parts.length && id.length <= 56 && !marker.label;
+    $("mod-drivers").hidden = mode !== "variant" || !multiple;
+    const empty = mode === "variant" && multiple && !preferences.update() && !parts.length;
     $("mod-link-fields").hidden = select.disabled = mode !== "link";
     const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
-    const message = waiting ? "Ative a variante de destino para usar este complemento."
+    const message = empty ? "Selecione pelo menos um piloto."
+      : waiting ? "Ative a variante de destino para usar este complemento."
       : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
     i18n.text(help, message);
     help.hidden = !message;
-    save.disabled = !mode || mode === "replacement" && current === mode
+    save.disabled = !mode || empty || mode === "replacement" && current === mode
       || mode === "link" && !selected.size;
   }
   // If the installed files no longer match, require an explicit choice before changing how they load.
@@ -1236,7 +1344,10 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     }
     const mode = usageForm.elements.mode.value;
     const change = { action: "configure", id, mode, previous };
-    if (mode === "variant") change.label = label.value.trim();
+    if (mode === "variant") {
+      change.label = label.value.trim();
+      if (preferences) change.choices = preferences.values();
+    }
     if (mode === "link") {
       const link = links[select.value];
       Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });

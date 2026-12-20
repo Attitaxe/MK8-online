@@ -534,6 +534,50 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #mod-usage-dialog :is(#mod-link-fields, #mod-variant-name, #mod-link-assets, .row) { margin-top: 1rem; }
 #mod-link-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
 #mod-link-roles label { flex-direction: row; gap: .45rem; align-items: center; color: var(--text); cursor: pointer; }
+#mod-usage-dialog:has(#mod-drivers:not([hidden])) { width: min(46rem, 94vw); }
+.mod-drivers-heading, .mod-drivers-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
+.mod-drivers-heading { justify-content: space-between; }
+#mod-driver-count { color: var(--accent); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.mod-drivers-tools input { min-width: 0; flex: 1 1 11rem; }
+.mod-drivers-tools button { font-size: .84rem; padding: .5rem; }
+.mod-driver-head, #mod-driver-list > div {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: .7rem;
+  padding: .45rem .75rem;
+}
+.mod-driver-head { color: var(--muted); font-size: .82rem; }
+#mod-driver-list:not(:empty) {
+  --rows-height: clamp(7rem, 92vh - 30rem, 26rem);
+  max-height: var(--rows-height); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--control-radius);
+}
+#mod-driver-list:has(> :nth-child(8)) { height: var(--rows-height); }
+#mod-driver-list > div + div { border-top: 1px solid var(--line); }
+#mod-driver-list > div:hover, #mod-driver-list > div:focus-within { background: var(--surface-2); }
+#mod-driver-list label { flex-direction: row; align-items: center; gap: .65rem; font-size: .9rem; color: var(--text); cursor: pointer; }
+#mod-driver-list :is(canvas, .missing) { width: 2.45rem; height: 2.45rem; flex: none; }
+#mod-driver-list .missing { display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px dashed var(--line-2); color: var(--muted); font-weight: bold; }
+#mod-driver-list label:has(:disabled) { cursor: default; }
+#mod-driver-list label:not(:has(:checked)) { color: var(--muted); }
+#mod-driver-list label:not(:has(:checked)) canvas { opacity: .55; }
+#mod-driver-list small { display: block; font-size: .78rem; color: var(--muted); }
+#mod-driver-list > div > small { color: var(--warn); }
+#mod-driver-list input[type=text] { width: 100%; min-width: 0; font-size: .88rem; padding: .5rem .65rem; }
+#mod-driver-list input:enabled::placeholder { color: var(--text); opacity: .88; }
+#mod-usage-dialog #mod-driver-empty { margin: 1rem; }
+#mod-usage-dialog #mod-usage-help { margin: .6rem 0 0; }
+@media (min-width: 40rem) {
+  #mod-usage-dialog:has(#mod-drivers:not([hidden])) .mod-mode {
+    display: inline-flex; vertical-align: top; width: calc(50% - .4rem); min-height: 5.3rem;
+  }
+}
+@media (max-width: 34rem) {
+  .mod-drivers-tools input { flex-basis: 100%; }
+  .mod-driver-head { display: none; }
+  #mod-driver-list > div { grid-template-columns: 1fr; gap: .3rem; }
+}
+@media (max-width: 40rem) {
+  #mod-driver-list:not(:empty) { --rows-height: clamp(7rem, 92vh - 35rem, 23rem); }
+}
 @media (max-width: 1050px) {
   #romfs-mods-list .mod-actions { flex-direction: column; align-items: stretch; }
   #romfs-mods-list th[scope=row] { min-width: 7rem; }

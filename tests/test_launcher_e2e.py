@@ -310,6 +310,56 @@ class LauncherTests(unittest.TestCase):
         expect(dialog.get_by_label("Target variant")).to_have_value("0")
         expect(dialog.get_by_label("Minimap")).not_to_be_checked()
 
+    def test_driver_collection_filter_edit_and_refuse_empty_selection(self):
+        page = self.page(viewport={"width": 860, "height": 620})
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        marker = {"id": "Set", "choices": {"Yoshi:1": {"disabled": True}}}
+        listing = {"mods": [{"id": "Set", "enabled": True}], "variants": {"Set": {"active": True, "marker": marker}},
+                   "variant_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {"Yoshi": "Yoshi"}, "parts": [], "links": [], "extra": False, "choices": [
+                    {"id": "Yoshi:0", "base": "Yoshi", "name": "<Sky>", "status": "active", "portraits": ["Chara"]},
+                    {"id": "Yoshi:1", "base": "Red Yoshi", "name": "Sun", "status": "active", "portraits": []},
+                    {"id": "SplatoonGirl", "base": "Inkling Girl", "status": "requires paired kart", "portraits": []},
+                ]}
+            elif change:
+                calls.append(change)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Variant Set").click()
+        dialog = page.get_by_role("dialog", name="Set")
+        expect(dialog.get_by_text("1 of 2 selected")).to_be_visible()
+        expect(dialog.get_by_text("Requires a matching kart.")).to_be_visible()
+        expect(dialog.get_by_role("checkbox", name="Inkling Girl")).to_be_disabled()
+        expect(dialog.get_by_placeholder("<Sky>")).to_be_enabled()
+        dialog.get_by_role("button", name="Clear visible").click()
+        expect(dialog.get_by_role("button", name="Save")).to_be_disabled()
+        search = dialog.get_by_role("searchbox")
+        search.fill("unmatched")
+        expect(dialog.get_by_text("No matching drivers.")).to_be_visible()
+        search.fill("sun")
+        search.press("Enter")
+        dialog.get_by_role("button", name="Select visible").click()
+        dialog.get_by_label("In-game name for Red Yoshi").fill("New <name>")
+        page.set_viewport_size({"width": 390, "height": 754})
+        self.assertTrue(dialog.evaluate("d => d.clientWidth >= d.scrollWidth"))
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls[0]["choices"], {
+            "Yoshi:0": {"disabled": True}, "Yoshi:1": {"disabled": False, "label": "New <name>"},
+        })
+
     def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
         page = self.page(index=1)
         self.addCleanup(page.close)

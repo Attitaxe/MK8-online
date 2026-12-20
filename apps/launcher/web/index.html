@@ -168,9 +168,22 @@
             <input type="radio" name="mode" value="link">
             <span><strong>Complemento</strong>Usa estes arquivos apenas com uma variante de piloto.</span>
           </label>
-          <label id="mod-variant-name">Nome no jogo
+          <label id="mod-variant-name"><span id="mod-variant-name-title">Nome no jogo</span>
             <input id="mod-variant-label" maxlength="56" type="text" spellcheck="false">
           </label>
+          <section id="mod-drivers" aria-labelledby="mod-drivers-title" hidden>
+            <div class="mod-drivers-heading">
+              <strong id="mod-drivers-title">Pilotos do pacote</strong>
+              <span id="mod-driver-count" role="status"></span>
+            </div>
+            <div class="mod-drivers-tools">
+              <input type="search" id="mod-driver-filter" aria-label="Filtrar por nome ou piloto" placeholder="Filtrar por nome ou piloto">
+              <button type="button" id="mod-driver-select" class="ghost">Selecionar visíveis</button>
+              <button type="button" id="mod-driver-clear" class="link">Desmarcar visíveis</button>
+            </div>
+            <div class="mod-driver-head"><span>Piloto original</span><span>Nome no jogo</span></div>
+            <div id="mod-driver-list"><p id="mod-driver-empty" class="hint" hidden>Nenhum piloto encontrado.</p></div>
+          </section>
           <div id="mod-link-fields">
             <label>Variante de destino
               <select id="mod-link-target" required><option value="">Escolha uma variante</option></select>

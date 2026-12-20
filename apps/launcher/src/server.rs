@@ -3351,6 +3351,9 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
         }
         let limit = if path == "/api/mii/composer/save" {
             9 * 1024 * 1024
+        } else if path == "/api/mods" {
+            // A collection edit carries both the previous marker and the new driver preferences.
+            96 * 1024
         } else {
             32768
         };
