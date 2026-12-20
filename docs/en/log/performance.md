@@ -2,6 +2,19 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Translator in parallel (roadmap item 7): no gain on this PC, not changed — 2026-12-20
+
+Translation runs on one dedicated thread (`g_tq = jobq_create(1)`) and misses take `translate_lock`. An audit of `nvn/maxwell` found it reentrant already: its scratch buffers are per thread (upstream's compile-ahead translated beside the game), its only globals are debug values and `maxwell_gmem_no_import` (set once at device creation), and the pack (`translation_cache.c`) has its own lock. Two threads translating the same first-seen shader would store it twice (no in-flight deduplication).
+
+Measured with the translation pack removed and the SPIR-V and pipeline caches kept (the case right after an update that changes the translator), Mario Kart Stadium, `LARECOMP_VK_PROF=1`, a measurement build with `MK8_XT=2` (two translator threads, no lock), alternated:
+
+| Cold translation pack | Translated | Translation time | Course entry: skipped draws (2 s) | Worst entry frame |
+| --- | --- | --- | --- | --- |
+| 1 thread (`ezmk353_`, `6p_eaf5r`) | 498 / 517 | 1,279 / 1,485 ms | 963 / 995 | 306 / 355 ms |
+| 2 threads (`hvazp38x`, `5vyglnlu`) | 520 / 502 | 1,814 / 1,561 ms | 1,014 / 987 | 294 / 271 ms |
+
+Translation is 3–5 ms a shader; course entry translates about 160 in about 0.9 s on its thread while the build workers create programs and pipelines, which is what holds the draws back. Two threads on two physical cores made each translation slower (more total time) and the entry no better; some shaders were translated twice. With item 4, the pack is cold only after updates that change the translator or on a first run, where GLSL compiles (70–110 ms each) dominate anyway. No code change; with a cold pack the entry is no worse than with a warm one (`6kbp8tuc`: 198–215 ms, about 1,150 skipped draws).
+
 ## Pipeline libraries, opt-in (roadmap item 6) — 2026-12-20
 
 On course entry with warm caches, the UHD 620 created about 800 pipelines in two seconds and skipped about 2,000 draws while they built (`h1d06qp0`, `LARECOMP_VK_PROF=1`). `toolchain/pipeline_library.py` adds `VK_EXT_graphics_pipeline_library`, **off by default**: `MK8_PIPELINE_LIBRARY=1` enables it on GPUs that offer the extension and its `graphicsPipelineLibrary` feature.

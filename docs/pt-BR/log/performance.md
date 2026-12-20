@@ -2,6 +2,19 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Tradutor em paralelo (item 7 do plano): sem ganho neste PC, não alterado — 2026-12-20
+
+A tradução roda numa thread dedicada (`g_tq = jobq_create(1)`) e as faltas pegam `translate_lock`. Uma auditoria de `nvn/maxwell` mostrou que ele já é reentrante: seus buffers de trabalho são por thread (o compile-ahead do upstream traduzia ao lado do jogo), seus únicos globais são valores de depuração e `maxwell_gmem_no_import` (definido uma vez na criação do dispositivo), e o pacote (`translation_cache.c`) tem lock próprio. Duas threads traduzindo o mesmo shader inédito o gravariam duas vezes (sem deduplicação do que está em andamento).
+
+Medido com o pacote de traduções removido e os caches SPIR-V e de pipelines mantidos (o caso logo depois de uma atualização que muda o tradutor), Mario Kart Stadium, `LARECOMP_VK_PROF=1`, uma build de medição com `MK8_XT=2` (duas threads de tradução, sem lock), alternadas:
+
+| Pacote de traduções frio | Traduzidos | Tempo de tradução | Entrada na pista: desenhos pulados (2 s) | Pior quadro da entrada |
+| --- | --- | --- | --- | --- |
+| 1 thread (`ezmk353_`, `6p_eaf5r`) | 498 / 517 | 1.279 / 1.485 ms | 963 / 995 | 306 / 355 ms |
+| 2 threads (`hvazp38x`, `5vyglnlu`) | 520 / 502 | 1.814 / 1.561 ms | 1.014 / 987 | 294 / 271 ms |
+
+A tradução leva 3–5 ms por shader; a entrada na pista traduz cerca de 160 em cerca de 0,9 s na sua thread enquanto as threads de montagem criam programas e pipelines, que é o que segura os desenhos. Duas threads em dois núcleos físicos deixaram cada tradução mais lenta (mais tempo total) e a entrada não melhorou; alguns shaders foram traduzidos duas vezes. Com o item 4, o pacote só fica frio depois de atualizações que mudam o tradutor ou numa primeira execução, onde as compilações GLSL (70–110 ms cada) dominam de qualquer jeito. Nenhuma mudança no código; com o pacote frio a entrada não fica pior que com ele aquecido (`6kbp8tuc`: 198–215 ms, cerca de 1.150 desenhos pulados).
+
 ## Bibliotecas de pipeline, opcionais (item 6 do plano) — 2026-12-20
 
 Na entrada da pista com caches aquecidos, a UHD 620 criou cerca de 800 pipelines em dois segundos e pulou cerca de 2.000 desenhos enquanto eles eram montados (`h1d06qp0`, `LARECOMP_VK_PROF=1`). `toolchain/pipeline_library.py` adiciona `VK_EXT_graphics_pipeline_library`, **desligado por padrão**: `MK8_PIPELINE_LIBRARY=1` liga em GPUs que oferecem a extensão e o recurso `graphicsPipelineLibrary`.
