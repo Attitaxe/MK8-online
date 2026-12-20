@@ -6,6 +6,8 @@
 
 On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
+Reconnection remains limited on Windows. At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection. The player LEDs kept flashing and the running game received no new SDL gamepad event. Restarting the game with the controller awake restored A and the D-pad without pairing again. A standalone SDL 3.4.18 check reproduced the loss of input.
+
 The runtime enables SDL's Wii driver before gamepad initialization unless explicitly disabled. A Wii Remote Plus can report the same USB identifiers (`057e:0330`), so automatic prompts also check SDL's device name. The game sees a full controller and uses its own Switch Pro diagram.
 
 On Windows, SDL 3.4.18 opened a Bluetooth Wii U Pro and reported six axes including ZL/ZR, 15 buttons and rumble. The virtual test covered L+R assignment alongside a Switch Pro, both sticks, A/B, ZR, Nintendo prompts, rumble routing, the shared product ID and the driver opt-out.

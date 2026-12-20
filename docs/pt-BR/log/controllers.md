@@ -6,6 +6,8 @@
 
 No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
 
+A reconexão ainda é limitada no Windows. Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando e o jogo não recebeu um novo evento de adição de controle da SDL. Reiniciar o jogo com o controle ligado recuperou o botão A e o direcional sem repetir o pareamento. Um teste isolado com a SDL 3.4.18 reproduziu a perda de entrada.
+
 O runtime ativa o driver Wii da SDL antes de inicializar os controles, salvo desativação explícita. O Wii Remote Plus pode informar os mesmos identificadores USB (`057e:0330`), por isso a seleção automática de ícones também confere o nome do dispositivo na SDL. O jogo recebe um controle completo e usa a ilustração do Pro Controller do Switch.
 
 No Windows, a SDL 3.4.18 abriu um Wii U Pro via Bluetooth e informou seis eixos incluindo ZL/ZR, 15 botões e vibração. O teste virtual cobriu a atribuição por L+R junto com um Pro Controller do Switch, os dois analógicos, A/B, ZR, ícones Nintendo, envio de vibração, o identificador compartilhado e a desativação do driver.
