@@ -14,7 +14,9 @@ In #424 (0.8.1 portable through RecompLauncher), the build stopped while transla
 
 ## Native cosmetic variants
 
-Development from `fix-chore` at `b8a9542b`. The 4.0.1 adapter checks 20 original translation units before applying hooks to build copies. The main library imports `mk8_variant_overlay`. Only a matching build records a verified `variant-codec` library for the launcher. Updating the host alone leaves older game libraries without this capability.
+On the Windows 4.0.1 build from `cbce5847`, 96 driver variants filled the common texture table at Roy during preload. Mario Kart Stadium showed white squares on the minimap. The two calls to `0x70008b3c74` in main unit 82 now add two entries per variant to the original 294 common slots (results and map), and one per variant plus the registered kart thumbnails to the 374 menu slots. Both the name pool and the pointer array use that count. With 96 drivers and eight thumbnails, the same race start used 486 and 478 slots of capacity respectively and all 12 portrait lookups succeeded. With no active variants the original arguments are unchanged.
+
+Development from `fix-chore` at `b8a9542b`. The 4.0.1 adapter checks 21 original translation units before applying hooks to build copies. The main library imports `mk8_variant_overlay`. Only a matching build records a verified `variant-codec` library for the launcher. Updating the host alone leaves older game libraries without this capability.
 
 While holding the game lock, the launcher passes enabled packs with `variant.json` in RomFS order to the local Python environment. The normal overlay skips marked folders. Only a mounted native layout activates variant lookups. With no marked packs enabled, launch skips the catalog step. The game keeps the original driver and part IDs. Local choices use stable pack keys in `user-no-mii/variant-choices.bin`.
 

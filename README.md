@@ -94,7 +94,7 @@ Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choo
 
 Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or install and manage RomFS mods.
 
-On this development branch, prepare the game once. If your build predates the selector, choose **Install → Update build**. Open **Play → Additional content → RomFS mods**. Under **Use as**, choose [Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep a driver or part alongside the original. Use **Add-on** to link separate artwork or voices. Enable the packs and restart the game to apply changes.
+On this development branch, prepare the game once. To apply the latest selector and minimap fixes to an existing build, choose **Install → Update build**. Open **Play → Additional content → RomFS mods**. Under **Use as**, choose [Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep a driver or part alongside the original. Use **Add-on** to link separate artwork or voices. Enable the packs and restart the game to apply changes.
 
 In multiplayer, your variants stay on your PC. Other players receive the original driver and part IDs. Infinity and Rustendo support is experimental.
 

@@ -14,7 +14,9 @@ Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`
 
 ## Variantes cosméticas nativas
 
-Desenvolvimento sobre `fix-chore` em `b8a9542b`. O adaptador do 4.0.1 verifica 20 unidades de tradução originais antes de aplicar os hooks às cópias de compilação. A biblioteca principal importa `mk8_variant_overlay`. Só uma compilação compatível registra a biblioteca verificada `variant-codec` para o launcher. Atualizar apenas o host deixa as bibliotecas antigas do jogo sem esse recurso.
+Na build 4.0.1 do Windows a partir de `cbce5847`, com 96 variantes de piloto a tabela de texturas comuns ficou cheia ao pré-carregar Roy. O minimapa de Mario Kart Stadium exibiu quadrados brancos. As duas chamadas de `0x70008b3c74` na unidade 82 do main agora acrescentam duas entradas por variante aos 294 espaços comuns (resultados e mapa) e uma por variante mais as miniaturas de kart registradas aos 374 espaços do menu. O armazenamento de nomes e o vetor de ponteiros usam essa contagem. Com 96 pilotos e oito miniaturas, a capacidade passou a 486 e 478 entradas, respectivamente. As 12 consultas de retrato funcionaram na mesma largada. Sem variantes ativas os argumentos originais são preservados.
+
+Desenvolvimento sobre `fix-chore` em `b8a9542b`. O adaptador do 4.0.1 verifica 21 unidades de tradução originais antes de aplicar os hooks às cópias de compilação. A biblioteca principal importa `mk8_variant_overlay`. Só uma compilação compatível registra a biblioteca verificada `variant-codec` para o launcher. Atualizar apenas o host deixa as bibliotecas antigas do jogo sem esse recurso.
 
 Com o bloqueio do jogo adquirido, o launcher passa os mods ativos com `variant.json` ao Python local na ordem de RomFS. O overlay normal ignora as pastas marcadas. As consultas de variantes só são ativadas quando o layout nativo está montado. Sem mods marcados ativos, a inicialização pula o catálogo. O jogo mantém os IDs originais de piloto e peça. As escolhas locais usam chaves estáveis em `user-no-mii/variant-choices.bin`.
 

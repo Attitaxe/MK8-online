@@ -94,7 +94,7 @@ Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. 
 
 Use **Jogar → Conteúdo adicional** para importar e ativar o Booster Course Pass ou o CTGP Deluxe, importar fontes do console ou instalar e gerenciar mods RomFS.
 
-Nesta branch de desenvolvimento, prepare o jogo uma vez. Se a build for anterior ao seletor, escolha **Instalar → Atualizar a build**. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Em **Usar como**, escolha [Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter um piloto ou uma peça ao lado do original. Use **Complemento** para vincular imagens ou vozes separadas. Ative os mods e reinicie o jogo para aplicar as mudanças.
+Nesta branch de desenvolvimento, prepare o jogo uma vez. Para aplicar as correções do seletor e do minimapa a uma build existente, escolha **Instalar → Atualizar a build**. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Em **Usar como**, escolha [Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter um piloto ou uma peça ao lado do original. Use **Complemento** para vincular imagens ou vozes separadas. Ative os mods e reinicie o jogo para aplicar as mudanças.
 
 No multijogador, suas variantes ficam no seu PC. Os outros jogadores recebem os IDs originais de piloto e peças. O suporte a Infinity e Rustendo é experimental.
 

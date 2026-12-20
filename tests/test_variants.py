@@ -243,20 +243,26 @@ for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
         for name in ('RECOMP_NET_BACKEND', 'RECOMP_RUSTENDO_NAT', 'LARECOMP_LAN_RELAY'):
             env.pop(name, None)
 
-        def check(enabled, **network):
-            subprocess.run([exe, str(int(enabled))], env=env | network, check=True)
+        def check(drivers, thumbs=0, **network):
+            subprocess.run([exe, str(drivers), str(thumbs)], env=env | network, check=True)
 
-        check(True, RECOMP_NET_BACKEND='infinity')
-        check(True, RECOMP_NET_BACKEND='infinity', RECOMP_RUSTENDO_NAT='203.0.113.9')
-        check(True, LARECOMP_LAN_RELAY='127.0.0.1:4567')
+        check(1, RECOMP_NET_BACKEND='infinity')
+        check(1, RECOMP_NET_BACKEND='infinity', RECOMP_RUSTENDO_NAT='203.0.113.9')
+        check(1, LARECOMP_LAN_RELAY='127.0.0.1:4567')
         self.assertEqual(struct.unpack_from('<Q', prefs.read_bytes(), 16)[0], registration.pack_key(rows[0]))
         prefs.write_bytes(b'damaged')
-        check(True)
+        check(1)
         self.assertEqual(prefs.read_bytes(), b'damaged')
         original = path.read_bytes()
         for bad in (original[:-1], original + b'!', original[:8] + b'\xff' * 4 + original[12:]):
             path.write_bytes(bad)
-            check(False)
+            check(0)
+
+        # These extra map and result icons used to fill the stock 294-entry table.
+        many = catalog.register([dict(rows[0], identity=f'pack{i}') for i in range(96)])
+        extras = [f'tc_KP_K_Std_{row["tag"]}^l' for row in many[:8]]
+        registration.write_catalog(many, extras, self.rom, None, path)
+        check(96, 8)
 
 
 if __name__ == '__main__':

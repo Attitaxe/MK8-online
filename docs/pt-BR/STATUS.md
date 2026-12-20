@@ -1,5 +1,7 @@
 # Estado do projeto
 
+**Coleções grandes de pilotos.** O jogo agora reserva espaço para os retratos e as miniaturas de kart adicionais na inicialização. Escolha **Instalar → Atualizar a build** para aplicar a correção do minimapa a uma build existente.
+
 **Variantes cosméticas nativas (desenvolvimento).** A preparação completa do MK8 4.0.1 inclui o seletor no Windows e no Linux. Em [Mods RomFS](GUIDE.md#variantes-cosméticas-nativas) já é possível gerenciar substituições, variantes, nomes no jogo e complementos. A ordem e a ativação dos mods continuam valendo. Os testes de atualização com os pacotes do launcher preservaram os saves, as configurações e as substituições existentes a partir da versão 0.8.0 no Windows e da 0.7.1 no Ubuntu 24.04. A partida com quatro jogadores e o áudio foram confirmados manualmente na compilação anterior do seletor. [Verificações e limites](log/launcher-install.md#variantes-cosméticas-nativas)
 
 O launcher agora permite variantes locais com Infinity e Rustendo. Os dois usam a mesma lista de pilotos da corrida para identificar os controles locais. Um jogador completou uma corrida no modo Mundial do Infinity real pelo Windows com o primeiro controle associado ao quarto piloto e os quatro adversários identificados como remotos. O teste do Rustendo usou apenas um serviço simulado.

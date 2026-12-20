@@ -1,5 +1,7 @@
 # Project status
 
+**Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. Choose **Install → Update build** to apply the minimap fix to an existing build.
+
 **Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
 
 Infinity and Rustendo launches now allow local variants. Both use the same race roster to identify local controllers. A player completed a live Infinity Worldwide race on Windows with controller one assigned to the fourth racer and all four opponents identified as remote. Rustendo has only been tested with a simulated service.
