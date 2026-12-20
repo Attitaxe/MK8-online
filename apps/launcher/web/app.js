@@ -2431,9 +2431,8 @@ async function refreshStatus() {
   $("portable-dir").textContent = portable?.folder ?? "";
   $("open-portable").hidden = !(portable && status.windowed);
   $("portable-external-data").hidden = !portable?.external_data;
-  $("update-install").hidden = Boolean(portable?.zip_updates);
+  // (the portable ZIP updates in place too; downloading the ZIP stays as a manual fallback)
   $("update-portable").hidden = !portable?.zip_updates;
-  $("update-help").hidden = Boolean(portable?.zip_updates);
   $("portable-update-help").hidden = !portable?.zip_updates;
   $("open-updates").hidden = !(status.windowed && $("portable-update-path").textContent);
   if (status.last_report && status.last_report !== lastReport) {

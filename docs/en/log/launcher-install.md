@@ -42,6 +42,28 @@ In a private LAN race on Mario Kart Stadium, both PCs selected the same driver v
 
 The final LAN test used two local players on the Windows guest and one on an Ubuntu host with no mod folders or catalog. Windows assigned racers 1 and 2 to its controllers and left racer 0 unmodified. The guest showed both local variants in the menu, race and results. The host showed the original drivers. Both machines agreed on the finishing order and points and returned to course voting after three laps.
 
+## Game translation crash with 0xC0000409 (#424) — 2026-12-20
+
+In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.
+
+## Linux link with GCC runtime that ld.lld cannot read (#428) — 2026-12-20
+
+On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.
+
+## Portable ZIP updates in place (#433, #325) — 2026-12-20
+
+Players on the Windows portable ZIP could not update from the launcher. Up to 0.6.3 the button stayed disabled with a "development edition" message; from 0.7.0 **Download portable ZIP** only saved the archive for a manual replacement. The installed setup was not affected: an isolated 0.6.3 install updated itself to 0.8.1 through its own `/api/update/install`, reopened at 0.8.1 and kept its data folder.
+
+**Update now** now also covers the portable copy (`apps/launcher/src/update_portable.rs`). The launcher downloads the release's portable ZIP, checks its SHA-256 and extracts it into `portable/update-<nonce>/package`. Only `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` and `portable.txt` are accepted, as regular files. A copy of the running launcher (`helper.exe`) then waits for it to exit and replaces the package files one by one, keeping each previous file as `.mk8-old`. It then starts the new launcher. It removes the copies once the new launcher writes its PID to `launcher.json`. If a file cannot be replaced or the new launcher closes while opening, every file goes back and the previous launcher opens. `portable.txt` and `portable/` are never written. The next start removes the extracted folder. The helper is the current launcher, not the new one, because 0.8.1 does not know the handoff command. The first test caught this when the new 0.8.1 simply opened instead of swapping.
+
+Tested on Windows 10 with a portable build of this branch at version `0.8.1-e2etest`:
+- **Update to the published 0.8.1 ZIP:** `Launcher.exe` matched the ZIP byte for byte, the API reported 0.8.1, and `portable.txt` and a test save were unchanged. No `.mk8-old` file remained.
+- **New launcher that exits at once:** the previous files were restored and the old launcher reopened.
+- **Old launcher still open after 60 s:** nothing changed and the helper reported it.
+- **Extra file in the ZIP, or a stage outside `portable/`:** refused.
+
+**Download portable ZIP** stays as a manual fallback. Launchers up to 0.8.1 still need one manual update.
+
 ## Old game data after updates (0.8.1 development)
 
 The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.

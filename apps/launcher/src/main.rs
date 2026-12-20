@@ -333,6 +333,19 @@ fn main() {
         };
         std::process::exit(code);
     }
+    // The helper of an in-place portable update: a copy of the launcher that downloaded it (update_portable.rs).
+    #[cfg(windows)]
+    if update::is_portable_handoff(&args) {
+        if let Err(error) = update::run_portable_handoff(&args) {
+            if headless {
+                eprintln!("MK8-online: {error}");
+            } else {
+                fatal(&error);
+            }
+            std::process::exit(1);
+        }
+        return;
+    }
     #[cfg(windows)]
     if let Some(mode) = installer::mode(&args) {
         if let Err(error) = installer::run(mode, &args) {
@@ -578,6 +591,8 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
     let local = canonical(&local)?;
     if let Some(home) = &mut portable_home {
         portable::relocate(home, &root, &local)?;
+        #[cfg(windows)]
+        update::tidy_portable();
         *home = canonical(home)?;
     }
     if args.iter().any(|arg| arg == "--prepare") {

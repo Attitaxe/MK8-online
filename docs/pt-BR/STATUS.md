@@ -44,7 +44,7 @@ A instalação pelo launcher da 0.7.0 começa pelos arquivos do jogo. A ação *
 
 Os créditos do projeto e os links dos perfis estão no fim da página **Suporte**.
 
-No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados ficam fora dela. No Windows, **Baixar ZIP portátil** verifica o arquivo e mostra onde ele foi salvo para substituir o `Launcher.exe` manualmente. [Registro do launcher](log/launcher-install.md#modo-portátil-do-windows-no-suporte)
+No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados ficam fora dela. No Windows, **Atualizar agora** troca os arquivos da cópia portátil no lugar depois de verificar o ZIP, e devolve a versão anterior se a nova não abrir. **Baixar ZIP portátil** continua para substituir o `Launcher.exe` manualmente. [Registro do launcher](log/launcher-install.md#modo-portátil-do-windows-no-suporte)
 
 **Jogar → Saves → Importar save** valida o save de conta extraído da versão 4.0.1, guarda um backup do destino escolhido e substitui o save do jogo normal ou do CTGP. [Guia de importação](GUIDE.md#importar-saves)
 

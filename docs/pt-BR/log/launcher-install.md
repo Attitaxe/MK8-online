@@ -42,6 +42,28 @@ Em uma corrida privada em LAN no Estádio Mario Kart, os dois PCs escolheram a m
 
 O teste final em LAN usou dois jogadores locais no Windows como convidado e um no Ubuntu como anfitrião, sem pastas de mods nem catálogo. O Windows associou os controles aos pilotos 1 e 2 e manteve o piloto 0 sem alterações. O convidado exibiu as duas variantes locais no menu, na corrida e nos resultados. O anfitrião exibiu os pilotos originais. Os dois PCs mostraram a mesma ordem de chegada e pontuação e voltaram à votação de pista após três voltas.
 
+## Tradução do jogo fechando com 0xC0000409 (#424) — 2026-12-20
+
+Na #424 (0.8.1 portátil pelo RecompLauncher), a build parou traduzindo o `main`. O `gen.py` terminou com 3221226505 (0xC0000409), uma falha, e não um erro informado por ele, e outros PCs compilam a mesma entrada da 0.8.1. Cada gerador roda o próprio emulador Unicorn, e um deles traduzindo o `main` aqui usou cerca de 1,1 GB. O `generate.py` roda até três módulos em paralelo, junto com a preparação do runtime, então um PC com 8 GB pode ficar sem memória. Um módulo cujo gerador termina com falha (NTSTATUS 0xC… no Windows, sinal no Linux) agora é traduzido de novo sozinho, depois que os outros terminam. Erros informados pelo próprio gerador não são repetidos. Uma segunda falha para a build com uma dica sobre memória e arquivo de paginação. A pasta `*-pending-*` da tentativa que falhou é apagada. O `tests/test_generate_retry.py` cobre nova tentativa, sinal, erro informado e segunda falha. A memória de quem relatou não era conhecida, então falta de memória é a causa mais provável, não confirmada.
+
+## Link no Linux com runtime do GCC que o ld.lld não lê (#428) — 2026-12-20
+
+No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unknown file type" em `libgcc_s.so` e `libgcc.a` de `/usr/lib64/gcc/x86_64-pc-linux-gnu/16`. As 483 unidades nativas tinham compilado. O `toolchain/host.py` continua ligando o runtime e a biblioteca do jogo com o `ld.lld`. Só quando esse link falha com "unknown file type" e o `ld.bfd` está instalado é que ele tenta mais uma vez com `-fuse-ld=bfd`. O GNU ld vem com o binutils usado para compilar esse GCC. Outros erros de link, e sistemas em que o `ld.lld` funciona, mantêm o comportamento anterior. Se os dois linkers falharem, a mensagem e o `host-link.log` trazem as duas saídas. O `tests/test_host_link_fallback.py` cobre os cinco casos. Não havia máquina com CachyOS para confirmar; a próxima build de quem relatou vai confirmar.
+
+## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
+
+Quem usa o ZIP portátil do Windows não conseguia atualizar pelo launcher. Até a 0.6.3, o botão ficava desativado com a mensagem de "edição de desenvolvimento". A partir da 0.7.0, **Baixar ZIP portátil** só salvava o arquivo para a troca manual. O setup instalado não tinha o problema: uma instalação 0.6.3 isolada se atualizou para a 0.8.1 pelo próprio `/api/update/install`, reabriu na 0.8.1 e manteve a pasta de dados.
+
+**Atualizar agora** passa a cobrir também a cópia portátil (`apps/launcher/src/update_portable.rs`). O launcher baixa o ZIP portátil da versão, confere o SHA-256 e o extrai em `portable/update-<nonce>/package`. Só são aceitos `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` e `portable.txt`, como arquivos comuns. Uma cópia do launcher em execução (`helper.exe`) espera ele fechar e troca os arquivos do pacote um a um, guardando cada arquivo anterior como `.mk8-old`. Depois abre o novo launcher. Ela apaga as cópias quando o novo launcher grava o próprio PID em `launcher.json`. Se um arquivo não puder ser trocado ou o novo launcher fechar durante a abertura, todos os arquivos voltam e o launcher anterior abre. `portable.txt` e `portable/` nunca são alterados. A próxima abertura apaga a pasta extraída. O ajudante é o launcher atual, não o novo, porque a 0.8.1 não conhece o comando de troca. O primeiro teste pegou isso: a 0.8.1 nova simplesmente abriu, sem fazer a troca.
+
+Testado no Windows 10 com uma build portátil deste ramo na versão `0.8.1-e2etest`:
+- **Atualização para o ZIP 0.8.1 publicado:** o `Launcher.exe` ficou idêntico ao do ZIP, a API respondeu 0.8.1, e `portable.txt` e um save de teste não mudaram. Nenhum `.mk8-old` sobrou.
+- **Novo launcher que fecha na hora:** os arquivos anteriores voltaram e o launcher antigo reabriu.
+- **Launcher antigo ainda aberto depois de 60 s:** nada mudou e o ajudante avisou.
+- **Arquivo extra no ZIP, ou pasta de troca fora de `portable/`:** recusados.
+
+**Baixar ZIP portátil** continua como alternativa manual. Launchers até a 0.8.1 ainda precisam de uma atualização manual.
+
 ## Dados antigos do jogo após atualizações (desenvolvimento sobre a 0.8.1)
 
 O teste manual no Windows usou o registro da build 0.8.0 e uma importação gerenciada 4.0.1 por hard links. O executável antigo estava ausente. O launcher 0.8.1 corrigido concluiu a compilação completa em 420,7 segundos. Os hashes do executável e de 119 arquivos conferiram. Os 6.597 arquivos do RomFS mantiveram a mesma identidade dos originais. Não havia pasta `game-data` antes nem depois, portanto esse teste verificou apenas o reaproveitamento.
