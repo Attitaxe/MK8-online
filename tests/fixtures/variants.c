@@ -97,12 +97,27 @@ _Bool mk8_variant_overlay(void) {
 }
 
 int main(int argc, char **argv) {
-    assert(argc == 2);
+    assert(argc == 3);
+    unsigned drivers = atoi(argv[1]), thumbs = atoi(argv[2]);
     assert(!variants_enabled());
     mounted = 1;
-    assert(variants_enabled() == atoi(argv[1]));
+    assert(variants_enabled() == (drivers != 0));
+    assert(variant_icon_slots(0) == 2 * drivers);
+    assert(variant_icon_slots(1) == drivers + thumbs);
+    for (unsigned n = 1; n <= 9; n++) {
+        unsigned selected = 0;
+        for (unsigned cell = 0; cell < columns(n) * lines(n); cell++) {
+            unsigned index = grid_index(n, cell);
+            assert(grid_index(n, index) == cell);
+            if (index < n)
+                assert(index == selected++);
+        }
+        assert(selected == n);
+        if (n == 4 || n == 7)
+            assert(grid_index(n, n) == n - 1);
+    }
     if (variants_enabled()) {
-        assert(variants()->h.drivers == 1 && !strcmp(registry[1].model, "Luigi"));
+        assert(variants()->h.drivers == drivers && !strcmp(registry[1].model, "Luigi"));
         remember(&prefs.drivers[0][1], pack_key(registry[1].token));
         check_racers();
     }

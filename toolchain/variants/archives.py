@@ -14,18 +14,35 @@ def load(path):
     codec.portrait.restype = c_uint
 
 
-def image(path, w, h):
+def fits_image(header, w, h):
+    if len(header) < 24 or header[:8] != b'\x89PNG\r\n\x1a\n' or header[8:16] != b'\0\0\0\rIHDR':
+        return False
+    x, y = struct.unpack_from('>II', header, 16)
+    return (x, y) == (w, h) or (w == h and x == y and w < x <= 256)
+
+
+def image(path, w, h, *, optional=False):
     data = path.read_bytes()
-    if (
-        len(data) > 4 * 1024**2
-        or data[:8] != b'\x89PNG\r\n\x1a\n'
-        or data[12:24] != b'IHDR' + struct.pack('>II', w, h)
-    ):
+    if len(data) > 4 * 1024**2 or not fits_image(data, w, h):
         raise ValueError('Invalid variant artwork')
     pixels = create_string_buffer(w * h * 4)
     if not codec.portrait(data, len(data), pixels, w, h):
+        if optional:
+            return None
         raise ValueError('Cannot decode variant artwork')
     return pixels.raw
+
+
+def scale_portrait(pixels, side):
+    """Nearest-neighbor downsampling for the native grid and launcher previews."""
+    if len(pixels) != 128 * 128 * 4 or not 0 < side <= 128:
+        raise ValueError('Invalid portrait size')
+    return b''.join(
+        pixels[i:i + 4]
+        for y in range(side)
+        for x in range(side)
+        for i in [((y * 128 // side) * 128 + x * 128 // side) * 4]
+    )
 
 
 def unpack(data):
@@ -53,8 +70,11 @@ def compress(data, alignment):
     return encoded
 
 
-def check_menu(original, updated, panes):
-    # shortcut: 4.0.1 had 12,388,584 bytes left. Recheck the margin if the base menu changes.
+# shortcut: 4.0.1 had 12,388,584 bytes left. Recheck the margin if the base menu changes.
+MENU_BUDGET = 10 * 1024**2
+
+
+def menu_growth(original, updated, panes):
     # Include the extra in-memory panes in each local layout, in addition to the Yaz0 data.
     growth = panes * 1280
     for name, new in updated.items():
@@ -62,7 +82,12 @@ def check_menu(original, updated, panes):
         if old[:4] != b'Yaz0' or new[:4] != b'Yaz0':
             raise ValueError('Invalid menu entry')
         growth += max(0, int.from_bytes(new[4:8], 'big') - int.from_bytes(old[4:8], 'big'))
-    if growth > 10 * 1024**2:
+    return growth
+
+
+def check_menu(original, updated, panes):
+    growth = menu_growth(original, updated, panes)
+    if growth > MENU_BUDGET:
         raise ValueError(
             f'The unpacked menu needs an estimated {growth / 1048576:.1f} MiB extra. '
             'The limit is 10 MiB. Disable some variants and retry.'

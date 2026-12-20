@@ -2467,11 +2467,24 @@ impl App {
                         .filter(|path| !path.is_empty())
                         .map(PathBuf::from)
                         .ok_or("Selecione um mod em ZIP, RAR ou 7Z.")?;
-                    let target = romfs_mods::prepare_import(&self.local, name()?)?;
+                    let selection: Option<romfs_mods::Selection> =
+                        serde_json::from_value(value["selection"].clone()).map_err(|_| {
+                            "A seleção não corresponde ao pacote. Selecione o arquivo de novo."
+                        })?;
+                    let target = romfs_mods::prepare_import(
+                        &self.local,
+                        value["name"].as_str(),
+                        selection.as_ref(),
+                    )?;
                     drop(guards);
                     self.mod_import.language = self.tool_language();
-                    self.mod_import
-                        .start_mod_import(&self.root, &self.local, &archive, &target)?;
+                    self.mod_import.start_mod_import(
+                        &self.root,
+                        &self.local,
+                        &archive,
+                        &target,
+                        selection.as_ref(),
+                    )?;
                     return Ok(self.mod_import.status());
                 }
                 let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
@@ -2926,6 +2939,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
+    let mut mod_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
         // A minimized webview may stop requesting status while the game is running.
@@ -3357,6 +3371,9 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
         }
         let limit = if path == "/api/mii/composer/save" {
             9 * 1024 * 1024
+        } else if path == "/api/mods" {
+            // A collection edit carries both the previous marker and the new driver preferences.
+            96 * 1024
         } else {
             32768
         };
@@ -3384,6 +3401,20 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                     json!({"ok":false,"error":"Seletor de pastas disponível apenas na janela do Launcher."}).to_string(),
                     "application/json; charset=utf-8",
                 ),
+            }
+            continue;
+        }
+        if method == Method::Post && path == "/api/mods/inspect" {
+            if mod_scan.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(
+                    req,
+                    Err("Aguarde a leitura do pacote e tente de novo.".into()),
+                );
+            } else {
+                let (root, local) = (app.root.clone(), app.local.clone());
+                mod_scan = Some(std::thread::spawn(move || {
+                    api_response(req, crate::romfs_mods::inspect(&root, &local, &body))
+                }));
             }
             continue;
         }
@@ -3431,6 +3462,22 @@ mod tests {
             {"id":"New", "enabled":false},
             {"id":"Água", "enabled":false},
         ]);
+        for items in [
+            json!([[0, "ÁGUA"]]),
+            json!([[0, "First"], [1, "first"]]),
+            json!([[0, "../outside"]]),
+            json!((0..125)
+                .map(|i| (i, format!("item{i}")))
+                .collect::<Vec<_>>()),
+        ] {
+            let request = json!({"path":"collection.zip", "selection":{
+                "stamp":"0".repeat(64), "items":items, "variants":true
+            }});
+            assert!(app
+                .handle(&Method::Post, "/api/mods/import", &request.to_string())
+                .is_err());
+            assert_eq!(fs::read(mods.join("mods.ini")).unwrap(), before);
+        }
         assert_eq!(
             app.handle(&Method::Get, "/api/mods", "").unwrap()["mods"],
             expected

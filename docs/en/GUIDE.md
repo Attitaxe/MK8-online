@@ -279,28 +279,40 @@ If you imported the pack before 0.7.1, choose the same extracted CTGP folder wit
 1. Choose **Mods → Skins → Characters** and a driver, **Courses** for track mods, or **Sounds & music → Soundtrack** for music. Categories come from GameBanana and keep their original names. Use the category menu in a narrow window.
 2. Search within the current category, sort the results or change pages. **Search by track name** fills the title search. It can miss uploads that omit the name or use a different spelling.
 3. Open a listing and check **View on GameBanana** for requirements and author instructions. Choose **Download** next to the file you want. **Open downloads** shows the `gamebanana/` directory inside the launcher data folder.
-4. After downloading a ZIP, RAR or 7Z, choose **Install from file**, review the suggested name and confirm. Downloading alone leaves the installed list unchanged.
+4. After downloading a ZIP, RAR or 7Z, choose **Install from file**, review the suggested name or select folders and confirm. Downloading alone leaves the installed list unchanged.
 
 The launcher downloads ZIP, RAR and 7Z files up to 4 GiB with completed, clean GameBanana checks. It verifies size and checksum and keeps at least 4 GiB free. These checks cannot guarantee safety or compatibility. Use trusted authors and check that the mod supports RomFS on 4.0.1. An identical download is reused. If a different file has the same name, move it aside before retrying.
 
-Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from file**, enter a name and select a ZIP, RAR or 7Z. Use one unencrypted, single-volume archive per mod. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. RAR and 7Z require the system archive reader. If it is unavailable, use a ZIP or install manually. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
+Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from file**, select a ZIP, RAR or 7Z and name the mod. Use an unencrypted, single-volume archive. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. RAR and 7Z require the system archive reader. If it is unavailable, use a ZIP or install manually. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
 
-Several drivers can share one `romfs/` folder. They share one switch and in-game name. If an archive contains several `romfs/` folders, install each choice separately as `<unique name>/romfs/`. Combining them can overwrite costumes for the same driver. Images outside `romfs/` are ignored.
+When an archive contains several `romfs/` folders, **Choose mods from this pack** replaces the name field. Filter by folder or section and use **Select visible** to add the matches to your selection. **Clear selection** also clears hidden choices. Each folder gets its own switch. The picker adds a number to repeated names and shows how many of the 128 slots remain. Disabled mods use slots too.
+
+On builds with the native selector, leave **Use drivers as variants** checked to offer compatible driver replacements alongside the originals. Clear it to use those folders as ordinary replacements. Enable the mods you want after installation. A collection with a single `romfs/` folder installs as one mod. Choose its drivers after installation under **Use as → Variant**.
+
+The importer looks for portrait PNGs next to each driver’s `romfs/` folder. For a single model, it can match `tc_Chara_…^l.png` (selection), `tc_MapChara_…^l.png` (minimap) and `tc_edChara_…^l.png` (results), including numbered colors. Matching PNGs in `romfs/UI/` take priority over embedded portraits. Each missing portrait uses a generic icon. The original files stay intact. If the full set exceeds the menu budget, the launcher tries 96- and then 64-pixel selection thumbnails. If it still cannot fit, disable some variants.
+
+Use **Search installed mods** to find a mod by name. Select **Enabled only** to narrow the results to active mods. The numbers still show the full load order. Clear the filters to reorder mods if any rows are hidden.
 
 Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
 
 Enabled mods load with **Start game** and **Start offline**. Online, use only cosmetic mods.
 
-Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
+Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod set to **Replacement** that changes the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
 
 ### Native cosmetic variants
 
 On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
 
 1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP, RAR or 7Z, or use an existing folder. New imports start disabled. The **Enabled** switch and load order are independent of **Use as**.
-2. Select the button under **Use as** to inspect the pack. **Replacement** applies the files across the game. For a supported driver, kart, tire or glider, choose **Variant** and optionally enter an **In-game name**. A blank name uses the folder name. Save and enable the pack.
-3. For a separate pack of portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
+2. Select the button under **Use as** to inspect the pack. **Replacement** applies its files across the game. Choose **Variant** for a supported driver, kart, tire or glider. Under **Drivers in this pack**, select drivers or colors and edit their names. **Select visible** and **Clear visible** apply only to filtered rows. Unavailable rows explain what is missing. Save and enable the pack.
+3. For a separate pack of names, portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
 4. Use **Start game** or **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
+
+The selector compares the pack’s menu archives with your 4.0.1 files. It uses changed names and portraits for compatible models and colors while keeping the original menus and other drivers intact. Each driver can have a different portrait for selection, the minimap and results. Linked add-ons take priority for the assets you select.
+
+A name you enter for a driver takes priority. Clear it to restore the suggested name. The launcher checks your language, then English. If the pack supplies no changed name, a collection uses the pack name and the original driver or color. A single model shared across slots keeps one pack name unless you give the choices different names.
+
+Keep the original filenames for DLC drivers. The selector recognizes `Driver/DrvChr01.szs` through `Driver/DrvChr08.szs` and the corresponding numbered suit and voice files. For example, a mod with `Driver/DrvChr08.szs` appears under Pauline.
 
 Disable a mod to hide its choices. Switch back to **Replacement** to apply all its files globally. The launcher remembers the variant settings and keeps links when you rename a mod. Keep unrelated replacements in a different folder because the selector reserves the entire pack. Existing `variant.json` files still work.
 

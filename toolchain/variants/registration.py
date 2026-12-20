@@ -7,7 +7,7 @@ import struct
 
 from music_voices import bank_keys, u32
 
-from .catalog import aliases, paint, part_keys, parts, resource, suppress_lamps
+from .catalog import aliases, driver_stems, paint, part_keys, parts, resource, suppress_lamps
 
 HEADER = struct.Struct('<8s6I')
 DRIVER = struct.Struct('<6IQ16s24s4s32s32s36s36s16s16s' + '52s' * (2 * len(paint)) + '116s116s')
@@ -40,7 +40,7 @@ def pack_key(r):
 
 
 def driver(r, fleet):
-    model, tag = r['model'], r['tag']
+    model, tag = driver_stems[r['slot']], r['tag']
     linked = next(
         (
             v['uid']

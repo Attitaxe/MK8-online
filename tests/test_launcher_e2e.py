@@ -174,7 +174,8 @@ class LauncherTests(unittest.TestCase):
         page.locator("#language").select_option("en")
         archive = Path(self.temporary.name) / "paint.zip"
         with ZipFile(archive, "w", ZIP_DEFLATED) as package:
-            package.writestr("romfs/Driver/paint.bin", b"test")
+            package.writestr("Red/romfs/Driver/paint.bin", b"red")
+            package.writestr("Blue/romfs/Driver/paint.bin", b"blue")
         requests = []
 
         def catalog(route):
@@ -249,8 +250,108 @@ class LauncherTests(unittest.TestCase):
             dialog.locator("#gb-install").click()
             expect(page.locator("#mod-name")).to_have_value("Test paint")
             expect(page.locator("#mod-zip")).to_have_value(str(archive))
+            if suffix == ".zip":
+                expect(page.locator("#mod-choices input")).to_have_count(2)
+                expect(page.locator("#mod-edit-submit")).to_be_disabled()
             page.locator("#mod-edit-cancel").click()
             self.assertFalse((Path(self.temporary.name) / "0/user-no-mii/mods/Test paint").exists())
+
+    def test_collection_filters_keep_choices_and_check_the_remaining_slots(self):
+        folder = Path(self.temporary.name) / "0"
+        mods = folder / "user-no-mii" / "mods"
+        archive = folder / "collection.zip"
+        with ZipFile(archive, "w") as z:
+            z.writestr("Group A/Test/romfs/Driver/test.szs", b"first")
+            z.writestr("Group B/Test/romfs/Driver/test.szs", b"second")
+            z.writestr("Other/romfs/Audio/unused.bin", b"unselected")
+        for i in range(126):
+            path = mods / ("occupied-%d" % i)
+            path.mkdir(parents=True)
+            self.addCleanup(path.rmdir)
+        page = self.page(viewport={"width": 390, "height": 760})
+        page.locator("#language").select_option("en")
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.locator("#install-mod").click()
+        page.locator("#mod-zip").fill(str(archive))
+        expect(page.locator("#mod-name")).to_be_hidden()
+        expect(page.locator("#mod-variants")).to_be_hidden()
+        expect(page.locator("#mod-count")).to_have_text("0 of 3 selected · 2 available slots")
+        self.assertTrue(page.locator("#mod-edit-dialog").evaluate("d => d.scrollWidth <= d.clientWidth"))
+        submit = page.locator("#mod-edit-submit")
+        expect(submit).to_be_disabled()
+        page.locator("#mod-select").click()
+        expect(submit).to_be_disabled()
+        page.locator("#mod-clear").click()
+        for term in ("Group B", "Group A"):
+            page.locator("#mod-filter").fill(term)
+            page.locator("#mod-select").click()
+        expect(page.locator("#mod-count")).to_have_text("2 of 3 selected · 2 available slots")
+        submit.click()
+        for name, expected in (("Test", b"first"), ("Test (2)", b"second")):
+            switch = page.get_by_role("switch", name=name, exact=True)
+            expect(switch).to_be_enabled(timeout=20000)
+            expect(switch).not_to_be_checked()
+            target = mods / name
+            self.addCleanup(target.rmdir)
+            self.addCleanup((target / "romfs").rmdir)
+            self.addCleanup((target / "romfs/Driver").rmdir)
+            file = target / "romfs/Driver/test.szs"
+            self.addCleanup(file.unlink)
+            self.assertEqual(file.read_bytes(), expected)
+        self.assertFalse((mods / "Other").exists())
+
+    def test_installed_mod_filters_preserve_order_and_track_changes(self):
+        page = self.page(viewport={"width": 900, "height": 660})
+        page.locator("#language").select_option("en")
+        mods = [{"id": f"Pack {i}", "enabled": False} for i in range(120)]
+        mods.append({"id": "Mega Pack", "enabled": True})
+        listing = {"mods": mods, "crashed": [], "recovery": False, "variant_support": True,
+                   "variants": {"Mega Pack": {"active": True, "marker": {"label": "Galáxia"}}}}
+        changes = []
+
+        def respond(route):
+            change = route.request.post_data_json
+            if change:
+                changes.append(change)
+                mods[-1]["enabled"] = change["enabled"]
+            route.fulfill(json={"ok": True, "data": listing})
+
+        page.route("**/api/mods", respond)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        query = page.get_by_role("searchbox", name="Search installed mods")
+        enabled = page.get_by_role("checkbox", name="Enabled only")
+        count = page.locator("#mod-list-count")
+        rows = page.locator("#romfs-mods-rows tr:visible")
+        expect(rows).to_have_count(121)
+        query.fill("  pACk 10 ")
+        expect(rows).to_have_count(11)
+        enabled.check()
+        expect(rows).to_have_count(0)
+        expect(page.get_by_text("No mods match these filters.")).to_be_visible()
+        query.fill("GALÁXIA")
+        expect(count).to_have_text("Showing 1 of 121")
+        expect(rows.locator(".mod-order span")).to_have_text("121")
+        expect(rows.locator('[data-mod-action="up"]')).to_be_disabled()
+        query.fill("mega")
+        with page.expect_response("**/api/mods"):
+            page.locator("#refresh-mods").click()
+        expect(query).to_have_value("mega")
+        expect(enabled).to_be_checked()
+        expect(rows).to_have_count(1)
+        page.get_by_role("switch", name="Mega Pack").uncheck()
+        expect(count).to_have_text("Showing 0 of 121")
+        page.get_by_role("button", name="Clear filters").click()
+        expect(query).to_be_focused()
+        expect(query).to_have_value("")
+        expect(enabled).not_to_be_checked()
+        expect(rows).to_have_count(121)
+        expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
+        expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
+        self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
 
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
@@ -346,6 +447,56 @@ class LauncherTests(unittest.TestCase):
         page.get_by_role("button", name="Add-on Icons").click()
         expect(dialog.get_by_label("Target variant")).to_have_value("0")
         expect(dialog.get_by_label("Minimap")).not_to_be_checked()
+
+    def test_driver_collection_filter_edit_and_refuse_empty_selection(self):
+        page = self.page(viewport={"width": 860, "height": 620})
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        marker = {"id": "Set", "choices": {"Yoshi:1": {"disabled": True}}}
+        listing = {"mods": [{"id": "Set", "enabled": True}], "variants": {"Set": {"active": True, "marker": marker}},
+                   "variant_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {"Yoshi": "Yoshi"}, "parts": [], "links": [], "extra": False, "choices": [
+                    {"id": "Yoshi:0", "base": "Yoshi", "name": "<Sky>", "status": "active", "portraits": ["Chara"]},
+                    {"id": "Yoshi:1", "base": "Red Yoshi", "name": "Sun", "status": "active", "portraits": []},
+                    {"id": "SplatoonGirl", "base": "Inkling Girl", "status": "requires paired kart", "portraits": []},
+                ]}
+            elif change:
+                calls.append(change)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Variant Set").click()
+        dialog = page.get_by_role("dialog", name="Set")
+        expect(dialog.get_by_text("1 of 2 selected")).to_be_visible()
+        expect(dialog.get_by_text("Requires a matching kart.")).to_be_visible()
+        expect(dialog.get_by_role("checkbox", name="Inkling Girl")).to_be_disabled()
+        expect(dialog.get_by_placeholder("<Sky>")).to_be_enabled()
+        dialog.get_by_role("button", name="Clear visible").click()
+        expect(dialog.get_by_role("button", name="Save")).to_be_disabled()
+        search = dialog.get_by_role("searchbox")
+        search.fill("unmatched")
+        expect(dialog.get_by_text("No matching drivers.")).to_be_visible()
+        search.fill("sun")
+        search.press("Enter")
+        dialog.get_by_role("button", name="Select visible").click()
+        dialog.get_by_label("In-game name for Red Yoshi").fill("New <name>")
+        page.set_viewport_size({"width": 390, "height": 754})
+        self.assertTrue(dialog.evaluate("d => d.clientWidth >= d.scrollWidth"))
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls[0]["choices"], {
+            "Yoshi:0": {"disabled": True}, "Yoshi:1": {"disabled": False, "label": "New <name>"},
+        })
 
     def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
         page = self.page(index=1)

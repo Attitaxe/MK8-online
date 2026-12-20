@@ -14,7 +14,7 @@ from ctgp_pack import (
     sarc_write,
 )
 
-from .archives import add_icons, check_menu, compress, image
+from .archives import MENU_BUDGET, add_icons, check_menu, compress, image, menu_growth, scale_portrait
 from .archives import unpack as yaz0_decode
 from .catalog import aliases, pages, paint, part_keys, parts, portraits
 
@@ -68,15 +68,28 @@ def borrow_textures(texture, sources):
     return bytes(result)
 
 
+def grid_emblem(data, key):
+    fmt, w, h, mips, size, tile, offset = bntx_textures(data)[key]
+    # Only the top mip is used. Peachette and Pauline have 8-byte BC1 blocks.
+    assert (w, h, mips, tile) == (256, 256, 9, 3) and fmt in (0x1A06, 0x1C01, 0x1C06, 0x1E01, 0x1E06)
+    top = 32768 if fmt == 0x1A06 else 65536
+    assert top <= size and offset + size <= len(data)
+    emblem = bytearray(data)
+    at = block(emblem, key)
+    pack_into('<H', emblem, at + 0x16, 1)
+    pack_into('<I', emblem, at + 0x50, top)
+    return emblem
+
+
 player_colors = ['ffdb16ff', '30ffffff', 'ff3434ff', '59ff26ff']
-panes = []
 
 
 def extra_panes(nodes, players):
     return players * sum(n[:4] in (b'pan1', b'pic1', b'wnd1', b'txt1') for n in nodes)
 
 
-def build(rows, asset, rom, settings, root, language):
+def build(rows, asset, rom, settings, root, language, pictures):
+    panes = []
     drivers = [r for r in rows if 'slot' in r]
     fleet = [r for r in rows if 'uid' in r]
 
@@ -109,15 +122,13 @@ def build(rows, asset, rom, settings, root, language):
     def portrait(row, role, k, b):
         ref = bntx_textures(b)[k]
         _, w, h, _, size, layout, _ = ref
-        if role not in row['assets']:
-            pix = bytes(
-                sample[((y * 128 // h) * 128 + (x * 128 // w)) * 4 + c]
-                for y in range(h)
-                for x in range(w)
-                for c in range(4)
-            )
-        else:
-            pix = image(asset(row, role), w, h)
+        pix = None
+        if role in row.get('embedded', {}):
+            pix = pictures[row['embedded'][role]]
+        elif role in row['assets']:
+            pix = image(asset(row, role), w, h, optional=True)
+        if pix is None or (w < 128 and len(pix) == 128 * 128 * 4):
+            pix = scale_portrait(sample if pix is None else pix, w)
         assert len(pix) == 4 * w * h
         out = bytearray(size)
         for y in range(h):
@@ -127,53 +138,39 @@ def build(rows, asset, rom, settings, root, language):
         assert rgba8_linear(out, w, h, 1 << layout) == pix and len(out) == size
         return bytes(out)
 
-    def patch_icons(archive, src, ns):
+    def patch_icons(archive, src, ns, side=None):
         ins = inn(archive, src)
         i = next(i for i, b in enumerate(ins) if b[:4] == b'BNTX')
-        b = ins[i]
-        b = bytes(b)
+        original = b = bytes(ins[i])
+        if side:
+            # The packaged block height is in 8-row GOBs. Tile whole blocks without padding.
+            template = 'tc_Chara_Sample^l'
+            assert bntx_textures(b)[template][:6] == (0xB06, 128, 128, 1, 65536, 4)
+            dst_at = block(b, template)
+            b = bytearray(original)
+            pack_into('<II', b, dst_at + 0x24, side, side)
+            pack_into('<I', b, dst_at + 0x34, {96: 2, 64: 3}[side])
+            pack_into('<I', b, dst_at + 0x50, side * side * 4)
+            b = bytes(b)
         items = []
         for r in drivers:
             for kind, role, _, _ in portraits:
                 if ns == kind:
-                    k = 'tc_' + role + '_' + r['ui'] + '^l'
+                    k = template if side else 'tc_' + role + '_' + r['ui'] + '^l'
                     items.append(('tc_' + role + '_' + r['tag'] + '^l', k, portrait(r, role, k, b)))
         new = add_icons(b, items) if items else b
+        if side:
+            new = bytearray(new)
+            at = block(new, template)
+            new[at + 16 : at + 96] = original[dst_at + 16 : dst_at + 96]
+            new = bytes(new)
         for key, old, pixels in items:
-            assert extract(new, key) == pixels and extract(new, old) == extract(b, old)
+            assert extract(new, key) == pixels and extract(new, old) == extract(original, old)
         return repack(archive[src + '.szs'], {i: new})
 
     menu = get('menu')
     icons = next(t for t in inn(menu, 'mn_L_CharaIcon_00') if t[:4] == b'BNTX')
     sample = rgba8_linear(extract(icons, 'tc_Chara_Sample^l'), 128, 128, 16)
-
-    def add_grid_textures(data, names):
-        images = []
-        sources = {}
-        for row, name in zip(badges, names):
-            # Use the shared Inkling badge. The orange outfit uses a different texture format.
-            key = 'Emblem_' + (row['kart'][:3] if row['slot'] in (41, 42) else row['kart'])
-            emblem = yaz0_decode((rom / ('Kart/Emblem/' + key + '.szs')).read_bytes())[4096:]
-            fmt, w, h, mips, size, tile, offset = bntx_textures(emblem)[key]
-            assert (w, h, mips, tile) == (256, 256, 9, 3) and fmt in (0x1C01, 0x1C06, 0x1E01, 0x1E06)
-            images.append(emblem[offset : offset + 65536])
-            sources[name] = (emblem, key)
-        assert all(len(p) == 65536 for p in images)
-        first = next(iter(bntx_textures(data)))
-        tmp = bytearray(data)
-        pack_into('<I', tmp, block(data, first) + 0x50, 65536)
-        out = bytearray(bntx_add_textures(bytes(tmp), [(name, first, p) for name, p in zip(names, images)]))
-        pack_into('<I', out, block(out, first) + 0x50, bntx_textures(data)[first][4])
-        for name, p in zip(names, images):
-            i = block(out, name)
-            source, key = sources[name]
-            t = block(source, key)
-            out[i + 0x10 : i + 0x60] = source[t + 0x10 : t + 0x60]
-            pack_into('<H', out, i + 0x16, 1)
-            pack_into('<I', out, i + 0x50, 65536)
-            desc = bntx_textures(out)[name]
-            assert desc[3:5] == (1, 65536) and out[desc[6] : desc[6] + 65536] == p
-        return bytes(out)
 
     badges = [r for r in drivers if r['vid'] == r['slot']]
 
@@ -189,7 +186,13 @@ def build(rows, asset, rom, settings, root, language):
         (count,) = unpack_from('<H', table, 8)
         names = [table[12 + off :].split(b'\0')[0] for off in unpack_from('<%dI' % count, table, 12)]
         extra = ['rv' + r['tag'] + '^l' for r in badges]
-        texture = add_grid_textures(ins[ti], extra)
+        sources = []
+        for row, alias in zip(badges, extra):
+            # Use the shared Inkling badge. The orange outfit uses a different texture format.
+            key = 'Emblem_' + (row['kart'][:3] if row['slot'] in (41, 42) else row['kart'])
+            data = yaz0_decode((rom / ('Kart/Emblem/' + key + '.szs')).read_bytes())[4096:]
+            sources.append((grid_emblem(data, key), key, alias))
+        texture = borrow_textures(ins[ti], sources)
         controls = []
         common = get('common')
         for layout, key in [
@@ -276,8 +279,6 @@ def build(rows, asset, rom, settings, root, language):
         (ui / (name + '.sarc')).write_bytes(out)
 
     updates = {'mn_L_CharaWin_00.szs': grid(menu, 'mn_L_CharaWin_00')} if drivers else {}
-    if drivers:
-        updates['mn_L_CharaIcon_00.szs'] = patch_icons(menu, 'mn_L_CharaIcon_00', 'menu')
     # Character-specific thumbnails are separate from the three portrait icons.
     part = 'mn_L_KartParts_00'
     textures = inn(menu, part)
@@ -602,10 +603,15 @@ def build(rows, asset, rom, settings, root, language):
     if fleet:
         for k in ['mn_L_KartPartsSlct_01', 'mn_L_KartPartsSlctS_00', 'mn_L_KartPartsSlct_00']:
             updates[k + '.szs'] = parts_popup(k)
+    if drivers:
+        for side in (None, 96, 64):
+            updates['mn_L_CharaIcon_00.szs'] = patch_icons(menu, 'mn_L_CharaIcon_00', 'menu', side)
+            if menu_growth(menu, updates, sum(panes)) <= MENU_BUDGET:
+                break
     check_menu(menu, updates, sum(panes))
     save('menu', updates)
-    common = get('common')
     if drivers:
+        common = get('common')
         save('common', {'cm_L_CharaIcon_00.szs': patch_icons(common, 'cm_L_CharaIcon_00', 'common')})
 
     for name in ('race.sarc', 'common.sarc'):

@@ -275,6 +275,16 @@ static unsigned columns(unsigned n) {
 static unsigned lines(unsigned n) {
     return (n + 2) / 3;
 }
+// Swap a lone last option with the empty middle cell so vertical input follows the artwork.
+static unsigned grid_index(unsigned n, unsigned cell) {
+    if (n == 4 || n == 7) {
+        if (cell == n - 1)
+            return n;
+        if (cell == n)
+            return n - 1;
+    }
+    return cell;
+}
 const char *picker_icon(unsigned i, unsigned index) {
     static _Thread_local char icon[24];
     unsigned pos = slots[i].offset + index, uid = option(i, pos);
@@ -467,7 +477,10 @@ void center_row(uint64_t layout, unsigned row, unsigned col, void *x) {
         memcpy(&step, (void *)(layout + 0x2e0), 4);
         memcpy(&pos, x, 4);
         // Native disabled cells still draw a placeholder outline. Keep it outside the window.
-        pos = col < n % 3 ? pos + step * (3 - n % 3) * 0.5f : -4096.f;
+        if (grid_index(n, row * 3 + col) >= n)
+            pos = -4096.f;
+        else if (n % 3 == 2)
+            pos += step * 0.5f;
         memcpy(x, &pos, 4);
     }
 }
@@ -491,10 +504,11 @@ void grid_cells(Cpu *c) {
     unsigned n = count_here(i), cols = columns(n), rows = lines(n);
     for (unsigned j = 0; j < cols * rows; j++) {
         uint64_t cell = LD64(layout + 0xc0) + 0x18 * (j % cols + j / cols * LD32(layout + 0xb8));
+        unsigned index = grid_index(n, j);
         ST8(cell + 10, 0);
-        ST8(cell + 11, j >= n);
-        ST8(cell + 12, j < n);
-        ST64(cell + 16, j);
+        ST8(cell + 11, index >= n);
+        ST8(cell + 12, index < n);
+        ST64(cell + 16, index);
     }
     c->x[1] = cols;
     c->x[2] = rows;
@@ -906,8 +920,9 @@ static void variant_tick(Cpu *c) {
                 page_controls(c, layout, i, 1, 0);
             if (state <= 4) {
                 unsigned cell = LD32(layout + 0x168) + LD32(layout + 0x16c) * LD32(layout + 0xc8);
-                if (cell < count_here(i))
-                    sel = slots[i].offset + cell;
+                unsigned n = count_here(i), index = grid_index(n, cell);
+                if (index < n)
+                    sel = slots[i].offset + index;
             }
         }
         uint64_t parts = LD64(p + 0x728);

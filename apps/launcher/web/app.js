@@ -938,6 +938,8 @@ let savingMod = false;
 let modsRequest = 0;
 let modsImporting = false;
 let importedMod = null;
+let installedModNames = [];
+let variantSupport = false;
 let modsCrash = false;
 let editModId = null;
 let deleteModId = null;
@@ -997,14 +999,52 @@ function modButton(label, action, id, onclick, icon) {
   return button;
 }
 
+const modSearch = $("mod-search");
+const enabledOnly = $("mod-enabled-only");
+
+function filterInstalledMods() {
+  const query = modSearch.value.trim().toLowerCase();
+  const rows = $("romfs-mods-rows").rows;
+  let shown = 0;
+  for (const row of rows) {
+    row.hidden = !row.dataset.search.includes(query) || enabledOnly.checked && !row.querySelector(".addon-switch").checked;
+    if (!row.hidden) ++shown;
+  }
+  // Moving a mod would otherwise swap it with an invisible neighbor in the full load order.
+  const partial = shown !== rows.length;
+  for (let i = 0; i < rows.length; ++i) {
+    rows[i].querySelector('[data-mod-action="up"]').disabled = partial || i === 0;
+    rows[i].querySelector('[data-mod-action="down"]').disabled = partial || i === rows.length - 1;
+  }
+  $("romfs-mods-order").hidden = !shown;
+  i18n.text($("romfs-mods-order"), partial ? "Limpe os filtros para alterar a ordem dos mods."
+    : "Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.");
+  $("mod-no-matches").hidden = !!shown;
+  $("romfs-mods-rows").closest("table").hidden = !shown;
+  i18n.text($("mod-list-count"), `Exibindo ${shown} de ${rows.length}`);
+}
+
+function clearModFilters() {
+  modSearch.value = "";
+  enabledOnly.checked = false;
+  filterInstalledMods();
+}
+
+modSearch.oninput = enabledOnly.onchange = filterInstalledMods;
+$("mod-clear-filters").onclick = () => { clearModFilters(); modSearch.focus(); };
+
 function focusMod(id, action) {
   if (!id || document.activeElement !== document.body) return;
   const controls = [...$("romfs-mods-rows").querySelectorAll("[data-mod-id]")];
   const available = controls.filter(control => control.dataset.modId === id && !control.matches(":disabled"));
-  (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
+  const control = available.find(control => control.dataset.modAction === action) || available[0];
+  if (control?.closest("tr")?.hidden) modSearch.focus();
+  else control?.focus();
 }
 
 function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
+  installedModNames = mods.map(mod => mod.id);
+  variantSupport = variant_support;
   const focused = document.activeElement?.dataset;
   const flagged = new Set(crashed);
   const usage = new Map(Object.entries(variants));
@@ -1021,8 +1061,6 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
     position.textContent = String(index + 1);
     const up = modButton("Mover para cima", "up", id, () => updateRomfsMods({ action: "up", id }), "↑");
     const down = modButton("Mover para baixo", "down", id, () => updateRomfsMods({ action: "down", id }), "↓");
-    up.disabled = index === 0;
-    down.disabled = index === mods.length - 1;
     order.append(position, up, down);
     orderCell.append(order);
 
@@ -1065,6 +1103,7 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
       if (detail.textContent) name.append(detail);
     }
 
+    row.dataset.search = [...name.querySelectorAll("[data-user-content]")].map(el => el.textContent.toLowerCase()).join(" ");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.className = "addon-switch";
@@ -1093,6 +1132,8 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
   $("mods-recovery").hidden = !recovery;
   $("romfs-mods-table").hidden = !mods.length;
   $("romfs-mods-empty").hidden = mods.length > 0;
+  if (!mods.length || importedMod && !modsImporting) clearModFilters();
+  else filterInstalledMods();
   modsList.disabled = modsLocked || savingMod;
   if (importedMod && !modsImporting) {
     focusMod(importedMod, variant_support ? "configure" : "toggle");
@@ -1108,7 +1149,7 @@ usageDialog.addEventListener("cancel", event => { if (savingMod) event.preventDe
 
 function showModRoles(link, selected) {
   const labels = {
-    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados",
+    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados", Name: "Nome no jogo",
     DriverMenu: "Voz no menu", Driver: "Voz na corrida", paint0: "Emblema",
     paint: "Cores dos veículos", thumb: "Miniaturas das peças",
   };
@@ -1138,6 +1179,102 @@ function showModRoles(link, selected) {
   }
 }
 
+function driverPreferences(choices, marker, title, distinct, refresh) {
+  const list = $("mod-driver-list");
+  const empty = $("mod-driver-empty");
+  const filter = $("mod-driver-filter");
+  const select = $("mod-driver-select");
+  const clear = $("mod-driver-clear");
+  const rows = [];
+  filter.value = "";
+  list.replaceChildren();
+  for (const choice of choices) {
+    const saved = marker.choices?.[choice.id];
+    const active = choice.status === "active";
+    const row = document.createElement("div");
+    const original = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = active && !saved?.disabled;
+    check.disabled = !active;
+    check.setAttribute("aria-label", choice.base);
+    const icon = document.createElement(choice.preview ? "canvas" : "span");
+    icon.setAttribute("aria-hidden", "true");
+    if (choice.preview) {
+      icon.width = icon.height = 48;
+      const pixels = Uint8ClampedArray.from(atob(choice.preview), ch => ch.charCodeAt(0));
+      icon.getContext("2d").putImageData(new ImageData(pixels, 48, 48), 0, 0);
+    } else {
+      icon.className = "missing";
+      icon.textContent = active ? "?" : "–";
+    }
+    const info = document.createElement("span");
+    const base = document.createElement("span");
+    base.dataset.userContent = "";
+    base.textContent = choice.base;
+    info.append(base);
+    original.append(check, icon, info);
+    row.append(original);
+    const label = document.createElement("input");
+    if (active) {
+      const detail = document.createElement("small");
+      i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
+      const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
+      detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      info.append(detail);
+      label.type = "text";
+      label.maxLength = 56;
+      label.spellcheck = false;
+      label.placeholder = (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
+      label.value = saved?.label || "";
+      label.dataset.userContent = "";
+      label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
+      row.append(label);
+    } else {
+      const problem = document.createElement("small");
+      i18n.text(problem, choice.status === "requires paired kart" ? "Requer um kart compatível."
+        : choice.status === "invalid color texture" ? "Textura de cor inválida." : "Modelo incompatível.");
+      row.append(problem);
+    }
+    rows.push({ choice, row, check, label });
+    list.append(row);
+  }
+  const available = rows.filter(r => !r.check.disabled);
+  function mark(checked) {
+    for (const { row, check } of available) if (!row.hidden) check.checked = checked;
+    refresh();
+  }
+  list.append(empty);
+  list.scrollTop = 0;
+  select.onclick = () => mark(true);
+  clear.onclick = () => mark(false);
+  filter.oninput = () => {
+    const text = filter.value.trim().toLowerCase();
+    for (const { choice, row, label } of rows) {
+      row.hidden = ![choice.base, choice.name, label.value, label.placeholder].some(v => v?.toLowerCase().includes(text));
+    }
+    list.scrollTop = 0;
+    refresh();
+  };
+  filter.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+  return {
+    update() {
+      const count = available.filter(r => r.check.checked).length;
+      i18n.text($("mod-driver-count"), `${count} de ${available.length} selecionados`);
+      for (const { check, label } of available) label.disabled = !check.checked;
+      select.disabled = !available.some(r => !r.row.hidden && !r.check.checked);
+      clear.disabled = !available.some(r => !r.row.hidden && r.check.checked);
+      empty.hidden = rows.some(r => !r.row.hidden);
+      return count;
+    },
+    values() {
+      return Object.fromEntries(available.map(({ choice, check, label }) => [choice.id, {
+        disabled: !check.checked, label: label.value.trim() || undefined,
+      }]));
+    },
+  };
+}
+
 async function openModUsage(id, enabled, current, entry, target, mods) {
   const request = ++inspection;
   const marker = entry?.marker || {};
@@ -1150,6 +1287,8 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   const label = $("mod-variant-label");
   const select = $("mod-link-target");
   $("mod-usage-title").textContent = id;
+  $("mod-drivers").hidden = true;
+  usageDialog.scrollTop = 0;
   options.hidden = help.hidden = error.hidden = save.disabled = true;
   usageForm.onsubmit = event => event.preventDefault();
   i18n.text(status, "Analisando arquivos do mod…");
@@ -1165,24 +1304,30 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     return;
   }
   if (request !== inspection || !usageDialog.open) return;
-  const { drivers, parts, links, extra } = result;
+  const { drivers, parts, links, extra, choices = [] } = result;
+  const active = choices.filter(c => c.status === "active");
+  const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
+  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, result.distinct_models, refreshUsage) : null;
   const detected = [...Object.values(drivers), ...parts];
   const variant = detected.length > 0;
   if (variant) {
-    i18n.text(status, `Mod para ${detected.join(" · ")}`);
+    i18n.text(status, multiple ? `${active.length} compatíveis · ${choices.length - active.length} indisponíveis`
+      : `Mod para ${detected.join(" · ")}`);
     i18n.text($("mod-variant-hint"), !parts.length
       ? "Selecione o piloto original para escolher a aparência."
       : parts.length === detected.length
         ? "Pressione X na peça original para escolher a aparência."
         : "Selecione o piloto original ou pressione X na peça original para escolher a aparência.");
   } else if (links.length) i18n.text(status, "Vincule os arquivos a uma variante de piloto.");
+  else if (choices.some(c => c.status === "requires paired kart")) i18n.text(status, "Requer um kart compatível.");
   else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
   else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
   options.hidden = false;
   options.disabled = false;
   $("mod-variant-option").hidden = !variant;
   $("mod-link-option").hidden = !links.length;
-  label.placeholder = id;
+  i18n.text($("mod-variant-name-title"), multiple ? "Nome do pacote" : "Nome no jogo");
+  label.placeholder = !multiple && active[0]?.name || id;
   label.value = marker.label || "";
   select.length = 1;
   select.value = "";
@@ -1202,14 +1347,18 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   function refreshUsage() {
     const mode = usageForm.elements.mode.value;
     const link = links[select.value];
-    $("mod-variant-name").hidden = label.disabled = mode !== "variant";
+    $("mod-variant-name").hidden = label.disabled = mode !== "variant"
+      || multiple && !parts.length && id.length <= 56 && !marker.label;
+    $("mod-drivers").hidden = mode !== "variant" || !multiple;
+    const empty = mode === "variant" && multiple && !preferences.update() && !parts.length;
     $("mod-link-fields").hidden = select.disabled = mode !== "link";
     const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
-    const message = waiting ? "Ative a variante de destino para usar este complemento."
+    const message = empty ? "Selecione pelo menos um piloto."
+      : waiting ? "Ative a variante de destino para usar este complemento."
       : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
     i18n.text(help, message);
     help.hidden = !message;
-    save.disabled = !mode || mode === "replacement" && current === mode
+    save.disabled = !mode || empty || mode === "replacement" && current === mode
       || mode === "link" && !selected.size;
   }
   // If the installed files no longer match, require an explicit choice before changing how they load.
@@ -1232,7 +1381,10 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     }
     const mode = usageForm.elements.mode.value;
     const change = { action: "configure", id, mode, previous };
-    if (mode === "variant") change.label = label.value.trim();
+    if (mode === "variant") {
+      change.label = label.value.trim();
+      if (preferences) change.choices = preferences.values();
+    }
     if (mode === "link") {
       const link = links[select.value];
       Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });
@@ -1271,8 +1423,8 @@ async function updateRomfsMods(change, errorField) {
   renderStartButton();
   try {
     if (change.action === "import") {
-      await api("mods/import", { name: change.name, path: change.path });
-      importedMod = change.name;
+      await api("mods/import", { name: change.name, path: change.path, selection: change.selection });
+      importedMod = change.selection?.items[0][1] || change.name;
       updateModImport({ state: "running" });
     } else {
       renderRomfsMods(await api("mods", change));
@@ -1299,7 +1451,7 @@ function updateModImport(job) {
   const status = $("romfs-mod-import-status");
   status.hidden = !modsImporting && !["done", "failed"].includes(job.state);
   status.classList.toggle("error", job.state === "failed");
-  const message = { running: "Instalando mod RomFS…", done: "Mod instalado. Ative-o na lista para usar.", failed: job.detail };
+  const message = { running: "Instalando mod RomFS…", done: "Instalação concluída. Ative os mods na lista para usá-los.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
   if (wasInstalling && !modsImporting) {
     if (job.state !== "done") importedMod = null;
@@ -1307,9 +1459,114 @@ function updateModImport(job) {
   }
 }
 
+let collection = null;
+let scanRequest = 0;
+let scanning = Promise.resolve();
+const modChoices = $("mod-choices");
+
+function resetCollection() {
+  ++scanRequest;
+  collection = null;
+  modChoices.replaceChildren();
+  $("mod-filter").value = "";
+  $("mod-collection").hidden = $("mod-reading").hidden = $("mod-edit-error").hidden = true;
+  $("mod-name-fields").hidden = $("mod-name").disabled = $("mod-edit-submit").disabled = false;
+  i18n.text($("mod-edit-title"), editModId === null ? "Instalar de um arquivo" : "Renomear mod");
+}
+
+function countChoices() {
+  const count = modChoices.querySelectorAll(":checked").length;
+  const full = count > collection.slots;
+  $("mod-count").classList.toggle("error", full);
+  $("mod-edit-submit").disabled = !count || full;
+  $("mod-clear").disabled = !count;
+  i18n.text($("mod-count"), `Selecionadas: ${count} de ${collection.choices.length} · Vagas disponíveis: ${collection.slots}`);
+}
+
+function showCollection(data) {
+  collection = data;
+  $("mod-name-fields").hidden = $("mod-name").disabled = true;
+  $("mod-collection").hidden = false;
+  i18n.text($("mod-edit-title"), "Escolher mods do pacote");
+  $("mod-variants-field").hidden = !(variantSupport && data.choices.some(c => c.driver));
+  $("mod-variants").checked = !$("mod-variants-field").hidden;
+  const used = new Set(installedModNames.map(name => name.toUpperCase()));
+  data.choices.forEach(({ folder }, index) => {
+    const parts = folder.split("/");
+    const leaf = parts.pop();
+    // Leave room for a duplicate suffix in the 56-unit label and 95-byte folder ID.
+    const chars = Array.from(leaf.replace(/[=#\p{C}\p{Z}]/gu, c => c === " " ? c : "-")).slice(0, 49);
+    while (chars.join("").length > 49 || new TextEncoder().encode(chars.join("")).length > 88) chars.pop();
+    const stem = chars.join("").trim().replace(/[\s.]+$/, "") || "Mod";
+    let name = stem;
+    for (let suffix = 2; used.has(name.toUpperCase()); ++suffix) name = stem + " (" + suffix + ")";
+    used.add(name.toUpperCase());
+    const row = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = name;
+    input.dataset.index = index;
+    const title = document.createElement("span");
+    title.textContent = name;
+    const parent = document.createElement("small");
+    parent.textContent = name === leaf ? parts.join(" / ") : folder;
+    if (parent.textContent) title.append(parent);
+    row.append(input, title);
+    modChoices.append(row);
+  });
+  $("mod-select").disabled = false;
+  $("mod-empty").hidden = true;
+  modChoices.hidden = false;
+  countChoices();
+  $("mod-filter").focus();
+  $("mod-zip").scrollLeft = $("mod-zip").scrollWidth;
+}
+
+$("mod-filter").oninput = event => {
+  const query = event.target.value.toLowerCase().trim();
+  for (const row of modChoices.children) row.hidden = !row.textContent.toLowerCase().includes(query);
+  const empty = !modChoices.querySelector("label:not([hidden])");
+  modChoices.hidden = empty;
+  $("mod-empty").hidden = !empty;
+  $("mod-select").disabled = empty;
+};
+modChoices.onchange = countChoices;
+$("mod-select").onclick = () => {
+  for (const input of modChoices.querySelectorAll("label:not([hidden]) input")) input.checked = true;
+  countChoices();
+};
+$("mod-clear").onclick = () => {
+  for (const input of modChoices.querySelectorAll(":checked")) input.checked = false;
+  countChoices();
+};
+modEditDialog.addEventListener("close", () => ++scanRequest);
+$("mod-zip").oninput = () => {
+  resetCollection();
+  const path = $("mod-zip").value.trim();
+  if (!/\.(zip|rar|7z)$/i.test(path)) return;
+  const request = scanRequest;
+  $("mod-reading").hidden = false;
+  $("mod-edit-submit").disabled = true;
+  scanning = scanning.then(async () => {
+    if (request !== scanRequest) return;
+    try {
+      const data = await api("mods/inspect", { path });
+      if (request !== scanRequest) return;
+      if (data.choices) showCollection(data);
+      else $("mod-edit-submit").disabled = false;
+    } catch (error) {
+      if (request !== scanRequest) return;
+      $("mod-edit-error").hidden = false;
+      i18n.text($("mod-edit-error"), error.message);
+    } finally {
+      if (request === scanRequest) $("mod-reading").hidden = true;
+    }
+  });
+};
+
 function openModEditor(id = null) {
   editModId = id;
-  $("mod-edit-error").hidden = true;
+  resetCollection();
   $("mod-zip-fields").hidden = id !== null;
   $("mod-zip").disabled = id !== null;
   $("mod-name").value = id || "";
@@ -1318,7 +1575,6 @@ function openModEditor(id = null) {
     field.classList.remove("missing-field");
     field.removeAttribute("aria-invalid");
   }
-  i18n.text($("mod-edit-title"), id === null ? "Instalar de um arquivo" : "Renomear mod");
   i18n.text($("mod-edit-submit"), id === null ? "Instalar" : "Salvar");
   modEditDialog.showModal();
   $("mod-name").focus();
@@ -1336,9 +1592,14 @@ for (const input of ["mod-name", "mod-zip"])
   });
 $("mod-edit-form").onsubmit = async event => {
   event.preventDefault();
+  if ($("mod-edit-submit").disabled) return;
   const name = $("mod-name").value.trim();
   const change = editModId === null ? { action: "import", name, path: $("mod-zip").value.trim() }
     : { action: "rename", id: editModId, name };
+  if (collection) {
+    const items = [...modChoices.querySelectorAll(":checked")].map(input => [Number(input.dataset.index), input.value]);
+    change.selection = { stamp: collection.stamp, items, variants: $("mod-variants").checked };
+  }
   if (await updateRomfsMods(change, $("mod-edit-error"))) {
     modEditDialog.close();
     focusMod(name, "rename");
@@ -1354,6 +1615,7 @@ $("recover-mods").onclick = async () => {
   }
 };
 $("review-crashed-mods").onclick = () => {
+  clearModFilters();
   if ($("play-content-panel").hidden) $("play-content").click();
   addonTabs.find(button => button.dataset.playAddon === "mods").click();
   $("play-mods").scrollIntoView({ block: "nearest" });

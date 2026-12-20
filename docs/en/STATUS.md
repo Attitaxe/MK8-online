@@ -1,6 +1,12 @@
 # Project status
 
+**Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. The launcher recognizes all eight numbered DLC drivers and associates loose portraits with their driver and color. Large sets can use smaller selection icons to stay within the menu budget. In grids of four or seven, press Down from the middle column to select the centered last option. Choose **Install → Update build** for the minimap fix and portrait scaling.
+
 **Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+
+**Several drivers in one mod.** A single `romfs/` folder can now offer individual drivers and colors. Under **Use as → Variant**, filter, enable or rename each choice. The selector reads changed names and portraits from supported 4.0.1 menu archives. With both test collections enabled, it registered 238 choices and preserved the original portraits.
+
+The installed mod list supports name search and **Enabled only** together. Filtering keeps each mod’s load order and disables reordering while rows are hidden.
 
 Infinity and Rustendo launches now allow local variants. Both use the same race roster to identify local controllers. A player completed a live Infinity Worldwide race on Windows with controller one assigned to the fourth racer and all four opponents identified as remote. Rustendo has only been tested with a simulated service.
 
@@ -8,7 +14,7 @@ Infinity and Rustendo launches now allow local variants. Both use the same race 
 
 0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.
 
-The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title, including soundtracks. Downloads stay separate from installed mods. The RomFS importer accepts ZIP, RAR and 7Z files. New mods start disabled.
+The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title, including soundtracks. Downloads stay separate from installed mods. The RomFS importer accepts ZIP, RAR and 7Z files. Collections offer individual folder selection and optional driver variants. Each folder starts disabled and counts toward the 128-mod limit.
 
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
