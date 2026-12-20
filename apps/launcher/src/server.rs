@@ -1284,8 +1284,9 @@ impl App {
                 return true;
             }
             // An existing host can predate the capability fields within the same test version.
-            // A matching host alone does not establish that the guest calls the cadence hook.
+            // Cadence and variant hooks also require a compatible game library.
             !game.split_screen_60fps_supported
+                || !game.files.contains_key("variant-codec")
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
                 || (cfg!(windows) && !game.dualsense_hd_supported)
@@ -2435,9 +2436,10 @@ impl App {
                 }
                 Ok(json!({"message":"Sessão encerrada."}))
             }
-            ("GET", "/api/mods") => Ok(json!(
-                crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-            )),
+            ("GET", "/api/mods") => crate::romfs_mods::variants::listing(
+                &self.local,
+                self.installation().or_else(|| self.candidate()).as_ref(),
+            ),
             ("POST", "/api/mods/crash/ack") => {
                 self.mod_crash_notice = None;
                 Ok(json!(null))
@@ -2469,7 +2471,17 @@ impl App {
                     return Ok(self.mod_import.status());
                 }
                 let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
+                let install = self.installation().or_else(|| self.candidate());
                 let edit = match value["action"].as_str() {
+                    Some("inspect" | "configure") => {
+                        return romfs_mods::variants::manage(
+                            &self.root,
+                            &self.local,
+                            install.as_ref(),
+                            &self.tool_language(),
+                            &value,
+                        )
+                    }
                     None | Some("toggle") => Edit::Toggle(
                         id()?,
                         value["enabled"]
@@ -2484,9 +2496,7 @@ impl App {
                     _ => return Err("Ação de mod inválida.".into()),
                 };
                 romfs_mods::edit(&self.local, edit)?;
-                Ok(json!(
-                    romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-                ))
+                romfs_mods::variants::listing(&self.local, install.as_ref())
             }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -3422,13 +3432,29 @@ mod tests {
             expected
         );
         assert!(crate::romfs_mods::any_enabled(&root));
+        assert!(crate::romfs_mods::enabled_variants(&root)
+            .unwrap()
+            .is_empty());
+        for name in ["Paint", "Água"] {
+            fs::write(mods.join(name).join("variant.json"), "{}").unwrap();
+        }
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint"]
+        );
 
         let toggle = r#"{"id":"Água","enabled":true}"#;
+        let replace = r#"{"action":"configure","id":"Paint","mode":"replacement","previous":{"active":true,"marker":{}}}"#;
         let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
         assert!(app.handle(&Method::Post, "/api/mods", toggle).is_err());
+        assert!(app.handle(&Method::Post, "/api/mods", replace).is_err());
         drop(guards);
         let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
         assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint", "Água"]
+        );
         assert_eq!(
             fs::read(mods.join("mods.ini")).unwrap(),
             [before.as_slice(), "New=0\nÁgua=1\n".as_bytes()].concat(),
@@ -3451,6 +3477,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(renamed["mods"][1], json!({"id":"Water","enabled":true}));
+        assert_eq!(renamed["variants"]["Water"]["marker"]["id"], "Água");
         assert_eq!(renamed["crashed"], json!(["Paint", "Water"]));
         assert!(mods.join("Water/romfs").is_dir());
         assert!(!mods.join("Água").exists());
@@ -3946,6 +3973,7 @@ mod tests {
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
             "dualsense_hd_supported":true,"course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3953,6 +3981,11 @@ mod tests {
         candidate["split_screen_60fps_supported"] = json!(true);
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert_eq!(app.status()["candidate_stale"], false);
+        candidate["files"] = json!({});
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert_eq!(app.status()["candidate_stale"], true);
+        assert!(!app.candidate_outdated());
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         candidate
             .as_object_mut()
             .unwrap()
@@ -4037,7 +4070,8 @@ mod tests {
         )
         .unwrap();
         save(&root.join("candidate.json"), &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
-            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
+            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1},
+            "files":{"variant-codec":{"path":"fixture.codec","sha256":hash,"bytes":1}},
             "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,

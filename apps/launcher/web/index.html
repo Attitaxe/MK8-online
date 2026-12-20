@@ -198,6 +198,45 @@
         </div>
       </form>
     </dialog>
+    <dialog id="mod-usage-dialog" class="confirmation-dialog" aria-labelledby="mod-usage-title">
+      <form id="mod-usage-form">
+        <h2 id="mod-usage-title" data-user-content></h2>
+        <p id="mod-usage-detected" class="hint" role="status"></p>
+        <fieldset id="mod-usage-options" hidden>
+          <legend>Usar como</legend>
+          <label class="mod-mode">
+            <input type="radio" name="mode" value="replacement">
+            <span><strong>Substituição</strong>Aplica os arquivos do mod em todo o jogo.</span>
+          </label>
+          <label class="mod-mode" id="mod-variant-option">
+            <input type="radio" name="mode" value="variant">
+            <span><strong>Variante</strong><span id="mod-variant-hint"></span></span>
+          </label>
+          <label class="mod-mode" id="mod-link-option">
+            <input type="radio" name="mode" value="link">
+            <span><strong>Complemento</strong>Usa estes arquivos apenas com uma variante de piloto.</span>
+          </label>
+          <label id="mod-variant-name">Nome no jogo
+            <input id="mod-variant-label" maxlength="56" type="text" spellcheck="false">
+          </label>
+          <div id="mod-link-fields">
+            <label>Variante de destino
+              <select id="mod-link-target" required><option value="">Escolha uma variante</option></select>
+            </label>
+            <fieldset id="mod-link-assets">
+              <legend>Arquivos a vincular</legend>
+              <div id="mod-link-roles"></div>
+            </fieldset>
+          </div>
+        </fieldset>
+        <p class="hint" id="mod-usage-help" hidden></p>
+        <p id="mod-usage-error" class="hint error" role="alert" hidden></p>
+        <div class="row">
+          <button id="mod-usage-cancel" type="button" class="ghost">Cancelar</button>
+          <button id="mod-usage-save" type="submit" class="primary" disabled>Salvar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="mod-delete-dialog" class="confirmation-dialog" aria-labelledby="mod-delete-title" aria-describedby="mod-delete-warning">
       <h2 id="mod-delete-title">Excluir mod</h2>
       <p id="mod-delete-warning"></p>
@@ -728,9 +767,10 @@
                 </div>
                 <div id="romfs-mods-table" hidden>
                   <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
+                  <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
                   <div class="mods-table-scroll">
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">
-                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
+                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th id="mod-usage-column" scope="col">Usar como</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
                       <tbody id="romfs-mods-rows"></tbody>
                     </table>
                   </div>

@@ -24,6 +24,7 @@ md-5 = "0.10" # GameBanana's file checksums
 rand.workspace = true
 libloading = "0.8"
 tiny_http = "0.12"
+unicase = "2.10"
 tauri = { version = "2", features = [] }
 rfd = "0.17"
 

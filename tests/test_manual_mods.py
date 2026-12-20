@@ -83,6 +83,17 @@ class InstalledMods(unittest.TestCase):
             asset('mods/B/romfs',menu,'custom-menu')
             run('read',menu,'custom-menu','0','1',**native)
             run('read',common,'roster','0','1',**native)
+            # A variant may supply the very same files as another mod. Only the generated
+            # aliases and combined layouts belong to the game. The base and other mods survive.
+            asset('mods/B', 'variant.json', '{}')
+            asset('combined', menu, 'variants')
+            asset('combined', common, 'variants-common')
+            variant = dict(native, MK8_SETTINGS_ROMFS='combined', MK8_VARIANT_CATALOG='variants.bin')
+            run('read', path, 'first', **variant, EXPECT_VARIANTS='1')
+            run('read', menu, 'variants', '1', '1', **variant, EXPECT_VARIANTS='1')
+            run('read', menu, 'settings', '1', '1', **native, EXPECT_VARIANTS='0')
+            (cwd/'mods/B/variant.json').unlink()
+            run('read', menu, 'custom-menu', '0', '1', **variant, EXPECT_VARIANTS='0')
             asset('mods/A/romfs',common,'custom-common')
             run('read',common,'custom-common','0','0',**native)
             run('read',menu,'custom-menu','0','0',**native)
