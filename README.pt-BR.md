@@ -90,7 +90,7 @@ As configurações do jogo no launcher incluem descrições curtas, ficam bloque
 
 Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. Escolha o jogo normal ou o CTGP Deluxe. [Guia de importação](docs/pt-BR/GUIDE.md#importar-saves)
 
-Use **Jogar → Conteúdo adicional** para importar e ativar o Booster Course Pass ou o CTGP Deluxe, importar fontes do console ou instalar e gerenciar mods RomFS. Em **Mods RomFS → Explorar GameBanana**, pesquise por título, navegue pelas categorias e baixe arquivos. Para instalar um mod compatível, escolha **Instalar de um ZIP** em uma etapa separada. [Guia de mods](docs/pt-BR/GUIDE.md#mods-de-romfs)
+Use **Jogar → Conteúdo adicional** para importar e ativar o Booster Course Pass ou o CTGP Deluxe, importar fontes do console ou instalar e gerenciar mods RomFS. Em **Mods RomFS → Explorar GameBanana**, pesquise por título, navegue pelas categorias e baixe arquivos. Escolha **Instalar de um arquivo** para mods compatíveis em ZIP, RAR ou 7Z. [Guia de mods](docs/pt-BR/GUIDE.md#mods-de-romfs)
 
 Os pacotes Linux incluem o importador do Booster Course Pass e o runtime .NET. Se uma build de desenvolvimento anterior pedir o SDK .NET 10 durante a importação, abra o launcher corrigido com a pasta de dados existente e tente novamente.
 

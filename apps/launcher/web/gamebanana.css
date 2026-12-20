@@ -83,7 +83,6 @@
 #gb-detail { overflow: auto; }
 .gb-links { justify-content: space-between; padding: 1rem 1.5rem; }
 .gb-summary { display: grid; grid-template-columns: 1fr 1.05fr; gap: 2rem; padding: .5rem 1.5rem 2rem; overflow-wrap: anywhere; }
-#gb-manual { margin-top: .65rem; }
 .gb-summary h3 { font: 600 1.4rem/1.25 var(--heading); color: var(--text); margin: 0 0 .5rem; }
 #gb-selected .gb-picture { border-radius: var(--control-radius); overflow: hidden; margin-bottom: 1rem; }
 #gb-selected img { object-fit: contain; }

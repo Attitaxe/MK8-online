@@ -169,7 +169,7 @@ class LauncherTests(unittest.TestCase):
         page.locator("#language").select_option("pt-BR")
         page.close()
 
-    def test_gamebanana_filters_files_and_explicit_zip_handoff(self):
+    def test_gamebanana_filters_files_and_explicit_archive_handoff(self):
         page = self.page()
         page.locator("#language").select_option("en")
         archive = Path(self.temporary.name) / "paint.zip"
@@ -197,7 +197,7 @@ class LauncherTests(unittest.TestCase):
                         "count": 13, "pages": 2}
             elif action == "files":
                 data = {"files": [dict(id=8, name="old.exe", blocked="format"),
-                                  dict(id=9, name="paint.zip", size=archive.stat().st_size)]}
+                                  dict(id=9, name=archive.name, size=archive.stat().st_size)]}
             elif action == "download":
                 data = {"path": str(archive)}
             else:
@@ -235,17 +235,22 @@ class LauncherTests(unittest.TestCase):
             expect(dialog.locator("#gb-files button")).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog.locator(".gb-tile")).to_be_focused()
-        dialog.locator(".gb-tile").click()
-        expect(dialog).to_contain_text("ZIP, RAR or 7Z only.")
-        expect(dialog.locator("#gb-files button")).to_have_count(1)
-        dialog.get_by_role("button", name="Download", exact=True).click()
-        expect(dialog.locator("#gb-install")).to_be_visible()
-        self.assertIn(dict(action="download", kind="Sound", id=11, file=9), requests)
-        dialog.locator("#gb-install").click()
-        expect(page.locator("#mod-name")).to_have_value("Test paint")
-        expect(page.locator("#mod-zip")).to_have_value(str(archive))
-        page.locator("#mod-edit-cancel").click()
-        self.assertFalse((Path(self.temporary.name) / "0/user-no-mii/mods/Test paint").exists())
+        for suffix in (".zip", ".rar", ".7z"):
+            if suffix != ".zip":
+                archive = archive.with_suffix(suffix)
+                archive.write_bytes(b"mock download")
+                page.get_by_role("button", name="Browse GameBanana").click()
+            dialog.locator(".gb-tile").click()
+            expect(dialog).to_contain_text("ZIP, RAR or 7Z only.")
+            expect(dialog.locator("#gb-files button")).to_have_count(1)
+            dialog.get_by_role("button", name="Download", exact=True).click()
+            expect(dialog.locator("#gb-install")).to_be_visible()
+            self.assertIn(dict(action="download", kind="Sound", id=11, file=9), requests)
+            dialog.locator("#gb-install").click()
+            expect(page.locator("#mod-name")).to_have_value("Test paint")
+            expect(page.locator("#mod-zip")).to_have_value(str(archive))
+            page.locator("#mod-edit-cancel").click()
+            self.assertFalse((Path(self.temporary.name) / "0/user-no-mii/mods/Test paint").exists())
 
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
@@ -294,10 +299,10 @@ class LauncherTests(unittest.TestCase):
             archive = Path(self.temporary.name) / (mod_name + ".zip")
             with ZipFile(archive, "w", ZIP_DEFLATED) as package:
                 package.writestr(file_name, b"authored mod fixture")
-            page.get_by_role("button", name="Install from ZIP").click()
-            dialog = page.get_by_role("dialog", name="Install from ZIP")
+            page.get_by_role("button", name="Install from file").click()
+            dialog = page.get_by_role("dialog", name="Install from file")
             dialog.get_by_role("textbox", name="Mod name").fill(mod_name)
-            dialog.get_by_role("textbox", name="ZIP file").fill(str(archive))
+            dialog.get_by_role("textbox", name="Mod (ZIP, RAR or 7Z)").fill(str(archive))
             dialog.get_by_role("button", name="Install", exact=True).click()
             expect(dialog).to_be_hidden()
             switch = page.get_by_role("switch", name=mod_name)

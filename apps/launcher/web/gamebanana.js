@@ -210,7 +210,7 @@
     $("gb-browser").hidden = true;
     $("gb-detail").hidden = false;
     $("gb-back").focus();
-    $("gb-manual").hidden = $("gb-install").hidden = $("gb-path").hidden = true;
+    $("gb-install").hidden = $("gb-path").hidden = true;
     $("gb-state").textContent = "";
     const preview = $("gb-selected");
     preview.replaceChildren(element("h3", "", item.name),
@@ -221,7 +221,6 @@
       const data = await request("files", { kind, id: item.id });
       if (selected !== item) return;
       if (data.description) preview.append(element("p", "", data.description));
-      $("gb-manual").hidden = !data.files.some(f => !f.blocked && /\.(rar|7z)$/i.test(f.name));
       files.replaceChildren(...data.files.map(fileRow));
       if (!data.files.length) files.append(element("p", "hint", t("Sem arquivos disponíveis. Confira a página do autor.")));
     } catch (err) {
@@ -253,7 +252,7 @@
       $("gb-state").textContent = t("Download verificado e salvo.");
       $("gb-path").textContent = path;
       $("gb-path").hidden = false;
-      $("gb-install").hidden = !/\.zip$/i.test(path);
+      $("gb-install").hidden = false;
       if (dialog.open) $("gb-path").scrollIntoView({ block: "nearest" });
       if (!dialog.open) notice("Download verificado e salvo.");
     } catch (err) {

@@ -16,9 +16,11 @@ On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `l
 
 The RomFS mod panel opens the public MK8 Deluxe mod and sound catalogs on demand. API v11 supplies the category tree, including individual drivers. Courses has groups but no individual track IDs, so the track picker searches submission titles using the course names shared with Discord and Infinity.
 
-The launcher resolves file IDs again before downloading, checks the game and scan results, restricts redirects to GameBanana file servers and verifies the length and published checksum before saving under `gamebanana/`. It never replaces different files. The existing ZIP importer requires separate confirmation.
+The launcher resolves file IDs again before downloading, checks the game and scan results, restricts redirects to GameBanana file servers and verifies the length and published checksum before saving under `gamebanana/`. It never replaces different files. Installation requires separate confirmation.
 
-Windows and Ubuntu tests used isolated profiles. Live searches returned 52 driver categories. ZIP, RAR and 7Z transfers, cancellation and conflicting filenames were checked. A soundtrack ZIP imported byte-for-byte and stayed disabled. Offline regressions cover filters, retry, paging, blocked files and the ZIP handoff.
+Windows and Ubuntu tests used isolated profiles. Live searches returned 52 driver categories. ZIP, RAR and 7Z transfers, cancellation and conflicting filenames were checked. A soundtrack ZIP imported byte-for-byte and stayed disabled. Offline regressions cover filters, retry, paging, blocked files and the archive handoff.
+
+The same importer now handles local and downloaded ZIP, RAR and 7Z mods. Python reads ZIPs and the system libarchive streams RAR and 7Z entries. The importer checks paths, file types, duplicate names, the RomFS root and free space before writing selected files into a temporary folder. It rejects changed headers or incorrect output lengths. The real RAR and 7Z tests installed 7 and 10 files respectively with identical paths and SHA-256 digests on Windows and Ubuntu. The Windows reader accepted a damaged stored RAR4 entry of the original length, so local archives still need a trusted source. GameBanana downloads have a separate checksum check.
 
 ## Portable ZIP updates in place (#433, #325) — 2026-12-20
 

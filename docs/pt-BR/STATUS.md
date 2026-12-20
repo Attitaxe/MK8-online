@@ -4,7 +4,7 @@
 
 A 0.8.1 é a versão pública atual ([notas](../releases/0.8.1.md)). A página **Jogar** escolhe **Infinity** ou **Rustendo (Experimental)** ao lado de **Iniciar jogo**, com o ping de cada servidor, e o launcher recomenda o que responde mais rápido. **Configurações → Vídeo → Qualidade gráfica** oferece Original (o padrão), Médio (resolução interna 75%, FSR 1, pular quadros) e Leve (50%, sem bloom); a janela e a resolução da tela nunca mudam. Pular quadros em corrida solo agora pula só as vistas com jogador: numa Intel UHD 620 em 1080p levou o Mario Kart Stadium de 30,5 para 37,4 FPS, e o Médio segura 58 FPS com 97% da velocidade do jogo ([log de desempenho](log/performance.md)). Em 1x essa GPU não mantém a velocidade total: a corrida avança um passo por quadro.
 
-O launcher permite [explorar o GameBanana](GUIDE.md#mods-de-romfs) por categoria e título, inclusive para trilhas sonoras. Os downloads ficam separados dos mods instalados. ZIPs RomFS compatíveis usam o importador existente e começam desativados.
+O launcher permite [explorar o GameBanana](GUIDE.md#mods-de-romfs) por categoria e título, inclusive para trilhas sonoras. Os downloads ficam separados dos mods instalados. O importador RomFS aceita arquivos ZIP, RAR e 7Z. Mods novos começam desativados.
 
 A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora. A contagem fica oculta quando os totais da corrida divergem. Falta confirmar a contagem em uma partida entre PCs.
 
@@ -50,7 +50,7 @@ A etapa Arquivos do jogo oferece pacotes e pasta já extraída como escolhas sep
 **Iniciar jogo** entra no online do Infinity. **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** entra no rustendo.network e joga no nosso próprio servidor, ainda **experimental**; entrar na sala de um amigo pela lista de amigos ainda não funciona. O launcher recomenda o servidor que responde mais rápido da sua conexão; os dois continuam liberados.
 
 
-A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods ZIP e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
+A correção da 0.7.1 abre a pasta de mods RomFS da instalação no Windows. **Jogar → Conteúdo adicional → Mods RomFS** instala mods e gerencia seus nomes, ordem e estado. Após uma falha com mods ativos, testes offline de inicialização tentam isolar a causa. O launcher desativa o conjunto confirmado ou o conjunto ativo, quando o teste é inconclusivo, e mostra o resultado.
 
 Novas importações do CTGP preservam as cores das copas, reproduzem as músicas diretamente do stream correspondente e recuperam os nomes localizados e os rótulos dos consoles das pistas retrô. Pacotes existentes podem ser importados novamente sem substituir seus saves. **Vídeo → Pular quadros** funciona em corridas solo e em tela dividida e começa desativado.
 

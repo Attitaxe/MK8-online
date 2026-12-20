@@ -2460,7 +2460,7 @@ impl App {
                         .as_str()
                         .filter(|path| !path.is_empty())
                         .map(PathBuf::from)
-                        .ok_or("Selecione um arquivo ZIP do mod.")?;
+                        .ok_or("Selecione um mod em ZIP, RAR ou 7Z.")?;
                     let target = romfs_mods::prepare_import(&self.local, name()?)?;
                     drop(guards);
                     self.mod_import.language = self.tool_language();
@@ -2750,10 +2750,7 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     let language = value["language"].as_str().unwrap_or("en").to_string();
     let current = value["current"].as_str().unwrap_or("").to_string();
     let filter = match value["kind"].as_str() {
-        Some("mod-zip") => Some((
-            crate::language::pick(&language, "Mods ZIP", "ZIP mods", "Mods ZIP"),
-            &["zip"][..],
-        )),
+        Some("mod-zip") => Some(("Mods (ZIP, RAR, 7Z)", &["zip", "rar", "7z"][..])),
         Some("dlc") => Some((
             crate::language::pick(
                 &language,

@@ -16,9 +16,11 @@ No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unkn
 
 O painel de mods RomFS abre sob demanda os catálogos públicos de mods e sons do MK8 Deluxe. A API v11 fornece as categorias, inclusive por piloto. A categoria Courses tem grupos, mas não há IDs por pista. O seletor de pistas pesquisa nos títulos das publicações com os nomes compartilhados com o Discord e o Infinity.
 
-O launcher consulta novamente o ID do arquivo antes de baixar, confere o jogo e o resultado das análises, restringe os redirecionamentos aos servidores de arquivos do GameBanana e verifica o tamanho e a soma publicada antes de salvar em `gamebanana/`. Arquivos diferentes são preservados. A importação de ZIP exige confirmação à parte.
+O launcher consulta novamente o ID do arquivo antes de baixar, confere o jogo e o resultado das análises, restringe os redirecionamentos aos servidores de arquivos do GameBanana e verifica o tamanho e a soma publicada antes de salvar em `gamebanana/`. Arquivos diferentes são preservados. A instalação exige confirmação à parte.
 
-Os testes no Windows e no Ubuntu usaram perfis isolados. As consultas ao serviço retornaram 52 categorias de pilotos. Foram verificados downloads de ZIP, RAR e 7Z, cancelamento e conflitos de nomes. O áudio de um ZIP de trilha sonora foi importado sem alteração nos bytes e o mod ficou desativado. As regressões offline cobrem filtros, nova tentativa, paginação, arquivos bloqueados e envio do ZIP ao importador.
+Os testes no Windows e no Ubuntu usaram perfis isolados. As consultas ao serviço retornaram 52 categorias de pilotos. Foram verificados downloads de ZIP, RAR e 7Z, cancelamento e conflitos de nomes. O áudio de um ZIP de trilha sonora foi importado sem alteração nos bytes e o mod ficou desativado. As regressões offline cobrem filtros, nova tentativa, paginação, arquivos bloqueados e envio do arquivo ao importador.
+
+O mesmo importador agora aceita mods locais e baixados em ZIP, RAR e 7Z. O Python lê ZIP e a libarchive do sistema lê RAR e 7Z em blocos. O importador valida caminhos, tipos, nomes duplicados, raiz RomFS e espaço livre antes de gravar os arquivos selecionados numa pasta temporária. Ele rejeita alterações de cabeçalho e tamanhos divergentes. Os testes com RAR e 7Z reais instalaram 7 e 10 arquivos respectivamente, com os mesmos caminhos e hashes SHA-256 no Windows e no Ubuntu. O leitor do Windows aceitou uma entrada sem compressão de RAR4 adulterada com o mesmo tamanho. Use fontes confiáveis para arquivos locais. Os downloads do GameBanana têm verificação adicional da soma publicada.
 
 ## ZIP portátil atualizado no lugar (#433, #325) — 2026-12-20
 
