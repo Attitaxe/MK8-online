@@ -3,7 +3,8 @@ use super::{checked_dir, checked_folder, folder, is_link, list, swap_file, List}
 use mk8_manifest::{verify, Installation, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{fs, io, path::Path, process::Command};
+use std::{collections::HashMap, fs, io, path::Path, process::Command};
+use unicase::UniCase;
 
 const ACTIVE: &str = "variant.json";
 const STORED: &str = "variant.json.disabled";
@@ -31,6 +32,24 @@ struct Marker {
 impl Marker {
     fn key<'a>(&'a self, name: &'a str) -> &'a str {
         self.id.as_deref().unwrap_or(name)
+    }
+
+    fn reserve_id(&mut self, dir: &Path, mods: &List, name: &str, new: bool) -> Result<()> {
+        // The catalog and saved choices use Python's casefold(), not lowercase.
+        let duplicate = mods.mods.iter().any(|other| {
+            other.id != name
+                && matches!(read(&dir.join(&other.id)),
+                    Ok(Some((_, m))) if unicase::eq(m.key(&other.id), self.key(name)))
+        });
+        if duplicate {
+            if !new {
+                return Err("Dois mods têm o mesmo identificador de variante.".into());
+            }
+            // A renamed pack can still own this folder name as its saved identity.
+            let nonce = u64::from_le_bytes(mk8_transport::random::<8>());
+            self.id = Some(format!("variant-{nonce:016x}"));
+        }
+        Ok(())
     }
 }
 
@@ -100,17 +119,32 @@ pub(crate) fn listing(local: &Path, install: Option<&Installation>) -> Result<Va
     data["variant_support"] =
         json!(install.is_some_and(|game| game.files.contains_key("variant-codec")));
     let mut markers = json!({});
+    let mut targets = HashMap::new();
+    let mut links = Vec::new();
     if !mods.mods.is_empty() {
         let dir = checked_folder(local, false)?;
         for item in &mods.mods {
             match read(&dir.join(&item.id)) {
-                Ok(Some((active, marker))) => markers[&item.id] = state(active, &marker),
+                Ok(Some((active, marker))) => {
+                    markers[&item.id] = state(active, &marker);
+                    if let Some(target) = marker.target {
+                        links.push((&item.id, UniCase::new(target)));
+                    } else if active {
+                        targets.insert(UniCase::new(marker.key(&item.id).to_owned()), &item.id);
+                    }
+                }
                 Ok(None) => (),
                 Err(_) => markers[&item.id] = json!({"invalid":true}),
             }
         }
     }
     data["variants"] = markers;
+    data["variant_targets"] = json!({});
+    for (id, target) in links {
+        if let Some(pack) = targets.get(&target) {
+            data["variant_targets"][id] = json!(pack);
+        }
+    }
     Ok(data)
 }
 
@@ -299,20 +333,7 @@ pub(crate) fn manage(
             &options,
             change,
         )?;
-        let key = marker.key(name).to_lowercase();
-        let duplicate = mods.mods.iter().any(|other| {
-            other.id != name
-                && matches!(read(&dir.join(&other.id)),
-                Ok(Some((_, m))) if m.key(&other.id).to_lowercase() == key)
-        });
-        if duplicate {
-            if !new {
-                return Err("Dois mods têm o mesmo identificador de variante.".into());
-            }
-            // A renamed pack can still own this folder name as its saved identity.
-            let nonce = u64::from_le_bytes(mk8_transport::random::<8>());
-            marker.id = Some(format!("variant-{nonce:016x}"));
-        }
+        marker.reserve_id(&dir, &mods, name, new)?;
         swap_file(
             if restore { &stored } else { &live },
             json!(marker).to_string().as_bytes(),
@@ -327,6 +348,35 @@ pub(crate) fn manage(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unicode_ids_keep_links_and_reserve_disabled_packs() {
+        let base = std::env::temp_dir().join(format!("mk8-variant-ids-{}", std::process::id()));
+        let dir = folder(&base);
+        for name in ["Strasse", "Icons", "Renamed"] {
+            fs::create_dir_all(dir.join(name).join("romfs")).unwrap();
+        }
+        fs::write(dir.join("mods.ini"), "Strasse=1\nIcons=1\nRenamed=0\n").unwrap();
+        let original = dir.join("Renamed");
+        fs::write(original.join(ACTIVE), r#"{"id":"Straße"}"#).unwrap();
+        fs::write(
+            dir.join("Icons").join(ACTIVE),
+            r#"{"target":"STRASSE","driver":"Luigi","roles":["Chara"]}"#,
+        )
+        .unwrap();
+        let data = listing(&base, None).unwrap();
+        assert_eq!(data["variant_targets"]["Icons"], "Renamed");
+        assert_eq!(data["variants"]["Renamed"]["marker"]["id"], "Straße");
+        fs::rename(original.join(ACTIVE), original.join(STORED)).unwrap();
+        assert_eq!(listing(&base, None).unwrap()["variant_targets"], json!({}));
+        let mods = list(&base).unwrap();
+        let mut marker = Marker::default();
+        assert!(marker.reserve_id(&dir, &mods, "Strasse", false).is_err());
+        marker.reserve_id(&dir, &mods, "Strasse", true).unwrap();
+        assert!(marker.key("Strasse").starts_with("variant-"));
+        marker.reserve_id(&dir, &mods, "Strasse", false).unwrap();
+        fs::remove_dir_all(base).unwrap();
+    }
 
     #[test]
     fn preserve_identity_and_require_a_live_compatible_target() {

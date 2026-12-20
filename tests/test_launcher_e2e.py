@@ -224,7 +224,11 @@ class LauncherTests(unittest.TestCase):
             elif change:
                 calls.append(change)
                 if change.get("mode") == "variant":
-                    listing["variants"]["Paint"] = {"active": True, "marker": {"label": change["label"]}}
+                    listing["variants"]["Paint"] = {"active": True, "marker": {"id": "Straße", "label": change["label"]}}
+                elif change.get("mode") == "link":
+                    listing["variants"]["Icons"] = {"active": True, "marker": {
+                        "target": "STRASSE", "driver": "Luigi", "roles": change["roles"]}}
+                    listing["variant_targets"] = {"Icons": "Paint"}
             route.fulfill(json={"ok": True, "data": data})
 
         page.route("**/api/mods", mods)
@@ -255,6 +259,10 @@ class LauncherTests(unittest.TestCase):
              "target": "Paint", "driver": "Luigi", "roles": ["Chara"]},
         ])
         expect(page.get_by_role("switch", name="Icons")).not_to_be_checked()
+        expect(page.get_by_text("→ Paint", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Add-on Icons").click()
+        expect(dialog.get_by_label("Target variant")).to_have_value("0")
+        expect(dialog.get_by_label("Minimap")).not_to_be_checked()
 
     def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
         page = self.page(index=1)

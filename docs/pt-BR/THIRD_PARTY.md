@@ -8,6 +8,10 @@ O [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0), de
 
 A versão fixada para Windows x64 tem 1.053.696 bytes e SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. Consulte o [guia de configuração USB](GUIDE.md#controles).
 
+## IDs de variantes
+
+O launcher usa [UniCase](https://github.com/seanmonstar/unicase) para comparar IDs de mods e resolver vínculos com a equivalência entre maiúsculas e minúsculas do Unicode. [Licença MIT](../licenses/unicase-MIT.txt)
+
 ## Ícones da comunidade
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)

@@ -60,9 +60,9 @@ class Variants(unittest.TestCase):
         return variant_catalog.scan(self.mods, self.rom, list(names))
 
     def test_order_supplement_and_stable_identity(self):
-        first = self.install('first', id='one', label='Test')
+        first = self.install('first', id='Straße', label='Test')
         self.install('second')
-        art = self.install('art', target='one', driver='Luigi', roles=['Chara'])
+        art = self.install('art', target='STRASSE', driver='Luigi', roles=['Chara'])
         (art / 'romfs/UI').mkdir()
         (art / 'romfs/UI/CSS.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 128, 128))
         self.assertEqual(self.scan('art'), [])
@@ -71,6 +71,7 @@ class Variants(unittest.TestCase):
         self.assertNotIn('Chara', b['assets'])
         self.assertNotEqual(a['tag'], b['tag'])
         self.assertEqual(a['label'], 'Test')
+        self.assertEqual(registration.pack_key(a), registration.pack_key(dict(a, identity='strasse')))
         first.rename(self.mods / 'renamed')
         c, d = self.scan('second', 'renamed')
         self.assertNotIn('Chara', d['assets'])
@@ -81,8 +82,8 @@ class Variants(unittest.TestCase):
         self.assertEqual(self.scan('renamed', 'art'), [])
 
     def test_invalid_marker_or_duplicate_identity(self):
-        self.install('first', id='ONE')
-        self.install('second', id='one')
+        self.install('first', id='Straße')
+        self.install('second', id='Strasse')
         self.install('incomplete', target='ONE')
         for names in [('..',), ('first/../first',), ('first', 'second'), ('incomplete',)]:
             with self.subTest(names=names), self.assertRaises(ValueError):

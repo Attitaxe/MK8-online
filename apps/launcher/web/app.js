@@ -997,16 +997,12 @@ function focusMod(id, action) {
   (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
 }
 
-function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false }) {
+function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
   const focused = document.activeElement?.dataset;
   const flagged = new Set(crashed);
   const usage = new Map(Object.entries(variants));
   const showUsage = variant_support || usage.size > 0;
-  const targets = new Map();
-  for (const mod of mods) {
-    const entry = usage.get(mod.id);
-    if (entry?.active && !entry.marker.target) targets.set((entry.marker.id || mod.id).toLowerCase(), mod);
-  }
+  const byId = new Map(mods.map(mod => [mod.id, mod]));
   $("mod-usage-column").hidden = !showUsage;
   $("mod-usage-unavailable").hidden = variant_support;
   $("romfs-mods-rows").replaceChildren(...mods.map(({ id, enabled }, index) => {
@@ -1041,7 +1037,7 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
     if (showUsage) {
       const entry = usage.get(id);
       const marker = entry?.marker || {};
-      const target = marker.target && targets.get(marker.target.toLowerCase());
+      const target = marker.target && byId.get(variant_targets[id]);
       const mode = !entry?.active ? "replacement" : marker.target ? "link" : "variant";
       const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento" };
       const button = modButton(entry?.invalid ? "Verificar" : caption[mode], "configure", id,
