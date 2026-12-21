@@ -18,7 +18,7 @@ The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title,
 
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
-Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
+Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Screenshots require opt-in before launching. Each manual report can omit them, and Support shows the number included in the latest ZIP. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 

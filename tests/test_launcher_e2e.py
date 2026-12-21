@@ -177,6 +177,7 @@ class LauncherTests(unittest.TestCase):
             package.writestr("Red/romfs/Driver/paint.bin", b"red")
             package.writestr("Blue/romfs/Driver/paint.bin", b"blue")
         requests = []
+        pending = []
 
         def catalog(route):
             req = route.request.post_data_json
@@ -200,7 +201,15 @@ class LauncherTests(unittest.TestCase):
                 data = {"files": [dict(id=8, name="old.exe", blocked="format"),
                                   dict(id=9, name=archive.name, size=archive.stat().st_size)]}
             elif action == "download":
+                if not pending:
+                    pending.append(route)
+                    return
                 data = {"path": str(archive)}
+            elif action == "progress":
+                data = 0
+            elif action == "cancel":
+                pending[0].fulfill(json={"ok": False, "error": "Canceled"})
+                data = {}
             else:
                 self.fail(req)
             route.fulfill(json={"ok": True, "data": data})
@@ -219,12 +228,19 @@ class LauncherTests(unittest.TestCase):
         for category in ["Skins", "Characters", "Mario"]:
             dialog.locator("#gb-categories").get_by_text(category, exact=True).click()
         dialog.locator("#gb-term").fill("paint")
-        dialog.locator("#gb-term").press("Enter")
         dialog.locator("#gb-sort").select_option("MostLiked")
         dialog.locator("#gb-next").click()
         expect(dialog.locator("#gb-page")).to_have_text("2 / 2")
         self.assertIn(dict(action="browse", kind="Mod", category=3, search="paint",
                            page=2, sort="MostLiked"), requests)
+        expect(dialog.locator(".gb-tile")).to_be_focused()
+        dialog.locator("#gb-term").fill("alternate")
+        dialog.locator("#gb-close").click()
+        page.get_by_role("button", name="Browse GameBanana").click()
+        expect(dialog.locator("#gb-page")).to_have_text("1 / 2")
+        self.assertIn(dict(action="browse", kind="Mod", category=3, search="alternate",
+                           page=1, sort="MostLiked"), requests)
+        dialog.locator("#gb-term").fill("")
         dialog.locator("#gb-categories").get_by_text("All mods").click()
         dialog.locator("#gb-categories").get_by_text("Courses").click()
         dialog.locator("#gb-track").select_option(label="Wii Wario's Gold Mine")
@@ -236,6 +252,22 @@ class LauncherTests(unittest.TestCase):
             expect(dialog.locator("#gb-files button")).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog.locator(".gb-tile")).to_be_focused()
+        # A running game must not hide the way back to a background transfer.
+        dialog.locator(".gb-tile").click()
+        dialog.get_by_role("button", name="Download", exact=True).click()
+        dialog.locator("#gb-close").click()
+        status = page.evaluate("api('status')")
+        status["game_pid"] = 123
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok":True, "data":status}))
+        page.evaluate("refresh()")
+        expect(page.locator("#install-mod")).to_be_disabled()
+        page.locator("#browse-gamebanana").click()
+        expect(dialog.locator("#gb-cancel")).to_be_focused()
+        dialog.locator("#gb-cancel").click()
+        expect(dialog.locator("#gb-error")).to_contain_text("Canceled")
+        status["game_pid"] = None
+        page.evaluate("refresh()")
+        dialog.locator("#gb-back").click()
         for suffix in (".zip", ".rar", ".7z"):
             if suffix != ".zip":
                 archive = archive.with_suffix(suffix)
@@ -288,6 +320,9 @@ class LauncherTests(unittest.TestCase):
             page.locator("#mod-filter").fill(term)
             page.locator("#mod-select").click()
         expect(page.locator("#mod-count")).to_have_text("2 of 3 selected · 2 available slots")
+        expect(page.locator("#mod-hidden-count")).to_contain_text("Hidden selections: 1")
+        page.locator("#mod-filter").press("Enter")
+        expect(page.locator("#mod-edit-dialog")).to_be_visible()
         submit.click()
         for name, expected in (("Test", b"first"), ("Test (2)", b"second")):
             switch = page.get_by_role("switch", name=name, exact=True)
@@ -315,7 +350,7 @@ class LauncherTests(unittest.TestCase):
             change = route.request.post_data_json
             if change:
                 changes.append(change)
-                mods[-1]["enabled"] = change["enabled"]
+                next(m for m in mods if m["id"] == change["id"])["enabled"] = change["enabled"]
             route.fulfill(json={"ok": True, "data": listing})
 
         page.route("**/api/mods", respond)
@@ -334,6 +369,7 @@ class LauncherTests(unittest.TestCase):
         expect(page.get_by_text("No mods match these filters.")).to_be_visible()
         query.fill("GALÁXIA")
         expect(count).to_have_text("Showing 1 of 121")
+        expect(page.locator("#mod-clear-filters")).to_be_visible()
         expect(rows.locator(".mod-order span")).to_have_text("121")
         expect(rows.locator('[data-mod-action="up"]')).to_be_disabled()
         query.fill("mega")
@@ -344,6 +380,7 @@ class LauncherTests(unittest.TestCase):
         expect(rows).to_have_count(1)
         page.get_by_role("switch", name="Mega Pack").uncheck()
         expect(count).to_have_text("Showing 0 of 121")
+        expect(query).to_be_focused()
         page.get_by_role("button", name="Clear filters").click()
         expect(query).to_be_focused()
         expect(query).to_have_value("")
@@ -352,6 +389,24 @@ class LauncherTests(unittest.TestCase):
         expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
         expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
         self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
+        mods[0]["enabled"] = mods[1]["enabled"] = True
+        page.locator("#refresh-mods").click()
+        enabled.check()
+        expect(rows).to_have_count(2)
+        page.get_by_role("switch", name="Pack 0", exact=True).uncheck()
+        expect(page.get_by_role("switch", name="Pack 1", exact=True)).to_be_focused()
+        page.set_viewport_size({"width":400, "height":560})
+        table = page.locator(".mods-table-scroll")
+        self.assertTrue(table.evaluate("el => el.scrollWidth === el.clientWidth"))
+        expect(rows.get_by_role("button", name="Move up Pack 1", exact=True)).to_be_disabled()
+        expect(rows.get_by_role("button", name="Rename Pack 1", exact=True)).to_be_visible()
+        page.locator("#mod-clear-filters").click()
+        page.set_viewport_size({"width":900, "height":660})
+        page.locator("#install-mod").scroll_into_view_if_needed()
+        page.evaluate("updateModImport({state:'failed',detail:'Invalid archive'})")
+        status = page.locator("#romfs-mod-import-status")
+        expect(status).to_have_text("Invalid archive")
+        expect(status).to_be_in_viewport()
 
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
@@ -381,6 +436,10 @@ class LauncherTests(unittest.TestCase):
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.evaluate("refresh()")
         expect(mod).to_be_disabled()
+        expect(page.locator("#browse-gamebanana")).to_be_enabled()
+        expect(page.locator("#install-mod")).to_be_disabled()
+        expect(page.locator("#mod-search")).to_be_enabled()
+        expect(page.locator("#mod-enabled-only")).to_be_enabled()
         (mods / "mods.ini").write_text("Test Livery=0\n")
         status["game_pid"] = None
         page.evaluate("refresh()")
@@ -547,13 +606,14 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((mods / ".crashed").exists())
 
         sounds = table.get_by_role("row", name=re.compile("Louder engine"))
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm = page.get_by_role("dialog", name="Delete mod")
         confirm.get_by_role("button", name="Cancel").click()
         expect(sounds).to_be_visible()
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm.get_by_role("button", name="Delete mod", exact=True).click()
         expect(sounds).to_have_count(0)
+        expect(page.get_by_role("button", name="Delete Track colors")).to_be_focused()
         self.assertFalse((mods / "Louder engine").exists())
         self.assertEqual((mods / "mods.ini").read_text(), "Track colors=1\n")
 
@@ -747,6 +807,7 @@ class LauncherTests(unittest.TestCase):
             page.wait_for_function('() => !busy')
             self.assertEqual(requests[-1], {'dlc_package':''})
             page.route('**/api/mii/active', lambda route: route.fulfill(json={'ok':True,'data':'Piloto'}))
+            page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
             page.locator('[data-tab="session"]').click()
             hosts = []
             def host(route):
@@ -888,6 +949,8 @@ class LauncherTests(unittest.TestCase):
             self.assertFalse(errors,errors)
         finally:
             if process.poll() is None:process.terminate();process.wait(timeout=10)
+            # WebView2 releases the temporary cache after the manual window exits.
+            time.sleep(2)
 
     def test_console_font_import_and_system_default_persist_without_touching_saves(self):
         source=Path(self.temporary.name)/'font-source'
@@ -1122,6 +1185,7 @@ class LauncherTests(unittest.TestCase):
     def test_fsr_terms_precede_the_managed_install(self):
         page = self.page(index=1)
         page.evaluate("() => api('fsr/settings', {upscaling: '3.1.6', provider_lib: '', frame_generation: 'off', dxc: ''})")
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         expect(page.locator('#fsr-upscaling')).to_have_value('3.1.6')
         expect(page.locator('#fsr-provider')).to_be_hidden()
@@ -1166,6 +1230,7 @@ class LauncherTests(unittest.TestCase):
             route.fulfill(response=response, json=body)
         page.route('**/api/status', show_picker)
         page.evaluate('() => refresh()')
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         provider = page.locator('#fsr-provider')
         picker = page.locator('[data-browse="fsr-provider"]')
@@ -1300,6 +1365,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_multiplayer_uses_the_mii_and_only_steam_rooms(self):
         page = self.page()
+        steam = {'ok':False, 'error':'Offline'}
+        page.route('**/api/steam/friends', lambda route: route.fulfill(json=steam))
         token = page.locator('meta[name="mk8-token"]').get_attribute('content')
         api = lambda path, body=None: (page.request.get(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}) if body is None
                                        else page.request.post(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}, data=json.dumps(body))).json()
@@ -1309,6 +1376,12 @@ class LauncherTests(unittest.TestCase):
         for removed in ("#host", "#host-internet", "#invite-input", "#scan-rooms", "#username", "#invite", "#endpoint"):
             expect(page.locator(removed)).to_have_count(0)
         expect(page.get_by_role("button", name="Criar sala", exact=True)).to_be_visible()
+        expect(page.locator("#steam-detail")).to_contain_text("Offline")
+        expect(page.locator("#steam-host")).to_be_disabled()
+        expect(page.locator("#steam-host-manual")).to_be_disabled()
+        steam.update(ok=True, data={})
+        page.evaluate("loadSteam()")
+        expect(page.locator("#steam-host-manual")).to_be_enabled()
         # Without a Mii the backend refuses rooms and the launcher opens the Mii editor.
         refused = api("steam/host", {})
         self.assertFalse(refused["ok"])
@@ -1855,8 +1928,9 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator('#notice')).to_contain_text('Relatório de logs criado')
         reports=list((folder/'reports').glob('mk8-report-*.zip'))
         self.assertEqual(len(reports),1)
-        listing=subprocess.run(['tar','-tf',str(reports[0])],capture_output=True,text=True,check=True).stdout
-        self.assertIn('report.json',listing);self.assertIn('game.log',listing)
+        with ZipFile(reports[0]) as archive:
+            self.assertIn('report.json', archive.namelist())
+            self.assertIn('game.log', archive.namelist())
         # Headless: no Explorer window, and an edition without a configured repository says so.
         expect(page.locator('#open-reports')).to_be_hidden()
         token=page.locator('meta[name="mk8-token"]').get_attribute('content')
@@ -2013,6 +2087,9 @@ class LauncherTests(unittest.TestCase):
                 except Exception:time.sleep(.3)
             self.assertIsNotNone(browser,'WebView2 debugging endpoint not reachable')
             page=browser.contexts[0].pages[0]
+            # The Portuguese heading is already in the HTML before the deferred scripts run.
+            expect(page.locator('#version')).to_have_text(re.compile(r'^v\d'), timeout=15000)
+            page.add_locator_handler(page.locator('#online-notice'), lambda: page.locator('#online-notice-ok').click())
             page.locator('#language').select_option('pt-BR')
             expect(page.get_by_role('heading',name='Instalação',exact=True)).to_be_visible(timeout=15000)
             url=json.loads((folder/'launcher.json').read_text())['url']

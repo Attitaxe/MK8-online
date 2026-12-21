@@ -26,7 +26,11 @@ function show(screen) {
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => show(b.dataset.back)));
 $("go-paths").onclick = () => show("paths");
 
+let spaceRequest = 0;
 async function space() {
+  const request = ++spaceRequest;
+  $("install").disabled = $("retry").disabled = true;
+  $("space-retry").hidden = true;
   const path = $("data").value.trim();
   const text = $("space");
   text.className = "space";
@@ -36,14 +40,17 @@ async function space() {
     text.classList.add("bad");
     return;
   }
+  i18n.text(text, "Verificando a pasta de dados…");
   try {
     const result = await api("space", { path });
+    if (request !== spaceRequest) return;
     if (result.hard_links === false) {
       i18n.text(text, `A pasta de dados está num disco ${result.file_system}, que não aceita hard links. A preparação do jogo precisa de um disco NTFS: escolha outra pasta ou converta o disco para NTFS.`);
       text.classList.add("bad");
       return;
     }
-    if (result.free_gib === null) {
+    $("install").disabled = $("retry").disabled = false;
+    if (result.free_gib == null) {
       i18n.text(text, "");
       return;
     }
@@ -56,11 +63,19 @@ async function space() {
       (hdd ? " Este disco é um HD: a preparação do jogo pode levar até 1 hora. Num SSD ela fica bem mais rápida." : ""));
     text.classList.add(ok && !hdd ? "ok" : "warn");
   } catch {
-    i18n.text(text, "");
+    if (request !== spaceRequest) return;
+    i18n.text(text, "Não foi possível verificar a pasta de dados.");
+    text.classList.add("bad");
+    $("space-retry").hidden = false;
   }
 }
+$("space-retry").onclick = space;
 let spaceTimer = 0;
 $("data").addEventListener("input", () => {
+  ++spaceRequest;
+  $("install").disabled = $("retry").disabled = true;
+  $("space-retry").hidden = true;
+  i18n.text($("space"), "");
   clearTimeout(spaceTimer);
   spaceTimer = setTimeout(space, 350);
 });
@@ -129,6 +144,7 @@ async function poll() {
   polling = setTimeout(poll, 200);
 }
 async function install() {
+  if ($("install").disabled) return;
   i18n.text($("paths-error"), "");
   const body = { app: $("app").value.trim(), data: $("data").value.trim(), desktop: $("desktop").checked, language: i18n.language };
   try {

@@ -1,5 +1,19 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Interação e disposição dos controles do launcher
+
+O instalador desativa Instalar enquanto verifica a pasta de dados e descarta resultados de caminhos anteriores. Um sistema de arquivos incompatível impede a instalação. Pouco espaço e uso de HD continuam como avisos. A criação de salas exige a Steam disponível. Configurações volta ao primeiro campo inválido e explica quando falta um ampliador. O mapeamento do teclado separa a navegação na janela da captura de teclas. Cada alteração de FSR parte dos últimos valores aceitos para evitar que uma escolha rejeitada seja salva depois.
+
+O filtro de pacotes indica quantas pastas marcadas ficaram fora dos resultados. Os mods instalados usam linhas compactas em tabelas estreitas. Durante o jogo, é possível consultar a lista e cancelar um download, com as alterações bloqueadas. Um ZIP de diagnóstico manual pode omitir as imagens capturadas sem afetar a próxima execução. As amostras dos temas do F1 usam as cores das imagens incluídas porque os rótulos e valores do menu antigo já não correspondem ao jogo.
+
+Os testes no navegador cobrem inglês, português brasileiro e espanhol em larguras de 400, 820, 821, 1024 e 1280 pixels. Usam perfis temporários, uma lista de 121 mods e respostas simuladas de serviços, discos e FSR no Linux.
+
+No Ubuntu 24.04, o WebKitGTK 2.52.6 também percorreu as seis abas principais nessas larguras nos três idiomas. Os testes usaram a interface incorporada ao launcher, filtraram 121 pastas temporárias de mods, recuperaram um campo inválido, salvaram uma preferência de FSR e conferiram a mensagem de biblioteca ausente da Steam. Os componentes da AMD permaneceram desinstalados.
+
+Em testes separados de inicialização com o Chromium, a página às vezes travou antes de executar os scripts. Com um novo launcher e um novo contexto do navegador a cada tentativa, ainda havia folhas de estilo pendentes após quatro segundos em 8 de 18 execuções de `a2487b76` e 9 de 18 de `c5f50d7c`. O sintoma coincide com [tiny-http #295](https://github.com/tiny-http/tiny-http/issues/295). Um experimento isolado que levou em conta as conexões já enfileiradas conforme a proposta [tiny-http #291](https://github.com/tiny-http/tiny-http/pull/291) concluiu as 36 inicializações. O launcher continua usando a dependência atual.
+
+Com o launcher nativo no Xvfb, a janela ainda estava em branco após cinco segundos em duas de seis inicializações tanto na base quanto na versão atualizada. A versão experimental exibiu o aviso inicial em até cinco segundos nas seis execuções. Essas verificações medem apenas a exibição inicial da janela.
+
 ## Reutilização de uma importação por pacotes
 
 O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.

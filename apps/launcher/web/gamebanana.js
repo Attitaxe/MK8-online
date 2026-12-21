@@ -68,7 +68,10 @@
 
   async function browse(next = 1) {
     const seq = ++listing;
-    page = next;
+    const query = term.value.trim();
+    page = query === search ? next : 1;
+    search = query;
+    const paging = document.activeElement === $("gb-prev") || document.activeElement === $("gb-next");
     error();
     grid.replaceChildren();
     grid.setAttribute("aria-busy", "true");
@@ -93,7 +96,11 @@
       $("gb-count").textContent = "";
       retry(grid, err, () => browse(page));
     } finally {
-      if (seq === listing) grid.removeAttribute("aria-busy");
+      if (seq === listing) {
+        grid.removeAttribute("aria-busy");
+        if (paging && dialog.open && document.activeElement === document.body)
+          (grid.querySelector("button") || term).focus();
+      }
     }
   }
 
@@ -116,7 +123,7 @@
     const root = path[0]?.name;
     const show = kind === "Sound" ? !root || root === "Soundtrack" : root === "Courses";
     $("gb-track-filter").hidden = !show;
-    if (!show && track.value) track.value = term.value = search = "";
+    if (!show && track.value) track.value = term.value = "";
   }
 
   async function loadCategories(focus = false) {
@@ -165,18 +172,14 @@
   };
   $("gb-search").onsubmit = event => {
     event.preventDefault();
-    search = term.value.trim();
     browse();
   };
   term.oninput = () => {
     track.value = "";
-    if (!term.value && search) {
-      search = "";
-      browse();
-    }
+    if (!term.value && search) browse();
   };
   track.onchange = () => {
-    search = term.value = track.value;
+    term.value = track.value;
     browse();
   };
   $("gb-sort").onchange = () => browse();
@@ -265,7 +268,7 @@
       $("gb-progress").hidden = true;
       $("gb-back").disabled = false;
       for (const btn of files.querySelectorAll("button")) btn.disabled = false;
-      if (dialog.open) ($("gb-install").hidden ? $("gb-back") : $("gb-install")).focus();
+      if (dialog.open) ($("gb-install").hidden || modsList.disabled ? $("gb-back") : $("gb-install")).focus();
     }
   }
 
@@ -318,7 +321,7 @@
         }
       }).catch(err => error(err.message));
     }
-    if (selected) return;
+    if (selected) return (downloading ? $("gb-cancel") : $("gb-back")).focus();
     loadCategories();
     browse(page);
     term.focus();
