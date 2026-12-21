@@ -5,6 +5,11 @@
 .config-modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .config-subnav { display: flex; margin-bottom: 1.1rem; }
 .config-subnav button { flex: 1; }
+@media (max-width: 32rem) {
+  .config-subnav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: var(--control-radius); }
+  #settings .config-subnav > button { border-radius: 0; }
+  .config-subnav button:nth-child(3)::before { display: none; }
+}
 :is(.config-modules, .config-subnav, .mii-creation-steps, .mii-area-tabs, .flow-addon-tabs, .flow-steps) button {
   min-width: 0;
   margin: 0;

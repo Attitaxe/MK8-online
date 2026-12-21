@@ -318,7 +318,7 @@ class LauncherTests(unittest.TestCase):
             change = route.request.post_data_json
             if change:
                 changes.append(change)
-                mods[-1]["enabled"] = change["enabled"]
+                next(m for m in mods if m["id"] == change["id"])["enabled"] = change["enabled"]
             route.fulfill(json={"ok": True, "data": listing})
 
         page.route("**/api/mods", respond)
@@ -337,6 +337,7 @@ class LauncherTests(unittest.TestCase):
         expect(page.get_by_text("No mods match these filters.")).to_be_visible()
         query.fill("GALÁXIA")
         expect(count).to_have_text("Showing 1 of 121")
+        expect(page.locator("#mod-clear-filters")).to_be_visible()
         expect(rows.locator(".mod-order span")).to_have_text("121")
         expect(rows.locator('[data-mod-action="up"]')).to_be_disabled()
         query.fill("mega")
@@ -347,6 +348,7 @@ class LauncherTests(unittest.TestCase):
         expect(rows).to_have_count(1)
         page.get_by_role("switch", name="Mega Pack").uncheck()
         expect(count).to_have_text("Showing 0 of 121")
+        expect(query).to_be_focused()
         page.get_by_role("button", name="Clear filters").click()
         expect(query).to_be_focused()
         expect(query).to_have_value("")
@@ -355,6 +357,19 @@ class LauncherTests(unittest.TestCase):
         expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
         expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
         self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
+        mods[0]["enabled"] = mods[1]["enabled"] = True
+        page.locator("#refresh-mods").click()
+        enabled.check()
+        expect(rows).to_have_count(2)
+        page.get_by_role("switch", name="Pack 0", exact=True).uncheck()
+        expect(page.get_by_role("switch", name="Pack 1", exact=True)).to_be_focused()
+        page.set_viewport_size({"width":400, "height":560})
+        table = page.locator(".mods-table-scroll")
+        self.assertTrue(table.evaluate("el => el.scrollWidth === el.clientWidth"))
+        expect(rows.get_by_role("button", name="Move up Pack 1", exact=True)).to_be_disabled()
+        expect(rows.get_by_role("button", name="Rename Pack 1", exact=True)).to_be_visible()
+        page.locator("#mod-clear-filters").click()
+        page.set_viewport_size({"width":900, "height":660})
         page.locator("#install-mod").scroll_into_view_if_needed()
         page.evaluate("updateModImport({state:'failed',detail:'Invalid archive'})")
         status = page.locator("#romfs-mod-import-status")
@@ -389,6 +404,10 @@ class LauncherTests(unittest.TestCase):
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.evaluate("refresh()")
         expect(mod).to_be_disabled()
+        expect(page.locator("#browse-gamebanana")).to_be_enabled()
+        expect(page.locator("#install-mod")).to_be_disabled()
+        expect(page.locator("#mod-search")).to_be_enabled()
+        expect(page.locator("#mod-enabled-only")).to_be_enabled()
         (mods / "mods.ini").write_text("Test Livery=0\n")
         status["game_pid"] = None
         page.evaluate("refresh()")
@@ -555,13 +574,14 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((mods / ".crashed").exists())
 
         sounds = table.get_by_role("row", name=re.compile("Louder engine"))
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm = page.get_by_role("dialog", name="Delete mod")
         confirm.get_by_role("button", name="Cancel").click()
         expect(sounds).to_be_visible()
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm.get_by_role("button", name="Delete mod", exact=True).click()
         expect(sounds).to_have_count(0)
+        expect(page.get_by_role("button", name="Delete Track colors")).to_be_focused()
         self.assertFalse((mods / "Louder engine").exists())
         self.assertEqual((mods / "mods.ini").read_text(), "Track colors=1\n")
 

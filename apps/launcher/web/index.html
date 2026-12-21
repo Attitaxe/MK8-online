@@ -174,6 +174,7 @@
             <p id="gb-state" class="hint" role="status"></p>
             <p id="gb-path" data-user-content hidden></p>
             <button id="gb-install" class="primary" hidden>Instalar de um arquivo</button>
+            <p id="gb-locked" class="hint">Aguarde o fim da operação para instalar mods.</p>
           </section>
         </div>
       </div>
@@ -785,37 +786,33 @@
             </article>
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
               <p id="romfs-mod-import-status" class="hint" role="status" hidden></p>
-              <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled>
                 <div class="row">
                   <button type="button" id="browse-gamebanana">Explorar GameBanana</button>
-                  <button type="button" class="ghost" id="install-mod">Instalar de um arquivo</button>
-                  <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+                  <button type="button" class="ghost" id="install-mod" disabled>Instalar de um arquivo</button>
+                  <button type="button" class="ghost" id="open-mods" hidden disabled>Abrir pasta de mods</button>
                   <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
                 </div>
                 <div id="mods-recovery" hidden>
                   <p class="hint">Os mods sinalizados estavam ativos durante a falha. Desative-os e reative um de cada vez para testar.</p>
-                  <button id="recover-mods" type="button" class="ghost">Desativar mods sinalizados</button>
+                  <button id="recover-mods" type="button" class="ghost" disabled>Desativar mods sinalizados</button>
                 </div>
                 <div id="romfs-mods-table" hidden>
                   <div class="row mod-filters">
                     <input id="mod-search" type="search" aria-label="Buscar nos mods instalados" placeholder="Buscar nos mods instalados" spellcheck="false">
                     <label><input id="mod-enabled-only" type="checkbox">Somente ativos</label>
+                    <button type="button" class="link" id="mod-clear-filters" hidden>Limpar filtros</button>
                     <span id="mod-list-count" role="status"></span>
                   </div>
                   <p id="romfs-mods-order" class="hint"></p>
-                  <div id="mod-no-matches" class="row" hidden>
-                    <span>Nenhum mod corresponde aos filtros.</span>
-                    <button type="button" class="link" id="mod-clear-filters">Limpar filtros</button>
-                  </div>
+                  <p id="mod-no-matches" class="row" hidden>Nenhum mod corresponde aos filtros.</p>
                   <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
-                  <div class="mods-table-scroll">
+                  <fieldset class="mods-table-scroll" id="romfs-mods-list" aria-label="Mods RomFS" disabled>
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">
                       <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th id="mod-usage-column" scope="col">Usar como</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
                       <tbody id="romfs-mods-rows"></tbody>
                     </table>
-                  </div>
+                  </fieldset>
                 </div>
-              </fieldset>
               <p id="romfs-mods-empty" class="hint" hidden>Nenhum mod RomFS encontrado.</p>
             </article>
           </section>

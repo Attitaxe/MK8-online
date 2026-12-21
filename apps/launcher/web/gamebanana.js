@@ -265,7 +265,7 @@
       $("gb-progress").hidden = true;
       $("gb-back").disabled = false;
       for (const btn of files.querySelectorAll("button")) btn.disabled = false;
-      if (dialog.open) ($("gb-install").hidden ? $("gb-back") : $("gb-install")).focus();
+      if (dialog.open) ($("gb-install").hidden || modsList.disabled ? $("gb-back") : $("gb-install")).focus();
     }
   }
 
@@ -318,7 +318,7 @@
         }
       }).catch(err => error(err.message));
     }
-    if (selected) return;
+    if (selected) return (downloading ? $("gb-cancel") : $("gb-back")).focus();
     loadCategories();
     browse(page);
     term.focus();
