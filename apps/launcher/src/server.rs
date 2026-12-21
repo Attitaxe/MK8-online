@@ -1408,6 +1408,7 @@ impl App {
         const STEAM_DISABLED: &str =
             "Ative a integração com a Steam nas configurações do launcher.";
         if !self.steam_integration
+            && path != "/api/steam/navigation"
             && (path.starts_with("/api/steam/")
                 || matches!(
                     path,
@@ -4019,6 +4020,14 @@ mod tests {
         );
         app.poll_steam();
         assert!(app.steam_retry.is_none());
+        // This preference is local and does not require a Steam connection.
+        app.handle(
+            &Method::Post,
+            "/api/steam/navigation",
+            r#"{"automatic":false}"#,
+        )
+        .unwrap();
+        assert!(!app.steam_auto_join);
         app.auto_join_steam_lobby("123");
         assert!(app.steam_join_after_mii.is_none());
         for (method, path) in [
