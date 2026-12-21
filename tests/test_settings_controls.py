@@ -430,7 +430,7 @@ int main() {
             deps=DEPS
             result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
                 '-I'+str(root),'-I'+str(deps/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),
-                str(ROOT/'tests/native_settings_event_loop.cpp'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
+                '-I'+str(runtime),str(ROOT/'tests/native_settings_event_loop.cpp'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
             result=subprocess.run([str(exe)],env=dict(os.environ,PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH','')),
@@ -514,6 +514,20 @@ int main() {
     assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,0));
     assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_EAST,false));
     assert(SDL_ClearProperty(props,"mk8.wii.wake"));frame();assert(!held);
+    // The right half is enumerated first. Its face buttons must not also act as a second controller.
+    mk8_link_pair(pads[1],pads[0],true);
+    assert(SDL_SetJoystickVirtualButton(sticks[1],SDL_GAMEPAD_BUTTON_EAST,true));frame();assert(held==(1ull<<15));
+    assert(SDL_SetJoystickVirtualButton(sticks[1],SDL_GAMEPAD_BUTTON_EAST,false));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,true));frame();assert(held==1);
+    swapped=true;frame();assert(!held);
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,false));frame();
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,true));frame();assert(held==2);
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,false));swapped=false;frame();
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,30000));frame();assert(!held);
+    assert(SDL_SetJoystickVirtualAxis(sticks[1],SDL_GAMEPAD_AXIS_LEFTY,30000));frame();assert(held==(1ull<<12));
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,0));
+    assert(SDL_SetJoystickVirtualAxis(sticks[1],SDL_GAMEPAD_AXIS_LEFTY,0));
+    mk8_link_pair(pads[1],pads[0],false);frame();assert(!held);
     // No guest P1 poll; releases can be absent while SDL handles are reassigned.
     for(int i=0;i<24;i++) {
         assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_DPAD_RIGHT,true));
@@ -550,7 +564,7 @@ int main() {
             exe=root/'test.exe'
             build=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
                 '-I'+str(DEPS/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),
-                str(root/'test.cpp'),str(DEPS/'lib/libSDL3.dll.a'),
+                '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'),str(root/'test.cpp'),str(DEPS/'lib/libSDL3.dll.a'),
                 '-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr[-3000:])
             env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ.get('PATH',''))

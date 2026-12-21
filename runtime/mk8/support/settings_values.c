@@ -10,7 +10,7 @@
 #include "../ui/menu_language.h"
 #include <stdatomic.h>
 #include <SDL3/SDL.h>
-#include "wii_input.h"
+#include "paired_input.h"
 #include <string.h>
 
 #include "settings_catalog.h"
@@ -56,7 +56,7 @@ unsigned mk8_camera_menu_choice(unsigned seat);
 void mk8_camera_f1_step(int direction);
 
 static struct DriftSample {
-    SDL_JoystickID pad;
+    SDL_JoystickID pad, partner;
     uint64_t start;
     float peak;
     int samples, result;
@@ -192,13 +192,13 @@ static void performance_rows(Mk8Setting *v,uint64_t now,Mk8MenuLanguage lang) {
 }
 
 // Measure both sticks radially, just as the shared gameplay dead zone does.
-static void measure_drift(SDL_Gamepad *g,uint64_t now) {
+static void measure_drift(SDL_Gamepad *g,SDL_Gamepad *right,uint64_t now) {
     if(!drift.start || drift.result) return;
     uint64_t elapsed=now-drift.start;
     if(elapsed<500) return;
     for(int i=0;i<4;i+=2) {
-        float x=mk8_stick_axis(g,(SDL_GamepadAxis)i);
-        float y=mk8_stick_axis(g,(SDL_GamepadAxis)(i+1));
+        float x=mk8_gamepad_axis(g,right,(SDL_GamepadAxis)i);
+        float y=mk8_gamepad_axis(g,right,(SDL_GamepadAxis)(i+1));
         drift.peak=fmaxf(drift.peak,sqrtf(x*x+y*y));
     }
     drift.samples++;
@@ -249,14 +249,18 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
     pc_row(v,PAD_TEST,0,0,mk8_menu_text(lang,"Controller test","Teste de controle","Probar mando"),
            mk8_menu_text(lang,"Not connected","Desconectado","Desconectado"),
            mk8_menu_text(lang,"First pad. Menu inputs still work.","1º. O menu continua ativo.","1º. El menú sigue activo."));
-    if(!pad || pad!=drift.pad) drift=(struct DriftSample){0};
-    if(!pad) return;
+    if(!pad) { drift=(struct DriftSample){0}; return; }
     SDL_LockJoysticks();
     SDL_Gamepad *g=SDL_GetGamepadFromID(pad);
     if(!g) drift=(struct DriftSample){0};
     else {
-        drift.pad=pad;
-        measure_drift(g,now);
+        SDL_Gamepad *left=mk8_pair_side(g,"mk8.pair.left");
+        SDL_Gamepad *right=left ? g : mk8_pair_side(g,"mk8.pair.right");
+        if(left) g=left;
+        SDL_JoystickID partner=right ? SDL_GetGamepadID(left ? left : right) : 0;
+        if(pad!=drift.pad || partner!=drift.partner)
+            drift=(struct DriftSample){.pad=pad,.partner=partner};
+        measure_drift(g,right,now);
         cal->enabled=true; cal->kind=SETTING_ACTION;
         if(drift.result>0) {
             snprintf(cal->value,sizeof cal->value,"%s %d%%",mk8_menu_text(lang,"Apply","Aplicar","Aplicar"),drift.result);
@@ -266,16 +270,17 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
             snprintf(cal->help,sizeof cal->help,"%s",mk8_menu_text(lang,"Keep sticks still. Select to cancel.","Não mova. Selecione para cancelar.","No muevas. Selecciona para cancelar."));
         } else snprintf(cal->value,sizeof cal->value,"%s",drift.result<0 ?
             mk8_menu_text(lang,"Retry","Tentar de novo","Reintentar") : mk8_menu_text(lang,"Start","Iniciar","Iniciar"));
+        uint32_t buttons=right ? mk8_pair_buttons(g,right) : 0;
         int b=0;
-        while(b<SDL_GAMEPAD_BUTTON_COUNT && !SDL_GetGamepadButton(g,(SDL_GamepadButton)b)) b++;
+        while(b<SDL_GAMEPAD_BUTTON_COUNT && !(right ? buttons & (1u<<b) : SDL_GetGamepadButton(g,(SDL_GamepadButton)b))) b++;
         const char *button=b<SDL_GAMEPAD_BUTTON_COUNT ? SDL_GetGamepadStringForButton((SDL_GamepadButton)b) : NULL;
-        int lt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)*100/32767;
-        int rt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)*100/32767;
+        int lt=right ? (buttons & (1u<<PADB_LTRIGGER) ? 100 : 0) : SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)*100/32767;
+        int rt=right ? (buttons & (1u<<PADB_RTRIGGER) ? 100 : 0) : SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)*100/32767;
         if(button) snprintf(v->value,sizeof v->value,"%s",button);
         else if(lt || rt) snprintf(v->value,sizeof v->value,"LT %d%%  RT %d%%",lt,rt);
         else snprintf(v->value,sizeof v->value,"L %d,%d  R %d,%d",
-            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
-            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
+            mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
+            mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
     }
     SDL_UnlockJoysticks();
 }
@@ -370,13 +375,13 @@ static void apply(Request r) {
     if(!opened) return;
     if(r.id<BINDING && !mk8_menu_option_enabled(r.id,main_menu)) return;
     if(r.id==CALIBRATE) {
-        if(!drift.pad || !SDL_GetGamepadFromID(drift.pad)) return;
+        if(!drift.pad || !SDL_GetGamepadFromID(drift.pad) || (drift.partner && !SDL_GetGamepadFromID(drift.partner))) return;
         if(drift.result>0) {
             mk8_set_stick_deadzone(drift.result);
             dirty=true;
         }
         bool start=!drift.start || drift.result<0;
-        drift=(struct DriftSample){.pad=drift.pad,.start=start ? SDL_GetTicks() : 0};
+        drift=(struct DriftSample){.pad=drift.pad,.partner=drift.partner,.start=start ? SDL_GetTicks() : 0};
         return;
     }
     if(r.id>=MONITOR) {

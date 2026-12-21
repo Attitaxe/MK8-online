@@ -50,7 +50,7 @@ static unsigned mk8_pause_bindings(uint32_t host) {
     return buttons;
 }
 
-#include "wii_input.h"
+#include "paired_input.h"
 
 static void SDLCALL mk8_wii_close(void *unused, void *value) {
     Mk8WiiWake *wake = value;
@@ -336,45 +336,4 @@ static void mk8_controller_filter_extra(int i,uint64_t *b,int32_t *lx,int32_t *l
         if (abs(*axes[j])<=8000) atomic_fetch_and(&mk8_extra_axes_held[i],~(1u<<j));
         else *axes[j]=0;
     }
-}
-
-static int mk8_gamepad_axis(SDL_Gamepad *left, SDL_Gamepad *right, SDL_GamepadAxis axis) {
-    if (!right) return mk8_stick_axis(left, axis);
-    switch (axis) {
-    case SDL_GAMEPAD_AXIS_LEFTX: return -(int)SDL_GetGamepadAxis(left, SDL_GAMEPAD_AXIS_LEFTY);
-    case SDL_GAMEPAD_AXIS_LEFTY: return SDL_GetGamepadAxis(left, SDL_GAMEPAD_AXIS_LEFTX);
-    case SDL_GAMEPAD_AXIS_RIGHTX: return SDL_GetGamepadAxis(right, SDL_GAMEPAD_AXIS_LEFTY);
-    case SDL_GAMEPAD_AXIS_RIGHTY: return -(int)SDL_GetGamepadAxis(right, SDL_GAMEPAD_AXIS_LEFTX);
-    default: return 0;
-    }
-}
-
-static uint32_t mk8_pair_buttons(SDL_Gamepad *left, SDL_Gamepad *right) {
-    // SDL HIDAPI Switch mini-mode maps the upright shoulders/triggers onto the paddles.
-    static const struct { SDL_GamepadButton input; unsigned output; } left_map[] = {
-        {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_DPAD_UP},
-        {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_DPAD_DOWN},
-        {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_DPAD_LEFT},
-        {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_LEFT_STICK},
-        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
-        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE2, PADB_LTRIGGER},
-    }, right_map[] = {
-        {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST},
-        {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST},
-        {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_NORTH},
-        {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_SOUTH},
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_START},
-        {SDL_GAMEPAD_BUTTON_GUIDE, SDL_GAMEPAD_BUTTON_GUIDE},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK},
-        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
-        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, PADB_RTRIGGER},
-    };
-    uint32_t buttons = 0;
-    for (size_t i = 0; i < SDL_arraysize(left_map); i++)
-        if (SDL_GetGamepadButton(left, left_map[i].input)) buttons |= 1u << left_map[i].output;
-    for (size_t i = 0; i < SDL_arraysize(right_map); i++)
-        if (SDL_GetGamepadButton(right, right_map[i].input)) buttons |= 1u << right_map[i].output;
-    return buttons;
 }

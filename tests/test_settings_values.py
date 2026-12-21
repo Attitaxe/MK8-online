@@ -28,6 +28,7 @@ class SettingsValuesTests(unittest.TestCase):
 #include "input_bind.h"
 #include "settings_values.h"
 #include "settings_catalog.h"
+#include "paired_input.h"
 #include "nvn/shader_ahead.h"
 #include <SDL3/SDL.h>
 #include <assert.h>
@@ -132,9 +133,13 @@ int main(int argc,char **argv) {
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,32767));
                 SDL_UpdateJoysticks(); mk8_settings_values_sync();
                 assert(strstr(find(2,"Controller test").value,"LT 100%"));
+                SDL_JoystickID left_id=SDL_AttachVirtualJoystick(&d);
+                SDL_Gamepad *left=SDL_OpenGamepad(left_id); assert(left);
+                mk8_link_pair(left,pad,true);
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTX,983));
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTY,1310));
-                SDL_UpdateJoysticks();
+                SDL_UpdateJoysticks(); mk8_settings_values_sync();
+                assert(strstr(find(2,"Controller test").value,"R 3,-2"));
                 int id_cal=find(2,"Calibrate sticks").id;
                 assert(!mk8_settings_values_request(SETTINGS_STEP,id_cal,1));
                 request(SETTINGS_ACTIVATE,id_cal,0);
@@ -153,6 +158,8 @@ int main(int argc,char **argv) {
                 assert(mk8_stick_deadzone_percent()==10);
                 request(SETTINGS_ACTIVATE,id_cal,0);
                 assert(mk8_stick_deadzone_percent()==6);
+                mk8_link_pair(left,pad,false);
+                SDL_CloseGamepad(left); SDL_DetachVirtualJoystick(left_id);
             }
             SDL_free(ids);
             request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2 && !reboots);
