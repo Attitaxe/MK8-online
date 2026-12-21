@@ -164,6 +164,12 @@ No Windows, MK8 4.0.1, Mario Kart Stadium, primeira volta, 1280 × 720, RTX 5070
 
 Um relatório da versão 0.8.0 registrou 1.329 erros "Can't restore time" na etapa 1 de 3, após a verificação do SHA-256. O tar do Windows agora mantém a data e a hora da extração com `-m`, como já faz ao extrair o launcher. Outros erros de extração continuam interrompendo a instalação antes da publicação. O teste verifica a data de modificação do interpretador extraído, o reparo e a reutilização. O tipo do volume original é desconhecido.
 
+## Pedidos simultâneos na abertura do launcher
+
+Em `a2487b76`, várias conexões podiam contar com a mesma thread ociosa do servidor HTTP antes que ela acordasse. Os pedidos de folhas de estilo como `fsr.css` e `gamebanana.css` ficavam na fila atrás de conexões abertas. O launcher agora usa [tiny_http_dh](../THIRD_PARTY.md#servidor-http-do-launcher), que leva em conta os pedidos na fila ao distribuir o trabalho. O teste de regressão envia seis pedidos e mantém as seis conexões abertas até o servidor atender a todos. A recuperação após falha do WebKit permanece igual.
+
+Com perfis novos e limite de quatro segundos para a navegação, o Chromium abriu Configurações no Ubuntu 24.04 em 10/18 tentativas antes da mudança e em 36/36 depois. No Windows, passou de 18/18 para 36/36. O teste com sockets reproduziu o travamento nos dois sistemas. Na janela nativa do WebKitGTK 2.52.6 com Xvfb, Configurações abriu em 11/12 tentativas antes e em 12/12 depois. Com a correção, os seis testes no WebView2 do Windows passaram.
+
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
 No Ubuntu 24.04 com X11, WebKitGTK 2.52.6 e uma GTX 1650 SUPER, o servidor do launcher continuou respondendo depois que a janela ficou cinza. A mesma página respondeu com o WebGL desativado e registrou uma falha do processo da página com o WebGL ativado. Ainda não se identificou a chamada gráfica ou o problema de driver específico.

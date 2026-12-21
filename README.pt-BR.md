@@ -59,6 +59,8 @@ Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo 
 
 No Linux sem Python 3.12, o launcher da 0.8.0 instala o interpretador privado sem os links simbólicos opcionais que bloqueavam a preparação na 0.7.1.
 
+**As builds de desenvolvimento** corrigem uma falha intermitente que podia deixar a janela do launcher em branco ou sem responder ao abrir, principalmente no Ubuntu. A correção dispensa recompilar o jogo.
+
 Se o instalador encontrar outro AppImage de mesmo nome e conteúdo diferente, ele mostra o caminho e preserva o arquivo. Escolha outra pasta do programa. Uma cópia idêntica pode ser reutilizada.
 
 **Steam Deck (novo, em testes):** no modo desktop, abra o AppImage e aceite criar o ambiente Ubuntu; ele prepara tudo sozinho e cria a entrada **MK8-online — Jogar** para adicionar à Steam no modo de jogo. [Passo a passo](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox)

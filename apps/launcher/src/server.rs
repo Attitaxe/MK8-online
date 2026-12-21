@@ -3577,6 +3577,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn startup_requests_reach_the_launcher_while_connections_stay_open() {
+        use std::io::Write;
+        use std::net::{TcpListener, TcpStream};
+
+        // Repeat the initial burst because the race depends on when the four idle workers wake up.
+        for _ in 0..12 {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let addr = listener.local_addr().unwrap();
+            let mut clients = Vec::new();
+            for _ in 0..6 {
+                let mut client = TcpStream::connect(addr).unwrap();
+                write!(client, "GET /style.css HTTP/1.1\r\nHost: {addr}\r\n\r\n").unwrap();
+                clients.push(client);
+            }
+            let server = Server::from_listener(listener, None).unwrap();
+            for _ in &clients {
+                let req = server
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .expect("an idle keep-alive connection blocked another startup request");
+                response(req, 200, String::new(), "text/plain");
+            }
+        }
+    }
+
+    #[test]
     fn launcher_defaults_to_classic_orange_with_rounded_corners() {
         let local = std::env::temp_dir().join(format!("mk8-appearance-{}", std::process::id()));
         fs::create_dir_all(&local).unwrap();
