@@ -2358,12 +2358,21 @@ function renderSteam() {
     $("steam-friends").replaceChildren(empty);
   }
 }
+function showSteamDisabled() {
+  steamData = null;
+  i18n.text($("steam-state"), "Integração com a Steam desativada.");
+  i18n.text($("steam-detail"), "Ative a integração com a Steam nas configurações do launcher.");
+  $("steam-detail").hidden = false;
+  renderSteam();
+}
 let steamLoading = false;
 async function loadSteam() {
   if ($("session").hidden || onlineService !== "steam" || steamLoading) return;
+  if ($("launcher-steam")?.checked === false) return showSteamDisabled();
   steamLoading = true;
   try {
     steamData = await api("steam/friends");
+    if ($("launcher-steam")?.checked === false) return showSteamDisabled();
     i18n.text($("steam-state"), "Steam em execução.");
     $("steam-detail").hidden = true;
   } catch (error) {

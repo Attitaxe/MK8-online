@@ -123,6 +123,7 @@ pub struct App {
     /// After creating or entering a Steam room: open the game in it as soon as the transport connects.
     pending_play: Option<PendingPlay>,
     steam_auto_join: bool,
+    steam_integration: bool,
     /// Invite opened in Steam before a first Mii exists; claimed once by the editor.
     steam_join_after_mii: Option<String>,
     /// The last Steam failure that happened outside a request (an accepted invite that could not be joined).
@@ -240,6 +241,7 @@ impl App {
                 let _ = gpu_check.set(crate::graphics::requirement(&local));
             });
         }
+        let steam_integration = load(&local.join("steam-integration.json")).unwrap_or(true);
         let steam_auto_join = load(&local.join("steam-navigation.json")).unwrap_or(true);
         let username = load(&local.join("username.json"))
             .ok()
@@ -302,6 +304,7 @@ impl App {
             steam_invites: Vec::new(),
             pending_play: None,
             steam_auto_join,
+            steam_integration,
             steam_join_after_mii: None,
             steam_error: None,
             steam_retry: None,
@@ -474,7 +477,7 @@ impl App {
 
     /// Accepted invites, friends' join requests and received invites, from the Steam client.
     fn poll_steam(&mut self) {
-        if self.offline_play {
+        if !self.steam_integration || self.offline_play {
             steam::take_events();
             return;
         }
@@ -789,7 +792,7 @@ impl App {
     }
 
     pub fn auto_join_steam_lobby(&mut self, lobby_id: &str) {
-        if self.offline_play {
+        if !self.steam_integration || self.offline_play {
             return;
         }
         if matches!(mk8_installer::mii::read(&self.local), Ok(None)) {
@@ -1402,6 +1405,17 @@ impl App {
         status
     }
     fn handle(&mut self, method: &Method, path: &str, body: &str) -> Result<Value> {
+        const STEAM_DISABLED: &str =
+            "Ative a integração com a Steam nas configurações do launcher.";
+        if !self.steam_integration
+            && (path.starts_with("/api/steam/")
+                || matches!(
+                    path,
+                    "/api/session/host-steam" | "/api/session/steam-overlay-invite"
+                ))
+        {
+            return Err(STEAM_DISABLED.into());
+        }
         self.dlc_import.poll();
         self.ctgp_import.poll();
         self.mod_import.poll();
@@ -2408,6 +2422,9 @@ impl App {
                     .trim();
                 let identity = self.identity();
                 if text.starts_with("MK8S-") || text.starts_with("steam://") {
+                    if !self.steam_integration {
+                        return Err(STEAM_DISABLED.into());
+                    }
                     let (room, gateway) = SteamRoom::join_live(
                         &self.local,
                         text,
@@ -2536,6 +2553,23 @@ impl App {
                 mk8_manifest::save(&self.local.join("launcher-color.json"), &color)?;
                 Ok(json!({}))
             }
+            ("GET", "/api/steam-integration") => Ok(json!({"enabled": self.steam_integration})),
+            ("POST", "/api/steam-integration") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let enabled = value["enabled"].as_bool().ok_or("Opção inválida.")?;
+                if !enabled && self.steam_room.is_some() {
+                    return Err("Saia da sala da Steam antes de desativar a integração.".into());
+                }
+                save(&self.local.join("steam-integration.json"), &enabled)?;
+                self.steam_integration = enabled;
+                if !enabled {
+                    self.steam_invites.clear();
+                    self.steam_join_after_mii = None;
+                    self.steam_error = None;
+                    steam::take_events();
+                }
+                Ok(json!({}))
+            }
             ("GET", "/api/discord-presence") => Ok(json!({
                 "enabled": crate::discord::enabled(&self.local),
                 "available": crate::discord::configured_id().is_some(),
@@ -2588,7 +2622,7 @@ impl App {
                 };
                 self.start_game(online, None, false, None)?;
                 self.offline_play = offline || ctgp;
-                if startup == Some("auto") && !offline {
+                if self.steam_integration && startup == Some("auto") && !offline {
                     self.steam_retry = Some(Instant::now());
                     if steam::connect_existing(&self.local) {
                         let _ = fs::write(self.local.join("steam-enabled"), b"1");
@@ -3963,6 +3997,46 @@ mod tests {
             assert_eq!(manual.role, role);
             assert_eq!(manual.auto_lan(), None);
         }
+    }
+
+    #[test]
+    fn steam_opt_out_survives_restart_and_blocks_room_entry() {
+        let root = std::env::temp_dir().join(format!("mk8-steam-toggle-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let open = || App::new(root.clone(), root.clone(), Config::default(), None);
+        let mut app = open();
+        let endpoint = "/api/steam-integration";
+        assert!(app.steam_integration);
+        fs::write(root.join("steam-enabled"), "1").unwrap();
+        assert!(app.handle(&Method::Post, endpoint, "{}").is_err());
+        app.handle(&Method::Post, endpoint, r#"{"enabled":false}"#)
+            .unwrap();
+        drop(app);
+        let mut app = open();
+        assert_eq!(
+            app.handle(&Method::Get, endpoint, "").unwrap()["enabled"],
+            false
+        );
+        app.poll_steam();
+        assert!(app.steam_retry.is_none());
+        app.auto_join_steam_lobby("123");
+        assert!(app.steam_join_after_mii.is_none());
+        for (method, path) in [
+            (Method::Get, "/api/steam/friends"),
+            (Method::Post, "/api/session/host-steam"),
+            (Method::Post, "/api/steam/join"),
+            (Method::Post, "/api/session/join"),
+        ] {
+            let error = app
+                .handle(&method, path, r#"{"invite":"MK8S-123"}"#)
+                .unwrap_err();
+            assert!(error.contains("integração"), "{error}");
+        }
+        app.handle(&Method::Post, endpoint, r#"{"enabled":true}"#)
+            .unwrap();
+        assert!(app.steam_integration);
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
