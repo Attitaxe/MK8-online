@@ -27,7 +27,8 @@ class SupportDesignTests(unittest.TestCase):
         (self.local/'game.log').write_text('Diagnostic example '+os.environ.get('USERPROFILE','')+'\\example\n')
         self.process = subprocess.Popen([os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(self.local)],
             env={**os.environ, **({} if os.environ.get('MK8_TEST_EMBEDDED') == '1' else {'MK8_WEB_ROOT': str(ROOT/'apps/launcher/web')})},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         self.addCleanup(self.stop_server)
         deadline = time.monotonic() + 25
         while not (self.local/'launcher.json').exists():

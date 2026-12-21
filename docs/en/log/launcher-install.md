@@ -8,6 +8,12 @@ Filtering a pack exposes the number of selected folders outside the results. Ins
 
 Browser checks cover English, Brazilian Portuguese and Spanish at 400, 820, 821, 1024 and 1280 pixels. They use temporary profiles, a 121-mod fixture and simulated service, drive and Linux FSR responses.
 
+On Ubuntu 24.04, WebKitGTK 2.52.6 also exercised all six main tabs at those widths in all three languages. The checks used the launcher's embedded UI, filtered 121 temporary mod folders, recovered an invalid setting, saved an FSR preference and checked the missing Steam library message. The AMD components stayed uninstalled.
+
+Separate cold-start checks with Chromium sometimes stalled before the scripts ran. With a fresh launcher and browser context per attempt, stylesheet requests were still pending after four seconds in 8 of 18 runs on `a2487b76` and 9 of 18 on `c5f50d7c`. This matches [tiny-http #295](https://github.com/tiny-http/tiny-http/issues/295). An isolated experiment accounting for already queued connections as proposed in [tiny-http #291](https://github.com/tiny-http/tiny-http/pull/291) completed 36 of 36 starts. The launcher still uses the existing dependency.
+
+With the native launcher on Xvfb, the window was still blank after five seconds on two of six starts for both the upstream and updated builds. All six starts of the experimental build displayed the first-run notice within five seconds. These checks measure initial rendering only.
+
 ## Reusing a package import
 
 The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.

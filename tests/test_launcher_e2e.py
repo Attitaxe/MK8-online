@@ -1185,6 +1185,7 @@ class LauncherTests(unittest.TestCase):
     def test_fsr_terms_precede_the_managed_install(self):
         page = self.page(index=1)
         page.evaluate("() => api('fsr/settings', {upscaling: '3.1.6', provider_lib: '', frame_generation: 'off', dxc: ''})")
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         expect(page.locator('#fsr-upscaling')).to_have_value('3.1.6')
         expect(page.locator('#fsr-provider')).to_be_hidden()
@@ -1229,6 +1230,7 @@ class LauncherTests(unittest.TestCase):
             route.fulfill(response=response, json=body)
         page.route('**/api/status', show_picker)
         page.evaluate('() => refresh()')
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         provider = page.locator('#fsr-provider')
         picker = page.locator('[data-browse="fsr-provider"]')
@@ -1926,8 +1928,9 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator('#notice')).to_contain_text('Relatório de logs criado')
         reports=list((folder/'reports').glob('mk8-report-*.zip'))
         self.assertEqual(len(reports),1)
-        listing=subprocess.run(['tar','-tf',str(reports[0])],capture_output=True,text=True,check=True).stdout
-        self.assertIn('report.json',listing);self.assertIn('game.log',listing)
+        with ZipFile(reports[0]) as archive:
+            self.assertIn('report.json', archive.namelist())
+            self.assertIn('game.log', archive.namelist())
         # Headless: no Explorer window, and an edition without a configured repository says so.
         expect(page.locator('#open-reports')).to_be_hidden()
         token=page.locator('meta[name="mk8-token"]').get_attribute('content')
