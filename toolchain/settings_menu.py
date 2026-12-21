@@ -93,7 +93,7 @@ def shared_video_controls(text, runtime):
     text = replace(text, 'opt_toggle("Fullscreen", &fs, false,',
                    'opt_toggle(mk8_menu_option(MK8_MENU_FULLSCREEN)->label, &fs, mk8_menu_option(MK8_MENU_FULLSCREEN)->default_index != 0,')
     marker = '    opt_section("Rendering");'
-    text = replace(text, marker, '    mk8_video_toggle(MK8_MENU_AUTO_HIDE_CURSOR, mk8_menu_option(MK8_MENU_AUTO_HIDE_CURSOR)->help);\n' + marker)
+    text = replace(text, marker, '    mk8_video_toggle(MK8_MENU_AUTO_HIDE_CURSOR, mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_AUTO_HIDE_CURSOR)->help));\n' + marker)
     for label, field, option in (('Show FPS','show_fps','SHOW_FPS'), ('Show memory use','show_memory','SHOW_MEMORY'),
                                  ('Skip intro','skip_intro','SKIP_INTRO'), ('Prepare at full speed','ahead_fast','AHEAD_FAST')):
         text = replace(text, f'opt_toggle("{label}", &g_settings.{field}, false,', f'mk8_video_toggle(MK8_MENU_{option},')
@@ -113,7 +113,10 @@ def shared_video_controls(text, runtime):
                    'textures to that level, up to the GPU limit. Close and relaunch to apply.");\n')
     omit('#if defined(__APPLE__)\n    static const char *fg[]', '    opt_choice("Frame generation"')
     text = replace(text, 'opt_choice("Frame generation", &g_settings.frame_gen, fg, nfg, FRAMEGEN_OFF,', 'mk8_video_choice(MK8_MENU_FRAME_GEN,')
-    text = replace(text, 'opt_action("Shader preparation", v,', 'opt_action(mk8_menu_option(MK8_MENU_SHADERS)->label, v,')
+    omit('        if (a.state == 2) snprintf(v, sizeof v, "Prepared");', '        opt_action("Shader preparation", v,')
+    text = replace(text, '        opt_action("Shader preparation", v,', '''        snprintf(v, sizeof v, mk8_shader_status(mk8_menu_language(),a.state), a.items);
+        opt_action(mk8_menu_option(MK8_MENU_SHADERS)->label, v,
+                   mk8_menu_language()!=MK8_MENU_EN ? mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_SHADERS)->help) :''')
     begin = text.index('    header("Button prompts");')
     end = text.index('    hint("The game\'s text language', begin)
     text = replace(text, text[begin:end], (ROOT/'runtime/mk8/ui/menu_controls.inc').read_text(encoding='utf-8'))
@@ -133,6 +136,44 @@ def shared_video_controls(text, runtime):
     if (ImGui::GetItemRectMax().x+ImGui::GetStyle().ItemSpacing.x+reset_width <=
         ImGui::GetWindowPos().x+ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();
     ImGui::BeginDisabled(bind_is_default(BIND_DEV_KEY));''')
+    # Keep the hidden ##device_slot IDs and the actual SDL device names unchanged.
+    source = replace(source, '    char lbl[96];', '    Mk8MenuLanguage lang=mk8_menu_language();\n    char lbl[96];')
+    source = replace(source, '    int fam = bind_label_family();',
+                     '    Mk8MenuLanguage lang=mk8_menu_language();\n    int fam = bind_label_family();')
+    for en, pt, es in (
+        ('Press %s...  %d##%d_%d', 'Pressione %s...  %d##%d_%d', 'Pulsa %s...  %d##%d_%d'),
+        ('a button', 'um botão', 'un botón'), ('a key', 'uma tecla', 'una tecla'),
+        ('Controller: %s  (%s button names)', 'Controle %s  (botões %s)', 'Mando %s  (botones %s)'),
+        ('connected', 'conectado', 'conectado'),
+        ('No controller connected  (%s button names shown)', 'Sem controle conectado  (botões %s)', 'Sin mando conectado  (botones %s)'),
+        ('%s bindings reset to the defaults.', '%s voltou ao padrão.', 'Se restauró la configuración de %s.'),
+        ('%s is now %s.', '%s agora usa %s.', '%s ahora usa %s.'),
+        ('%s is now %s; %s moved to %s (swapped).', '%s agora usa %s. %s passou a usar %s.', '%s ahora usa %s. %s ahora usa %s.'),
+        ('Cancelled: %s unchanged.', 'Cancelado. %s sem alterações.', 'Cancelado. %s sin cambios.'),
+        ('Nothing pressed: %s unchanged.', 'Sem entrada. %s sem alterações.', 'Sin entrada. %s sin cambios.'),
+        ('Reset controller to defaults', 'Restaurar controle', 'Restaurar mando'),
+        ('Reset keyboard to defaults', 'Restaurar teclado', 'Restaurar teclado'),
+    ):
+        marker = f'"{en}"'
+        if source.count(marker) != (2 if en == 'Reset keyboard to defaults' else 1):
+            raise ValueError('Controls text changed: ' + en)
+        source = source.replace(marker, f'mk8_menu_text(lang,{marker},"{pt}","{es}")')
+    for token in ('"Controller"', '"Keyboard"', '"Left stick"', '"Right stick"',
+                  'bind_input_name(slot)', 'bind_input_name(rslot)', 'bind_input_name(rother)',
+                  'bind_pad_label(g_bind_pad[slot], fam)', 'bind_pad_label(g_bind_pad[rslot], fam)',
+                  'bind_pad_label(g_bind_pad[rother], fam)'):
+        source = source.replace(token, f'mk8_setting_value(lang,{token})')
+    source = replace(source, 'ImGui::TextDisabled(slot < BIND_RS_UP', 'ImGui::TextDisabled("%s", slot < BIND_RS_UP')
+    for start, pt, es in (
+        ('Select a binding', 'Escolha um comando e pressione o botão ou a tecla. Esc ou 5 s cancelam. Se já estiver em uso, os comandos trocam de lugar.',
+         'Elige un control y pulsa el botón o la tecla. Esc o 5 s cancelan. Si ya está en uso, se intercambian los controles.'),
+        ('Bindings apply', 'As mudanças valem no jogo. No menu, confirme com o botão direito ou Enter e volte com o inferior ou Esc. Abra com F1 ou Select+Start.',
+         'Los cambios se aplican al juego. En el menú, confirma con el botón derecho o Intro y vuelve con el inferior o Esc. Abre con F1 o Select+Start.'),
+    ):
+        begin = source.index(f'ImGui::TextDisabled("{start}')
+        end = source.index(');', begin)
+        en = source[begin+len('ImGui::TextDisabled('):end]
+        source = replace(source, en, f'"%s", mk8_menu_text(lang,{en},"{pt}","{es}")')
     controls.write_text('#include "settings_catalog.h"\n' + source, encoding='utf-8')
     for title in ("Display", "Rendering", "Game", "Shaders", "Sound"):
         text = replace(text, f'opt_section("{title}");', f'opt_heading("{title}");')
@@ -489,14 +530,14 @@ bool settings_ahead_fast''')
                "Silences the game while its window is not in front (another app has focus, or it is minimized) or "
                "the app is in the background. The game keeps running; the sound fades back when you return.");''', '''    for (int id=0; id<MK8_MENU_FIELD_COUNT; ++id) {
         const Mk8MenuOption *o=mk8_menu_option(id);
-        if (id==MK8_MENU_AUDIO_CHANNELS) mk8_video_choice(MK8_MENU_AUDIO_CHANNELS,o->help);
-        if (o->group==MK8_MENU_AUDIO && o->toggle) opt_toggle(o->label,o->toggle,o->default_index,o->help);
+        if (id==MK8_MENU_AUDIO_CHANNELS) mk8_video_choice(MK8_MENU_AUDIO_CHANNELS,mk8_menu_label(mk8_menu_language(),o->help));
+        if (o->group==MK8_MENU_AUDIO && o->toggle) opt_toggle(o->label,o->toggle,o->default_index,mk8_menu_label(mk8_menu_language(),o->help));
     }''')
     marker = '    bool fs = g_settings.fullscreen;'
     # These rows edit the shared catalog fields, so every Menu theme shows the same label and value.
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)->label, &g_settings.split_screen_60fps, false,
                "Target 60 FPS per view with 3-8 players.");
-    mk8_video_toggle(MK8_MENU_FRAME_SKIPPING, mk8_menu_option(MK8_MENU_FRAME_SKIPPING)->help);
+    mk8_video_toggle(MK8_MENU_FRAME_SKIPPING, mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_FRAME_SKIPPING)->help));
 ''' + marker)
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)->label, &g_settings.bloom, true, "Add a glow around bright objects.");
 ''' + marker)
@@ -545,7 +586,7 @@ bool settings_ahead_fast''')
                    '    pthread_mutex_unlock(&notice_lock);\n    return active || mk8_lan_claim_pending.load();\n}')
     marker = '        snprintf(t, sizeof t, "%s", notice_text);'
     text = replace(text, marker, '''        bool claim=mk8_lan_claim_pending.load() && SDL_GetTicks()/1000.0 >= notice_until;
-        snprintf(t, sizeof t, "%s", claim ? mk8_lan_claim_hint : notice_text);
+        snprintf(t, sizeof t, "%s", claim ? mk8_menu_label(mk8_menu_language(),mk8_lan_claim_hint) : notice_text);
         bool fading=claim || notice_fades;
         float alpha=!claim && fading ? mk8_race_notice_alpha(SDL_GetTicks()-notice_started) : 1.f;''')
     marker = '#ifdef __APPLE__\nvoid menu_render('
@@ -595,7 +636,7 @@ bool settings_ahead_fast''')
     text = replace(text, marker, '        if (mk8_settings_overlay_style_active()) { w = io.DisplaySize.x * 0.94f; h = io.DisplaySize.y * 0.82f; }\n' + position)
     begin = text.index('    opt_choice("Theme", &g_settings.theme,')
     end = text.index('    const char *aspects[]', begin)
-    text = replace(text,text[begin:end], '    mk8_video_choice(MK8_MENU_THEME, mk8_menu_option(MK8_MENU_THEME)->help);\n')
+    text = replace(text,text[begin:end], '    mk8_video_choice(MK8_MENU_THEME, mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_THEME)->help));\n')
     text = replace(text, '    int t = g_settings.theme;\n    return kThemes[t >= 0 && t < N_THEMES ? t : THEME_DEFAULT];',
                    '    return mk8_settings_palette(kThemes[0]);')
     marker = 'static void theme_apply(ImGuiStyle &s) {'

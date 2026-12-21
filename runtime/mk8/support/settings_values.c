@@ -7,7 +7,6 @@
 #include "settings_values.h"
 #include "mk8_upscaler_choices.h"
 #include <math.h>
-#include "../ui/menu_language.h"
 #include <stdatomic.h>
 #include <SDL3/SDL.h>
 #include "paired_input.h"
@@ -480,6 +479,7 @@ void mk8_settings_values_sync(void) {
     int binding_count=mapping_device==BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT;
     int family=mapping_device==BIND_DEV_PAD ? bind_label_family() : 0;
     static SDL_JoystickID pad;
+    Mk8MenuLanguage lang=mk8_menu_language();
     static char device[41];
     static uint64_t refresh_device;
     uint64_t now=SDL_GetTicks();
@@ -488,7 +488,7 @@ void mk8_settings_values_sync(void) {
         SDL_JoystickID *ids=SDL_GetGamepads(&count);
         pad=ids && count ? ids[0] : 0;
         const char *name=ids && count ? SDL_GetGamepadNameForID(ids[0]) : NULL;
-        SDL_utf8strlcpy(device,name ? name : "No controller connected",sizeof device);
+        SDL_utf8strlcpy(device,name ? name : "",sizeof device);
         SDL_free(ids);
         refresh_device=now+1000;
     }
@@ -503,33 +503,37 @@ void mk8_settings_values_sync(void) {
         v->enabled=!o || mk8_menu_option_enabled(i,main_menu);
         if(!o) {
             int slot=mk8_menu_bind_order[i-BINDING]; v->id=BINDING+mapping_device*BIND_KEY_COUNT+slot; v->kind=SETTING_BINDING;
-            snprintf(v->label,sizeof v->label,"%s",bind_input_name(slot));
-            if(capturing && cd==mapping_device && cs==slot) snprintf(v->value,sizeof v->value,"Press %s... %d",mapping_device==BIND_DEV_PAD ? "a button" : "a key",(ms+999)/1000);
-            else snprintf(v->value,sizeof v->value,"%s",mapping_device==BIND_DEV_PAD ? bind_pad_label(g_bind_pad[slot],family) : bind_key_label(g_bind_key[slot]));
-            snprintf(v->help,sizeof v->help,"%s binding. Conflicts swap.",
-                     bind_is_default_slot(mapping_device,slot) ? "Default" : "Custom");
+            snprintf(v->label,sizeof v->label,"%s",mk8_setting_value(lang,bind_input_name(slot)));
+            if(capturing && cd==mapping_device && cs==slot) {
+                const char *prompt=mapping_device==BIND_DEV_PAD ?
+                    mk8_menu_text(lang,"Press a button... %d","Pressione um botão... %d","Pulsa un botón... %d") :
+                    mk8_menu_text(lang,"Press a key... %d","Pressione uma tecla... %d","Pulsa una tecla... %d");
+                snprintf(v->value,sizeof v->value,prompt,(ms+999)/1000);
+            } else {
+                const char *name=mapping_device==BIND_DEV_PAD ? bind_pad_label(g_bind_pad[slot],family) : bind_key_label(g_bind_key[slot]);
+                snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,name));
+            }
+            snprintf(v->help,sizeof v->help,"%s",bind_is_default_slot(mapping_device,slot) ?
+                mk8_menu_text(lang,"Default binding. Conflicts swap.","Padrão. Conflitos trocam os comandos.","Original. Los conflictos se permutan.") :
+                mk8_menu_text(lang,"Custom binding. Conflicts swap.","Alterado. Conflitos trocam os comandos.","Personalizado. Se permutan conflictos."));
             continue;
         }
-        snprintf(v->label,sizeof v->label,"%s",mk8_setting_title(mk8_menu_language(),o->label)); snprintf(v->help,sizeof v->help,"%s",o->help);
-        if (v->id==MK8_MENU_THEME) {
-            Mk8MenuLanguage lang=mk8_menu_language();
-            snprintf(v->label,sizeof v->label,"%s",mk8_menu_label(lang,mk8_theme_title));
-            snprintf(v->help,sizeof v->help,"%s",mk8_menu_label(lang,mk8_theme_help));
-        }
+        snprintf(v->label,sizeof v->label,"%s",mk8_setting_title(lang,o->label));
+        snprintf(v->help,sizeof v->help,"%s",mk8_menu_label(lang,o->help));
         if(v->id==SHADERS) {
             AheadStatus a=shader_ahead_status(); v->kind=SETTING_INFO; v->enabled=false;
-            snprintf(v->value,sizeof v->value,a.state==2 ? "Prepared" : a.state==1 ? "Preparing (%d)" : "Starts with the game",a.items);
+            snprintf(v->value,sizeof v->value,mk8_shader_status(lang,a.state),a.items);
         } else if(v->id==MK8_MENU_UPSCALER) {
             Mk8Upscalers list=mk8_upscaler_choices(g_settings.upscaler);
             v->maximum=list.count-1; v->current=list.selected;
             snprintf(v->value,sizeof v->value,"%s",list.names[list.selected]);
             if (list.linux_fsr) {
-                Mk8MenuLanguage lang=mk8_menu_language();
                 snprintf(v->label,sizeof v->label,"%s",mk8_menu_text(lang,
                     "Fallback upscaler","Ampliação alternativa","Escalado alternativo"));
                 snprintf(v->help,sizeof v->help,"%s %s",mk8_menu_text(lang,
                     "Launcher requested FSR","O launcher solicitou FSR","El lanzador solicitó FSR"),list.linux_fsr);
-            } else if (list.count>2) snprintf(v->help,sizeof v->help,"Reopen game to load a new provider.");
+            } else if (list.count>2) snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(lang,
+                "Reopen game to load a new provider.","Reabra o jogo para trocar o provedor.","Reabre el juego para cambiar proveedor."));
         } else if(v->id==VOLUME) {
             v->kind=SETTING_NUMBER; v->current=mk8_settings_volume_percent(); v->minimum=MK8_VOLUME_MIN; v->maximum=MK8_VOLUME_MAX;
             snprintf(v->value,sizeof v->value,"%d%%",v->current);
@@ -546,14 +550,14 @@ void mk8_settings_values_sync(void) {
             snprintf(v->value,sizeof v->value,"%d%%",v->current);
         } else if(v->id==DEVICE) {
             v->current=mapping_device; v->maximum=1;
-            if (*device) snprintf(v->help,sizeof v->help,"%s",device);
-            snprintf(v->value,sizeof v->value,"%s",mapping_device==BIND_DEV_PAD ? "Controller" : "Keyboard");
+            if (opened) snprintf(v->help,sizeof v->help,"%s",*device ? device :
+                mk8_menu_text(lang,"No controller connected","Nenhum controle conectado","Ningún mando conectado"));
+            snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,mapping_device==BIND_DEV_PAD ? "Controller" : "Keyboard"));
         } else if(v->id==RESET) {
-            v->kind=SETTING_RESET; snprintf(v->value,sizeof v->value,"Restore defaults");
+            v->kind=SETTING_RESET; snprintf(v->value,sizeof v->value,"%s",mk8_menu_text(lang,"Restore defaults","Restaurar padrão","Restaurar valores"));
         } else if(o->toggle) {
             v->maximum=1; v->current=__atomic_load_n(o->toggle,__ATOMIC_RELAXED);
-            snprintf(v->value,sizeof v->value,"%s",v->current ? mk8_menu_text(mk8_menu_language(),"On","Sim","Sí") :
-                     mk8_menu_text(mk8_menu_language(),"Off","Não","No"));
+            snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,v->current ? "On" : "Off"));
 #ifdef _WIN32
             if (v->id==MK8_MENU_DUALSENSE_HD) {
                 bool verified=g_settings.dualsense_verified;
@@ -565,19 +569,21 @@ void mk8_settings_values_sync(void) {
             int index=mk8_menu_choice_index(v->id);
             v->maximum=o->count-1;
             if(index>=0) {
-                const char *const *names=v->id==MK8_MENU_THEME ? mk8_theme_labels(mk8_menu_language()) : o->names;
-                v->current=index; snprintf(v->value,sizeof v->value,"%s",names[index]);
+                const char *const *names=v->id==MK8_MENU_THEME ? mk8_theme_labels(lang) : o->names;
+                v->current=index; snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,names[index]));
             }
-            else snprintf(v->value,sizeof v->value,"Custom (%d)",*o->choice);
+            else snprintf(v->value,sizeof v->value,mk8_menu_text(lang,"Custom (%d)","Personalizado (%d)","Personalizado (%d)"),*o->choice);
         }
         if (v->id==MK8_MENU_RESOLUTION && opened) {
             float sx,sy; renderer_get_scale(&sx,&sy);
             if (g_settings.res_mode==RES_DYNAMIC)
-                snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f (%.0f%%).",1920.f*sx,1080.f*sy,100.0*output_scale_dynamic_factor());
-            else snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f.",1920.f*sx,1080.f*sy);
+                snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f (%.0f%%).",
+                    "Renderizando %.0fx%.0f (%.0f%%).","Renderizado a %.0fx%.0f (%.0f%%)."),1920.f*sx,1080.f*sy,100.0*output_scale_dynamic_factor());
+            else snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f.",
+                    "Renderizando %.0fx%.0f.","Renderizado a %.0fx%.0f."),1920.f*sx,1080.f*sy);
         }
         if(!v->enabled && o->availability!=MK8_MENU_ALWAYS) {
-            snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(mk8_menu_language(),"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
+            snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(lang,"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
         }
     }
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++)

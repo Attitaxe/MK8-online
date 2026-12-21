@@ -291,16 +291,25 @@ int main() {
     clock_ms+=9000; check_notice(nullptr,0);
     set_open(true); can_save=true; set_open(false);
     CHECK(legacy_saves==failed_save+1); check_notice(nullptr,0);
-    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint,1);
-    clock_ms+=10000; check_notice(mk8_lan_claim_hint,1);
+    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint.en,1);
+    clock_ms+=10000; check_notice(mk8_lan_claim_hint.en,1);
     menu_notice("Network notice",2);
     for(variant=0; variant<4; ++variant) check_notice("Network notice",1);
     variant=0;
-    clock_ms+=2000; check_notice(mk8_lan_claim_hint,1);
+    clock_ms+=2000; check_notice(mk8_lan_claim_hint.en,1);
     mk8_lan_claim_notice(0); check_notice(nullptr,0);
     mk8_lan_claim_notice(1); mk8_lan_claim_notice(2);
     clock_ms+=200; check_notice("Player 1 · Joy-Con (R)",1);
     clock_ms+=3200; check_notice(nullptr,0);
+    CHECK(!_putenv_s("MK8_SETTINGS_LANGUAGE","pt-BR"));
+    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint.pt,1);
+    mk8_lan_claim_notice(2); clock_ms+=200; check_notice("Jogador 1 · Joy-Con (R)",1);
+    CHECK(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    shared_race=true;
+    CHECK(mk8_block_shared_settings());
+    check_notice("Los ajustes no están disponibles en carreras multijugador.",1);
+    clock_ms+=3400; shared_race=false;
+    CHECK(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
     for(selected_theme=0;selected_theme<5;++selected_theme) for(const char *hub : {"","0","1"}) {
         CHECK(!_putenv_s("MK8_MENU_PROTOTYPE",hub));
         bool intercept=selected_theme==2;

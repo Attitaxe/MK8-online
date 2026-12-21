@@ -6,6 +6,7 @@
 #include "../ui/menu_play.h"
 #include "../net/social.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 unsigned char memory[32768] __attribute__((aligned(16)));
@@ -1255,6 +1256,21 @@ static void check_controller_footer(uint64_t manager) {
         assert(pane_float(panes->action_labels[3],0x30)<pane_float(panes->shown_symbols[3],0x30));
         assert(pane_float(panes->shown_symbols[3],0x30)<pane_float(panes->hint,0x30));
     }
+#ifdef _WIN32
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+#else
+    assert(!setenv("MK8_SETTINGS_LANGUAGE","es",1));
+#endif
+    editor_state=MK8_EDIT_NEED_LEFT;
+    mk8_settings_page_frame(manager);
+    assert(!text16cmp(shown_title,u"Jugador 3 — vincular Joy-Con"));
+    assert(!strcmp(action_strings[3],"Pulsa") && !strcmp(last_hint,"en el otro Joy-Con."));
+    assert(panes->shown_symbols[3]==panes->symbol_parts[3][4]);
+#ifdef _WIN32
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+#else
+    assert(!unsetenv("MK8_SETTINGS_LANGUAGE"));
+#endif
     editor_state=MK8_EDIT_READY; edit_row=-1;
     mk8_settings_page_frame(manager);
     assert(panes->shown_symbols[0]==panes->symbol_parts[0][0] && panes->shown_symbols[4]==panes->symbol_parts[4][0]);

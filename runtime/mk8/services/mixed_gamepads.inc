@@ -51,6 +51,7 @@ static unsigned mk8_pause_bindings(uint32_t host) {
 }
 
 #include "paired_input.h"
+#include "ui/menu_language.h"
 
 static void SDLCALL mk8_wii_close(void *unused, void *value) {
     Mk8WiiWake *wake = value;
@@ -230,7 +231,7 @@ static const char *mk8_attached_name(SDL_Gamepad *gamepad) {
 
 static size_t mk8_device_name(const char *name, uint16_t out[81]) {
     size_t used = 0;
-    if (!name || !*name) name = "Unnamed controller";
+    if (!name || !*name) name = mk8_menu_text(mk8_menu_language(),"Unnamed controller","Controle sem nome","Mando sin nombre");
     while (*name && used < 80) {
         Uint32 cp = SDL_StepUTF8(&name, NULL);
         if (cp < 0x10000) out[used++] = (uint16_t)cp;
@@ -255,10 +256,18 @@ static size_t mk8_copy_name(uint16_t *out, const uint16_t *name, size_t length, 
     return keep;
 }
 
+static void mk8_controller_label(uint16_t row[80], const char *name) {
+    uint16_t label[81];
+    size_t n=mk8_device_name(name,label);
+    row[mk8_copy_name(row,label,n,79)]=0;
+}
+
 static void mk8_label_device(uint16_t row[80], SDL_Gamepad *primary, SDL_Gamepad *partner, bool keyboard) {
     if (!primary) {
-        if (keyboard) memcpy(row, u"Keyboard", sizeof(u"Keyboard"));
-        else memcpy(row, u"Unassigned", sizeof(u"Unassigned"));
+        Mk8MenuLanguage lang=mk8_menu_language();
+        const char *name=keyboard ? mk8_menu_text(lang,"Keyboard","Teclado","Teclado") :
+            mk8_menu_text(lang,"Unassigned","Sem atribuição","Sin asignar");
+        mk8_controller_label(row,name);
         return;
     }
     uint16_t left[81], right[81];
@@ -269,7 +278,7 @@ static void mk8_label_device(uint16_t row[80], SDL_Gamepad *primary, SDL_Gamepad
     }
     size_t m = mk8_device_name(mk8_attached_name(partner), right);
     if (n + 3 + m > 24) {
-        memcpy(row, u"Paired Joy-Cons", sizeof(u"Paired Joy-Cons"));
+        mk8_controller_label(row,mk8_menu_text(mk8_menu_language(),"Paired Joy-Cons","Par de Joy-Con","Par de Joy-Con"));
         return;
     }
     memcpy(row, left, n * sizeof(*row));
@@ -292,9 +301,8 @@ void mk8_controller_names(uint16_t out[4][80]) {
     _Static_assert(sizeof mk8_slot_names >= 4 * sizeof mk8_slot_names[0], "named rows exceed the seats");
     memcpy(out, mk8_slot_names, 4 * sizeof mk8_slot_names[0]);  // the four rows the settings page draws
     SDL_UnlockSpinlock(&mk8_name_lock);
-    if (!out[0][0]) memcpy(out[0], u"Keyboard", sizeof(u"Keyboard"));
-    for (unsigned i = 1; i < 4; i++)
-        if (!out[i][0]) memcpy(out[i], u"Unassigned", sizeof(u"Unassigned"));
+    for (unsigned i = 0; i < 4; i++)
+        if (!out[i][0]) mk8_label_device(out[i],NULL,NULL,i==0);
 }
 
 static uint64_t mk8_navigation_axes(uint64_t b, int x, int y) {

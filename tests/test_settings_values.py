@@ -72,7 +72,7 @@ static void request(int op,int id,int value) {
 static void check_tips(void) {
     for(unsigned g=0;g<SETTINGS_CATEGORIES;g++) for(int i=0;i<mk8_settings_values_count(g);i++) {
         Mk8Setting r; assert(mk8_settings_values_row(g,i,&r));
-        assert(strlen(r.help)<=40); // Native footer text capacity, excluding the terminator.
+        assert(SDL_utf8strlen(r.help)<=40); // Native footer counts characters, not UTF-8 bytes.
     }
 }
 int main(int argc,char **argv) {
@@ -307,6 +307,18 @@ int main(int argc,char **argv) {
     assert(!view);
     assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
     assert(*find(2,"Mapping device").help);
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","pt-BR"));
+    mk8_settings_values_sync(); check_tips();
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Resolução interna").help,"Renderizando 1440x810."));
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Preparação de shaders").value,"Pronto"));
+    assert(strstr(find(MK8_MENU_CONTROLS,"Direcional para cima").help,"comandos"));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    mk8_settings_values_sync(); check_tips();
+    assert(strstr(find(MK8_MENU_AUDIO,"Canales de audio").help,"abre el juego"));
+    assert(!strcmp(find(MK8_MENU_CONTROLS,"Restablecer controles").value,"Restaurar valores"));
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Preparación de shaders").value,"Listo"));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+    mk8_settings_values_sync();
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++) {
         Mk8Setting shortcut; assert(mk8_settings_values_row(SETTINGS_QUICK,i,&shortcut));
         assert(shortcut.id==mk8_menu_quick[i]);

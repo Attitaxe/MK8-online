@@ -1280,6 +1280,12 @@ int main(int argc, char **argv) {
     mk8_controller_names(empty);
     assert(!memcmp(empty[0], u"Keyboard", sizeof(u"Keyboard")));
     for (unsigned i=1; i<4; i++) assert(!memcmp(empty[i], u"Unassigned", sizeof(u"Unassigned")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    mk8_controller_names(empty);
+    assert(!memcmp(empty[0], u"Teclado", sizeof(u"Teclado")));
+    assert(!memcmp(empty[1], u"Sin asignar", sizeof(u"Sin asignar")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+    mk8_controller_names(empty);
     for (int i = 0; i < DEVICE_COUNT; ++i) {
         if (i == 2 && !strcmp(argv[2],"editor")) {
             pump();
