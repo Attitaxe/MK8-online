@@ -1,4 +1,12 @@
 {
+  "Pastas marcadas fora do filtro: {0}. A instalação inclui todas as pastas marcadas.": "Hidden selections: {0}. Install includes all checked folders.",
+  "Incluir imagens disponíveis neste ZIP. Elas podem mostrar nomes de jogadores.": "Include available screenshots in this ZIP. They may show player names.",
+  "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores.": "Capture screenshots with F10 this game. They may show player names.",
+  "Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.": "Capture screenshots with F10 next game. They may show player names.",
+  "Relatório da partida atual": "Report for the current game",
+  "Relatório da última partida": "Report for the last game",
+  "Imagens no último ZIP: {0}. Confira antes de compartilhar.": "Screenshots in the latest ZIP: {0}. Review before sharing.",
+  "Último ZIP sem imagens do jogo.": "The latest ZIP contains no game screenshots.",
   "Parear controle": "Pair controller",
   "Pressione o botão vermelho SYNC e selecione Parear controle. Deixe os dois analógicos em repouso ao conectar ou reconectar.": "Press the red SYNC button, then select Pair controller. Release both sticks when connecting or reconnecting.",
   "Procurando um controle por Bluetooth…": "Searching for a Bluetooth controller…",

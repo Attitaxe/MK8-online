@@ -1,4 +1,12 @@
 {
+  "Pastas marcadas fora do filtro: {0}. A instalação inclui todas as pastas marcadas.": "Selecciones ocultas: {0}. Se instalarán todas las carpetas marcadas.",
+  "Incluir imagens disponíveis neste ZIP. Elas podem mostrar nomes de jogadores.": "Incluir las capturas disponibles en este ZIP. Pueden mostrar nombres de jugadores.",
+  "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores.": "Capturar imágenes con F10 en esta partida. Pueden mostrar nombres de jugadores.",
+  "Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.": "Capturar imágenes con F10 en la próxima partida. Pueden mostrar nombres de jugadores.",
+  "Relatório da partida atual": "Informe de la partida actual",
+  "Relatório da última partida": "Informe de la última partida",
+  "Imagens no último ZIP: {0}. Confira antes de compartilhar.": "Capturas en el último ZIP: {0}. Revísalas antes de compartir.",
+  "Último ZIP sem imagens do jogo.": "El último ZIP no contiene capturas del juego.",
   "Parear controle": "Vincular mando",
   "Pressione o botão vermelho SYNC e selecione Parear controle. Deixe os dois analógicos em repouso ao conectar ou reconectar.": "Pulsa el botón rojo SYNC y selecciona Vincular mando. Suelta ambos sticks al conectar o reconectar.",
   "Procurando um controle por Bluetooth…": "Buscando un mando por Bluetooth…",

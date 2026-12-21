@@ -288,6 +288,9 @@ class LauncherTests(unittest.TestCase):
             page.locator("#mod-filter").fill(term)
             page.locator("#mod-select").click()
         expect(page.locator("#mod-count")).to_have_text("2 of 3 selected · 2 available slots")
+        expect(page.locator("#mod-hidden-count")).to_contain_text("Hidden selections: 1")
+        page.locator("#mod-filter").press("Enter")
+        expect(page.locator("#mod-edit-dialog")).to_be_visible()
         submit.click()
         for name, expected in (("Test", b"first"), ("Test (2)", b"second")):
             switch = page.get_by_role("switch", name=name, exact=True)
@@ -352,6 +355,11 @@ class LauncherTests(unittest.TestCase):
         expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
         expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
         self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
+        page.locator("#install-mod").scroll_into_view_if_needed()
+        page.evaluate("updateModImport({state:'failed',detail:'Invalid archive'})")
+        status = page.locator("#romfs-mod-import-status")
+        expect(status).to_have_text("Invalid archive")
+        expect(status).to_be_in_viewport()
 
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"

@@ -94,6 +94,7 @@ pub struct App {
     /// Set by a started update: the server exits after answering, so the installer can replace the launcher.
     exit_requested: bool,
     last_report: Option<String>,
+    last_report_images: usize,
     native_job: Option<(Child, mk8_installer::mii_native::Pending)>,
     native_state: &'static str,
     native_detail: String,
@@ -284,6 +285,7 @@ impl App {
             window,
             exit_requested: false,
             last_report: None,
+            last_report_images: 0,
             native_job: None,
             native_state: "idle",
             native_detail: String::new(),
@@ -1212,15 +1214,20 @@ impl App {
             if let Some(profile) = self.last_debug {
                 summary["debug"] = profile.report();
             }
-            self.last_report = report::create(
+            if let Ok((path, images)) = report::create(
                 &self.local,
                 runtime,
                 "game-exit",
                 summary,
                 self.incidents.as_ref(),
-            )
-            .ok()
-            .map(|p| p.display().to_string());
+                true,
+            ) {
+                self.last_report = Some(path.display().to_string());
+                self.last_report_images = images;
+            } else {
+                self.last_report = None;
+                self.last_report_images = 0;
+            }
         }
         self.game_exit = Some(shown.clone());
         shown
@@ -1363,6 +1370,11 @@ impl App {
             .is_some_and(|game| game.incident_capture_supported));
         status["next_debug"] = json!(self.next_debug);
         status["last_debug"] = json!(self.last_debug);
+        status["last_report_images"] = json!(self.last_report_images);
+        status["report_screenshots"] = json!(self
+            .incidents
+            .as_ref()
+            .is_some_and(|s| s.capture.screenshots));
         status["debug_screenshots"] = json!(if self.game.is_some() {
             self.incidents
                 .as_ref()
@@ -2591,6 +2603,12 @@ impl App {
                 Ok(json!({"message":message}))
             }
             ("POST", "/api/report") => {
+                let include_images = if body.is_empty() {
+                    true
+                } else {
+                    let options: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                    options.get("screenshots").is_none_or(|v| v == true)
+                };
                 let mut summary = self.status();
                 if self.game.is_some() {
                     summary["hang_snapshot"] = json!(report::capture_hang(&self.local));
@@ -2600,14 +2618,16 @@ impl App {
                 if let Some(profile) = self.last_debug {
                     summary["debug"] = profile.report();
                 }
-                let path = report::create(
+                let (path, images) = report::create(
                     &self.local,
                     runtime,
                     "manual",
                     summary,
                     self.incidents.as_ref(),
+                    include_images,
                 )?;
                 self.last_report = Some(path.display().to_string());
+                self.last_report_images = images;
                 Ok(
                     json!({"path":path,"message":"Relatório de logs criado. Envie o arquivo .zip junto com a descrição do problema."}),
                 )

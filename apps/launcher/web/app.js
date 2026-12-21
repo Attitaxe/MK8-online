@@ -1256,7 +1256,6 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
     list.scrollTop = 0;
     refresh();
   };
-  filter.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
   return {
     update() {
       const count = available.filter(r => r.check.checked).length;
@@ -1454,6 +1453,9 @@ function updateModImport(job) {
   const message = { running: "Instalando mod RomFS…", done: "Instalação concluída. Ative os mods na lista para usá-los.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
   if (wasInstalling && !modsImporting) {
+    const bounds = status.getBoundingClientRect();
+    if (job.state === "failed" && (!bounds.height || bounds.top < main.getBoundingClientRect().top || bounds.bottom > main.getBoundingClientRect().bottom))
+      notice(job.detail, true);
     if (job.state !== "done") importedMod = null;
     refreshRomfsMods();
   }
@@ -1476,6 +1478,9 @@ function resetCollection() {
 
 function countChoices() {
   const count = modChoices.querySelectorAll(":checked").length;
+  const hidden = modChoices.querySelectorAll("label[hidden] :checked").length;
+  $("mod-hidden-count").hidden = !hidden;
+  if (hidden) i18n.text($("mod-hidden-count"), `Pastas marcadas fora do filtro: ${hidden}. A instalação inclui todas as pastas marcadas.`);
   const full = count > collection.slots;
   $("mod-count").classList.toggle("error", full);
   $("mod-edit-submit").disabled = !count || full;
@@ -1522,6 +1527,9 @@ function showCollection(data) {
   $("mod-zip").scrollLeft = $("mod-zip").scrollWidth;
 }
 
+for (const id of ["mod-filter", "mod-driver-filter"]) {
+  $(id).onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+}
 $("mod-filter").oninput = event => {
   const query = event.target.value.toLowerCase().trim();
   for (const row of modChoices.children) row.hidden = !row.textContent.toLowerCase().includes(query);
@@ -1529,6 +1537,7 @@ $("mod-filter").oninput = event => {
   modChoices.hidden = empty;
   $("mod-empty").hidden = !empty;
   $("mod-select").disabled = empty;
+  countChoices();
 };
 modChoices.onchange = countChoices;
 $("mod-select").onclick = () => {
@@ -2666,6 +2675,14 @@ async function refreshStatus() {
   $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
   $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
   debugPng.checked = !!status.debug_screenshots;
+  i18n.text($("debug-capture-label"), gamePid
+    ? "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores."
+    : "Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.");
+  $("report-run").hidden = !status.report_screenshots;
+  i18n.text($("report-source"), gamePid ? "Relatório da partida atual" : "Relatório da última partida");
+  $("report-images").hidden = !status.last_report || status.last_report_images == null;
+  if (!$("report-images").hidden) i18n.text($("report-images"), status.last_report_images
+    ? `Imagens no último ZIP: ${status.last_report_images}. Confira antes de compartilhar.` : "Último ZIP sem imagens do jogo.");
   debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
   i18n.text($("debug-detail"), debugDetails[profile]);
   const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."

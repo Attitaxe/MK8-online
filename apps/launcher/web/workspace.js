@@ -456,7 +456,8 @@
   get('report').onclick = () => action(async () => {
     get('report').disabled = true; i18n.text(zipStatus, 'Gerando o ZIP de diagnóstico…');
     try {
-      const result = await api('report', {}); lastReport = result.path; get('report-path').textContent = result.path;
+      const screenshots = !get('report-run').hidden && get('report-png').checked;
+      const result = await api('report', { screenshots }); lastReport = result.path; get('report-path').textContent = result.path;
       i18n.text(zipStatus, 'ZIP pronto. Baixe e anexe à Issue após revisar o conteúdo.'); sync(); return result;
     } catch (error) { i18n.text(zipStatus, `Não foi possível gerar: ${error.message}`); throw error; }
     finally { get('report').disabled = false; }

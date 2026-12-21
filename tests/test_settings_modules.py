@@ -393,6 +393,21 @@ class SettingsModulesTests(unittest.TestCase):
         expect(photo).to_be_hidden()
         self.assertFalse(page.evaluate("api('status')")['debug_screenshots'])
 
+    def test_report_can_omit_previous_screenshots_independently_of_next_game(self):
+        page = self.page
+        page.locator('[data-tab="support"]').click()
+        status = page.evaluate("api('status')")
+        status.update(last_debug='graphics', report_screenshots=True, next_debug='controllers',
+                      debug_screenshots=False, incident_capture_supported=True)
+        page.route('**/api/status', lambda r: r.fulfill(json={'ok': True, 'data': status}))
+        page.evaluate('refresh()')
+        expect(page.locator('#debug-png')).not_to_be_checked()
+        page.locator('#report-png').uncheck()
+        with page.expect_request('**/api/report') as request:
+            page.locator('#report').click()
+        self.assertEqual(request.value.post_data_json, {'screenshots': False})
+        expect(page.locator('#report-png')).not_to_be_checked()
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'
