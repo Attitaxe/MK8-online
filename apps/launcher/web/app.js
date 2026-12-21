@@ -83,7 +83,7 @@ $("notice-close").onclick = () => notice("");
 let firstMissingField;
 document.addEventListener("invalid", event => {
   const field = event.target;
-  if (!field.validity.valueMissing) return;
+  if (!field.validity.valueMissing || field.form?.id === "game-settings") return;
   event.preventDefault();
   field.classList.add("missing-field");
   field.setAttribute("aria-invalid", "true");
@@ -347,14 +347,15 @@ function updateSettingsLock() {
   const fields = $("settings-fields");
   const disabled = locked || !settingsLoaded;
   if (fields.disabled !== disabled) fields.disabled = disabled;
-  const mode = document.querySelector('[data-key="upscaler"]')?.value;
+  const upscaler = settingInput("upscaler");
+  const mode = upscaler?.value;
   const pendingProvider = mode && mode !== settingsBaseline.upscaler && !graphicsReady(mode);
   $("settings-provider").hidden = locked || !pendingProvider;
   $("play-drafts").hidden = !settingsDirty || locked;
   $("settings-save").disabled = locked || !settingsLoaded || !settingsDirty || pendingProvider;
   const pending = gamePid ? "Encerre o jogo para alterar as configurações."
     : settingsSyncPending ? "Sincronizando configurações…"
-    : pendingProvider ? "Instale o ampliador selecionado ou escolha outro."
+    : pendingProvider ? `Instale ${upscaler.selectedOptions[0].textContent} ou escolha outro ampliador.`
     : settingsDirty ? "Alterações não salvas." : "";
   if ($("settings-pending").textContent !== i18n.t(pending)) i18n.text($("settings-pending"), pending);
 }

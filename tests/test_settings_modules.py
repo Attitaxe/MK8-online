@@ -140,6 +140,25 @@ class SettingsModulesTests(unittest.TestCase):
         self.save_settings()
         self.assertIn('theme = Neon', ini.read_text())
 
+    def test_compact_navigation_and_settings_fit_around_the_sidebar_breakpoint(self):
+        page = self.page
+        for lang in ('pt-BR', 'en', 'es'):
+            page.locator('#language').select_option(lang)
+            expect(page.locator('html')).to_have_attribute('lang', lang)
+            for width in (400, 820, 821, 1024, 1280):
+                page.set_viewport_size({'width':width, 'height':560})
+                for tab, selectors in [('session', '.online-services button'),
+                                       ('settings', '.config-subnav button, .config-option-copy')]:
+                    page.locator(f'[data-tab="{tab}"]').click()
+                    overflow = page.locator(selectors).evaluate_all(
+                        'items => items.filter(e => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)')
+                    self.assertEqual(overflow, [], (lang, width, tab, overflow))
+        page.set_viewport_size({'width':400, 'height':560})
+        page.locator('[data-tab="play"]').click()
+        for shortcut in ['play-language', 'play-content', 'play-saves']:
+            page.locator('#' + shortcut).click()
+            expect(page.locator('#' + shortcut + '-panel')).to_be_in_viewport()
+
     def test_settings_footer_reserves_space_and_desktop_preview_sticks(self):
         page = self.page
         page.set_viewport_size({'width': 1280, 'height': 620})
@@ -461,6 +480,15 @@ class SettingsModulesTests(unittest.TestCase):
         camera.fill(original)
         expect(page.locator('#settings-save')).to_be_disabled()
         expect(page.locator('#settings-error')).to_be_hidden()
+        page.locator('#config-sub-controls').click()
+        deadzone = page.locator('#config-field-stick_deadzone')
+        original = deadzone.input_value()
+        deadzone.fill('')
+        page.locator('#config-sub-image').click()
+        page.locator('#settings-save').click()
+        expect(deadzone).to_be_focused()
+        expect(page.locator('#settings-error')).to_contain_text('50')
+        deadzone.fill(original)
         page.locator('[data-tab="play"]').click()
         expect(page.locator('#play-drafts')).to_be_hidden()
 
@@ -574,6 +602,7 @@ class SettingsModulesTests(unittest.TestCase):
         scaler.select_option('fsr3')
         expect(page.locator('#settings-save')).to_be_disabled()
         page.locator('#config-sub-audio').click()
+        expect(page.locator('#settings-pending')).to_contain_text('AMD FSR 3.1.6')
         page.locator('#settings-provider').click()
         expect(scaler).to_be_focused()
         expect(page.locator('#graphics-install')).to_be_disabled()

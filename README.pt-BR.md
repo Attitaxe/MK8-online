@@ -87,6 +87,7 @@ Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicad
 Após uma compilação bem-sucedida com pacotes, o launcher seleciona `imports/mk8-4.0.1/extracted` na pasta de dados para recompilações futuras. Mantenha essa pasta. Você pode remover as cópias locais dos pacotes do jogo base e da atualização se tiver cópias de segurança. O launcher reutiliza o DLC instalado em `dlc` separadamente. Guarde o pacote do DLC e as chaves para uma nova importação ou reparo.
 
 Em **Configurações → Configurações do jogo → Controles**, ajuste a zona morta e a vibração ou selecione um comando e pressione o novo botão ou tecla.
+Na janela de mapeamento do teclado, **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla. A aba Jogar usa os últimos ajustes salvos e permite revisar as alterações pendentes.
 Em **Imagem**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. A 0.8.0 também oferece **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).
 As configurações do jogo no launcher incluem descrições curtas, ficam bloqueadas durante a execução e são atualizadas quando o jogo fecha. Para excluir um Mii salvo, selecione-o em **Perfil Mii** e confirme usando o botão da lixeira.
 
@@ -127,6 +128,8 @@ Os créditos do projeto estão no fim da página **Suporte**.
 Revise o ZIP antes de compartilhá-lo. Desde a 0.8.0, os relatórios incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
 
 Para investigar um problema recorrente, escolha um perfil em **Suporte → Modo de depuração** antes de iniciar o jogo. Ele vale para uma única execução. Em versões compatíveis, pressione **F10** ao observar o problema e aguarde cinco segundos antes de gerar o relatório. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
+
+A captura de imagens com F10 vale para uma partida. Ao gerar um relatório, você pode excluir as imagens do ZIP. A aba Suporte mostra quantas imagens foram incluídas no último ZIP.
 
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
 

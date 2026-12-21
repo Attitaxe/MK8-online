@@ -394,7 +394,6 @@
     if (input !== form.querySelector('input:invalid')) { event.preventDefault(); return; }
     sub = input.closest('.settings-group').dataset.configSection;
     applySections();
-    if (input.validity.valueMissing) return;
     event.preventDefault();
     i18n.text(error, `Use um número inteiro de ${input.min} a ${input.max}.`);
     error.hidden = false;
@@ -402,6 +401,7 @@
     input.scrollIntoView({block:'center'});
   }, true);
   form.addEventListener('input', () => { error.hidden = true; });
+  window.addEventListener('gamesettingsloaded', () => { error.hidden = true; });
   for (const name of ['focusin', 'input', 'change']) form.addEventListener(name, event => {
     const input = event.target.closest('[data-key]');
     if (input) focusKey = input.dataset.key;

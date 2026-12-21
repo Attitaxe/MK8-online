@@ -177,6 +177,7 @@ class LauncherTests(unittest.TestCase):
             package.writestr("Red/romfs/Driver/paint.bin", b"red")
             package.writestr("Blue/romfs/Driver/paint.bin", b"blue")
         requests = []
+        pending = []
 
         def catalog(route):
             req = route.request.post_data_json
@@ -200,7 +201,15 @@ class LauncherTests(unittest.TestCase):
                 data = {"files": [dict(id=8, name="old.exe", blocked="format"),
                                   dict(id=9, name=archive.name, size=archive.stat().st_size)]}
             elif action == "download":
+                if not pending:
+                    pending.append(route)
+                    return
                 data = {"path": str(archive)}
+            elif action == "progress":
+                data = 0
+            elif action == "cancel":
+                pending[0].fulfill(json={"ok": False, "error": "Canceled"})
+                data = {}
             else:
                 self.fail(req)
             route.fulfill(json={"ok": True, "data": data})
@@ -243,6 +252,22 @@ class LauncherTests(unittest.TestCase):
             expect(dialog.locator("#gb-files button")).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog.locator(".gb-tile")).to_be_focused()
+        # A running game must not hide the way back to a background transfer.
+        dialog.locator(".gb-tile").click()
+        dialog.get_by_role("button", name="Download", exact=True).click()
+        dialog.locator("#gb-close").click()
+        status = page.evaluate("api('status')")
+        status["game_pid"] = 123
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok":True, "data":status}))
+        page.evaluate("refresh()")
+        expect(page.locator("#install-mod")).to_be_disabled()
+        page.locator("#browse-gamebanana").click()
+        expect(dialog.locator("#gb-cancel")).to_be_focused()
+        dialog.locator("#gb-cancel").click()
+        expect(dialog.locator("#gb-error")).to_contain_text("Canceled")
+        status["game_pid"] = None
+        page.evaluate("refresh()")
+        dialog.locator("#gb-back").click()
         for suffix in (".zip", ".rar", ".7z"):
             if suffix != ".zip":
                 archive = archive.with_suffix(suffix)
@@ -924,6 +949,8 @@ class LauncherTests(unittest.TestCase):
             self.assertFalse(errors,errors)
         finally:
             if process.poll() is None:process.terminate();process.wait(timeout=10)
+            # WebView2 releases the temporary cache after the manual window exits.
+            time.sleep(2)
 
     def test_console_font_import_and_system_default_persist_without_touching_saves(self):
         source=Path(self.temporary.name)/'font-source'
@@ -2057,6 +2084,9 @@ class LauncherTests(unittest.TestCase):
                 except Exception:time.sleep(.3)
             self.assertIsNotNone(browser,'WebView2 debugging endpoint not reachable')
             page=browser.contexts[0].pages[0]
+            # The Portuguese heading is already in the HTML before the deferred scripts run.
+            expect(page.locator('#version')).to_have_text(re.compile(r'^v\d'), timeout=15000)
+            page.add_locator_handler(page.locator('#online-notice'), lambda: page.locator('#online-notice-ok').click())
             page.locator('#language').select_option('pt-BR')
             expect(page.get_by_role('heading',name='Instalação',exact=True)).to_be_visible(timeout=15000)
             url=json.loads((folder/'launcher.json').read_text())['url']

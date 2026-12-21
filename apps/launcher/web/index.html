@@ -664,12 +664,12 @@
                 <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
               </div>
               <p id="play-beta" class="hint play-beta" hidden>Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.</p>
-              <button id="play-drafts" type="button" class="ghost" hidden>O jogo usará os ajustes salvos. Revisar alterações</button>
               <p id="play-server-error" class="field-error" role="alert" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
             </div>
+            <button id="play-drafts" type="button" class="ghost" hidden>O jogo usará os ajustes salvos. Revisar alterações</button>
           </div>
           <div class="play-shortcuts" role="group" aria-label="Opções do jogo">
             <button type="button" id="play-saves" aria-expanded="false" aria-controls="play-saves-panel"><span>Saves</span><small>Veja e gerencie os dados salvos</small></button>
@@ -891,7 +891,6 @@
           <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">
             <div class="online-block">
               <p id="steam-state" role="status">Verificando a Steam…</p>
-              <p id="steam-detail" class="hint" hidden></p>
             </div>
             <div class="online-block">
               <h2>Convites e salas de amigos</h2>
@@ -901,7 +900,8 @@
             </div>
             <div class="online-block">
               <h2>Sua sala</h2>
-              <fieldset id="steam-create" class="row" aria-describedby="steam-state" disabled>
+              <p id="steam-detail" class="hint" hidden></p>
+              <fieldset id="steam-create" class="row" aria-describedby="steam-state steam-detail" disabled>
                 <button id="steam-host" type="button">Criar sala</button>
                 <button id="steam-host-manual" type="button">Criar sala manual</button>
               </fieldset>

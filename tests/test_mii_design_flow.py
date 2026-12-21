@@ -73,6 +73,7 @@ class MiiDesignFlowTests(unittest.TestCase):
             calls.append(route.request.post_data_json)
             route.fulfill(json={'ok':True,'data':{}})
         page.route('**/api/play', play)
+        page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
         page.locator('#play-offline').click()
@@ -93,14 +94,17 @@ class MiiDesignFlowTests(unittest.TestCase):
         expect(page.locator('#mii-workshop')).to_be_visible()
         expect(page.locator('#mii-save')).to_have_text('Salvar e continuar')
         self.assertFalse(calls)
-        page.locator('#mii-save').click()
+        # Saving the profile finishes asynchronously before the play action starts.
+        with page.expect_response('**/api/play'):
+            page.locator('#mii-save').click()
         page.wait_for_function('() => !busy')
         self.assertEqual(calls, [{'startup':'offline'}])
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
-        page.locator('#play-offline').click()
+        with page.expect_response('**/api/play'):
+            page.locator('#play-offline').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls[-1], {'startup':'offline'})
+        self.assertEqual(calls, [{'startup':'offline'}, {'startup':'offline'}])
 
     def test_direct_play_editor_can_be_cancelled_without_starting_a_game(self):
         page = self.page

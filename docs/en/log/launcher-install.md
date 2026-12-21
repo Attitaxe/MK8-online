@@ -1,5 +1,13 @@
 # Technical log — Launcher, installation and tools
 
+## Launcher interaction and layout checks
+
+The installer disables Install while checking the data folder and discards outdated drive checks. An incompatible file system blocks installation. Low disk space and hard disk notices remain advisory. The Steam room controls require an available client. Settings returns to the first invalid field and explains a missing upscaler. Keyboard remapping keeps dialog navigation separate from key capture. Each FSR edit uses the last accepted settings so a failed choice cannot leak into a later save.
+
+Filtering a pack exposes the number of selected folders outside the results. Installed mods use compact rows when the table is narrow. Browsing and cancelling a download remain available during play, with changes locked. Manual diagnostic ZIPs can omit captured images independently of the next launch. The F1 theme samples use the colors of the bundled images because the old menu labels and example values no longer match the game.
+
+Browser checks cover English, Brazilian Portuguese and Spanish at 400, 820, 821, 1024 and 1280 pixels. They use temporary profiles, a 121-mod fixture and simulated service, drive and Linux FSR responses.
+
 ## Reusing a package import
 
 The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.

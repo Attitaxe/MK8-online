@@ -285,7 +285,9 @@ The launcher downloads ZIP, RAR and 7Z files up to 4 GiB with completed, clean G
 
 Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from file**, select a ZIP, RAR or 7Z and name the mod. Use an unencrypted, single-volume archive. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. RAR and 7Z require the system archive reader. If it is unavailable, use a ZIP or install manually. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
 
-When an archive contains several `romfs/` folders, **Choose mods from this pack** replaces the name field. Filter by folder or section and use **Select visible** to add the matches to your selection. **Clear selection** also clears hidden choices. Each folder gets its own switch. The picker adds a number to repeated names and shows how many of the 128 slots remain. Disabled mods use slots too.
+When an archive contains several `romfs/` folders, **Choose mods from this pack** replaces the name field. Filter by folder or section and use **Select visible** to add the matches to your selection. The picker counts checked folders hidden by the filter. **Install** includes them and **Clear selection** clears them too. Each folder gets its own switch. The picker adds a number to repeated names and shows how many of the 128 slots remain. Disabled mods use slots too.
+
+You can search installed mods and reopen GameBanana to cancel a download while the game is running. Close the game before installing or editing mods. Use **Clear filters** to see the full load order before moving a mod.
 
 On builds with the native selector, leave **Use drivers as variants** checked to offer compatible driver replacements alongside the originals. Clear it to use those folders as ordinary replacements. Enable the mods you want after installation. A collection with a single `romfs/` folder installs as one mod. Choose its drivers after installation under **Use as → Variant**.
 
@@ -341,7 +343,7 @@ Debug mode can affect performance. It applies to one launch. Choose **Disabled**
 1. To include a game window screenshot, check the option before playing. It defaults to off. Capturing an image may briefly pause the game and can show player names without redaction.
 2. Press **F10** as soon as you notice the problem. The timeline includes up to 30 seconds of prior history (limited to 4,096 frames) and the following five seconds. The optional image shows the next presented frame. If the game stops presenting frames, use the launcher's hang report.
 3. Keep playing for five seconds. Further presses during that interval are ignored. You can mark up to three incidents per launch.
-4. Create the report before closing the launcher or starting another game. Review the ZIP before sharing it. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
+4. Create the report before closing the launcher or starting another game. If you enabled screenshots, you can omit them from this ZIP without changing the next launch. Support shows the image count for the latest ZIP. Review it before sharing. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
 
 With the updated runtime, the first qualifying gap between frames over 100 ms and under two seconds on a course automatically creates `hitch.log`. The detector waits five seconds after course entry or a pause of at least two seconds. It skips the menu identified as Gu_Menu and active manual captures. This log uses the same timeline without an image and leaves all three F10 slots available. Use F10 for visual problems that do not affect frame timing.
 

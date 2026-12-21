@@ -663,7 +663,10 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 #support-credits span { min-width: 7.2rem; color: var(--text); font-weight: 600; letter-spacing: .02em; }
 #support-credits a { color: var(--muted); text-decoration: none; }
 #support-credits a:is(:hover, :focus-visible) { color: var(--accent); text-decoration: underline; }
-#support-credits a:not(:last-child)::after { content: "·"; margin-inline-start: .55rem; color: var(--line-2); }
+#support-credits a:not(:last-child)::after {
+  content: ""; display: inline-block; vertical-align: middle; margin-inline-start: .55rem;
+  width: .18rem; height: .18rem; border-radius: 50%; background: var(--line-2);
+}
 main > #support > footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 1rem 0 0; margin-top: auto; border-top: 1px solid var(--line); }
 #settings-fields, #font-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-group, .settings-dlc { margin-bottom: var(--space); }

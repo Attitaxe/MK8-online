@@ -1,5 +1,13 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Interação e disposição dos controles do launcher
+
+O instalador desativa Instalar enquanto verifica a pasta de dados e descarta resultados de caminhos anteriores. Um sistema de arquivos incompatível impede a instalação. Pouco espaço e uso de HD continuam como avisos. A criação de salas exige a Steam disponível. Configurações volta ao primeiro campo inválido e explica quando falta um ampliador. O mapeamento do teclado separa a navegação na janela da captura de teclas. Cada alteração de FSR parte dos últimos valores aceitos para evitar que uma escolha rejeitada seja salva depois.
+
+O filtro de pacotes indica quantas pastas marcadas ficaram fora dos resultados. Os mods instalados usam linhas compactas em tabelas estreitas. Durante o jogo, é possível consultar a lista e cancelar um download, com as alterações bloqueadas. Um ZIP de diagnóstico manual pode omitir as imagens capturadas sem afetar a próxima execução. As amostras dos temas do F1 usam as cores das imagens incluídas porque os rótulos e valores do menu antigo já não correspondem ao jogo.
+
+Os testes no navegador cobrem inglês, português brasileiro e espanhol em larguras de 400, 820, 821, 1024 e 1280 pixels. Usam perfis temporários, uma lista de 121 mods e respostas simuladas de serviços, discos e FSR no Linux.
+
 ## Reutilização de uma importação por pacotes
 
 O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.
