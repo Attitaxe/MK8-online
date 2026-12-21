@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Controllers hidden by Steam Input in online games — 2026-12-21
+
+In 0.8.1 a player's controller worked offline, but online the game only answered to the keyboard. Their offline log listed the controller (3537:1010) only as a Windows GameInput device. Since 0.8.1 the launcher removes `SteamAppId` and `SteamGameId` from Infinity and Rustendo games on Windows, to keep Steam's shader recorder out, and the runtime started its GameInput reader only when one of them was present.
+
+The launcher now sets `MK8_STEAM_INPUT=1` when it removes either id, and the runtime starts the reader for that too. The ids stay out of the game and the Fossilize layer stays off. Automated tests cover the variable the online game receives and the condition that starts the reader. Not yet tested: a physical controller with Steam Input in an online game.
+
 ## Windows pairing and rumble
 
 Press the red SYNC button on one new Wii Remote or Wii U Pro Controller and select **Settings → Launcher settings → Pair controller**. Windows authenticates the controller over Bluetooth and enables its HID service. The launcher verifies the connection and never removes existing pairings. If an old blank-PIN pairing prevents reconnection, remove only that controller in Windows before retrying.

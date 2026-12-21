@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Controles escondidos pelo Steam Input no online — 21/12/2026
+
+Na 0.8.1, o controle de um jogador funcionava offline, mas no online o jogo só respondia ao teclado. O log offline dele mostrava o controle (3537:1010) apenas como dispositivo do GameInput do Windows. Desde a 0.8.1, o launcher remove `SteamAppId` e `SteamGameId` dos jogos do Infinity e do Rustendo no Windows, para manter fora o gravador de shaders da Steam, e o runtime só iniciava a leitura pelo GameInput quando um deles existia.
+
+Agora o launcher define `MK8_STEAM_INPUT=1` quando remove um desses ids, e o runtime também inicia a leitura nesse caso. Os ids continuam fora do jogo e a camada Fossilize continua desligada. Testes automatizados cobrem a variável que o jogo online recebe e a condição que inicia a leitura. Ainda não testado: um controle físico com Steam Input em um jogo online.
+
 ## Pareamento no Windows e vibração
 
 Pressione o botão vermelho SYNC em um Wii Remote ou Wii U Pro Controller novo e selecione **Configurações → Configurações do launcher → Parear controle**. O Windows autentica o controle por Bluetooth e ativa o serviço HID. O launcher verifica a conexão e não remove pareamentos existentes. Se um pareamento antigo com PIN em branco impedir a reconexão, remova apenas esse controle no Windows antes de tentar novamente.

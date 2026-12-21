@@ -586,6 +586,12 @@ void mk8_select_joystick_backends(bool eight_players) {
     SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_WGI, "1", SDL_HINT_OVERRIDE);
 }
 
+// Steam can hide controllers from SDL. The launcher starts an online game without Steam's ids (its shader recorder
+// would take the game for application 480) and sets MK8_STEAM_INPUT when it had them.
+static bool steam_session(void) {
+    return SDL_getenv("SteamAppId") || SDL_getenv("SteamGameId") || SDL_getenv("MK8_STEAM_INPUT");
+}
+
 bool mk8_init_window_input(void) {
     extern int mk8_eight_players(void);
     mk8_select_joystick_backends(mk8_eight_players() != 0);
@@ -606,7 +612,7 @@ bool mk8_init_window_input(void) {
             fprintf(stderr, "[input] Steam overlay loaded; Windows lists %d XInput-class controller(s)\n",
                     windows_xinput_controllers());
     }
-    if (input || (!SDL_getenv("SteamAppId") && !SDL_getenv("SteamGameId"))) return true;
+    if (input || !steam_session()) return true;
     if (!steam_motion_enabled) {
         steam_motion_enabled = true;
         atexit(mk8_stop_steam_motion);
