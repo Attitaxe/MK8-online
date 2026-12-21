@@ -164,6 +164,12 @@ On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 
 
 A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
 
+## Concurrent requests at launcher startup
+
+On `a2487b76`, several connections could claim the same idle HTTP worker before it woke up. Requests for stylesheets such as `fsr.css` and `gamebanana.css` then waited behind open connections. The launcher now uses [tiny_http_dh](../THIRD_PARTY.md#launcher-http-server), which counts queued work when assigning workers. The regression test sends six requests and keeps all six connections open until the server has handled them. WebKit crash recovery is unchanged.
+
+With fresh profiles and a four-second navigation timeout, Chromium loaded Settings on Ubuntu 24.04 in 10/18 starts before the change and 36/36 after it. Windows went from 18/18 to 36/36. The socket test reproduced the stall on both systems. In native windows, Settings opened on 11/12 attempts before and 12/12 after on WebKitGTK 2.52.6 under Xvfb. All six Windows WebView2 checks passed with the fix.
+
 ## Linux launcher recovery after a WebKit page crash
 
 On Ubuntu 24.04 with X11, WebKitGTK 2.52.6 and a GTX 1650 SUPER, the launcher server still responded after the window went gray. The same page stayed responsive with WebGL disabled and reported a page process crash with WebGL enabled. The exact driver or rendering call is unknown.

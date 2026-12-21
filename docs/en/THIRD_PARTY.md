@@ -22,6 +22,10 @@ The launcher uses [UniCase](https://github.com/seanmonstar/unicase) for Unicode 
 
 The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11.3. [Project](https://github.com/twbs/icons/tree/v1.11.3) · [MIT license](../licenses/bootstrap-icons-MIT.txt)
 
+## Launcher HTTP server
+
+The launcher uses [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.12.4), Danny Heijl’s fork of tiny_http (MIT or Apache-2.0). It includes the [worker scheduling fix](https://github.com/tiny-http/tiny-http/pull/291). The relay still uses tiny_http 0.12.0.
+
 ## GameBanana
 
 For RAR and 7Z imports the launcher reads entries with the system [libarchive](https://www.libarchive.org/) library (Windows archiveint.dll or Linux libarchive.so.13). No archive library is bundled.

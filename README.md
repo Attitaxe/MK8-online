@@ -59,6 +59,8 @@ Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize 
 
 On Linux without Python 3.12, the 0.8.0 launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1.
 
+**Development builds** fix an intermittent startup problem that could leave the launcher blank or unresponsive, especially on Ubuntu. This fix requires no game rebuild.
+
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused.
 
 **Steam Deck (new, in testing):** in Desktop Mode, open the AppImage and accept creating the Ubuntu environment; it prepares everything itself and adds a **MK8-online — Play** entry to add to Steam for Game Mode. [Step by step](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox)

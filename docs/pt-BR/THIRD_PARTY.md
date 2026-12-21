@@ -20,6 +20,10 @@ O launcher usa [UniCase](https://github.com/seanmonstar/unicase) para comparar I
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)
 
+## Servidor HTTP do launcher
+
+O launcher usa [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.12.4), fork do tiny_http mantido por Danny Heijl (MIT ou Apache-2.0). Essa versão inclui a [correção do escalonamento das threads](https://github.com/tiny-http/tiny-http/pull/291). O relay continua com tiny_http 0.12.0.
+
 ## GameBanana
 
 Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive](https://www.libarchive.org/) do sistema (archiveint.dll no Windows ou libarchive.so.13 no Linux). O launcher não distribui essa biblioteca.
