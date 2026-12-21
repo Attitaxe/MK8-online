@@ -38,6 +38,7 @@ const char *const g_tunic_colours[N_TUNIC_COLOURS]={"Default"};
 const char *const g_heart_colours[N_HEART_COLOURS]={"Default"};
 static int windows,reboots,notices;
 uint64_t g_mk8_game_frames, g_mk8_output_frames;
+bool g_mk8_submitted_only;
 static unsigned view;
 bool mk8_camera_menu_enabled(void) { return true; }
 unsigned mk8_camera_menu_choice(unsigned seat) { assert(!seat); return view; }
@@ -154,6 +155,10 @@ int main(int argc,char **argv) {
                 }
                 assert(strstr(find(MK8_MENU_ADVANCED,"Game frames").value,"ms"));
                 assert(strstr(find(MK8_MENU_ADVANCED,"Output frames").value,"FPS"));
+                g_mk8_submitted_only=true;
+                mk8_settings_values_sync();
+                assert(strstr(find(MK8_MENU_ADVANCED,"Submitted frames").help,"unavailable"));
+                g_mk8_submitted_only=false;
                 assert(!strcmp(find(2,"Calibrate sticks").value,"Apply 6%"));
                 assert(mk8_stick_deadzone_percent()==10);
                 request(SETTINGS_ACTIVATE,id_cal,0);

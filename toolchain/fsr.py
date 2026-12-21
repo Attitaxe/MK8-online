@@ -310,16 +310,16 @@ def prepare_settings(runtime):
     replace('ui/menu.mm', 'out_ratio = dr ? 1.0 + (double)dg / dr : 1.0;',
             'if (t0 && now > t0) { game_fps = dr / (now - t0); present_fps = (dr + dg) / (now - t0); }')
     replace('ui/menu.mm', 'if (out_ratio > 1.05) ImGui::Text("%.0f fps (%.0f with frame generation)", io.Framerate, io.Framerate * out_ratio);\n            else ImGui::Text("%.0f fps", io.Framerate);',
-            'if (game_fps > 0) ImGui::Text("Game %.0f FPS | Output %.0f FPS | %.1f ms", game_fps, present_fps, 1000.0 / game_fps);')
+            'if (game_fps > 0) ImGui::Text("Game %.0f FPS | %s %.0f FPS | %.1f ms", game_fps, g_mk8_submitted_only ? "Submitted" : "Output", present_fps, 1000.0 / game_fps);')
     # Count real and repeated window submissions separately. A held frame can refresh
     # the display without the game rendering a new frame.
-    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;', 'extern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
-    replace('nvn/framegen.c', 'uint64_t g_fg_real, g_fg_generated;', 'uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
+    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;', 'extern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;\nextern bool g_mk8_submitted_only;\nuint64_t mk8_output_frame_delta(bool *submitted_only);')
+    replace('nvn/framegen.c', 'uint64_t g_fg_real, g_fg_generated;', 'uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;\nbool g_mk8_submitted_only;')
     replace('ui/menu.mm', 'uint64_t dr = g_fg_real - real0, dg = g_fg_generated - gen0;', 'uint64_t dr = g_mk8_game_frames - real0, output = g_mk8_output_frames - gen0;')
     replace('ui/menu.mm', 'present_fps = (dr + dg) / (now - t0);', 'present_fps = output / (now - t0);')
     replace('ui/menu.mm', 'real0 = g_fg_real, gen0 = g_fg_generated, t0 = now;', 'real0 = g_mk8_game_frames, gen0 = g_mk8_output_frames, t0 = now;')
     replace('nvn/vulkan/device.c', 'else vk_frame_end(shot || req ? shot_path : NULL);',
-            'else vk_frame_end(shot || req ? shot_path : NULL);\n        g_mk8_output_frames++;\n        if (!g_held) g_mk8_game_frames++;')
+            'else vk_frame_end(shot || req ? shot_path : NULL);\n        g_mk8_output_frames += mk8_output_frame_delta(&g_mk8_submitted_only);\n        if (!g_held) g_mk8_game_frames++;')
     # Increment after the intermediate frame is submitted.
     replace('nvn/framegen.c', '    if (gen) g_fg_generated++;', '    // The Vulkan presenter counts the generated image after submission.')
     replace('nvn/vulkan/device.c', 'vk_frame_end(fg_base[0] ? gen_path : NULL);', 'vk_frame_end(fg_base[0] ? gen_path : NULL);\n                g_fg_generated++; g_mk8_output_frames++;')

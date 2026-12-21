@@ -185,7 +185,11 @@ static void performance_rows(Mk8Setting *v,uint64_t now,Mk8MenuLanguage lang) {
     }
     pc_row(v,GAME_RATE,0,0,mk8_menu_text(lang,"Game frames","Quadros do jogo","Cuadros del juego"),"...",
            mk8_menu_text(lang,"Rendered FPS and mean frame time.","FPS e tempo médio por quadro.","FPS y tiempo medio por cuadro."));
-    pc_row(v+1,OUTPUT_RATE,0,0,mk8_menu_text(lang,"Output frames","Quadros de saída","Cuadros de salida"),"...",
+    pc_row(v+1,OUTPUT_RATE,0,0,g_mk8_submitted_only ?
+           mk8_menu_text(lang,"Submitted frames","Quadros enviados","Cuadros enviados") :
+           mk8_menu_text(lang,"Output frames","Quadros de saída","Cuadros de salida"),"...",
+           g_mk8_submitted_only ?
+           mk8_menu_text(lang,"Provider output count unavailable.","Sem contagem de saída do provedor.","Sin recuento de salida del proveedor.") :
            mk8_menu_text(lang,"Includes generated frames.","Inclui quadros gerados.","Incluye cuadros generados."));
     if(rates.fps>0) snprintf(v->value,sizeof v->value,"%.0f FPS  %.1f ms",rates.fps,1000/rates.fps);
     if(rates.presented>0) snprintf(v[1].value,sizeof v[1].value,"%.0f FPS",rates.presented);
