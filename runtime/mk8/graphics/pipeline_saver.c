@@ -31,7 +31,8 @@ static void *saver(void *arg) {
     for (;;) {
         plat_sleep_until_ns(plat_now_ns() + POLL_NS);
         uint64_t built = atomic_load(&g_built), now = plat_now_ns();
-        if (built == saved || now - atomic_load(&g_last_built_ns) < QUIET_NS || now - last_save < INTERVAL_NS) continue;
+        uint64_t last_built = atomic_load(&g_last_built_ns);
+        if (built == saved || last_built > now || now - last_built < QUIET_NS || now - last_save < INTERVAL_NS) continue;
         uint64_t t0 = plat_now_ns();
         bool ok = mk8_pipeline_cache_save();
         last_save = plat_now_ns();
