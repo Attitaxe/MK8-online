@@ -23,7 +23,8 @@ sha2.workspace = true
 md-5 = "0.10" # GameBanana's file checksums
 rand.workspace = true
 libloading = "0.8"
-tiny_http = "0.12"
+# Includes tiny-http #291 for concurrent WebView startup requests.
+tiny_http = { package = "tiny_http_dh", version = "0.12.4" }
 unicase = "2.10"
 tauri = { version = "2", features = [] }
 rfd = "0.17"

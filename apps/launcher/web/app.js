@@ -83,7 +83,7 @@ $("notice-close").onclick = () => notice("");
 let firstMissingField;
 document.addEventListener("invalid", event => {
   const field = event.target;
-  if (!field.validity.valueMissing) return;
+  if (!field.validity.valueMissing || field.form?.id === "game-settings") return;
   event.preventDefault();
   field.classList.add("missing-field");
   field.setAttribute("aria-invalid", "true");
@@ -205,6 +205,8 @@ document.querySelectorAll("#play .play-shortcuts button").forEach(button => {
       $(option.getAttribute("aria-controls")).hidden = !visible;
     }
     if (expand && section === "play-content-panel" && !$("play-mods").hidden) refreshRomfsMods();
+    if (expand && $(section).getBoundingClientRect().top > main.getBoundingClientRect().bottom - 100)
+      button.scrollIntoView({ block: "start" });
   };
 });
 document
@@ -345,11 +347,15 @@ function updateSettingsLock() {
   const fields = $("settings-fields");
   const disabled = locked || !settingsLoaded;
   if (fields.disabled !== disabled) fields.disabled = disabled;
-  const mode = document.querySelector('[data-key="upscaler"]')?.value;
+  const upscaler = settingInput("upscaler");
+  const mode = upscaler?.value;
   const pendingProvider = mode && mode !== settingsBaseline.upscaler && !graphicsReady(mode);
+  $("settings-provider").hidden = locked || !pendingProvider;
+  $("play-drafts").hidden = !settingsDirty || locked;
   $("settings-save").disabled = locked || !settingsLoaded || !settingsDirty || pendingProvider;
   const pending = gamePid ? "Encerre o jogo para alterar as configurações."
     : settingsSyncPending ? "Sincronizando configurações…"
+    : pendingProvider ? `Instale ${upscaler.selectedOptions[0].textContent} ou escolha outro ampliador.`
     : settingsDirty ? "Alterações não salvas." : "";
   if ($("settings-pending").textContent !== i18n.t(pending)) i18n.text($("settings-pending"), pending);
 }
@@ -400,7 +406,7 @@ document.addEventListener("change", (event) => {
 window.addEventListener("gamesettingsloaded", showGraphicsPreset);
 
 function markSettingsDirty() {
-  settingsDirty = true;
+  settingsDirty = Object.keys(changedGameSettings()).length > 0;
   updateSettingsLock();
 }
 function changedGameSettings() {
@@ -944,6 +950,11 @@ let modsCrash = false;
 let editModId = null;
 let deleteModId = null;
 const modsList = $("romfs-mods-list");
+function updateModLock() {
+  const locked = modsLocked || savingMod || modsImporting;
+  for (const control of [modsList, $("install-mod"), $("open-mods"), $("recover-mods"), $("gb-install")])
+    control.disabled = locked;
+}
 const modEditDialog = $("mod-edit-dialog");
 const modCrashDialog = $("mod-crash-dialog");
 let crashDialogShown = false;
@@ -1020,6 +1031,7 @@ function filterInstalledMods() {
   i18n.text($("romfs-mods-order"), partial ? "Limpe os filtros para alterar a ordem dos mods."
     : "Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.");
   $("mod-no-matches").hidden = !!shown;
+  $("mod-clear-filters").hidden = !modSearch.value && !enabledOnly.checked;
   $("romfs-mods-rows").closest("table").hidden = !shown;
   i18n.text($("mod-list-count"), `Exibindo ${shown} de ${rows.length}`);
 }
@@ -1033,13 +1045,17 @@ function clearModFilters() {
 modSearch.oninput = enabledOnly.onchange = filterInstalledMods;
 $("mod-clear-filters").onclick = () => { clearModFilters(); modSearch.focus(); };
 
-function focusMod(id, action) {
-  if (!id || document.activeElement !== document.body) return;
-  const controls = [...$("romfs-mods-rows").querySelectorAll("[data-mod-id]")];
-  const available = controls.filter(control => control.dataset.modId === id && !control.matches(":disabled"));
-  const control = available.find(control => control.dataset.modAction === action) || available[0];
-  if (control?.closest("tr")?.hidden) modSearch.focus();
-  else control?.focus();
+function visibleMods() {
+  return [...$("romfs-mods-rows").querySelectorAll("tr:not([hidden]) .addon-switch")];
+}
+
+function focusMod(id, action, index = -1) {
+  if (!id || !document.activeElement.matches("body, dialog:not([open]) *")) return;
+  const visible = visibleMods();
+  const toggle = visible.find(input => input.dataset.modId === id) || visible[Math.min(index, visible.length - 1)];
+  const button = toggle?.closest("tr").querySelector(`[data-mod-action="${action}"]:enabled`);
+  const fallback = $("romfs-mods-table").hidden ? $("browse-gamebanana") : modSearch;
+  (button || toggle || fallback).focus();
 }
 
 function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
@@ -1089,8 +1105,6 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
         () => openModUsage(id, enabled, mode, entry, target, mods));
       button.dataset.mode = mode;
       button.disabled = !variant_support;
-      button.id = "mod-usage-" + index;
-      button.setAttribute("aria-labelledby", button.id + " " + modName.id);
       row.insertCell().append(button);
       const detail = document.createElement("small");
       if (mode === "link" && !target?.enabled) {
@@ -1127,6 +1141,10 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
         modDeleteDialog.showModal();
       }));
     row.insertCell().append(actions);
+    for (const button of row.querySelectorAll("button")) {
+      button.id = "mod-" + button.dataset.modAction + "-" + index;
+      button.setAttribute("aria-labelledby", button.id + " " + modName.id);
+    }
     return row;
   }));
   $("mods-recovery").hidden = !recovery;
@@ -1134,7 +1152,7 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
   $("romfs-mods-empty").hidden = mods.length > 0;
   if (!mods.length || importedMod && !modsImporting) clearModFilters();
   else filterInstalledMods();
-  modsList.disabled = modsLocked || savingMod;
+  updateModLock();
   if (importedMod && !modsImporting) {
     focusMod(importedMod, variant_support ? "configure" : "toggle");
     importedMod = null;
@@ -1256,7 +1274,6 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
     list.scrollTop = 0;
     refresh();
   };
-  filter.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
   return {
     update() {
       const count = available.filter(r => r.check.checked).length;
@@ -1419,7 +1436,8 @@ async function updateRomfsMods(change, errorField) {
   if (savingMod || modsLocked) return false;
   savingMod = true;
   ++modsRequest;
-  modsList.disabled = true;
+  const index = visibleMods().findIndex(input => input.dataset.modId === change.id);
+  updateModLock();
   renderStartButton();
   try {
     if (change.action === "import") {
@@ -1438,9 +1456,9 @@ async function updateRomfsMods(change, errorField) {
     return false;
   } finally {
     savingMod = false;
-    modsList.disabled = modsLocked || modsImporting;
+    updateModLock();
     renderStartButton();
-    focusMod(change.id, change.action || "toggle");
+    focusMod(change.id, change.action || "toggle", index);
   }
 }
 
@@ -1454,6 +1472,9 @@ function updateModImport(job) {
   const message = { running: "Instalando mod RomFS…", done: "Instalação concluída. Ative os mods na lista para usá-los.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
   if (wasInstalling && !modsImporting) {
+    const bounds = status.getBoundingClientRect();
+    if (job.state === "failed" && (!bounds.height || bounds.top < main.getBoundingClientRect().top || bounds.bottom > main.getBoundingClientRect().bottom))
+      notice(job.detail, true);
     if (job.state !== "done") importedMod = null;
     refreshRomfsMods();
   }
@@ -1476,6 +1497,9 @@ function resetCollection() {
 
 function countChoices() {
   const count = modChoices.querySelectorAll(":checked").length;
+  const hidden = modChoices.querySelectorAll("label[hidden] :checked").length;
+  $("mod-hidden-count").hidden = !hidden;
+  if (hidden) i18n.text($("mod-hidden-count"), `Pastas marcadas fora do filtro: ${hidden}. A instalação inclui todas as pastas marcadas.`);
   const full = count > collection.slots;
   $("mod-count").classList.toggle("error", full);
   $("mod-edit-submit").disabled = !count || full;
@@ -1522,6 +1546,9 @@ function showCollection(data) {
   $("mod-zip").scrollLeft = $("mod-zip").scrollWidth;
 }
 
+for (const id of ["mod-filter", "mod-driver-filter"]) {
+  $(id).onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+}
 $("mod-filter").oninput = event => {
   const query = event.target.value.toLowerCase().trim();
   for (const row of modChoices.children) row.hidden = !row.textContent.toLowerCase().includes(query);
@@ -1529,6 +1556,7 @@ $("mod-filter").oninput = event => {
   modChoices.hidden = empty;
   $("mod-empty").hidden = !empty;
   $("mod-select").disabled = empty;
+  countChoices();
 };
 modChoices.onchange = countChoices;
 $("mod-select").onclick = () => {
@@ -1606,7 +1634,11 @@ $("mod-edit-form").onsubmit = async event => {
   }
 };
 $("mod-delete-confirm").onclick = async () => {
-  if (await updateRomfsMods({ action: "delete", id: deleteModId }, $("mod-delete-error"))) modDeleteDialog.close();
+  const index = visibleMods().findIndex(input => input.dataset.modId === deleteModId);
+  if (await updateRomfsMods({ action: "delete", id: deleteModId }, $("mod-delete-error"))) {
+    modDeleteDialog.close();
+    focusMod(deleteModId, "delete", index);
+  }
 };
 $("recover-mods").onclick = async () => {
   if (await updateRomfsMods({ action: "recover" })) {
@@ -2296,6 +2328,7 @@ function steamJoinButtons(lobby, manualLabel = "Entrar") {
 }
 function renderSteam() {
   const data = steamData;
+  $("steam-create").disabled = !data;
   const hosting = !!data?.room && !!previousSession?.hosting;
   $("steam-invites").replaceChildren(...(data?.invites ?? []).map((invite) =>
     listItem(i18n.t("Convite de {0}").replace("{0}", invite.friend), [
@@ -2666,6 +2699,14 @@ async function refreshStatus() {
   $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
   $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
   debugPng.checked = !!status.debug_screenshots;
+  i18n.text($("debug-capture-label"), gamePid
+    ? "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores."
+    : "Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.");
+  $("report-run").hidden = !status.report_screenshots;
+  i18n.text($("report-source"), gamePid ? "Relatório da partida atual" : "Relatório da última partida");
+  $("report-images").hidden = !status.last_report || status.last_report_images == null;
+  if (!$("report-images").hidden) i18n.text($("report-images"), status.last_report_images
+    ? `Imagens no último ZIP: ${status.last_report_images}. Confira antes de compartilhar.` : "Último ZIP sem imagens do jogo.");
   debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
   i18n.text($("debug-detail"), debugDetails[profile]);
   const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
@@ -2702,7 +2743,7 @@ async function refreshStatus() {
     refreshRomfsMods();
   modsCrash = nextModsCrash;
   modsLocked = nextModsLocked;
-  modsList.disabled = modsLocked || savingMod;
+  updateModLock();
   $("save-import-fields").disabled = running || status.setup?.state === "running" || dlcBusy
     || !!status.game_pid || status.session.hosting || status.session.connected || status.session.steam_active;
   i18n.text($("version"), "v" + status.version);

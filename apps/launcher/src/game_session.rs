@@ -275,16 +275,19 @@ pub fn run() -> Result<i32> {
             std::env::set_var(key, value);
         }
         // Steam rooms leave Steam's test application (480) in this environment, and Steam's shader recorder then
-        // treats the game as that one. Infinity uses nothing of Steam.
+        // treats the game as that one. The online servers use nothing of Steam, but Steam Input can still hide the
+        // controllers from SDL: MK8_STEAM_INPUT keeps the runtime reading them through GameInput.
         #[cfg(windows)]
         {
-            for key in [
-                "SteamAppId",
-                "SteamGameId",
-                "ENABLE_VK_LAYER_VALVE_steam_fossilize_1",
-            ] {
+            let mut steam = false;
+            for key in ["SteamAppId", "SteamGameId"] {
+                steam |= std::env::var_os(key).is_some_and(|value| !value.is_empty());
                 std::env::remove_var(key);
             }
+            if steam {
+                std::env::set_var("MK8_STEAM_INPUT", "1");
+            }
+            std::env::remove_var("ENABLE_VK_LAYER_VALVE_steam_fossilize_1");
             std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
         }
     }

@@ -59,6 +59,8 @@ Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize 
 
 On Linux without Python 3.12, the 0.8.0 launcher installs its private interpreter without the optional symbolic links that blocked setup in 0.7.1.
 
+**Development builds** fix an intermittent startup problem that could leave the launcher blank or unresponsive, especially on Ubuntu. This fix requires no game rebuild.
+
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused.
 
 **Steam Deck (new, in testing):** in Desktop Mode, open the AppImage and accept creating the Ubuntu environment; it prepares everything itself and adds a **MK8-online — Play** entry to add to Steam for Game Mode. [Step by step](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox)
@@ -87,6 +89,7 @@ If you select an already extracted game folder, use one with the 4.0.1 update ap
 After a successful package build, the launcher selects `imports/mk8-4.0.1/extracted` in your data folder for future rebuilds. Keep that folder. You can remove local copies of the base and update packages if you have backups. Installed DLC is reused separately from `dlc`. Keep the DLC package and keys backed up for a fresh import or repair.
 
 Under **Settings → In-game settings → Controls**, adjust the stick dead zone and rumble intensity or select a binding and press the new input.
+In the keyboard dialog, **Tab** moves between buttons and **Esc** cancels. Choose **Bind Tab** to assign that key. Play uses your last saved settings and offers a link to review any edits.
 Under **Image**, preview bloom on N64 Rainbow Road or enable 60 FPS for three to eight local players. 0.8.0 also offers **Experimental → 5–8 player local split-screen**. Save the setting and restart the game. This mode enables parallel draw recording by default on compatible configurations. See the [graphics guide](docs/en/GUIDE.md#graphics).
 Launcher game settings include short descriptions, lock while the game runs, and refresh from the game when it closes. To delete a saved Mii, select it in **Mii Profile** and confirm using the trash button.
 
@@ -125,6 +128,8 @@ MK8-online is a **public test**. It reaches the menu and completes full cups, an
 The project credits are at the bottom of **Support**.
 
 Review the ZIP before sharing it. Since 0.8.0, reports include CTGP and FSR installation logs when available. On Linux, Python 3 can create the report if `bsdtar` is missing.
+
+Enabling F10 screenshots affects one game session. When you create a report, you can leave its screenshots out of the ZIP. Support shows how many images the latest ZIP contains.
 
 To investigate a recurring problem, choose a profile under **Support → Debug mode** before starting the game. It applies to one launch. On supported builds, press **F10** when you see the problem and wait five seconds before creating the report. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 

@@ -18,7 +18,7 @@ The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title,
 
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
-Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
+Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Screenshots require opt-in before launching. Each manual report can omit them, and Support shows the number included in the latest ZIP. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 
 0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
 
@@ -31,6 +31,8 @@ Home/Guide opens settings by default. Turn off **Home opens settings** under Con
 F1 preserves the launcher’s 5–8 player and rendering switches, recognizes shared races through eight players and uses both paired Joy-Cons for navigation and calibration. Settings help, values and multiplayer notices follow the launcher language. Crash recovery tracks the mods loaded for the run. [Runtime checks](log/integration.md#settings-controllers-mods-and-presentation)
 
 Development builds offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. The launcher offers an experimental 5.1 Surround switch, off by default. The original stereo renderer handles both default playback and fallback. F1 also offers Auto. Physical speaker routing remains unverified. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)
+
+Development builds fix a [launcher startup stall](log/launcher-install.md#concurrent-requests-at-launcher-startup) when the webview requests several files at once. Building the launcher from source now requires Rust 1.98.1 or newer.
 
 0.8.0 translates more tool and game preparation messages, checks for updates in the background and skips repeated reads of hidden logs after jobs finish.
 

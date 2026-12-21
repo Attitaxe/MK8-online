@@ -38,7 +38,7 @@
   }
 
   function setValue(element, value) {
-    if (element && document.activeElement !== element) element.value = value || '';
+    if (element && (element.tagName === 'SELECT' || document.activeElement !== element)) element.value = value || '';
   }
 
   function render() {
@@ -176,26 +176,24 @@
   }
 
   let pendingSave = Promise.resolve();
-  function save(message) {
+  const keys = { 'fsr-upscaling':'upscaling', 'fsr-provider':'provider_lib', 'fsr-fg':'frame_generation', 'fsr-dxc':'dxc' };
+  function save(id, message) {
     if (settingsLocked()) {
       render();
       return Promise.reject(Error(i18n.t('Feche o jogo ou aguarde a operação atual.')));
     }
-    const snapshot = {
-      upscaling: get('fsr-upscaling').value,
-      provider_lib: get('fsr-provider').value.trim(),
-      frame_generation: get('fsr-fg').value,
-      dxc: get('fsr-dxc').value.trim(),
-    };
+    const field = get(id), value = field.value.trim();
     saving = true;
     render();
     const operation = pendingSave.catch(() => {}).then(async () => {
       try {
-        await api('fsr/settings', snapshot);
+        // Only carry forward preferences accepted by the previous save.
+        await api('fsr/settings', { ...data.settings, [keys[id]]:value });
         await load(true);
         return { message };
       } catch (error) {
         await load(true).catch(() => {});
+        if (field.value.trim() === value) field.value = data.settings[keys[id]] || '';
         throw error;
       } finally {
         if (pendingSave === operation) {
@@ -209,17 +207,17 @@
   }
 
   function afterBrowse(id) {
-    return save(id === 'fsr-dxc' ? 'Compilador DXC salvo.' : 'Provedor FSR salvo.');
+    return save(id, id === 'fsr-dxc' ? 'Compilador DXC salvo.' : 'Provedor FSR salvo.');
   }
 
-  function saveControl(message) {
-    save(message).then(result => notice(result.message), error => notice(error.message, true));
+  function saveControl(id, message) {
+    get(id).onchange = () => save(id, message).then(result => notice(result.message), error => notice(error.message, true));
   }
 
-  get('fsr-upscaling').onchange = () => saveControl('Preferência de ampliação salva. Vale ao iniciar o jogo.');
-  get('fsr-fg').onchange = () => saveControl('Preferência de geração de quadros salva. Vale ao iniciar o jogo.');
-  get('fsr-provider').onchange = () => saveControl('Provedor FSR salvo.');
-  get('fsr-dxc').onchange = () => saveControl('Compilador DXC salvo.');
+  saveControl('fsr-upscaling', 'Preferência de ampliação salva. Vale ao iniciar o jogo.');
+  saveControl('fsr-fg', 'Preferência de geração de quadros salva. Vale ao iniciar o jogo.');
+  saveControl('fsr-provider', 'Provedor FSR salvo.');
+  saveControl('fsr-dxc', 'Compilador DXC salvo.');
 
   get('fsr-license-load').onclick = async () => {
     const button = get('fsr-license-load');

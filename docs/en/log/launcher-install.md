@@ -1,5 +1,19 @@
 # Technical log — Launcher, installation and tools
 
+## Launcher interaction and layout checks
+
+The installer disables Install while checking the data folder and discards outdated drive checks. An incompatible file system blocks installation. Low disk space and hard disk notices remain advisory. The Steam room controls require an available client. Settings returns to the first invalid field and explains a missing upscaler. Keyboard remapping keeps dialog navigation separate from key capture. Each FSR edit uses the last accepted settings so a failed choice cannot leak into a later save.
+
+Filtering a pack exposes the number of selected folders outside the results. Installed mods use compact rows when the table is narrow. Browsing and cancelling a download remain available during play, with changes locked. Manual diagnostic ZIPs can omit captured images independently of the next launch. The F1 theme samples use the colors of the bundled images because the old menu labels and example values no longer match the game.
+
+Browser checks cover English, Brazilian Portuguese and Spanish at 400, 820, 821, 1024 and 1280 pixels. They use temporary profiles, a 121-mod fixture and simulated service, drive and Linux FSR responses.
+
+On Ubuntu 24.04, WebKitGTK 2.52.6 also exercised all six main tabs at those widths in all three languages. The checks used the launcher's embedded UI, filtered 121 temporary mod folders, recovered an invalid setting, saved an FSR preference and checked the missing Steam library message. The AMD components stayed uninstalled.
+
+Separate cold-start checks with Chromium sometimes stalled before the scripts ran. With a fresh launcher and browser context per attempt, stylesheet requests were still pending after four seconds in 8 of 18 runs on `a2487b76` and 9 of 18 on `c5f50d7c`. This matches [tiny-http #295](https://github.com/tiny-http/tiny-http/issues/295). An isolated experiment accounting for already queued connections as proposed in [tiny-http #291](https://github.com/tiny-http/tiny-http/pull/291) completed 36 of 36 starts. The launcher still uses the existing dependency.
+
+With the native launcher on Xvfb, the window was still blank after five seconds on two of six starts for both the upstream and updated builds. All six starts of the experimental build displayed the first-run notice within five seconds. These checks measure initial rendering only.
+
 ## Reusing a package import
 
 The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.
@@ -163,6 +177,12 @@ On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 
 ## Windows CPython extraction
 
 A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
+
+## Concurrent requests at launcher startup
+
+On `a2487b76`, several connections could claim the same idle HTTP worker before it woke up. Requests for stylesheets such as `fsr.css` and `gamebanana.css` then waited behind open connections. The launcher now uses [tiny_http_dh](../THIRD_PARTY.md#launcher-http-server), which counts queued work when assigning workers. The regression test sends six requests and keeps all six connections open until the server has handled them. WebKit crash recovery is unchanged.
+
+With fresh profiles and a four-second navigation timeout, Chromium loaded Settings on Ubuntu 24.04 in 10/18 starts before the change and 36/36 after it. Windows went from 18/18 to 36/36. The socket test reproduced the stall on both systems. In native windows, Settings opened on 11/12 attempts before and 12/12 after on WebKitGTK 2.52.6 under Xvfb. All six Windows WebView2 checks passed with the fix.
 
 ## Linux launcher recovery after a WebKit page crash
 

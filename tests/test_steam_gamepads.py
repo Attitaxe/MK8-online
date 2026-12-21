@@ -44,5 +44,6 @@ class SteamGamepadTests(unittest.TestCase):
                        SDL_VIDEO_DRIVER='dummy', SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS='1')
             env.pop('SteamAppId', None)
             env.pop('SteamGameId', None)
+            env.pop('MK8_STEAM_INPUT', None)
             run = subprocess.run([exe], env=env, capture_output=True, text=True, timeout=25)
             self.assertEqual(run.returncode, 0, run.stderr)

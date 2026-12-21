@@ -114,6 +114,7 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
                         scenario['SDL_VIDEO_DRIVER']='dummy'
                         scenario.pop('SteamAppId',None)
                         scenario.pop('SteamGameId',None)
+                        scenario.pop('MK8_STEAM_INPUT',None)
                     if expected=='title-blocked':
                         scenario['LARECOMP_NO_USER_INPUT']='1'
                     if expected=='title-script':

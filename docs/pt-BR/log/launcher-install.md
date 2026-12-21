@@ -1,5 +1,19 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Interação e disposição dos controles do launcher
+
+O instalador desativa Instalar enquanto verifica a pasta de dados e descarta resultados de caminhos anteriores. Um sistema de arquivos incompatível impede a instalação. Pouco espaço e uso de HD continuam como avisos. A criação de salas exige a Steam disponível. Configurações volta ao primeiro campo inválido e explica quando falta um ampliador. O mapeamento do teclado separa a navegação na janela da captura de teclas. Cada alteração de FSR parte dos últimos valores aceitos para evitar que uma escolha rejeitada seja salva depois.
+
+O filtro de pacotes indica quantas pastas marcadas ficaram fora dos resultados. Os mods instalados usam linhas compactas em tabelas estreitas. Durante o jogo, é possível consultar a lista e cancelar um download, com as alterações bloqueadas. Um ZIP de diagnóstico manual pode omitir as imagens capturadas sem afetar a próxima execução. As amostras dos temas do F1 usam as cores das imagens incluídas porque os rótulos e valores do menu antigo já não correspondem ao jogo.
+
+Os testes no navegador cobrem inglês, português brasileiro e espanhol em larguras de 400, 820, 821, 1024 e 1280 pixels. Usam perfis temporários, uma lista de 121 mods e respostas simuladas de serviços, discos e FSR no Linux.
+
+No Ubuntu 24.04, o WebKitGTK 2.52.6 também percorreu as seis abas principais nessas larguras nos três idiomas. Os testes usaram a interface incorporada ao launcher, filtraram 121 pastas temporárias de mods, recuperaram um campo inválido, salvaram uma preferência de FSR e conferiram a mensagem de biblioteca ausente da Steam. Os componentes da AMD permaneceram desinstalados.
+
+Em testes separados de inicialização com o Chromium, a página às vezes travou antes de executar os scripts. Com um novo launcher e um novo contexto do navegador a cada tentativa, ainda havia folhas de estilo pendentes após quatro segundos em 8 de 18 execuções de `a2487b76` e 9 de 18 de `c5f50d7c`. O sintoma coincide com [tiny-http #295](https://github.com/tiny-http/tiny-http/issues/295). Um experimento isolado que levou em conta as conexões já enfileiradas conforme a proposta [tiny-http #291](https://github.com/tiny-http/tiny-http/pull/291) concluiu as 36 inicializações. O launcher continua usando a dependência atual.
+
+Com o launcher nativo no Xvfb, a janela ainda estava em branco após cinco segundos em duas de seis inicializações tanto na base quanto na versão atualizada. A versão experimental exibiu o aviso inicial em até cinco segundos nas seis execuções. Essas verificações medem apenas a exibição inicial da janela.
+
 ## Reutilização de uma importação por pacotes
 
 O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.
@@ -163,6 +177,12 @@ No Windows, MK8 4.0.1, Mario Kart Stadium, primeira volta, 1280 × 720, RTX 5070
 ## Extração do CPython no Windows
 
 Um relatório da versão 0.8.0 registrou 1.329 erros "Can't restore time" na etapa 1 de 3, após a verificação do SHA-256. O tar do Windows agora mantém a data e a hora da extração com `-m`, como já faz ao extrair o launcher. Outros erros de extração continuam interrompendo a instalação antes da publicação. O teste verifica a data de modificação do interpretador extraído, o reparo e a reutilização. O tipo do volume original é desconhecido.
+
+## Pedidos simultâneos na abertura do launcher
+
+Em `a2487b76`, várias conexões podiam contar com a mesma thread ociosa do servidor HTTP antes que ela acordasse. Os pedidos de folhas de estilo como `fsr.css` e `gamebanana.css` ficavam na fila atrás de conexões abertas. O launcher agora usa [tiny_http_dh](../THIRD_PARTY.md#servidor-http-do-launcher), que leva em conta os pedidos na fila ao distribuir o trabalho. O teste de regressão envia seis pedidos e mantém as seis conexões abertas até o servidor atender a todos. A recuperação após falha do WebKit permanece igual.
+
+Com perfis novos e limite de quatro segundos para a navegação, o Chromium abriu Configurações no Ubuntu 24.04 em 10/18 tentativas antes da mudança e em 36/36 depois. No Windows, passou de 18/18 para 36/36. O teste com sockets reproduziu o travamento nos dois sistemas. Na janela nativa do WebKitGTK 2.52.6 com Xvfb, Configurações abriu em 11/12 tentativas antes e em 12/12 depois. Com a correção, os seis testes no WebView2 do Windows passaram.
 
 ## Recuperação do launcher no Linux após falha da página do WebKit
 
