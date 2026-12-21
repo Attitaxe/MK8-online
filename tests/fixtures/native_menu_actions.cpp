@@ -75,6 +75,8 @@ bool usermods_get(int i,UserMod *out) {
 }
 const char *usermods_crash_note() {return "";}
 bool usermods_changed_since_start() {return changed;}
+static bool variants_changed;
+bool mk8_variants_changed() {return variants_changed;}
 int mk8_shared_mods(int i,int *out,int cap) {
     if(entries.size()!=2 || !entries[1-i].enabled || !cap) return 0;
     *out=1-i; return 1;
@@ -279,7 +281,9 @@ int main() {
     mods("A mod"); assert(entries[0].enabled);
     mods("Load order"); assert(g_mod==1 && !strcmp(entries[1].name,"A mod"));
     back=true; mods(""); back=false; assert(g_mod==-1 && mods_page_used_back());
-    changed=true; saved=false; reboots=0; mods("Restart the game to apply"); assert(!reboots);
+    changed=true; variants_changed=true; observed.clear(); mods("");
+    assert(observed.find("Variant changes")!=std::string::npos && observed.find("Restart the game to apply")==std::string::npos);
+    variants_changed=false; saved=false; reboots=0; mods("Restart the game to apply"); assert(!reboots);
     mods("Cancel"); assert(!confirm_restart && !reboots);
     mods("Restart the game to apply"); mods("Yes, restart the game"); assert(!reboots && confirm_restart);
     saved=true; mods("Yes, restart the game"); assert(reboots==1 && !confirm_restart);
