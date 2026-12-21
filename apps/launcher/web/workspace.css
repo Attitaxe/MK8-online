@@ -68,6 +68,9 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .binding-help { margin: .4rem 0 .75rem; }
 :is(#binding-dialog, .confirmation-dialog) { width: min(28rem, 90vw); padding: 1.25rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); }
 :is(#binding-dialog, .confirmation-dialog)::backdrop { background: rgb(0 0 0 / 65%); }
+#binding-prompt:focus { padding: .8rem; outline: 2px solid var(--accent); outline-offset: 2px; }
+#play-drafts { white-space: normal; }
+.settings-actions:has(#settings-error:not([hidden])) #settings-pending { display: none; }
 .config-controller-preview { width: min(100%, 20rem); margin: .4rem auto .7rem; }
 .config-controller-preview svg { width: 100%; height: auto; display: block; }
 .config-controller-preview [data-pad] { fill: url(#config-pad-rubber); stroke: #777c85; stroke-width: 1.2; }

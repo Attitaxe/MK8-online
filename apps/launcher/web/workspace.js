@@ -229,7 +229,7 @@
   const dialog = document.createElement('dialog');
   dialog.id = 'binding-dialog';
   dialog.setAttribute('aria-labelledby', 'binding-title');
-  i18n.html(dialog, '<h2 id="binding-title"></h2><p id="binding-prompt" role="status"></p><div class="row"><button type="button" id="binding-clear">Limpar tecla</button><button type="button" id="binding-cancel" autofocus>Cancelar</button></div>');
+  i18n.html(dialog, '<h2 id="binding-title"></h2><p id="binding-prompt" role="status"></p><div class="row"><button type="button" id="binding-tab">Usar Tab</button><button type="button" id="binding-clear">Limpar tecla</button><button type="button" id="binding-cancel">Cancelar</button></div>');
   panel.append(dialog);
   let binding, frame;
   const buttons = ['south','east','west','north','lshoulder','rshoulder','ltrigger','rtrigger','back','start','lstick','rstick','dpad_up','dpad_down','dpad_left','dpad_right','guide'];
@@ -275,15 +275,17 @@
       binding = input;
       get('binding-title').textContent = caption.textContent;
       const keyboard = input.dataset.choices === 'keyboard';
-      get('binding-clear').hidden = !keyboard;
-      i18n.text(get('binding-prompt'), keyboard ? 'Pressione uma tecla.' : 'Pressione um botão do controle.');
+      get('binding-clear').hidden = get('binding-tab').hidden = !keyboard;
+      get('binding-prompt').tabIndex = keyboard ? 0 : -1;
+      i18n.text(get('binding-prompt'), keyboard ? 'Pressione uma tecla. Tab navega pelos botões e Esc cancela.' : 'Pressione um botão do controle.');
       if (!keyboard) {
         dialog.querySelector('.row').before(controller);
         controller.hidden = false;
         syncControllerPreview();
       }
       dialog.showModal();
-      if (keyboard) return;
+      if (keyboard) return get('binding-prompt').focus();
+      get('binding-cancel').focus();
       const readPads = () => Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.mapping === 'standard');
       const last = new Map(readPads().map(pad => [pad.index, pad.buttons.map(button => button.pressed)]));
       const scan = () => {
@@ -299,6 +301,7 @@
       scan();
     };
   }
+  get('binding-tab').onclick = () => assignBinding('Tab');
   get('binding-clear').onclick = () => assignBinding('none');
   get('binding-cancel').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
@@ -312,12 +315,15 @@
   new MutationObserver(() => {
     if (fields.disabled && dialog.open) dialog.close();
   }).observe(fields, { attributes: true, attributeFilter: ['disabled'] });
-  dialog.addEventListener('keydown', event => {
-    if (!binding || event.repeat || event.key === 'Escape') return;
-    if (binding.dataset.choices !== 'keyboard') {
-      if (event.key !== 'Tab') event.preventDefault();
-      return;
-    }
+  const prompt = get('binding-prompt');
+  let shift;
+  prompt.onblur = () => { shift = null; };
+  prompt.addEventListener('keyup', event => {
+    if (event.code === shift) assignBinding(keyCodes[shift]);
+  });
+  prompt.addEventListener('keydown', event => {
+    if (binding?.dataset.choices !== 'keyboard' || event.repeat || ['Escape', 'Tab'].includes(event.key)) return;
+    if (event.key === 'Shift') { shift = event.code; return; }
     const code = event.code;
     const value = keyCodes[code] || (/^(Key[A-Z]|Digit[0-9])$/.test(code) ? code.slice(-1)
       : /^Numpad[0-9]$/.test(code) ? 'Keypad ' + code.slice(-1) : event.key);
@@ -371,6 +377,29 @@
   }
   tabs(nav, 'configModule', name => { module = name; applySections(); });
   tabs(subnav, 'configSub', name => { sub = name; focusKey = name === 'image' ? 'theme' : ''; applySections(); });
+  get('play-drafts').onclick = () => {
+    showTab('settings');
+    get('config-tab-video').click();
+    get('config-tab-video').focus();
+  };
+  get('settings-provider').onclick = () => {
+    get('config-sub-image').click();
+    byKey('upscaler').focus();
+  };
+  const error = get('settings-error');
+  form.addEventListener('invalid', event => {
+    const input = event.target;
+    if (input !== form.querySelector('input:invalid')) { event.preventDefault(); return; }
+    sub = input.closest('.settings-group').dataset.configSection;
+    applySections();
+    if (input.validity.valueMissing) return;
+    event.preventDefault();
+    i18n.text(error, `Use um número inteiro de ${input.min} a ${input.max}.`);
+    error.hidden = false;
+    input.focus();
+    input.scrollIntoView({block:'center'});
+  }, true);
+  form.addEventListener('input', () => { error.hidden = true; });
   for (const name of ['focusin', 'input', 'change']) form.addEventListener(name, event => {
     const input = event.target.closest('[data-key]');
     if (input) focusKey = input.dataset.key;

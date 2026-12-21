@@ -347,9 +347,12 @@ function updateSettingsLock() {
   if (fields.disabled !== disabled) fields.disabled = disabled;
   const mode = document.querySelector('[data-key="upscaler"]')?.value;
   const pendingProvider = mode && mode !== settingsBaseline.upscaler && !graphicsReady(mode);
+  $("settings-provider").hidden = locked || !pendingProvider;
+  $("play-drafts").hidden = !settingsDirty || locked;
   $("settings-save").disabled = locked || !settingsLoaded || !settingsDirty || pendingProvider;
   const pending = gamePid ? "Encerre o jogo para alterar as configurações."
     : settingsSyncPending ? "Sincronizando configurações…"
+    : pendingProvider ? "Instale o ampliador selecionado ou escolha outro."
     : settingsDirty ? "Alterações não salvas." : "";
   if ($("settings-pending").textContent !== i18n.t(pending)) i18n.text($("settings-pending"), pending);
 }
@@ -400,7 +403,7 @@ document.addEventListener("change", (event) => {
 window.addEventListener("gamesettingsloaded", showGraphicsPreset);
 
 function markSettingsDirty() {
-  settingsDirty = true;
+  settingsDirty = Object.keys(changedGameSettings()).length > 0;
   updateSettingsLock();
 }
 function changedGameSettings() {

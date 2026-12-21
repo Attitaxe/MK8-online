@@ -663,6 +663,7 @@
                 <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
               </div>
               <p id="play-beta" class="hint play-beta" hidden>Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.</p>
+              <button id="play-drafts" type="button" class="ghost" hidden>O jogo usará os ajustes salvos. Revisar alterações</button>
               <p id="play-server-error" class="field-error" role="alert" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
@@ -1019,6 +1020,8 @@
       <div id="settings-actions" class="row settings-actions" hidden>
         <button type="submit" form="game-settings" id="settings-save" class="primary" disabled>Salvar configurações</button>
         <span id="settings-pending" class="hint" role="status"></span>
+        <button type="button" id="settings-provider" class="ghost" hidden>Ver em Imagem</button>
+        <span id="settings-error" class="field-error" role="alert" hidden></span>
       </div>
     </div>
 

@@ -443,6 +443,23 @@ class SettingsModulesTests(unittest.TestCase):
         expect(page.locator('#notice')).to_contain_text('Atualize a build do jogo para usar as novas cores')
         self.assertEqual((ini.read_bytes(),debug.read_bytes()),saved)
 
+    def test_invalid_hidden_setting_and_reverted_draft(self):
+        page = self.page
+        camera = page.locator('#config-field-camera_distance')
+        original = camera.input_value()
+        camera.fill('22')
+        page.locator('#config-sub-audio').click()
+        page.locator('#settings-save').click()
+        expect(camera).to_be_focused()
+        expect(page.locator('#settings-error')).to_contain_text('75')
+        page.locator('[data-tab="play"]').click()
+        page.locator('#play-drafts').click()
+        camera.fill(original)
+        expect(page.locator('#settings-save')).to_be_disabled()
+        expect(page.locator('#settings-error')).to_be_hidden()
+        page.locator('[data-tab="play"]').click()
+        expect(page.locator('#play-drafts')).to_be_hidden()
+
     def test_linux_video_settings_link_to_fsr_controls(self):
         page = self.page
         link = page.locator('#graphics-linux-fsr')
@@ -468,6 +485,27 @@ class SettingsModulesTests(unittest.TestCase):
         link.click()
         expect(page.locator('#fsr-upscaling')).to_be_visible()
         expect(page.locator('[data-tab="fsr"]')).to_have_attribute('aria-selected', 'true')
+
+        settings = dict(upscaling='off', frame_generation='off', provider_lib='', dxc='')
+        saves = []
+        def save(route):
+            saves.append(route.request.post_data_json)
+            if len(saves) == 1:
+                return route.fulfill(json={'ok':False, 'error':'Save failed'})
+            settings.update(saves[-1])
+            route.fulfill(json={'ok':True, 'data':{}})
+        page.route('**/api/fsr', lambda route: route.fulfill(json={'ok':True, 'data':{
+            'platform':'linux', 'settings':settings, 'state':'not-installed'}}))
+        page.route('**/api/fsr/settings', save)
+        page.evaluate('() => window.mk8Fsr.load(true)')
+        upscale = page.locator('#fsr-upscaling')
+        upscale.focus()
+        upscale.select_option('3.1.6')
+        expect(page.locator('#notice')).to_contain_text('Save failed')
+        expect(upscale).to_have_value('off')
+        with page.expect_response('**/api/fsr/settings'):
+            page.locator('#fsr-fg').select_option('fsr3')
+        self.assertEqual(saves[-1]['upscaling'], 'off')
 
     def test_upscaler_hint_flags_resolutions_without_upscaling(self):
         page = self.page
@@ -531,6 +569,9 @@ class SettingsModulesTests(unittest.TestCase):
         expect(scaler.locator('option[value="fsr4"]')).to_have_js_property('disabled', True)
         scaler.select_option('fsr3')
         expect(page.locator('#settings-save')).to_be_disabled()
+        page.locator('#config-sub-audio').click()
+        page.locator('#settings-provider').click()
+        expect(scaler).to_be_focused()
         expect(page.locator('#graphics-install')).to_be_disabled()
         page.locator('#graphics-license').click()
         expect(page.locator('#graphics-license-text')).to_have_text('Test component license')
@@ -985,6 +1026,10 @@ class SettingsModulesTests(unittest.TestCase):
         pad = page.locator('#config-field-bind_pad_a-binding')
         pad.click()
         expect(page.locator('#binding-dialog #config-controller-preview')).to_be_visible()
+        expect(page.locator('#binding-cancel')).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(page.locator('#binding-dialog')).to_be_hidden()
+        pad.click()
         page.keyboard.press('KeyJ')
         expect(page.locator('#binding-dialog')).to_be_visible()
         page.evaluate('qaButtons[0].pressed = true')
@@ -992,6 +1037,17 @@ class SettingsModulesTests(unittest.TestCase):
         expect(page.locator('#config-field-bind_pad_b')).to_have_value('east')
         expect(page.locator('#binding-dialog')).to_be_hidden()
         page.get_by_text('Mapeamento do teclado', exact=True).click()
+        key = page.locator('#config-field-bind_key_a')
+        original = key.input_value()
+        page.locator('#config-field-bind_key_a-binding').click()
+        for _ in range(3):
+            page.keyboard.press('Tab')
+        expect(page.locator('#binding-cancel')).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(key).to_have_value(original)
+        page.locator('#config-field-bind_key_a-binding').click()
+        page.locator('#binding-tab').click()
+        expect(key).to_have_value('Tab')
         page.locator('#config-field-bind_key_a-binding').click()
         expect(page.locator('#binding-dialog #config-controller-preview')).to_have_count(0)
         page.evaluate('qaButtons[1].pressed = true')

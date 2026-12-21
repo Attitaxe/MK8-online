@@ -1,4 +1,10 @@
 {
+  "O jogo usará os ajustes salvos. Revisar alterações": "El juego usará los ajustes guardados. Revisar cambios",
+  "Ver em Imagem": "Ir a Imagen",
+  "Instale o ampliador selecionado ou escolha outro.": "Instala el reescalador seleccionado o elige otro.",
+  "Pressione uma tecla. Tab navega pelos botões e Esc cancela.": "Pulsa una tecla. Usa Tab para ir a los botones o Esc para cancelar.",
+  "Usar Tab": "Asignar Tab",
+  "Use um número inteiro de {0} a {1}.": "Introduce un número entero de {0} a {1}.",
   "Pastas marcadas fora do filtro: {0}. A instalação inclui todas as pastas marcadas.": "Selecciones ocultas: {0}. Se instalarán todas las carpetas marcadas.",
   "Incluir imagens disponíveis neste ZIP. Elas podem mostrar nomes de jogadores.": "Incluir las capturas disponibles en este ZIP. Pueden mostrar nombres de jugadores.",
   "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores.": "Capturar imágenes con F10 en esta partida. Pueden mostrar nombres de jugadores.",

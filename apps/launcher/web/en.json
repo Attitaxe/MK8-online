@@ -1,4 +1,10 @@
 {
+  "O jogo usará os ajustes salvos. Revisar alterações": "Play uses saved settings. Review changes",
+  "Ver em Imagem": "Go to Image",
+  "Instale o ampliador selecionado ou escolha outro.": "Install the selected upscaler or choose another.",
+  "Pressione uma tecla. Tab navega pelos botões e Esc cancela.": "Press a key. Use Tab to reach the buttons or Esc to cancel.",
+  "Usar Tab": "Bind Tab",
+  "Use um número inteiro de {0} a {1}.": "Enter a whole number from {0} to {1}.",
   "Pastas marcadas fora do filtro: {0}. A instalação inclui todas as pastas marcadas.": "Hidden selections: {0}. Install includes all checked folders.",
   "Incluir imagens disponíveis neste ZIP. Elas podem mostrar nomes de jogadores.": "Include available screenshots in this ZIP. They may show player names.",
   "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores.": "Capture screenshots with F10 this game. They may show player names.",
