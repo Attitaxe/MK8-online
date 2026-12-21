@@ -83,6 +83,8 @@ unsigned mk8_guest_lan_editor_players(uint64_t manager) { (void)manager; return 
 void mk8_auto_lan_menu_tick(uint64_t manager) { (void)manager; }
 void mk8_title_input_phase(enum Mk8TitlePhase phase) { title_active=phase; }
 static unsigned race_input_players;
+static int eight_enabled;
+int mk8_eight_players(void) { return eight_enabled; }
 void mk8_input_race_players(unsigned players) { race_input_players=players; }
 static uint64_t game_root, root_node, root_context;
 uint64_t kernel_heap_size(void) { return HEAP_MAX; }
@@ -773,6 +775,17 @@ static void check_shared_race(uint64_t manager) {
                (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count)==1));
         assert(race_input_players==(cases[i].shared ? (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count) : 0));
     }
+    eight_enabled=1;
+    for(unsigned n=5;n<=8;n++) {
+        ST32(rules+8,n==8 ? 4 : 1);
+        ST32(rules+0x188,n==8 ? 1 : n); ST32(rules+0x19c,n);
+        mk8_settings_page_frame(manager);
+        assert(mk8_settings_shared_race() && race_input_players==n);
+        assert(!mk8_settings_page_toggle());
+    }
+    ST32(rules+0x19c,9); mk8_settings_page_frame(manager);
+    assert(!mk8_settings_shared_race() && !race_input_players);
+    eight_enabled=0; ST32(rules+8,1);
     ST32(scene+0x184,3); mk8_settings_page_frame(manager);
     native_style=true; available=true;
     assert(mk8_settings_page_toggle() && mk8_settings_page_active());

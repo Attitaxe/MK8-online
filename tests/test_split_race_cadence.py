@@ -238,6 +238,7 @@ class SplitRaceCadenceTests(unittest.TestCase):
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_compiler_keeps_mii_and_split_view_adaptations_together(self):
         from test_native_cache import compile_build, make_build
+        import variant_hooks
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             job = make_build(base, 'job')
@@ -250,7 +251,9 @@ class SplitRaceCadenceTests(unittest.TestCase):
             bloom = original.with_name(cadence.BLOOM_UNIT)
             bloom.write_text(HEADER + BLOOM_SOURCE, encoding='utf-8')
             bloom_hash = hashlib.sha256(bloom.read_bytes()).hexdigest()
-            with patch.object(experimental, 'MII_HEAP_SHA256', fixture_hash), patch.object(cadence, 'SHA256', fixture_hash), \
+            # This synthetic unit only contains the Mii and race sites, not the character previews.
+            with patch.dict(variant_hooks.ORIGINAL, clear=True), \
+                    patch.object(experimental, 'MII_HEAP_SHA256', fixture_hash), patch.object(cadence, 'SHA256', fixture_hash), \
                     patch.object(cadence, 'BLOOM_SHA256', bloom_hash):
                 stamps, _ = compile_build(job, base / 'cache')
             adapted = job / 'native-optimized/split_race_cadence' / cadence.UNIT

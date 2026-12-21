@@ -176,9 +176,7 @@ static void heap(uint64_t p, size_t n) {
 }
 
 uint64_t kernel_heap_size(void);
-static bool race_heap(uint64_t p,size_t size,uint64_t end) {
-    return !(p&7) && p>=HEAP_BASE && p<end && size<=end-p;
-}
+#include "race_rules.h"
 
 static bool registered_page(uint64_t manager,uint64_t page,uint64_t vtable,unsigned id,uint64_t end) {
     uint64_t registry=LD64(manager+0x30);
@@ -321,21 +319,9 @@ static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main
 }
 
 static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {
-    uint64_t app=LD64(MAIN_BASE+0x1358c70);
-    if(app!=MAIN_BASE+0x133ebd0) return false;
-    uint64_t end=HEAP_BASE+kernel_heap_size(), node=LD64(app+0x20);
-    if(!race_heap(node,0x10,end)) return false;
-    uint64_t scene=LD64(node+8);
-    if(!race_heap(scene,0x188,end) || LD32(scene+0x184)!=4) return false;
-    uint64_t context=LD64(app+0x28);
-    if(!race_heap(context,0x248,end)) return false;
-    uint64_t config=LD64(context+0x240);
-    if(!race_heap(config,0x18,end)) return false;
-    uint64_t rules=LD64(config+0x10);
-    if(!race_heap(rules,0x1a0,end)) return false;
-    // MK8's local-player accessor (MAIN+0x86f154), including its alternate count for kind 4.
-    uint32_t kind=LD32(rules+8);
-    uint32_t players=LD32(rules+(kind==4 ? 0x19c : 0x188));
+    uint64_t end=HEAP_BASE+kernel_heap_size(), rules=race_rules(end);
+    if(!rules) return 0;
+    uint32_t kind=LD32(rules+8), players=race_local_players(rules);
     if(players<1 || players>8) return false;
     // The race scene stays loaded under the standings and the following Next Round menu.
     if(race_heap(manager,0xb60,end)) {
@@ -351,7 +337,8 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
         }
     }
     if(kind<=3 && race_heap(rules,0x1a4,end)) *presence=rules;
-    if(players>4) return false;
+    // Camera panes only cover four players. Keep the race and seat guards for all eight.
+    if(players>4) return mk8_eight_players() ? players : 0;
     *camera_supported=(kind==0 || (kind==1 && LD8(rules+0x27)<=1) || (kind==2 && players==1) ||
                        (kind==3 && LD32(rules+0xc)<=4 && LD8(rules+0x27)<=1));
     return players;
