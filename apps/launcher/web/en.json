@@ -1380,6 +1380,8 @@
   "O anfitrião recusou a conexão na sala.": "The host refused the connection to the room.",
   "Sem resposta do anfitrião pelo código da sala. Confira a conexão ou tente via Steam / Relay.": "No response from the host via the room code. Check the connection or try Steam / Relay.",
   "steam_api64.dll sem função exigida: {0}": "steam_api64.dll is missing a required function: {0}",
+  "libsteam_api.so não encontrada. Use a biblioteca Steamworks de 64 bits em um jogo instalado na Steam, na pasta de dados do launcher ou no caminho MK8_STEAM_DLL.": "libsteam_api.so was not found. Use the 64-bit Steamworks library from an installed Steam game, place it in the launcher's data folder, or set MK8_STEAM_DLL to its path.",
+  "libsteam_api.so sem função exigida {0}: {1}": "libsteam_api.so is missing the required function {0}: {1}",
   "Código Steam inválido.": "Invalid Steam code.",
   "Código Steam incompatível.": "Incompatible Steam code.",
   "steam_api64.dll não encontrada em {0}": "steam_api64.dll not found in {0}",
