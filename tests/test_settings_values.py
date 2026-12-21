@@ -112,6 +112,9 @@ int main(int argc,char **argv) {
             assert(find(1,"Audio Output").current==1);
             request(SETTINGS_STEP,find(1,"Audio Output").id,1);
             assert(g_settings.audio_channels==2);
+            assert(strstr(find(1,"Audio Output").help,"relaunch"));
+            request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Anisotropic filtering").id,1);
+            assert(strstr(find(MK8_MENU_GRAPHICS,"Anisotropic filtering").help,"relaunch"));
             request(SETTINGS_STEP,find(1,"Audio device").id,1);
             request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Reduce menu motion").id,1);
             assert(!mk8_present_request(NULL));
@@ -152,10 +155,10 @@ int main(int argc,char **argv) {
                 assert(mk8_stick_deadzone_percent()==6);
             }
             SDL_free(ids);
-            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==3);
-            request(SETTINGS_RESTART,0,0); assert(mk8_settings_values_saved()==2);
+            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2 && !reboots);
         } else {
             assert(find(1,"Audio Output").current==2);
+            assert(g_settings.anisotropy==2);
             assert(!strcmp(mk8_present_request(NULL),"fifo"));
             assert(!strcmp(mk8_present_request("mailbox"),"mailbox"));
             assert(find(1,"Audio device").current==1);
@@ -525,12 +528,17 @@ int main(int argc,char **argv) {
             env=dict(os.environ,LARECOMP_SETTINGS=str(ini),
                      PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH',''))
             pc=root/'pc.ini'
-            pc.write_text('monitor = -1\npresentation = 99\naudio_output = 42junk\nreduce_menu_motion = 1junk\n')
+            launcher=['eight_players','parallel_record','prefetch_thread','chunk_submit','occlusion_visible','occlusion_known']
+            options=[f'{key} = {int(i!=2)}' for i,key in enumerate(launcher)]
+            pc.write_text('monitor = -1\npresentation = 99\naudio_output = 42junk\nreduce_menu_motion = 1junk\n'
+                          'eight_players = 0\n' + '\n'.join(options) + '\n')
             for stage in ('pc:set','pc:load'):
                 result=subprocess.run([exe,pc,root/'missing/settings.ini',stage],
                     env={**env,'LARECOMP_SETTINGS':str(pc),'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS':'1','SDL_VIDEO_DRIVER':'dummy','SDL_AUDIO_DRIVER':'dummy'},
                     capture_output=True,text=True,timeout=25)
                 self.assertEqual(result.returncode,0,result.stderr[-2000:])
+            saved=pc.read_text().splitlines()
+            self.assertEqual([line for line in saved if line.split(' = ')[0] in launcher],options)
             env.pop('MK8_GAMEPAD_LAYOUT', None)
             for key in ('MK8_RENHDRUM_DLL','MK8_RENHDRUM_FAILED','MK8_SETTINGS_LANGUAGE'):
                 env.pop(key,None)
@@ -564,6 +572,7 @@ int main(int argc,char **argv) {
                 subprocess.run([exe,probe,root/'missing/settings.ini',f'aniso:{expected}'],
                                env={**env,'LARECOMP_SETTINGS':str(probe)},check=True,timeout=25)
             text=ini.read_text()
+            self.assertNotIn('eight_players =',text)
             self.assertIn('theme = Native',text)
             self.assertIn('aspect = ultrawide',text)
             self.assertIn('volume = 1.50',text)

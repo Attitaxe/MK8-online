@@ -567,7 +567,7 @@ void mk8_settings_values_sync(void) {
                 snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f (%.0f%%).",1920.f*sx,1080.f*sy,100.0*output_scale_dynamic_factor());
             else snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f.",1920.f*sx,1080.f*sy);
         }
-        if(!v->enabled && o->availability==MK8_MENU_ON_RESTART) {
+        if(!v->enabled && o->availability!=MK8_MENU_ALWAYS) {
             snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(mk8_menu_language(),"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
         }
     }

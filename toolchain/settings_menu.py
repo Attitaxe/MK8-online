@@ -110,7 +110,7 @@ def shared_video_controls(text, runtime):
                    '"blends only along them, so textures stay sharp. Most useful at a lower internal resolution.");\n'
                    '    mk8_video_choice(MK8_MENU_ANISOTROPY, "Keeps textures sharp on surfaces seen at a grazing angle, '
                    'such as the road ahead. Game default keeps what each texture asks for; 2x-16x raise mipmapped '
-                   'textures to that level, up to the GPU limit. Applies from the next start.");\n')
+                   'textures to that level, up to the GPU limit. Close and relaunch to apply.");\n')
     omit('#if defined(__APPLE__)\n    static const char *fg[]', '    opt_choice("Frame generation"')
     text = replace(text, 'opt_choice("Frame generation", &g_settings.frame_gen, fg, nfg, FRAMEGEN_OFF,', 'mk8_video_choice(MK8_MENU_FRAME_GEN,')
     text = replace(text, 'opt_action("Shader preparation", v,', 'opt_action(mk8_menu_option(MK8_MENU_SHADERS)->label, v,')
@@ -414,6 +414,26 @@ void settings_load(void) {''')
     }
     fprintf(f, "dualsense_hd = %d\\n", __atomic_load_n(&g_settings.dualsense_hd, __ATOMIC_RELAXED));
     fprintf(f, "volume =''')
+        # The launcher locks settings during play. Keep its explicit switches, including
+        # off, without baking environment overrides into the file on the first F1 save.
+        original = replace(original, 'void settings_load(void) {', '''static struct {
+    const char *key;
+    char value;
+} launcher_flags[] = {
+    {"eight_players",0}, {"parallel_record",0}, {"prefetch_thread",0},
+    {"chunk_submit",0}, {"occlusion_visible",0}, {"occlusion_known",0}
+};
+
+void settings_load(void) {''')
+        original = replace(original, 'else bind_settings_load(key, val);', r'''else if (!bind_settings_load(key, val)) {
+            for (size_t i=0; i<sizeof launcher_flags/sizeof launcher_flags[0]; ++i)
+                if (!strcmp(key, launcher_flags[i].key))
+                    launcher_flags[i].value = *val=='1' && !val[1+strspn(val+1, " \t\r")] ? '1' : '0';
+        }''')
+        original = replace(original, '    bind_settings_save(f);', r'''    for (size_t i=0; i<sizeof launcher_flags/sizeof launcher_flags[0]; ++i)
+        if (launcher_flags[i].value)
+            fprintf(f, "%s = %c\n", launcher_flags[i].key, launcher_flags[i].value);
+    bind_settings_save(f);''')
         original = replace(original, 'fopen(SETTINGS_FILE, "r")', 'fopen(SETTINGS_FILE, "rt")')
         original = '#include <SDL3/SDL_filesystem.h>\n#include <pthread.h>\n' + original
         original = replace(original, 'void settings_save(void) {', '''static pthread_mutex_t settings_write_lock = PTHREAD_MUTEX_INITIALIZER;

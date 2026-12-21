@@ -17,7 +17,7 @@ static const int mk8_menu_bind_order[]={
 
 enum { MK8_MENU_VIDEO, MK8_MENU_AUDIO, MK8_MENU_CONTROLS, MK8_MENU_GRAPHICS=4,
        MK8_MENU_GAMEPLAY, MK8_MENU_INTERFACE, MK8_MENU_ADVANCED };
-enum { MK8_MENU_ALWAYS, MK8_MENU_ON_RESTART };
+enum { MK8_MENU_ALWAYS, MK8_MENU_ON_RESTART, MK8_MENU_ON_RELAUNCH };
 enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MENU_ACTION };
 
 #ifdef _WIN32
@@ -41,7 +41,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     C(RESOLUTION, GRAPHICS, "Internal resolution", res_mode, resolutions, resolution_values, 3, ALWAYS, "Higher values use more GPU memory.") \
     S(UPSCALER, GRAPHICS, "Upscaler", CHOICE, "Used below the display resolution.") \
     C(ANTIALIAS, GRAPHICS, "Anti-aliasing", antialias, antialias, NULL, 0, ALWAYS, "Smooth jagged edges with SMAA.") \
-    C(ANISOTROPY, GRAPHICS, "Anisotropic filtering", anisotropy, anisotropy, anisotropy_values, 0, ON_RESTART, "Sharper textures at angles; next start.") \
+    C(ANISOTROPY, GRAPHICS, "Anisotropic filtering", anisotropy, anisotropy, anisotropy_values, 0, ON_RELAUNCH, "Close and relaunch to apply.") \
     C(FRAME_GEN, GRAPHICS, "Frame generation", frame_gen, framegen, NULL, 0, ALWAYS, "High refresh; game stays at 60.") \
     T(SKIP_INTRO, GAMEPLAY, "Skip intro", skip_intro, false, ON_RESTART, "Skip logos on the next launch.") \
     S(SHADERS, ADVANCED, "Shader preparation", INFO, "Prepares shaders in background.") \
@@ -60,7 +60,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     T(HOME_OPENS_MENU, CONTROLS, "Home opens settings", home_opens_menu, true, ALWAYS, "When off, use Select+Start instead.") \
     S(DEVICE, CONTROLS, "Mapping device", CHOICE, "Choose bindings to edit.") \
     S(RESET, CONTROLS, "Reset these bindings", ACTION, "Restore this device's defaults.") \
-    C(AUDIO_CHANNELS, AUDIO, "Audio Output", audio_channels, channels, NULL, 1, ON_RESTART, "Speaker layout. Applies on next launch.")
+    C(AUDIO_CHANNELS, AUDIO, "Audio Output", audio_channels, channels, NULL, 1, ON_RELAUNCH, "Close and relaunch to apply.")
 
 #define MK8_FIELD_ID(id, ...) MK8_MENU_##id,
 enum Mk8MenuField { MK8_MENU_FIELDS(MK8_FIELD_ID,MK8_FIELD_ID,MK8_FIELD_ID) MK8_MENU_FIELD_COUNT };
@@ -125,7 +125,7 @@ static inline int mk8_menu_choice_index(int id) {
 static inline bool mk8_menu_option_enabled(int id, bool main_menu) {
     const Mk8MenuOption *o=mk8_menu_option(id);
     return o && o->kind!=MK8_MENU_INFO &&
-        (o->availability!=MK8_MENU_ON_RESTART || main_menu);
+        (o->availability==MK8_MENU_ALWAYS || main_menu);
 }
 
 static inline bool mk8_menu_restart_needed(const Settings *boot) {
