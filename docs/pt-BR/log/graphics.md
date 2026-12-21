@@ -2,6 +2,20 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Resolução interna de 75% e 50% desenhava em 60% e 40% — 21/12/2026
+
+Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava toda escala de renderização para baixo, em múltiplos de 0,2, e desde o #390 a imagem apresentada também é desenhada nessa escala. As porcentagens (`toolchain/percent_resolution.py`) agora vão para o múltiplo de 0,1 mais próximo; no empate, para o menor:
+
+| Tela | 75% antes | 75% agora | 50% antes | 50% agora |
+|---|---|---|---|---|
+| 1280×720 | 768×432 | 960×540 | 384×216 | 576×324 |
+| 1366×768 | 768×432 | 960×540 | 384×216 | 768×432 |
+| 1920×1080 | 1152×648 | 1344×756 | 768×432 | 960×540 |
+| 2560×1440 | 1920×1080 | 1920×1080 | 1152×648 | 1344×756 |
+| 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
+
+A imagem de 1920×1080 do jogo e a cena de 1440×810 continuam em pixels inteiros. Igual à tela, Dinâmica e os múltiplos mantêm o passo de 0,2. Os presets Médio e Leve usam 75% e 50%, então desenham mais pixels do que antes e podem ficar mais lentos em uma GPU fraca. `tests/test_percent_resolution.py` executa o cálculo real da escala. Não verificado em corrida: a imagem, a taxa de quadros e emendas entre camadas nas novas escalas (0,3 não mostrou nenhuma em uma pista em 14/12/2026). O relato não informou a tela nem a opção usada, então esta é uma causa provável, não confirmada.
+
 ## Resolução interna na apresentação (#390)
 
 No Windows com MK8 4.0.1, RTX 5070 Ti Laptop e janela de 1080p, Sunshine Airport em 2× alocava alvos de cena de 3840×2160, mas apresentava uma textura de 1920×1080 (formato 0x25, flags 1). Só os provedores temporais habilitavam a escala dessa textura na reutilização. As verificações de apresentação, dimensões, amostras, níveis de mip e desativação da escala agora valem para todos os métodos de ampliação.

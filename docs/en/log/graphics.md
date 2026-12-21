@@ -2,6 +2,20 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## 75% and 50% internal resolution drew at 60% and 40% — 2026-12-21
+
+A player reported a very pixelated image with FSR 1. The runtime rounded every render scale down to a multiple of 0.2, and since #390 the presented image is drawn at that scale too. The percentages (`toolchain/percent_resolution.py`) now go to the nearest multiple of 0.1, a tie to the lower one:
+
+| Screen | 75% before | 75% now | 50% before | 50% now |
+|---|---|---|---|---|
+| 1280×720 | 768×432 | 960×540 | 384×216 | 576×324 |
+| 1366×768 | 768×432 | 960×540 | 384×216 | 768×432 |
+| 1920×1080 | 1152×648 | 1344×756 | 768×432 | 960×540 |
+| 2560×1440 | 1920×1080 | 1920×1080 | 1152×648 | 1344×756 |
+| 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
+
+The game's 1920×1080 image and its 1440×810 scene still scale to whole pixels. Match display, Dynamic and the multiples keep the 0.2 step. The Medium and Light presets use 75% and 50%, so they draw more pixels than before and can be slower on a weak GPU. `tests/test_percent_resolution.py` runs the real scale calculation. Not checked in a race: the image, the frame rate, and seams between layers at the new scales (0.3 showed none in one course on 2026-12-14). The report did not name the screen or the setting, so this is a likely cause, not a confirmed one.
+
 ## Internal resolution at presentation (#390)
 
 On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.
