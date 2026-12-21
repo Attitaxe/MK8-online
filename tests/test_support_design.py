@@ -63,6 +63,9 @@ class SupportDesignTests(unittest.TestCase):
 
     def fill_bug(self):
         self.page.locator('#support-bug-title').fill('Controle sem resposta na sala')
+        for area in ['Mods / GameBanana', 'Online (Infinity / Rustendo)']:
+            self.page.locator('#support-bug-area').select_option(label=area)
+            expect(self.page.locator('#support-bug-area')).to_have_value(area)
         self.page.locator('#support-bug-area').select_option(label='Multijogador Steam')
         self.page.locator('#support-bug-description').fill('Após abrir a sala, o controle deixou de responder. <b>Texto literal</b>')
         self.page.locator('.support-more summary').click()

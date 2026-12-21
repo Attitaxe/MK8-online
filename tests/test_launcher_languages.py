@@ -680,7 +680,11 @@ class LanguageTests(unittest.TestCase):
                 if path == "/api/state":
                     data = {"version": "0.4.0", "app": "C:\\Apps\\MK8-online", "data": "D:\\Games\\MK8-online", "desktop": True, "update": False, "needed_gib": 30}
                 elif path == "/api/space":
-                    data = {"free_gib": 400.0, "hard_disk": False, "file_system": "exFAT", "hard_links": False}
+                    folder = request.request.post_data_json["path"]
+                    if folder.startswith("E:"):
+                        return request.fulfill(json={"ok": False, "error": "Read error"})
+                    supported = folder.startswith("C:")
+                    data = {"free_gib": 400.0, "hard_disk": False, "file_system": "NTFS" if supported else "exFAT", "hard_links": supported}
                 else:
                     data = {}
                 request.fulfill(json={"ok": True, "data": data})
@@ -700,6 +704,16 @@ class LanguageTests(unittest.TestCase):
             expect(page.locator("#space")).to_have_class(re.compile(r"\bbad\b"))
             page.get_by_label("Language", exact=True).select_option("es")
             expect(page.locator("#space")).to_contain_text("unidad exFAT, que no admite enlaces físicos")
+            expect(page.locator("#install")).to_be_disabled()
+            expect(page.locator("#retry")).to_be_disabled()
+            page.locator("#data").fill(r"E:\Games")
+            expect(page.locator("#space-retry")).to_be_visible()
+            expect(page.locator("#install")).to_be_disabled()
+            page.locator("#data").fill(r"C:\Games")
+            expect(page.locator("#install")).to_be_enabled()
+            expect(page.locator("#space-retry")).to_be_hidden()
+            page.locator("#data").fill("invalid")
+            expect(page.locator("#install")).to_be_disabled()
         finally:
             page.close()
 

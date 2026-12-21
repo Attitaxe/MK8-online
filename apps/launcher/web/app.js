@@ -2327,6 +2327,7 @@ function steamJoinButtons(lobby, manualLabel = "Entrar") {
 }
 function renderSteam() {
   const data = steamData;
+  $("steam-create").disabled = !data;
   const hosting = !!data?.room && !!previousSession?.hosting;
   $("steam-invites").replaceChildren(...(data?.invites ?? []).map((invite) =>
     listItem(i18n.t("Convite de {0}").replace("{0}", invite.friend), [

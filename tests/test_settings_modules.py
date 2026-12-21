@@ -230,7 +230,7 @@ class SettingsModulesTests(unittest.TestCase):
         self.assertTrue(result['ok'], result)
         expect(self.page.locator('#settings-save')).to_be_disabled()
 
-    def test_theme_screenshots_follow_drafts_and_saved_selection(self):
+    def test_theme_samples_follow_drafts_and_saved_selection(self):
         page = self.page
         theme = page.locator('#config-field-theme')
         image = page.locator('#config-theme-screenshot')
@@ -251,12 +251,13 @@ class SettingsModulesTests(unittest.TestCase):
         self.save_settings()
         page.reload()
         expect(image).to_have_attribute('src','/menu-themes/ember.webp')
-        for lang,label,alt in [('en','Game screenshot','Video menu with the Ember theme.'),
-                               ('es','Captura del juego','Menú de vídeo con el tema Ascua.'),
-                               ('pt-BR','Captura do jogo','Menu de vídeo no tema Brasa.')]:
+        for lang,label,name in [('en','Theme sample','Ember'),
+                                ('es','Muestra del tema','Ascua'),
+                                ('pt-BR','Amostra do tema','Brasa')]:
             page.locator('#language').select_option(lang)
             expect(page.locator('#config-preview-kind')).to_have_text(label)
-            expect(image).to_have_accessible_name(alt)
+            expect(page.locator('#config-theme-name')).to_have_text(name)
+            expect(image).to_have_attribute('alt','')
         for width in (1440,390):
             page.set_viewport_size({'width':width,'height':844})
             image.scroll_into_view_if_needed()
@@ -267,6 +268,9 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertLessEqual(box['x']+box['width'],width)
         page.locator('#config-field-aspect').focus()
         expect(image).to_have_attribute("src", "/settings-previews/aspect-original.webp")
+        expect(page.locator('#config-theme-name')).to_be_hidden()
+        expect(page.locator('#config-preview-kind')).to_have_text('Captura do jogo')
+        expect(image).to_have_css('filter', 'none')
 
         ini.unlink()
         page.reload()
@@ -277,7 +281,7 @@ class SettingsModulesTests(unittest.TestCase):
         ini.write_text('theme = constructor\n', encoding='utf-8')
         page.reload()
         expect(image).to_have_attribute('src','/menu-themes/native.webp')
-        expect(image).to_have_accessible_name('Menu de vídeo no tema Nativo.')
+        expect(page.locator('#config-theme-name')).to_have_text('Nativo')
         self.assertIn('theme = constructor',ini.read_text())
 
     def test_native_theme_migrates_existing_opt_in_and_allows_an_explicit_change(self):

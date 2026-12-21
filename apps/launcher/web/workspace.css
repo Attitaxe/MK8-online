@@ -87,7 +87,15 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 @media (min-width: 821px) and (min-height: 550px) {
   .config-preview { position: sticky; top: 1rem; }
 }
-#config-theme-screenshot { display: block; width: 100%; height: auto; margin-top: 1rem; }
+.config-preview-frame { position: relative; overflow: hidden; margin-top: 1rem; border-radius: var(--control-radius); }
+#config-theme-screenshot { display: block; width: 100%; height: auto; }
+/* The old captures supply only the theme colors. Their menu categories and values are obsolete. */
+#config-theme-screenshot:has(+ #config-theme-name:not([hidden])) { filter: blur(14px); }
+#config-theme-name {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: white; font: 700 1.45rem var(--heading); text-shadow: 0 1px 5px #000;
+  background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 1.5rem 1.5rem, #0003;
+}
 .config-preview-label { color: var(--accent); font-size: .75rem; }
 .config-preview h2 { font: 600 1.5rem/1.15 var(--heading); letter-spacing: -.025em; margin: .6rem 0 .4rem; }
 .config-preview header > p { color: var(--muted); font-size: .85rem; }

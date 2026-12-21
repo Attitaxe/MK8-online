@@ -100,7 +100,7 @@
   fields.setAttribute('role', 'tabpanel');
   const preview = document.createElement('aside');
   preview.id = 'config-preview'; preview.className = 'config-preview';
-  i18n.html(preview, '<header><span id="config-preview-kind" class="config-preview-label">Captura do jogo</span><h2 id="config-preview-title"></h2><p id="config-preview-value"></p></header><img id="config-theme-screenshot" alt="">');
+  i18n.html(preview, '<header><span id="config-preview-kind" class="config-preview-label"></span><h2 id="config-preview-title"></h2><p id="config-preview-value"></p></header><div class="config-preview-frame"><img id="config-theme-screenshot" alt=""><strong id="config-theme-name" hidden></strong></div>');
   workspace.append(fields, preview); form.prepend(subnav, workspace);
 
   let module = 'video', sub = 'image', focusKey = 'theme';
@@ -118,12 +118,14 @@
     const title = input.labels[0].querySelector('.config-option-name').textContent;
     const value = input.type === 'checkbox' ? i18n.t(input.checked ? 'Ativado' : 'Desativado') : input.selectedOptions[0].textContent;
     get('config-preview-title').textContent = title;
-    get('config-preview-value').textContent = value;
+    const theme = focusKey === 'theme';
+    i18n.text(get('config-preview-kind'), theme ? 'Amostra do tema' : 'Captura do jogo');
+    get('config-preview-value').hidden = theme;
+    get('config-theme-name').hidden = !theme;
+    get(theme ? 'config-theme-name' : 'config-preview-value').textContent = value;
     const screenshot = get('config-theme-screenshot');
-    screenshot.alt = focusKey === 'theme'
-      ? i18n.t('Menu de vídeo no tema ' + value + '.')
-      : title + ' · ' + value;
-    screenshot.src = (focusKey === 'theme' ? '/menu-themes/' : '/settings-previews/') + image + '.webp';
+    screenshot.alt = theme ? '' : title + ' · ' + value;
+    screenshot.src = (theme ? '/menu-themes/' : '/settings-previews/') + image + '.webp';
   }
   const hints = {
     theme: 'Aparência do menu F1, dentro do jogo.',
@@ -430,7 +432,7 @@
   };
   grid.className = 'support-workspace';
   const form = document.createElement('form'); form.id = 'support-bug-form'; form.className = 'card support-bug-form';
-  i18n.html(form, `<h2>Conte o que aconteceu</h2><label for="support-bug-title">Título do problema<input id="support-bug-title" maxlength="120" required placeholder="Ex.: controle para de responder ao abrir a sala"></label><div class="support-form-row"><label for="support-bug-area">Onde aconteceu?<select id="support-bug-area"><option>Launcher</option><option>Instalação e build</option><option>Jogo</option><option>Perfil Mii</option><option>Multijogador Steam</option><option>Controle e áudio</option><option>DLC / CTGP</option><option>Atualização</option></select></label><label for="support-bug-frequency">Frequência<select id="support-bug-frequency"><option>Sempre</option><option>Às vezes</option><option>Aconteceu uma vez</option></select></label></div><label for="support-bug-description">O que aconteceu?<textarea id="support-bug-description" rows="4" maxlength="2000" required placeholder="Descreva o erro e o que você estava fazendo."></textarea></label><details class="support-more"><summary>Passos e resultado esperado (opcional)</summary><label for="support-bug-steps">Como reproduzir<textarea id="support-bug-steps" rows="3" maxlength="1500" placeholder="1. Abri o launcher…&#10;2. Cliquei em…"></textarea></label><label for="support-bug-expected">O que deveria acontecer?<textarea id="support-bug-expected" rows="2" maxlength="800"></textarea></label></details><p class="fine">O relato será público se você publicar uma Issue. Revise o texto e os anexos antes de enviar.</p>`);
+  i18n.html(form, `<h2>Conte o que aconteceu</h2><label for="support-bug-title">Título do problema<input id="support-bug-title" maxlength="120" required placeholder="Ex.: controle para de responder ao abrir a sala"></label><div class="support-form-row"><label for="support-bug-area">Onde aconteceu?<select id="support-bug-area"><option>Launcher</option><option>Instalação e build</option><option>Jogo</option><option>Perfil Mii</option><option>Mods / GameBanana</option><option>Online (Infinity / Rustendo)</option><option>Multijogador Steam</option><option>Controle e áudio</option><option>DLC / CTGP</option><option>Atualização</option></select></label><label for="support-bug-frequency">Frequência<select id="support-bug-frequency"><option>Sempre</option><option>Às vezes</option><option>Aconteceu uma vez</option></select></label></div><label for="support-bug-description">O que aconteceu?<textarea id="support-bug-description" rows="4" maxlength="2000" required placeholder="Descreva o erro e o que você estava fazendo."></textarea></label><details class="support-more"><summary>Passos e resultado esperado (opcional)</summary><label for="support-bug-steps">Como reproduzir<textarea id="support-bug-steps" rows="3" maxlength="1500" placeholder="1. Abri o launcher…&#10;2. Cliquei em…"></textarea></label><label for="support-bug-expected">O que deveria acontecer?<textarea id="support-bug-expected" rows="2" maxlength="800"></textarea></label></details><p class="fine">O relato será público se você publicar uma Issue. Revise o texto e os anexos antes de enviar.</p>`);
   grid.prepend(form);
   const aside = document.createElement('div'); aside.className = 'support-share'; grid.append(aside); aside.append(report);
   i18n.text(report.querySelector('h2'), 'Logs para o diagnóstico');

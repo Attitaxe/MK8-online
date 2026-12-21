@@ -741,6 +741,7 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 .mii-range svg { display: block; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; }
 @media(max-width:850px) { .mii-creator { grid-template-columns:1fr; } .mii-stage { position:static; } }
 /* Online */
+#steam-create { border: 0; min-width: 0; padding: 0; margin-inline: 0; }
 .online-services { container-type: inline-size; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #session .online-services button { display:flex; align-items:center; justify-content:center; gap:.55rem; text-align:center; padding:.7rem .8rem; }
 #session .online-services img { flex:none; object-fit:contain; }

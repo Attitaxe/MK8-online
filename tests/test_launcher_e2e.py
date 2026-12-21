@@ -219,12 +219,19 @@ class LauncherTests(unittest.TestCase):
         for category in ["Skins", "Characters", "Mario"]:
             dialog.locator("#gb-categories").get_by_text(category, exact=True).click()
         dialog.locator("#gb-term").fill("paint")
-        dialog.locator("#gb-term").press("Enter")
         dialog.locator("#gb-sort").select_option("MostLiked")
         dialog.locator("#gb-next").click()
         expect(dialog.locator("#gb-page")).to_have_text("2 / 2")
         self.assertIn(dict(action="browse", kind="Mod", category=3, search="paint",
                            page=2, sort="MostLiked"), requests)
+        expect(dialog.locator(".gb-tile")).to_be_focused()
+        dialog.locator("#gb-term").fill("alternate")
+        dialog.locator("#gb-close").click()
+        page.get_by_role("button", name="Browse GameBanana").click()
+        expect(dialog.locator("#gb-page")).to_have_text("1 / 2")
+        self.assertIn(dict(action="browse", kind="Mod", category=3, search="alternate",
+                           page=1, sort="MostLiked"), requests)
+        dialog.locator("#gb-term").fill("")
         dialog.locator("#gb-categories").get_by_text("All mods").click()
         dialog.locator("#gb-categories").get_by_text("Courses").click()
         dialog.locator("#gb-track").select_option(label="Wii Wario's Gold Mine")
@@ -775,6 +782,7 @@ class LauncherTests(unittest.TestCase):
             page.wait_for_function('() => !busy')
             self.assertEqual(requests[-1], {'dlc_package':''})
             page.route('**/api/mii/active', lambda route: route.fulfill(json={'ok':True,'data':'Piloto'}))
+            page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
             page.locator('[data-tab="session"]').click()
             hosts = []
             def host(route):
@@ -1328,6 +1336,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_multiplayer_uses_the_mii_and_only_steam_rooms(self):
         page = self.page()
+        steam = {'ok':False, 'error':'Offline'}
+        page.route('**/api/steam/friends', lambda route: route.fulfill(json=steam))
         token = page.locator('meta[name="mk8-token"]').get_attribute('content')
         api = lambda path, body=None: (page.request.get(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}) if body is None
                                        else page.request.post(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}, data=json.dumps(body))).json()
@@ -1337,6 +1347,12 @@ class LauncherTests(unittest.TestCase):
         for removed in ("#host", "#host-internet", "#invite-input", "#scan-rooms", "#username", "#invite", "#endpoint"):
             expect(page.locator(removed)).to_have_count(0)
         expect(page.get_by_role("button", name="Criar sala", exact=True)).to_be_visible()
+        expect(page.locator("#steam-detail")).to_contain_text("Offline")
+        expect(page.locator("#steam-host")).to_be_disabled()
+        expect(page.locator("#steam-host-manual")).to_be_disabled()
+        steam.update(ok=True, data={})
+        page.evaluate("loadSteam()")
+        expect(page.locator("#steam-host-manual")).to_be_enabled()
         # Without a Mii the backend refuses rooms and the launcher opens the Mii editor.
         refused = api("steam/host", {})
         self.assertFalse(refused["ok"])
