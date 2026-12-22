@@ -1,34 +1,19 @@
 # Guia do usuário
 
-[English](../en/GUIDE.md) · **Português**
+[Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)**
 
-[English](../en/GUIDE.md) · **Português**
+Primeira vez aqui? [Baixe o launcher](../../README.pt-BR.md#download) ou siga as [instruções para Linux](LINUX.md). Este guia também cobre recursos da branch `fix-chore` que chegaram depois do teste público 0.8.1. Consulte o [estado técnico](STATUS.md) para saber o que já foi testado.
 
-Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, comece pelo [guia Linux](LINUX.md) e volte aqui para os recursos do launcher e do jogo. Tudo abaixo é experimental; o [estado técnico](STATUS.md) registra o que já foi verificado e cada mudança.
-
-- [Requisitos](#requisitos)
-- [Instalar e jogar](#instalar-e-jogar)
-- [Atualização, modo portátil e desinstalação](#atualização-modo-portátil-e-desinstalação)
-- [Importar saves](#importar-saves)
-- [Mii](#mii)
-- [Gráficos](#gráficos)
-- [Controles](#controles)
-- [Menu do jogo e configurações](#menu-do-jogo-e-configurações)
-- [Conta Infinity](#conta-infinity)
-- [Conta Rustendo](#conta-rustendo)
-- [Qual servidor usar](#qual-servidor-usar)
-- [Salas Steam com amigos](#salas-steam-com-amigos)
-- [DLC Booster Course Pass](#dlc-booster-course-pass)
-- [Pacote de pistas CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe)
-- [Mods de RomFS](#mods-de-romfs)
-- [Fontes do console](#fontes-do-console)
-- [Relatar um problema](#relatar-um-problema)
-- [Solução de problemas](#solução-de-problemas)
+- **Primeiros passos** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Saves](#importar-saves) · [Atualização e modo portátil](#atualização-modo-portátil-e-desinstalação)
+- **Configurações** — [Gráficos](#gráficos) · [Controles](#controles) · [Menu F1 e áudio](#menu-do-jogo-e-configurações) · [Discord](#discord-rich-presence)
+- **Multijogador** — [Escolher o servidor](#qual-servidor-usar) · [Infinity](#conta-infinity) · [Rustendo](#conta-rustendo) · [Steam e LAN](#salas-steam-com-amigos)
+- **Conteúdo adicional** — [DLC](#dlc-booster-course-pass) · [CTGP Deluxe](#pacote-de-pistas-ctgp-deluxe) · [Mods](#mods-de-romfs) · [Variantes](#variantes-cosméticas-nativas) · [Fontes](#fontes-do-console)
+- **Ajuda** — [Solução de problemas](#solução-de-problemas) · [Relatar um problema](#relatar-um-problema)
 
 ## Requisitos
 
 - **Windows x64** com WebView2. O launcher instala sozinho um **Python 3.12 x64** privado.
-- **Linux amd64 (experimental):** o AppImage ou o tarball e os pacotes do [guia Linux](LINUX.md), incluindo o **Python 3.12**.
+- **Linux amd64 (experimental)** com as bibliotecas do [guia de Linux](LINUX.md). Se necessário, o launcher baixa uma cópia privada do Python 3.12.
 - GPU e driver com **Vulkan 1.3 ou mais novo**. Não há especificação mínima geral de CPU/GPU qualificada.
 - Seu próprio jogo base, a **atualização 4.0.1** e o `prod.keys` do seu console, ou uma pasta do jogo já extraída e suportada.
 - Cerca de **28 GiB livres** para extração e preparação (incluindo 4 GiB de reserva de segurança), além de espaço para ferramentas e caches. SSD recomendado.
@@ -38,20 +23,23 @@ Este guia explica como instalar, configurar e jogar o MK8-online. No Linux, come
 
 ## Instalar e jogar
 
-1. Baixe `MK8-online-<versão>-setup.exe` em [Releases](https://github.com/Vnnc1/MK8-online/releases) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário, sem administrador. O instalador pode abrir o launcher na mesma janela ao terminar.
+1. No Windows, [baixe o instalador](../../README.pt-BR.md#download) e escolha as pastas do aplicativo e dos dados. A instalação é por usuário e dispensa permissões de administrador. Para os demais pacotes, siga as instruções do [ZIP portátil](#atualização-modo-portátil-e-desinstalação) ou do [Linux](LINUX.md).
 2. Em **Instalar → Arquivos do jogo**, selecione o jogo base e a atualização 4.0.1. O launcher encontra as chaves junto do jogo, ou selecione as suas. Também é possível incluir aqui um NSP/NSZ opcional do Booster Course Pass.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam, compila o jogo e importa a DLC selecionada. Uma build limpa leva cerca de 30 minutos. Se a preparação for interrompida, **Tentar de novo** reaproveita o que já foi feito.
-4. Escolha **Jogar agora**, selecione [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. Se você não estiver conectado, o launcher abre a página de login do serviço escolhido em **Online**. Para jogar localmente sem uma conta, escolha **Iniciar offline** pela seta. Enquanto o jogo estiver aberto, **Parar jogo** solicita o encerramento normal. Nas próximas aberturas, o launcher vai direto para **Jogar** se a build estiver atualizada.
+4. Em **Perfil Mii**, [crie ou importe um Mii](#mii) e aguarde a preparação dos modelos.
+5. Para jogar localmente, abra **Jogar** e escolha **Iniciar offline** na seta ao lado de **Iniciar jogo**. Para jogar online, selecione [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. Entre na sua conta pela aba **Online** se o launcher pedir.
+
+**Parar jogo** solicita o encerramento normal. Na próxima vez, o launcher abre na aba **Jogar** se a compilação estiver em dia.
 
 **Pasta já extraída.** Selecione a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Antes da build, o launcher mostra o que encontrou para o executável, `romfs/Course` e a versão lida em `control.nacp`. Extraia o jogo com a atualização 4.0.1 aplicada. O launcher usa as fontes do sistema quando nenhuma pasta de fontes do console foi configurada.
 
 **Pacotes do jogo.** Selecione o jogo base e a atualização 4.0.1, além de `prod.keys` se o launcher precisar delas. O launcher extrai os arquivos durante a preparação. A importação direta de NSP/NSZ aceita duas variantes verificadas do programa base. O perfil ativo é o 4.0.1 AArch64; outras versões do jogo e importação de XCI/XCZ não foram validadas.
 
-**Pasta de dados:** por padrão `%LOCALAPPDATA%\MK8-online`; sobrevive a atualizações e à desinstalação.
+**Pasta de dados.** A instalação padrão do Windows usa `%LOCALAPPDATA%\MK8-online`. A pasta é mantida após atualizações e desinstalação. Veja onde ficam os dados no [modo portátil](#atualização-modo-portátil-e-desinstalação) e no [Linux](LINUX.md#instalação).
 
 **Idioma:** o launcher e o instalador oferecem English, Português (Brasil) e Español (**Language / Idioma**). O idioma do jogo é escolhido à parte, em **Jogar → Idioma**.
 
-Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o progresso, consultar os logs e instalar as ferramentas separadamente. O CPython vem do pacote oficial NuGet fixado. O launcher verifica os hashes do pacote e das dependências e tenta outra fonte no Windows se o download da versão fixada do Zig falhar. Mantenha o antivírus ativo.
+Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o progresso, consultar os logs e instalar as ferramentas separadamente. No Windows, o CPython vem do pacote oficial do NuGet na versão definida pelo projeto. O launcher verifica os hashes do pacote e das dependências e tenta outra fonte no Windows se o download da versão fixada do Zig falhar. Mantenha o antivírus ativo.
 
 ## Discord Rich Presence
 
@@ -65,7 +53,12 @@ O Discord Rich Presence vem ativado: enquanto você joga, o Discord mostra **Jog
 
 **Começar com o ZIP portátil do Windows.** Extraia `MK8-online-<versão>-windows-x64-portable.zip` (`MK8-online-<versão>-portable.zip` até a 0.6.4) numa pasta gravável antes de abrir `Launcher.exe`. O arquivo `portable.txt` incluído ativa o modo portátil. Na primeira abertura, o launcher cria `portable/` ao lado do executável para os arquivos do launcher, ferramentas e dados do jogo. Por padrão, saves e ajustes ficam em `portable/data/`. Abra sempre o launcher na mesma pasta extraída. Uma instalação comum separada mantém seus próprios dados.
 
-**Atualizar uma cópia portátil.** Em **Suporte**, verifique se há atualizações e escolha **Atualizar agora**. O launcher baixa o novo ZIP portátil, confere com o SHA-256 da versão, fecha, troca os próprios arquivos na mesma pasta e abre de novo. `portable.txt` e `portable/` (saves, configurações e builds) ficam como estão. Se a nova versão não abrir, a anterior volta para o lugar e abre no lugar dela. Depois escolha **Atualizar a build** se solicitado. **Baixar ZIP portátil** continua disponível para atualizar à mão: feche o jogo e o launcher e substitua apenas o `Launcher.exe` pelo arquivo do novo ZIP. Launchers até a 0.8.1 não conseguem se substituir; atualize esses uma vez à mão pelos Releases do GitHub, com os mesmos passos.
+**Atualizar uma cópia portátil do Windows.** Mantenha `portable.txt` e `portable/` no lugar. A pasta contém seus saves, configurações e compilações.
+
+- **Até a versão 0.8.1** — Escolha **Suporte → Baixar ZIP portátil** ou [baixe o novo ZIP](https://github.com/Vnnc1/MK8-online/releases). Feche o jogo e o launcher e substitua apenas o `Launcher.exe` pelo arquivo do novo ZIP.
+- **Quando a opção Atualizar agora estiver disponível** — Em **Suporte**, selecione **Atualizar agora**. O launcher confere o SHA-256 do ZIP, substitui os arquivos e abre de novo. Se a nova versão não abrir, ele restaura a anterior.
+
+Depois de atualizar, escolha **Atualizar a build** se o launcher pedir.
 
 **Mover ou fazer backup de uma cópia portátil.** Abra o launcher uma vez antes de movê-lo. Em **Suporte → Modo portátil**, escolha **Abrir pasta portátil**. Feche o jogo e o launcher e copie ou mova a pasta inteira, incluindo `Launcher.exe`, `portable.txt` e `portable/`. Abra a cópia no novo local para corrigir os caminhos internos e o ambiente Python. O launcher guarda os metadados anteriores em `portable/.relocation-backups/`. Aponte os atalhos da área de trabalho ou da Steam para o novo executável. Arquivos selecionados fora de `portable/` continuam nos caminhos originais. Se usar `--data-dir` fora da pasta portátil, faça backup dessa pasta separadamente e mantenha o atalho apontando para ela.
 
@@ -93,16 +86,19 @@ A importação aceita o formato de save da versão 4.0.1. Um emulador pode grava
 2. Digite um nome (1 a 10 caracteres) e escolha **Criar Mii**. Percorra as abas e escolha as opções; cada botão mostra seu Mii com aquela opção. **Corpo** tem tipo, altura, porte e cor favorita.
 3. Escolha **Salvar Mii**. Na primeira vez, o launcher prepara os modelos Mii do jogo; **Jogar** mostra o andamento e libera o botão ao terminar.
 
-
 Para transferir um Mii entre builds ou PCs, selecione-o em **Perfil Mii**, salve as alterações e escolha **Exportar .charinfo**. No outro launcher, escolha **Importar Mii do Switch (.charinfo)** e abra o arquivo salvo. O Mii importado se torna o perfil ativo. Se ele já existir, selecione-o na lista.
 
 O solo e as salas Steam usam o Mii ativo. Você pode ter vários Miis e trocar entre eles no topo da tela. **Perfil Mii** no menu **F1** do jogo traz esta tela à frente. Sem a biblioteca, as opções ficam numeradas e os rostos não são desenhados.
+
+Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas. No Linux, se a página do WebKit travar, o launcher a recarrega uma vez com o WebGL desligado até o fim da sessão. Você pode perder edições não salvas. Se o jogo estava aberto durante a preparação do Mii, feche o jogo e abra **Perfil Mii** de novo para tentar outra vez.
 
 Para ler seus arquivos amiibo `.bin`, abra a tela **amiibo** do jogo e escolha **Ler amiibo (F2)**. Você pode selecionar um arquivo ou uma pasta. Os trajes desbloqueados nessa tela ficam no save do jogo.
 
 ## Gráficos
 
 Abra **Configurações → Configurações do jogo → Imagem**. Original 16:9 é o padrão. Selecione Tema do menu, Proporção da imagem ou Bloom para ver uma captura do jogo.
+
+A **resolução interna** determina quantos pixels o jogo desenha. Em 2×, o jogo renderiza a 3840×2160 mesmo em uma janela de 1080p. Confira os tamanhos de entrada e saída na última sessão em Configurações.
 
 **Ampliação:** escolha uma resolução interna menor, como **75%**, e um método:
 
@@ -123,6 +119,8 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
 
+Na branch `fix-chore`, use **Preparar jogo** de novo se a sua compilação for anterior à [correção do VS para 5 a 8 jogadores](log/controllers.md). Assim o jogo mantém os jogadores 5 a 8 registrados entre corridas e evita uma falha ao sair pelo menu de pausa após a troca de pista.
+
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS define a meta de atualizar todas as telas a cada quadro e aumenta a carga da GPU. Se o PC atrasar, a opção de pular quadros ainda pode reduzir essa frequência.
 
 Com os 60 FPS ativados, corridas de três ou quatro jogadores enviam o trabalho à GPU a cada 300 desenhos para que ela comece mais cedo. O modo de 5–8 jogadores já usa esses lotes. Deixe a opção experimental desativada para usar a seleção automática. Ativá-la força o envio em lotes até nos menus e no jogo solo.
@@ -140,6 +138,8 @@ Ative **F1 → Ajustes → Interface → Mostrar FPS** antes de iniciar uma corr
 ## Controles
 
 Controles compatíveis com a SDL, teclado e controles do Switch são suportados. A Entrada Steam pode ficar ativada para o Spacewar no solo ou numa sala Steam; um controle virtual inativo da Steam deixa a vaga livre para o controle físico detectado pelo GameInput do Windows.
+
+**Controles do Wii no Windows (versões de desenvolvimento).** Pressione o botão vermelho **SYNC** do controle e escolha **Configurações → Configurações do launcher → Parear controle**. A vibração fica desativada no Wii Remote e no Wii U Pro Controller. Solte os botões que estavam pressionados durante a reconexão antes de usá-los de novo. Segure o [Wii Remote Plus](log/controllers.md#wii-remote-plus) na horizontal, com o direcional à esquerda. Pressione **2** para confirmar e **1** para voltar.
 
 Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
@@ -185,7 +185,7 @@ O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Gla
 
 Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Se o Home deve ficar com o sistema (na Steam ele abre o menu da própria Steam, por exemplo para sair do jogo), desligue **Controles → Home abre os ajustes**; Menos + Mais continua abrindo o menu. Em **Ajustes → Interface → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-**Continuar** volta diretamente ao jogo. **Online** mostra a sessão atual e os atalhos disponíveis do launcher. **Ajustes** reúne Rápidos, Tela, Gráficos, Áudio, Controles, Jogabilidade, Interface e Avançado. Os ajustes são salvos automaticamente. Alguns só entram em vigor ao reiniciar. **Sair** pede confirmação para reiniciar ou sair do jogo.
+**Continuar** volta diretamente ao jogo. **Online** mostra a sessão atual e os atalhos disponíveis do launcher. **Ajustes** reúne Rápidos, Tela, Gráficos, Áudio, Controles, Jogabilidade, Interface e Avançado. Os ajustes são salvos automaticamente. Alguns só entram em vigor ao reiniciar. Em **Sair**, escolha **Reiniciar jogo** para recomeçar sem fechar a janela. Se o launcher estiver aberto, **Voltar ao launcher** fecha só o jogo e **Sair para a área de trabalho** fecha as duas janelas.
 
 **Mods → Perfis de mods** guarda a ordem e a seleção em três perfis locais. Escolha o perfil, digite um nome opcional e confirme **Salvar seleção atual**. O perfil inclui todos os mods, mesmo durante uma busca. **Carregar perfil** exige as mesmas pastas de mods. Se alguma mudou, a seleção é preservada. O perfil não inclui os arquivos dos mods.
 
@@ -195,7 +195,16 @@ O botão **Info** do menu principal abre a janela local **How to Play**, com con
 
 No launcher, **Configurações** reúne vídeo, áudio, ícones dos botões, ordem dos controles e mapeamento de teclado e controle. O arquivo `user-no-mii/mk8d.ini` é o mesmo do menu F1. **Jogar → Idioma** oferece as opções Espanhol (Espanha), Espanhol (América Latina) e Português (Portugal). **Salvar configurações** aplica as alterações no próximo início. **Recarregar do jogo** lê os valores gravados pelo menu F1. Não é possível salvar enquanto o jogo ou uma preparação usa os dados.
 
+Para trocar uma tecla, abra **Configurações → Configurações do jogo → Controles** no launcher e selecione um comando. Na branch `fix-chore`, **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla.
+
 No **F1 → Ajustes** nativo, escolha o monitor e a apresentação em **Tela** e a saída em **Áudio**. Feche o jogo e reabra pelo launcher para aplicar essas opções e o filtro anisotrópico em **Gráficos**. O número do monitor segue a ordem do SDL e pode mudar ao reconectar as telas. Saídas de áudio com nomes iguais compartilham uma opção. Se a saída não estiver disponível, o jogo tenta a padrão. A apresentação automática preserva a preferência por Mailbox. VSync usa FIFO. Imediato pode causar cortes na imagem. Modos indisponíveis usam FIFO. `LARECOMP_VK_PRESENT` tem prioridade.
+
+- No launcher, **Configurações → Configurações do jogo → Áudio → Áudio dos vídeos** ativa a trilha sonora dos créditos do jogo base.
+- **Áudio → Música das pistas** — Desative a opção para silenciar a música das pistas e da Superestrela sem desligar os efeitos sonoros.
+- **Áudio → Canais de áudio** — O padrão é estéreo. O modo 5.1 experimental volta para estéreo quando não há seis canais disponíveis. A opção automática solicita 5.1 se a SDL detectar pelo menos seis canais. Reabra o jogo pelo launcher para aplicar a mudança.
+- **Avançado → Pular quadros** — Ative a opção para reutilizar imagens já renderizadas quando uma corrida solo ou em tela dividida ficar lenta. A opção vem desativada.
+
+Para mudar a câmera de um jogador, abra as estatísticas do kart ou pause o jogo e incline o analógico direito para um dos lados. Escolha terceira pessoa (padrão) ou primeira pessoa pelo veículo ou pelo personagem. Clique no painel de câmera do jogador ou pressione o analógico de um Joy-Con na horizontal para alternar as vistas.
 
 Em **Controles → Calibrar analógicos**, solte os dois analógicos do primeiro controle e selecione **Iniciar**. Um par de Joy-Con conta como um controle. Após meio segundo, o jogo mede o maior desvio radial por dois segundos e sugere um ponto percentual acima do valor arredondado para cima. Selecione **Aplicar** para mudar a zona morta de todos os controles. Se o valor ultrapassar 50% ou faltarem amostras, repita a medição.
 
@@ -203,7 +212,7 @@ Em **Controles → Calibrar analógicos**, solte os dois analógicos do primeiro
 
 **Controles → Teste de controle** mostra botões, gatilhos e analógicos do primeiro controle SDL. Os comandos continuam navegando no menu. **Interface → Reduzir animações** desativa os deslizes de página e os pulsos de seleção do F1.
 
-**Vídeo → Ocultar cursor automaticamente** vem ativado. Em tela cheia, o ponteiro some após dois segundos de inatividade. Usar o mouse, abrir o menu F1 ou sair da tela cheia faz o ponteiro voltar.
+**Tela → Ocultar cursor** vem ativado. Em tela cheia, o ponteiro some após dois segundos de inatividade. Usar o mouse, abrir o menu F1 ou sair da tela cheia faz o ponteiro voltar.
 
 Para mudar um mapeamento, selecione o comando em **Configurações → Configurações do jogo → Controles** e pressione a tecla ou o botão no dispositivo correspondente. Em **Configurações do launcher**, você pode trocar a paleta ou ativar **Cantos arredondados**.
 
@@ -245,6 +254,8 @@ A medição só abre uma conexão com cada servidor de jogo e não envia dados s
 
 ## Salas Steam com amigos
 
+Na branch `fix-chore`, você pode jogar sem abrir o Spacewar. Desative **Configurações → Configurações do launcher → Integração com a Steam**. Se a Steam já estiver conectada, reinicie o launcher. Para usar as salas Steam, ative a integração de novo.
+
 Cada jogador precisa do próprio jogo preparado (mesma versão 4.0.1 e configuração de DLC, com CTGP Deluxe desativado), de um Mii e da Steam aberta. Abra **Online → Steam** para ver convites e salas. A Steam mostra o launcher como **Spacewar** (AppID 480, o aplicativo de testes da Steam). O launcher lista as salas de MK8-online de amigos conforme a presença deles na Steam fica disponível. Escolha **Entrar** ou aceite um convite para se conectar à sala Steam antes de o anfitrião aparecer na lista LAN do jogo.
 
 1. Como anfitrião, escolha **Online → Steam → Criar sala**, depois **Convidar** ao lado do amigo em **Amigos da Steam**, ou use **Convidar pela Steam**. O jogo do anfitrião abre e cria a sala LAN.
@@ -261,7 +272,7 @@ Se a entrada automática parar, continue à mão: no menu principal, segure **L 
 
 Importe na preparação (**Arquivos do jogo**) ou depois em **Jogar → Conteúdo adicional → Booster Course Pass**: selecione o NSP ou NSZ do Booster Course Pass v65536 (título `0100152000023001`) e, se necessário, suas chaves, e use **Importar DLC NSP/NSZ…**. O importador confere os hashes dos NCAs, o CNMT e os arquivos extraídos. Uma reinstalação com falha preserva a instalação anterior.
 
-Em **Jogar → Conteúdo adicional → Booster Course Pass**, use o interruptor depois que o launcher verificar a instalação. Uma nova importação começa desativada. Desativar mantém os arquivos importados e os saves. **Reinstalar ou selecionar outro NSP/NSZ** permite escolher outro pacote. O launcher substitui os arquivos depois de validá-los.
+Em **Jogar → Conteúdo adicional → Booster Course Pass**, use o interruptor depois que o launcher verificar a instalação. Novas importações começam desativadas. Se a verificação falhar, desative a DLC para jogar o jogo base enquanto corrige a importação. Seus arquivos e saves ficam no lugar. **Reinstalar ou selecionar outro NSP/NSZ** permite escolher outro pacote. O launcher substitui os arquivos depois de validá-los.
 
 ## Pacote de pistas CTGP Deluxe
 
@@ -279,6 +290,10 @@ Com o CTGP Deluxe ativado, **Iniciar jogo** abre offline e mantém a configuraç
 Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do CTGP em **Importar novamente…** para atualizar as cores das copas, músicas, nomes localizados das pistas e rótulos dos consoles. Seu save do CTGP é preservado.
 
 ## Mods de RomFS
+
+**Usa a versão 0.8.1?** Abra **Jogar → Conteúdo adicional → Mods RomFS**. Escolha **Instalar de um ZIP**, dê um nome ao mod e selecione o arquivo. Você também pode usar **Abrir pasta de mods** para instalar manualmente em `<nome do mod>/romfs/`. Ative o mod antes de iniciar o jogo.
+
+**Na branch `fix-chore`**, você também pode explorar o GameBanana, instalar arquivos RAR e 7Z e usar [variantes nativas](#variantes-cosméticas-nativas).
 
 **Explorar GameBanana** abre o catálogo público de MK8 Deluxe em **Jogar → Conteúdo adicional → Mods RomFS**. Ao abrir o catálogo, o launcher consulta o GameBanana para obter a lista e as imagens. A pesquisa envia o título e os filtros. Os mods locais continuam disponíveis sem internet.
 
@@ -365,6 +380,7 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | --- | --- |
 | A build parou com a mensagem `MAX_PATH` do RomFS | Instale a 0.5.0 ou mais nova, mantenha a mesma pasta de dados e tente de novo em **Instalar → Preparar jogo**. O trabalho concluído é reaproveitado. |
 | O jogo fecha inesperadamente | O launcher mostra a última mensagem fatal do runtime e guarda um ZIP de diagnóstico em **Suporte**. Anexe-o a uma issue. |
+| O launcher abre com a janela em branco no Ubuntu | As versões de desenvolvimento incluem uma [correção na inicialização](STATUS.md) que dispensa recompilar o jogo. |
 | Uma correção da versão nova não aparece | Escolha **Atualizar a build** em **Instalar → Preparar jogo**. A maioria das correções do runtime exige recompilação. |
 | Engasgo na primeira vez que um efeito aparece | Esperado com cache de shaders frio; o cache em disco ajuda nas corridas seguintes. |
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
