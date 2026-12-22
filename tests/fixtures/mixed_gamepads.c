@@ -675,6 +675,8 @@ static void check_spare_seats(void) {
         else assert(edit(MK8_EDIT_APPLY,0,0)==MK8_EDIT_APPLIED);
     }
     assert(pad==SDL_GetGamepadFromID(ids[PAIR_L]) && mk8_partner[0]==SDL_GetGamepadFromID(ids[PAIR_R]));
+    assert(mk8_pair_side(pad,"mk8.pair.right")==mk8_partner[0]);
+    assert(mk8_pair_side(mk8_partner[0],"mk8.pair.left")==pad);
     assert(extra_pad[0]==SDL_GetGamepadFromID(ids[PRO]) && !extra_pad[1] && mk8_assigned_keyboard()==-1);
     assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
     assert(edit(MK8_EDIT_ASSIGN,1,0)==MK8_EDIT_LISTEN);
@@ -682,6 +684,7 @@ static void check_spare_seats(void) {
     assert(edit(MK8_EDIT_APPLY,0,0)==MK8_EDIT_APPLIED);
     assert(extra_pad[0]==SDL_GetGamepadFromID(ids[SOLO_L]));
     assert(extra_pad[2]==SDL_GetGamepadFromID(ids[SOLO_R]) && !mk8_partner[3]);
+    assert(!mk8_pair_side(extra_pad[0],"mk8.pair.right") && !mk8_pair_side(extra_pad[2],"mk8.pair.left"));
     // Re-form the pair from one active and one spare grip.
     assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
     assert(edit(MK8_EDIT_ASSIGN,1,0)==MK8_EDIT_LISTEN);
@@ -1277,6 +1280,12 @@ int main(int argc, char **argv) {
     mk8_controller_names(empty);
     assert(!memcmp(empty[0], u"Keyboard", sizeof(u"Keyboard")));
     for (unsigned i=1; i<4; i++) assert(!memcmp(empty[i], u"Unassigned", sizeof(u"Unassigned")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    mk8_controller_names(empty);
+    assert(!memcmp(empty[0], u"Teclado", sizeof(u"Teclado")));
+    assert(!memcmp(empty[1], u"Sin asignar", sizeof(u"Sin asignar")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+    mk8_controller_names(empty);
     for (int i = 0; i < DEVICE_COUNT; ++i) {
         if (i == 2 && !strcmp(argv[2],"editor")) {
             pump();

@@ -331,17 +331,11 @@ def prepare_device(runtime):
         text = text.replace('        VkResult r = vkQueuePresentKHR(g_vk.queue, &pi);',
                             '        VkResult r = mk8_fsr_fg_present(g_vk.queue, &pi);')
 
+    # Decide after any resize, before allocating or submitting a second image.
     text = _replace(text,
-                    'static void frame_end(const char *shot_path, uint64_t present_at) {\n'
-                    '    if (!cur_frame.ok || cur_frame.off) return;',
-                    'static void frame_end(const char *shot_path, uint64_t present_at) {\n'
-                    '    if (!cur_frame.ok || cur_frame.off) return;\n'
-                    '    if (present_at && mk8_fsr_fg_active()) {\n'
-                    '        static int said;\n'
-                    '        if (!said++) LOG("[fsr_fg] native frame generation takes the present path; the game\'s 120 Hz image interpolation is ignored\\n");\n'
-                    '        present_at = 0;\n'
-                    '    }',
-                    'Frame end start')
+                    'else if (fg_on && g_vk.swapchain && g_vk.sc_extent.width && g_vk.sc_extent.height)',
+                    'else if (fg_on && !mk8_fsr_fg_active() && g_vk.swapchain && g_vk.sc_extent.width && g_vk.sc_extent.height)',
+                    'Built-in frame generation')
 
     text = _replace(text,
                     '    VkCommandBuffer cb = vk_cmd();\n'

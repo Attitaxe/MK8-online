@@ -2,6 +2,14 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Quitting the second VS Race with five to eight players — 2026-12-21
+
+With six local players in 4.0.1, finish Wii Mushroom Gorge, choose Wii Rainbow Road and quit from the regular pause menu. On Windows both `1f9df8ab` and `9c73a2d8` failed at `main+0x552240` reading address `0x50` for P5. The first race alone did not trigger it. The failure also occurred with scripted input.
+
+Returning to course selection called `main+0x869180` with four players. P5 and P6 already had missing entries before pause. The adapter now uses the selected count (5–8) for that call at `main+0x4fa260`. A separate snapshot at `main+0x551b70` only has room for four records. Its count stays within that limit so later indices cannot overwrite P1. The race itself keeps all players. Both changes require preparing the game again.
+
+After the fix the same six-player sequence returned to the menu on Windows and Ubuntu. P5 and P6 still controlled separate karts on the second track. Ubuntu also passed Thwomp Ruins to N64 Yoshi Valley. On Windows the offline launcher accepted pause and quit from P5 in Mario Kart Stadium. The compiled hook test covers counts 0–9 and an explicit switch to four. A retest with physical controllers is pending.
+
 ## Controllers hidden by Steam Input in online games — 2026-12-21
 
 In 0.8.1 a player's controller worked offline, but online the game only answered to the keyboard. Their offline log listed the controller (3537:1010) only as a Windows GameInput device. Since 0.8.1 the launcher removes `SteamAppId` and `SteamGameId` from Infinity and Rustendo games on Windows, to keep Steam's shader recorder out, and the runtime started its GameInput reader only when one of them was present.

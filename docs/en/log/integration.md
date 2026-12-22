@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/integration.md)
 
+## Settings, controllers, mods and presentation
+
+The F1 writer preserves explicit values for `eight_players`, `parallel_record`, `prefetch_thread`, `chunk_submit`, `occlusion_visible` and `occlusion_known`. Changing audio channels or anisotropic filtering takes effect when the game process starts again. Settings and the split-screen renderer read the same local player count. The camera still supports up to four views. F1 uses the gameplay mapping for paired Joy-Cons, including both sticks during calibration.
+
+Crash recovery uses the ordinary mods loaded at the last game start and the variant selection captured when the process started, provided the variant overlay was active. Only ordinary replacements participate in file priority. The detail view reuses the list of mods that share files until a scan or configuration change. Presets use a separate temporary file for each write.
+
+An active frame generation provider takes precedence before the renderer allocates the intermediate image. FSR output uses the swapchain's presentation counter. A provider without a counter shows submitted frames. A pipeline build that completes just after a cache poll delays the save until the next quiet period.
+
+Windows checks cover the compiled native menu, translated controls and notices, virtual gamepads, settings reload, mod recovery, simulated provider counts and the cache timer. Physical controllers, live frame generation and a full race still need verification on this build.
+
 ## Six-channel PCM output
 
 Keep the device identifier in `audio_output`. The launcher and F1 store `audio_channels` in `mk8d.ini` (0 Auto, 1 Stereo, 2 5.1 Surround). The experimental launcher switch writes 1 when off and 2 when on. It shows F1 Auto as on and preserves Auto until the switch changes. Missing or invalid values select stereo. Relaunch to apply. The runtime checks the opened device and retries stereo if six channels are unavailable. With the switch off or when six channels are unavailable, the runtime uses the original stereo renderer and queue. Direct AudioOut keeps its original SDL path in every mode.

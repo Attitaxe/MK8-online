@@ -32,6 +32,11 @@ void plat_sleep_until_ns(uint64_t t) {
     // A fake clock: every poll is 5 s later. Pipelines are built at 100 s and every 5 s from 200 s to 300 s.
     if (atomic_load(&sleeps) >= 90) for (;;) Sleep(1000);
     atomic_store(&now, t);
+    if (getenv("BUILD_DURING_POLL") && t == 60 * S) {
+        atomic_store(&now, t + 1);
+        mk8_pipeline_built();
+        atomic_store(&now, t); // Poll sampled the clock 1 ns before the build.
+    }
     if (!getenv("FAIL_FIRST_SAVE") && (t == 100 * S || (t >= 200 * S && t <= 300 * S))) mk8_pipeline_built();
     atomic_fetch_add(&sleeps, 1);
 }
@@ -245,6 +250,10 @@ class RuntimeStallTests(unittest.TestCase):
                                     env=dict(os.environ, FAIL_FIRST_SAVE='1'))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.split(), ['60', '120'])
+            result = subprocess.run([exe], capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, BUILD_DURING_POLL='1'))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.split(), ['75', '135', '310'])
 
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_textures_retired_on_a_game_thread_are_destroyed_by_the_translator(self):

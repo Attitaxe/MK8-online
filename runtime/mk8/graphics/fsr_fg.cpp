@@ -129,6 +129,8 @@ typedef struct {
     PFN_vkGetSwapchainImagesKHR get_images;
     PFN_vkAcquireNextImageKHR acquire;
     PFN_vkQueuePresentKHR present;
+    PFN_getLastPresentCountFFXAPI present_count;
+    uint64_t last_count;
     VkQueue present_q;
     VkQueue acquire_q;
     // fsr4: the MLFI provider has one uniform arena and one descriptor set per phase, so its
@@ -743,6 +745,8 @@ static bool create_contexts(const VkSwapchainCreateInfoKHR *ci) {
     fg.get_images = functions.pOutGetSwapchainImagesKHR;
     fg.acquire = functions.pOutAcquireNextImageKHR;
     fg.present = functions.pOutQueuePresentKHR;
+    fg.present_count = functions.pOutGetLastPresentCountFFXAPI;
+    fg.last_count = 0;
 
     if (!gate_create()) {
         destroy_contexts();
@@ -981,6 +985,7 @@ extern "C" bool mk8_fsr_fg_create_swapchain(const VkSwapchainCreateInfoKHR *ci, 
         fg.width = ci->imageExtent.width;
         fg.height = ci->imageExtent.height;
         fg.format = ci->imageFormat;
+        fg.last_count = fg.present_count ? fg.present_count(fg.proxy) : 0;
         fprintf(stderr, "[fsr_fg] swapchain recreated %ux%u\n", fg.width, fg.height);
         return true;
     }
@@ -990,6 +995,18 @@ extern "C" bool mk8_fsr_fg_create_swapchain(const VkSwapchainCreateInfoKHR *ci, 
 }
 
 extern "C" bool mk8_fsr_fg_active(void) { return fg.proxied || mk8_dlss_fg_active(); }
+
+extern "C" uint64_t mk8_output_frame_delta(bool *submitted_only) {
+    // The FSR swapchain presents asynchronously and can skip interpolation.
+    *submitted_only = false;
+    if (!fg.proxied || !fg.present_count) {
+        *submitted_only = mk8_fsr_fg_active();
+        return 1;
+    }
+    uint64_t previous = fg.last_count;
+    fg.last_count = fg.present_count(fg.proxy);
+    return fg.last_count >= previous ? fg.last_count - previous : fg.last_count;
+}
 
 extern "C" VkResult mk8_fsr_fg_get_images(VkDevice device, VkSwapchainKHR swapchain,
                                           uint32_t *count, VkImage *images) {

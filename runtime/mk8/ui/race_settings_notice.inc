@@ -57,7 +57,10 @@ extern "C" void mk8_menu_tip(const char *text) {
 }
 
 static std::atomic<bool> mk8_lan_claim_pending;
-static const char *const mk8_lan_claim_hint = "Choose Player 1. Press a controller button or a key.";
+static const Mk8MenuLabel mk8_lan_claim_hint = {
+    "Choose Player 1. Press a controller button or a key.",
+    "Escolha o jogador 1. Pressione um botão ou uma tecla.",
+    "Elige al jugador 1. Pulsa un botón o una tecla."};
 extern "C" void mk8_controller_names(uint16_t names[4][80]);
 
 extern "C" void mk8_lan_claim_notice(int state) {
@@ -67,13 +70,18 @@ extern "C" void mk8_lan_claim_notice(int state) {
     mk8_controller_names(names);
     char *device = SDL_iconv_string("UTF-8", "UTF-16LE", (const char *)names[0], sizeof names[0]);
     char label[384];
-    snprintf(label, sizeof label, "Player 1 · %s", device ? device : "Controller");
+    Mk8MenuLanguage lang=mk8_menu_language();
+    snprintf(label, sizeof label, "%s · %s", mk8_menu_text(lang,"Player 1","Jogador 1","Jugador 1"),
+             device ? device : mk8_setting_value(lang,"Controller"));
     SDL_free(device);
     mk8_menu_tip(label);
 }
 
 static bool mk8_block_shared_settings(void) {
     if (!mk8_settings_shared_race()) return false;
-    mk8_menu_tip("Settings cannot be accessed during a multiplayer race.");
+    mk8_menu_tip(mk8_menu_text(mk8_menu_language(),
+        "Settings cannot be accessed during a multiplayer race.",
+        "Os ajustes não estão disponíveis em corridas multijogador.",
+        "Los ajustes no están disponibles en carreras multijugador."));
     return true;
 }
