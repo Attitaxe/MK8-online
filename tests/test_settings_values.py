@@ -22,12 +22,18 @@ class SettingsValuesTests(unittest.TestCase):
             fallback=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
             self.assertNotIn('Controllers start at player 2',fallback)
             self.assertNotIn('Joy-Con mode',fallback)
+            self.assertIn('players = mk8_view_rate(&tenths, &target)',fallback)
+            self.assertIn('&& !mk8_settings_split_pause()',fallback)
+            self.assertIn('bool compact = players == 5 || players == 6;',fallback)
+            self.assertIn(r'%.0f FPS | %.1f ms\n%s %.0f',fallback)
+            self.assertIn('if (players) ImGui::Text("%s %.1f / %u Hz"',fallback)
             (root/'test.c').write_text(r'''
 #include "rt.h"
 #include "settings.h"
 #include "input_bind.h"
 #include "settings_values.h"
 #include "settings_catalog.h"
+#include "paired_input.h"
 #include "nvn/shader_ahead.h"
 #include <SDL3/SDL.h>
 #include <assert.h>
@@ -37,6 +43,8 @@ const char *const g_tunic_colours[N_TUNIC_COLOURS]={"Default"};
 const char *const g_heart_colours[N_HEART_COLOURS]={"Default"};
 static int windows,reboots,notices;
 uint64_t g_mk8_game_frames, g_mk8_output_frames;
+bool g_mk8_submitted_only;
+unsigned mk8_view_rate(unsigned *tenths,unsigned *target) { *tenths=298; *target=60; return 4; }
 static unsigned view;
 bool mk8_camera_menu_enabled(void) { return true; }
 unsigned mk8_camera_menu_choice(unsigned seat) { assert(!seat); return view; }
@@ -54,7 +62,6 @@ int input_pad_family(void) { family_queries++; return 0; }
 void rt_log(const char *fmt,...) { (void)fmt; }
 void mk8_settings_window_changed(void) { windows++; }
 void renderer_get_scale(float *sx,float *sy) { *sx=.75f; *sy=.75f; }
-double output_scale_dynamic_factor(void) { return .75; }
 AheadStatus shader_ahead_status(void) { return (AheadStatus){2,10,10}; }
 void rt_on_reset(void (*fn)(void)) { (void)fn; }
 static Mk8Setting find(unsigned group,const char *label) {
@@ -70,7 +77,7 @@ static void request(int op,int id,int value) {
 static void check_tips(void) {
     for(unsigned g=0;g<SETTINGS_CATEGORIES;g++) for(int i=0;i<mk8_settings_values_count(g);i++) {
         Mk8Setting r; assert(mk8_settings_values_row(g,i,&r));
-        assert(strlen(r.help)<=40); // Native footer text capacity, excluding the terminator.
+        assert(SDL_utf8strlen(r.help)<=40); // Native footer counts characters, not UTF-8 bytes.
     }
 }
 int main(int argc,char **argv) {
@@ -112,6 +119,9 @@ int main(int argc,char **argv) {
             assert(find(1,"Audio Output").current==1);
             request(SETTINGS_STEP,find(1,"Audio Output").id,1);
             assert(g_settings.audio_channels==2);
+            assert(strstr(find(1,"Audio Output").help,"relaunch"));
+            request(SETTINGS_STEP,find(MK8_MENU_GRAPHICS,"Anisotropic filtering").id,1);
+            assert(strstr(find(MK8_MENU_GRAPHICS,"Anisotropic filtering").help,"relaunch"));
             request(SETTINGS_STEP,find(1,"Audio device").id,1);
             request(SETTINGS_STEP,find(MK8_MENU_INTERFACE,"Reduce menu motion").id,1);
             assert(!mk8_present_request(NULL));
@@ -129,9 +139,13 @@ int main(int argc,char **argv) {
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,32767));
                 SDL_UpdateJoysticks(); mk8_settings_values_sync();
                 assert(strstr(find(2,"Controller test").value,"LT 100%"));
+                SDL_JoystickID left_id=SDL_AttachVirtualJoystick(&d);
+                SDL_Gamepad *left=SDL_OpenGamepad(left_id); assert(left);
+                mk8_link_pair(left,pad,true);
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTX,983));
                 assert(SDL_SetJoystickVirtualAxis(j,SDL_GAMEPAD_AXIS_LEFTY,1310));
-                SDL_UpdateJoysticks();
+                SDL_UpdateJoysticks(); mk8_settings_values_sync();
+                assert(strstr(find(2,"Controller test").value,"R 3,-2"));
                 int id_cal=find(2,"Calibrate sticks").id;
                 assert(!mk8_settings_values_request(SETTINGS_STEP,id_cal,1));
                 request(SETTINGS_ACTIVATE,id_cal,0);
@@ -146,16 +160,22 @@ int main(int argc,char **argv) {
                 }
                 assert(strstr(find(MK8_MENU_ADVANCED,"Game frames").value,"ms"));
                 assert(strstr(find(MK8_MENU_ADVANCED,"Output frames").value,"FPS"));
+                g_mk8_submitted_only=true;
+                mk8_settings_values_sync();
+                assert(strstr(find(MK8_MENU_ADVANCED,"Submitted frames").help,"unavailable"));
+                g_mk8_submitted_only=false;
                 assert(!strcmp(find(2,"Calibrate sticks").value,"Apply 6%"));
                 assert(mk8_stick_deadzone_percent()==10);
                 request(SETTINGS_ACTIVATE,id_cal,0);
                 assert(mk8_stick_deadzone_percent()==6);
+                mk8_link_pair(left,pad,false);
+                SDL_CloseGamepad(left); SDL_DetachVirtualJoystick(left_id);
             }
             SDL_free(ids);
-            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==3);
-            request(SETTINGS_RESTART,0,0); assert(mk8_settings_values_saved()==2);
+            request(SETTINGS_FINISH,0,1); assert(mk8_settings_values_saved()==2 && !reboots);
         } else {
             assert(find(1,"Audio Output").current==2);
+            assert(g_settings.anisotropy==2);
             assert(!strcmp(mk8_present_request(NULL),"fifo"));
             assert(!strcmp(mk8_present_request("mailbox"),"mailbox"));
             assert(find(1,"Audio device").current==1);
@@ -259,6 +279,7 @@ int main(int argc,char **argv) {
     assert(!find(2,"Controller test").enabled);
     assert(!find(2,"Calibrate sticks").enabled);
     assert(!find(MK8_MENU_ADVANCED,"Game frames").enabled);
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Per player").value,"29.8 / 60 Hz"));
     assert(!strcmp(find(0,"Presentation").value,"Automatic"));
     assert(!strcmp(find(1,"Audio device").value,"No outputs found"));
     check_tips();
@@ -291,7 +312,25 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,find(MK8_MENU_GAMEPLAY,"P1 camera").id,-1);
     assert(!view);
     assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
+    int old_mode=g_settings.res_mode;
+    g_settings.res_mode=RES_DYNAMIC;
+    mk8_settings_values_sync();
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
+    g_settings.res_mode=old_mode;
+    mk8_settings_values_sync();
     assert(*find(2,"Mapping device").help);
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","pt-BR"));
+    mk8_settings_values_sync(); check_tips();
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Resolução interna").help,"Renderizando 1440x810."));
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Preparação de shaders").value,"Pronto"));
+    assert(strstr(find(MK8_MENU_CONTROLS,"Direcional para cima").help,"comandos"));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    mk8_settings_values_sync(); check_tips();
+    assert(strstr(find(MK8_MENU_AUDIO,"Canales de audio").help,"abre el juego"));
+    assert(!strcmp(find(MK8_MENU_CONTROLS,"Restablecer controles").value,"Restaurar valores"));
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Preparación de shaders").value,"Listo"));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+    mk8_settings_values_sync();
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++) {
         Mk8Setting shortcut; assert(mk8_settings_values_row(SETTINGS_QUICK,i,&shortcut));
         assert(shortcut.id==mk8_menu_quick[i]);
@@ -525,12 +564,17 @@ int main(int argc,char **argv) {
             env=dict(os.environ,LARECOMP_SETTINGS=str(ini),
                      PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH',''))
             pc=root/'pc.ini'
-            pc.write_text('monitor = -1\npresentation = 99\naudio_output = 42junk\nreduce_menu_motion = 1junk\n')
+            launcher=['eight_players','parallel_record','prefetch_thread','chunk_submit','occlusion_visible','occlusion_known']
+            options=[f'{key} = {int(i!=2)}' for i,key in enumerate(launcher)]
+            pc.write_text('monitor = -1\npresentation = 99\naudio_output = 42junk\nreduce_menu_motion = 1junk\n'
+                          'eight_players = 0\n' + '\n'.join(options) + '\n')
             for stage in ('pc:set','pc:load'):
                 result=subprocess.run([exe,pc,root/'missing/settings.ini',stage],
                     env={**env,'LARECOMP_SETTINGS':str(pc),'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS':'1','SDL_VIDEO_DRIVER':'dummy','SDL_AUDIO_DRIVER':'dummy'},
                     capture_output=True,text=True,timeout=25)
                 self.assertEqual(result.returncode,0,result.stderr[-2000:])
+            saved=pc.read_text().splitlines()
+            self.assertEqual([line for line in saved if line.split(' = ')[0] in launcher],options)
             env.pop('MK8_GAMEPAD_LAYOUT', None)
             for key in ('MK8_RENHDRUM_DLL','MK8_RENHDRUM_FAILED','MK8_SETTINGS_LANGUAGE'):
                 env.pop(key,None)
@@ -564,6 +608,7 @@ int main(int argc,char **argv) {
                 subprocess.run([exe,probe,root/'missing/settings.ini',f'aniso:{expected}'],
                                env={**env,'LARECOMP_SETTINGS':str(probe)},check=True,timeout=25)
             text=ini.read_text()
+            self.assertNotIn('eight_players =',text)
             self.assertIn('theme = Native',text)
             self.assertIn('aspect = ultrawide',text)
             self.assertIn('volume = 1.50',text)

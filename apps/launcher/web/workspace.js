@@ -23,6 +23,27 @@
   const presenceRow = document.createElement('div');
   i18n.html(presenceRow, '<label class="launcher-color-row" for="launcher-discord">Discord Rich Presence<input id="launcher-discord" type="checkbox" role="switch" aria-describedby="discord-hint" disabled></label><p class="hint" id="discord-hint"></p>');
   launcher.append(presenceRow);
+  const wii = document.createElement('div');
+  wii.id = 'wii-pair-row';
+  wii.hidden = window.mk8Platform !== 'windows';
+  i18n.html(wii, '<div class="launcher-color-row">Wii Remote / Wii U Pro Controller<button type="button" id="wii-pair" aria-describedby="wii-hint">Parear controle</button></div><p class="hint" id="wii-hint">Pressione o botão vermelho SYNC e selecione Parear controle. Deixe os dois analógicos em repouso ao conectar ou reconectar.</p><p role="status" id="wii-result" class="hint" hidden></p>');
+  launcher.append(wii);
+  const pair = get('wii-pair'), result = get('wii-result');
+  pair.onclick = async () => {
+    pair.disabled = true;
+    result.hidden = false;
+    result.classList.remove('error');
+    i18n.text(result, 'Procurando um controle por Bluetooth…');
+    try {
+      const model = await api('wii/pair', {});
+      i18n.text(result, model === 'Wii Remote' ? 'Wii Remote conectado.' : 'Wii U Pro Controller conectado.');
+    } catch (error) {
+      result.classList.add('error');
+      i18n.text(result, error.message);
+    } finally {
+      pair.disabled = false;
+    }
+  };
   const presence = get('launcher-discord');
   api('discord-presence').then(({ enabled, available }) => {
     // On by default; without an application ID the presence never runs, so the switch shows it off and locked.
@@ -79,7 +100,7 @@
   fields.setAttribute('role', 'tabpanel');
   const preview = document.createElement('aside');
   preview.id = 'config-preview'; preview.className = 'config-preview';
-  i18n.html(preview, '<header><span id="config-preview-kind" class="config-preview-label">Captura do jogo</span><h2 id="config-preview-title"></h2><p id="config-preview-value"></p></header><img id="config-theme-screenshot" alt="">');
+  i18n.html(preview, '<header><span id="config-preview-kind" class="config-preview-label"></span><h2 id="config-preview-title"></h2><p id="config-preview-value"></p></header><div class="config-preview-frame"><img id="config-theme-screenshot" alt=""><strong id="config-theme-name" hidden></strong></div>');
   workspace.append(fields, preview); form.prepend(subnav, workspace);
 
   let module = 'video', sub = 'image', focusKey = 'theme';
@@ -97,12 +118,14 @@
     const title = input.labels[0].querySelector('.config-option-name').textContent;
     const value = input.type === 'checkbox' ? i18n.t(input.checked ? 'Ativado' : 'Desativado') : input.selectedOptions[0].textContent;
     get('config-preview-title').textContent = title;
-    get('config-preview-value').textContent = value;
+    const theme = focusKey === 'theme';
+    i18n.text(get('config-preview-kind'), theme ? 'Amostra do tema' : 'Captura do jogo');
+    get('config-preview-value').hidden = theme;
+    get('config-theme-name').hidden = !theme;
+    get(theme ? 'config-theme-name' : 'config-preview-value').textContent = value;
     const screenshot = get('config-theme-screenshot');
-    screenshot.alt = focusKey === 'theme'
-      ? i18n.t('Menu de vídeo no tema ' + value + '.')
-      : title + ' · ' + value;
-    screenshot.src = (focusKey === 'theme' ? '/menu-themes/' : '/settings-previews/') + image + '.webp';
+    screenshot.alt = theme ? '' : title + ' · ' + value;
+    screenshot.src = (theme ? '/menu-themes/' : '/settings-previews/') + image + '.webp';
   }
   const hints = {
     theme: 'Aparência do menu F1, dentro do jogo.',
@@ -113,7 +136,7 @@
     eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',
     parallel_record: 'Grava os comandos Vulkan em threads auxiliares e cria os descriptor sets nelas. Já ativo com 5 a 8 jogadores. Desligado com DLSS ou FSR.',
     prefetch_thread: 'Prepara shaders e pipelines em uma thread própria enquanto o quadro é traduzido. Já ativo com 5 a 8 jogadores.',
-    chunk_submit: 'Envia o quadro à GPU a cada 300 desenhos, para ela começar antes. Já ativo com 5 a 8 jogadores.',
+    chunk_submit: 'Sempre envia o quadro à GPU em lotes de 300 desenhos. Automático no modo de 5 a 8 jogadores e em corridas de 3 ou 4 jogadores com 60 FPS ativados.',
     occlusion_visible: 'Objetos opacos cuja oclusão ainda não foi medida são desenhados em vez de esperar a GPU. Já ativo com 5 a 8 jogadores.',
     occlusion_known: 'Decide sem esperar a GPU quando o resultado da oclusão já é conhecido. Já ativo com 5 a 8 jogadores.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',
@@ -208,7 +231,7 @@
   const dialog = document.createElement('dialog');
   dialog.id = 'binding-dialog';
   dialog.setAttribute('aria-labelledby', 'binding-title');
-  i18n.html(dialog, '<h2 id="binding-title"></h2><p id="binding-prompt" role="status"></p><div class="row"><button type="button" id="binding-clear">Limpar tecla</button><button type="button" id="binding-cancel" autofocus>Cancelar</button></div>');
+  i18n.html(dialog, '<h2 id="binding-title"></h2><p id="binding-prompt" role="status"></p><div class="row"><button type="button" id="binding-tab">Usar Tab</button><button type="button" id="binding-clear">Limpar tecla</button><button type="button" id="binding-cancel">Cancelar</button></div>');
   panel.append(dialog);
   let binding, frame;
   const buttons = ['south','east','west','north','lshoulder','rshoulder','ltrigger','rtrigger','back','start','lstick','rstick','dpad_up','dpad_down','dpad_left','dpad_right','guide'];
@@ -254,15 +277,17 @@
       binding = input;
       get('binding-title').textContent = caption.textContent;
       const keyboard = input.dataset.choices === 'keyboard';
-      get('binding-clear').hidden = !keyboard;
-      i18n.text(get('binding-prompt'), keyboard ? 'Pressione uma tecla.' : 'Pressione um botão do controle.');
+      get('binding-clear').hidden = get('binding-tab').hidden = !keyboard;
+      get('binding-prompt').tabIndex = keyboard ? 0 : -1;
+      i18n.text(get('binding-prompt'), keyboard ? 'Pressione uma tecla. Tab navega pelos botões e Esc cancela.' : 'Pressione um botão do controle.');
       if (!keyboard) {
         dialog.querySelector('.row').before(controller);
         controller.hidden = false;
         syncControllerPreview();
       }
       dialog.showModal();
-      if (keyboard) return;
+      if (keyboard) return get('binding-prompt').focus();
+      get('binding-cancel').focus();
       const readPads = () => Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.mapping === 'standard');
       const last = new Map(readPads().map(pad => [pad.index, pad.buttons.map(button => button.pressed)]));
       const scan = () => {
@@ -278,6 +303,7 @@
       scan();
     };
   }
+  get('binding-tab').onclick = () => assignBinding('Tab');
   get('binding-clear').onclick = () => assignBinding('none');
   get('binding-cancel').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
@@ -291,12 +317,15 @@
   new MutationObserver(() => {
     if (fields.disabled && dialog.open) dialog.close();
   }).observe(fields, { attributes: true, attributeFilter: ['disabled'] });
-  dialog.addEventListener('keydown', event => {
-    if (!binding || event.repeat || event.key === 'Escape') return;
-    if (binding.dataset.choices !== 'keyboard') {
-      if (event.key !== 'Tab') event.preventDefault();
-      return;
-    }
+  const prompt = get('binding-prompt');
+  let shift;
+  prompt.onblur = () => { shift = null; };
+  prompt.addEventListener('keyup', event => {
+    if (event.code === shift) assignBinding(keyCodes[shift]);
+  });
+  prompt.addEventListener('keydown', event => {
+    if (binding?.dataset.choices !== 'keyboard' || event.repeat || ['Escape', 'Tab'].includes(event.key)) return;
+    if (event.key === 'Shift') { shift = event.code; return; }
     const code = event.code;
     const value = keyCodes[code] || (/^(Key[A-Z]|Digit[0-9])$/.test(code) ? code.slice(-1)
       : /^Numpad[0-9]$/.test(code) ? 'Keypad ' + code.slice(-1) : event.key);
@@ -350,6 +379,29 @@
   }
   tabs(nav, 'configModule', name => { module = name; applySections(); });
   tabs(subnav, 'configSub', name => { sub = name; focusKey = name === 'image' ? 'theme' : ''; applySections(); });
+  get('play-drafts').onclick = () => {
+    showTab('settings');
+    get('config-tab-video').click();
+    get('config-tab-video').focus();
+  };
+  get('settings-provider').onclick = () => {
+    get('config-sub-image').click();
+    byKey('upscaler').focus();
+  };
+  const error = get('settings-error');
+  form.addEventListener('invalid', event => {
+    const input = event.target;
+    if (input !== form.querySelector('input:invalid')) { event.preventDefault(); return; }
+    sub = input.closest('.settings-group').dataset.configSection;
+    applySections();
+    event.preventDefault();
+    i18n.text(error, `Use um número inteiro de ${input.min} a ${input.max}.`);
+    error.hidden = false;
+    input.focus();
+    input.scrollIntoView({block:'center'});
+  }, true);
+  form.addEventListener('input', () => { error.hidden = true; });
+  window.addEventListener('gamesettingsloaded', () => { error.hidden = true; });
   for (const name of ['focusin', 'input', 'change']) form.addEventListener(name, event => {
     const input = event.target.closest('[data-key]');
     if (input) focusKey = input.dataset.key;
@@ -380,7 +432,7 @@
   };
   grid.className = 'support-workspace';
   const form = document.createElement('form'); form.id = 'support-bug-form'; form.className = 'card support-bug-form';
-  i18n.html(form, `<h2>Conte o que aconteceu</h2><label for="support-bug-title">Título do problema<input id="support-bug-title" maxlength="120" required placeholder="Ex.: controle para de responder ao abrir a sala"></label><div class="support-form-row"><label for="support-bug-area">Onde aconteceu?<select id="support-bug-area"><option>Launcher</option><option>Instalação e build</option><option>Jogo</option><option>Perfil Mii</option><option>Multijogador Steam</option><option>Controle e áudio</option><option>DLC / CTGP</option><option>Atualização</option></select></label><label for="support-bug-frequency">Frequência<select id="support-bug-frequency"><option>Sempre</option><option>Às vezes</option><option>Aconteceu uma vez</option></select></label></div><label for="support-bug-description">O que aconteceu?<textarea id="support-bug-description" rows="4" maxlength="2000" required placeholder="Descreva o erro e o que você estava fazendo."></textarea></label><details class="support-more"><summary>Passos e resultado esperado (opcional)</summary><label for="support-bug-steps">Como reproduzir<textarea id="support-bug-steps" rows="3" maxlength="1500" placeholder="1. Abri o launcher…&#10;2. Cliquei em…"></textarea></label><label for="support-bug-expected">O que deveria acontecer?<textarea id="support-bug-expected" rows="2" maxlength="800"></textarea></label></details><p class="fine">O relato será público se você publicar uma Issue. Revise o texto e os anexos antes de enviar.</p>`);
+  i18n.html(form, `<h2>Conte o que aconteceu</h2><label for="support-bug-title">Título do problema<input id="support-bug-title" maxlength="120" required placeholder="Ex.: controle para de responder ao abrir a sala"></label><div class="support-form-row"><label for="support-bug-area">Onde aconteceu?<select id="support-bug-area"><option>Launcher</option><option>Instalação e build</option><option>Jogo</option><option>Perfil Mii</option><option>Mods / GameBanana</option><option>Online (Infinity / Rustendo)</option><option>Multijogador Steam</option><option>Controle e áudio</option><option>DLC / CTGP</option><option>Atualização</option></select></label><label for="support-bug-frequency">Frequência<select id="support-bug-frequency"><option>Sempre</option><option>Às vezes</option><option>Aconteceu uma vez</option></select></label></div><label for="support-bug-description">O que aconteceu?<textarea id="support-bug-description" rows="4" maxlength="2000" required placeholder="Descreva o erro e o que você estava fazendo."></textarea></label><details class="support-more"><summary>Passos e resultado esperado (opcional)</summary><label for="support-bug-steps">Como reproduzir<textarea id="support-bug-steps" rows="3" maxlength="1500" placeholder="1. Abri o launcher…&#10;2. Cliquei em…"></textarea></label><label for="support-bug-expected">O que deveria acontecer?<textarea id="support-bug-expected" rows="2" maxlength="800"></textarea></label></details><p class="fine">O relato será público se você publicar uma Issue. Revise o texto e os anexos antes de enviar.</p>`);
   grid.prepend(form);
   const aside = document.createElement('div'); aside.className = 'support-share'; grid.append(aside); aside.append(report);
   i18n.text(report.querySelector('h2'), 'Logs para o diagnóstico');
@@ -435,7 +487,8 @@
   get('report').onclick = () => action(async () => {
     get('report').disabled = true; i18n.text(zipStatus, 'Gerando o ZIP de diagnóstico…');
     try {
-      const result = await api('report', {}); lastReport = result.path; get('report-path').textContent = result.path;
+      const screenshots = !get('report-run').hidden && get('report-png').checked;
+      const result = await api('report', { screenshots }); lastReport = result.path; get('report-path').textContent = result.path;
       i18n.text(zipStatus, 'ZIP pronto. Baixe e anexe à Issue após revisar o conteúdo.'); sync(); return result;
     } catch (error) { i18n.text(zipStatus, `Não foi possível gerar: ${error.message}`); throw error; }
     finally { get('report').disabled = false; }

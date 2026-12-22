@@ -2,6 +2,32 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Resolução dinâmica
+
+`dynres_median.py` aplica o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
+
+Em Mario Kart Stadium para quatro em 1080p, a Intel no Windows mudou o fator pedido oito vezes para duas mudanças de tamanho. Com a correção, os quatro ajustes mudaram o tamanho (1080 → 864 → 648 → 864 → 1080 linhas). O Ubuntu com a GTX 1650 SUPER chegou ao mesmo mínimo de 432 linhas em três passos em vez de seis. Essas corridas usaram a resolução dinâmica e são separadas da comparação de FPS na resolução nativa.
+
+## Captura de profundidade e gravação paralela
+
+No Windows o pedido de profundidade do launcher acompanha o ampliador temporal selecionado no F1. Ao voltar ao filtro de reserva, a cópia para. A captura avulsa e a geração de quadros continuam pedindo suas próprias cópias. O Linux mantém a seleção do launcher. O teste compilado do passe de renderização conta as cópias ao sair e voltar ao FSR 3, FSR 4 e DLSS. Com as variáveis do FSR 3 e o filtro de reserva selecionado, uma corrida para quatro em Mario Kart Stadium na Intel deixou de registrar capturas. A GTX 1650 SUPER no Ubuntu continuou registrando. A verificação não carregou os SDKs dos provedores.
+
+A gravação e os testes de visibilidade na GPU agora compartilham a verificação de opções gráficas incompatíveis. Com `MK8_PARALLEL_RECORD=1` e `MK8_FSR4_CAPTURE=1` juntos, Windows e Ubuntu usaram a condição de uma única consulta após zerar o contador onde antes os dois caminhos ficavam desligados. Sem captura, a gravação continuou iniciando três threads. `MK8_OCCL_GPU=0` ainda força a espera.
+
+## Resolução interna de 75% e 50% desenhava em 60% e 40% — 21/12/2026
+
+Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava toda escala de renderização para baixo, em múltiplos de 0,2, e desde o #390 a imagem apresentada também é desenhada nessa escala. As porcentagens (`toolchain/percent_resolution.py`) agora vão para o múltiplo de 0,1 mais próximo; no empate, para o menor:
+
+| Tela | 75% antes | 75% agora | 50% antes | 50% agora |
+|---|---|---|---|---|
+| 1280×720 | 768×432 | 960×540 | 384×216 | 576×324 |
+| 1366×768 | 768×432 | 960×540 | 384×216 | 768×432 |
+| 1920×1080 | 1152×648 | 1344×756 | 768×432 | 960×540 |
+| 2560×1440 | 1920×1080 | 1920×1080 | 1152×648 | 1344×756 |
+| 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
+
+A imagem de 1920×1080 do jogo e a cena de 1440×810 continuam em pixels inteiros. Igual à tela, Dinâmica e os múltiplos mantêm o passo de 0,2. Os presets Médio e Leve usam 75% e 50%, então desenham mais pixels do que antes e podem ficar mais lentos em uma GPU fraca. `tests/test_percent_resolution.py` executa o cálculo real da escala. Não verificado em corrida: a imagem, a taxa de quadros e emendas entre camadas nas novas escalas (0,3 não mostrou nenhuma em uma pista em 14/12/2026). O relato não informou a tela nem a opção usada, então esta é uma causa provável, não confirmada.
+
 ## Resolução interna na apresentação (#390)
 
 No Windows com MK8 4.0.1, RTX 5070 Ti Laptop e janela de 1080p, Sunshine Airport em 2× alocava alvos de cena de 3840×2160, mas apresentava uma textura de 1920×1080 (formato 0x25, flags 1). Só os provedores temporais habilitavam a escala dessa textura na reutilização. As verificações de apresentação, dimensões, amostras, níveis de mip e desativação da escala agora valem para todos os métodos de ampliação.
@@ -971,6 +997,8 @@ Os caches de conjuntos Vulkan reaproveitaram 39,7% dos conjuntos dos draws. Ness
 #### Salto adaptativo de quadros em corridas com 5–8 jogadores (05/12/2026)
 
 Vídeo → Pular quadros começa desativado. Ao ativar a opção, o jogo reutiliza as imagens das vistas quando vários quadros atrasam. O ciclo normal de dois quadros por vista passa para quatro até a renderização se recuperar. O passo de simulação continua o original. Uma vista sem imagem anterior usa o caminho nativo de primeira renderização.
+
+O teste nativo do agendador para #412 reproduziu uma queda sem reação com intervalos alternados de 23/17 ms (50 Hz). Cada quadro rápido anulava um atraso. Além do critério anterior, oito amostras com pelo menos quatro atrasos e média acima de 18 ms agora reduzem a frequência de renderização. Cada amostra contribui com até 25 ms. A alternância de 20/13,33 ms com uma pausa isolada mantém a cadência normal. O relatório da Vega 3 traz tempos agregados e não confirma esse padrão no aparelho.
 
 No ensaio Windows isolado de Batalha de Balões no Estádio de Batalha, oito controles virtuais usaram o mesmo roteiro e cache aquecido em escala 2×. Com custo sintético de 7 µs por draw, 33 segundos no cronômetro levaram 61,2 segundos reais com a opção desativada e 36,7 segundos com a opção ativada. Entre os quadros 5150–7148, a apresentação subiu de 32,7 para 54,4 FPS. O renderer voltou à cadência normal quando terminou a carga adicional. Os dois ensaios sem a carga sintética mantiveram cerca de 59,6 FPS no trecho medido. O ensaio cobre um cenário de oito jogadores. Controles físicos e gameplay no Linux ainda precisam de verificação. `gameplay_verified=false`.
 

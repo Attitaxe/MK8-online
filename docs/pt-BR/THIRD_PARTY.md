@@ -2,15 +2,35 @@
 
 [English](../en/THIRD_PARTY.md) · **Português**
 
+## Wii Remote Plus
+
+O [driver de Wii da SDL 3.4.18](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) e as leituras do controle físico orientaram o mapeamento horizontal. A [implementação Bluetooth do Dolphin para Windows](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) e a [identificação de controles do BlueZ](https://github.com/bluez/bluez/blob/master/plugins/autopair.c#L31-L62) documentam o protocolo do botão vermelho SYNC. O launcher usa a API Bluetooth do Windows via windows-sys. Não inclui código do Dolphin ou do BlueZ.
+
 ## Vibração do DualSense via USB (Windows, opcional)
 
 O [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0), de Three-Dola, converte a vibração em sinais para os atuadores esquerdo e direito pela [API em C](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). O launcher do Windows baixa a `renhdrum.dll` oficial somente após a ativação. O launcher inclui a [licença MIT, os avisos do projeto e a licença BSD do Opus](../licenses/RenHDrum-0.8.0.txt) e grava o conteúdo em `NOTICES.txt` ao lado da biblioteca em cache.
 
 A versão fixada para Windows x64 tem 1.053.696 bytes e SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. Consulte o [guia de configuração USB](GUIDE.md#controles).
 
+## IDs de variantes
+
+O launcher usa [UniCase](https://github.com/seanmonstar/unicase) para comparar IDs de mods e resolver vínculos com a equivalência entre maiúsculas e minúsculas do Unicode. [Licença MIT](../licenses/unicase-MIT.txt)
+
 ## Ícones da comunidade
 
 Os ícones do GitHub e do Discord na barra lateral do launcher vêm do Bootstrap Icons 1.11.3. [Projeto](https://github.com/twbs/icons/tree/v1.11.3) · [Licença MIT](../licenses/bootstrap-icons-MIT.txt)
+
+## Servidor HTTP do launcher
+
+O launcher usa [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.12.4), fork do tiny_http mantido por Danny Heijl (MIT ou Apache-2.0). Essa versão inclui a [correção do escalonamento das threads](https://github.com/tiny-http/tiny-http/pull/291). O relay continua com tiny_http 0.12.0.
+
+## GameBanana
+
+Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive](https://www.libarchive.org/) do sistema (archiveint.dll no Windows ou libarchive.so.13 no Linux). O launcher não distribui essa biblioteca.
+
+O [GameBanana](https://gamebanana.com/games/6507) fornece os catálogos públicos de mods e sons de MK8 Deluxe pela API v11. As imagens de prévia vêm do servidor de imagens do serviço. Mods, descrições e imagens pertencem aos respectivos autores. O launcher oferece um link para a publicação original e não inclui arquivos da comunidade no pacote. Respeite os termos de cada autor.
+
+O [navegador de mods do OpenSmash](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) serviu de referência para a interface. A implementação usa o cliente HTTP e o importador RomFS do próprio launcher. A biblioteca [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) ([MIT](../licenses/md-5-MIT.txt) ou Apache-2.0) compara os dados com a soma de verificação publicada pelo GameBanana. Essa comparação detecta erros de transferência e não autentica o autor.
 
 ## Ícones dos serviços online
 
@@ -109,7 +129,7 @@ O downloader `tools/fetch_vendor_sdk.py` fixa URL, tamanho e SHA-256, exige acei
 
 ## Pré-aquecimento de pipelines — referência externa, 19/11/2026
 
-O projeto [dougchansan/mk8-recomp](https://github.com/dougchansan/mk8-recomp) documenta, em [native-pipeline-catalogs.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-pipeline-catalogs.md) (R248/R299), um catálogo de receitas de pipeline que reduz picos de entrada de pista de 3,0–3,4 s para 319–417 ms; em [native-counter-retirement-performance.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-counter-retirement-performance.md) (R324), a coleta de consultas concluídas; e em [native-command-recording-performance.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-command-recording-performance.md) (R330), a redução de bloqueios na gravação de comandos. Foram consultados como referência de abordagem e de medição, não como fonte de código. O repositório não tinha arquivo `LICENSE` na consulta (a API do GitHub informa `license: null`), embora o README declare GPL-3.0-or-later; por isso nenhum código foi copiado. A implementação própria em `toolchain/pipeline_warm.py` grava as chaves e os bytes de shader localmente, em `cache/pipeline_recipes2.bin`, e não usa catálogos, receitas, caches, capturas ou dados de título daquele projeto. Os números deles são de outra máquina, outro runtime e outro título de entrada e não qualificam esta build; as medições desta adaptação estão em [registro técnico](log/README.md).
+O projeto [dougchansan/mk8-recomp](https://github.com/dougchansan/mk8-recomp) documenta, em [native-pipeline-catalogs.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-pipeline-catalogs.md) (R248/R299), um catálogo de receitas de pipeline que reduz picos de entrada de pista de 3,0–3,4 s para 319–417 ms; em [native-counter-retirement-performance.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-counter-retirement-performance.md) (R324), a coleta de consultas concluídas; e em [native-command-recording-performance.md](https://github.com/dougchansan/mk8-recomp/blob/main/docs/native-command-recording-performance.md) (R330), a redução de bloqueios na gravação de comandos. Foram consultados como referência de abordagem e de medição, não como fonte de código. O repositório não tinha arquivo `LICENSE` na consulta (a API do GitHub informa `license: null`), embora o README declare GPL-3.0-or-later; por isso nenhum código foi copiado. A implementação própria em `toolchain/pipeline_warm.py` e `runtime/mk8/graphics/pipeline_warm.c` grava localmente, em `cache/pipeline_recipes3.bin`, só as chaves dos pipelines e a identidade de cada estágio no pacote de SPIR-V desta máquina (sem bytes de shader do jogo), e não usa catálogos, receitas, caches, capturas ou dados de título daquele projeto. Os números deles são de outra máquina, outro runtime e outro título de entrada e não qualificam esta build; as medições desta adaptação estão em [registro técnico](log/README.md).
 
 ## Build e distribuição Linux
 

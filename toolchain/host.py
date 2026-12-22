@@ -405,8 +405,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_texture_lifetime(runtime)
     from gpu_sync import prepare as prepare_gpu_sync
     prepare_gpu_sync(runtime)
-    from skip_empty import prepare as prepare_skip_empty
-    prepare_skip_empty(runtime)
     from lan import prepare as prepare_lan
     prepare_lan(runtime)
     from udp_icmp_reset import prepare as prepare_udp_icmp_reset
@@ -483,6 +481,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_pipeline_cache_save(runtime)
     from point_size import prepare as prepare_point_size
     prepare_point_size(runtime)
+    from stage_compile import prepare as prepare_stage_compile
+    prepare_stage_compile(runtime)  # (before pipeline_warm.py, which records the stage identities it keeps)
     from pipeline_warm import prepare as prepare_pipeline_warm
     prepare_pipeline_warm(runtime)
     from descriptor_cache import prepare as prepare_descriptor_cache
@@ -517,6 +517,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache
     prepare_translation_cache(runtime)
+    from spirv_pack import prepare as prepare_spirv_pack
+    prepare_spirv_pack(runtime)
     from vertex_cache_age import prepare as prepare_vertex_cache_age
     prepare_vertex_cache_age(runtime)
     from texture_retire import prepare as prepare_texture_retire
@@ -552,8 +554,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_vcache_above(runtime)
     from vcache_staged import prepare as prepare_vcache_staged  # (after vcache_above: its guest_direct and vc_flush)
     prepare_vcache_staged(runtime)
-    from gpuprof_idle import prepare as prepare_gpuprof_idle
-    prepare_gpuprof_idle(runtime)
     from snapshot_precise import prepare as prepare_snapshot_precise  # (after texture_lifetime: its mk8_snap_sources)
     prepare_snapshot_precise(runtime)
     from submit_profile import prepare as prepare_submit_profile
@@ -709,8 +709,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
         guest = '    if (p != (void *)(uintptr_t)lo) { munmap(p, hi - lo); return false; }  // (kernels before 4.17: just a hint)\n'
         if text.count(guest) != 1:
             raise ValueError('Guest memory reservation boundary changed')
-        # The guest window is the hot address space: 4 KiB pages there pay a TLB miss on every draw.
-        platform.write_text(text.replace(guest, guest + '    madvise(p, hi - lo, MADV_HUGEPAGE);\n'), encoding='utf-8')
+        # The mapping is valid even if the kernel declines transparent huge pages.
+        platform.write_text(text.replace(guest, guest + '    (void)madvise(p, hi - lo, MADV_HUGEPAGE);\n'), encoding='utf-8')
     main = runtime/'main.c'
     text = main.read_text(encoding='utf-8')
     boundary = 'int main(int argc, char **argv) {'
@@ -788,6 +788,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_auto_resolution(runtime)
     from dynres_median import prepare as prepare_dynres_median
     prepare_dynres_median(runtime)
+    from percent_resolution import prepare as prepare_percent_resolution
+    prepare_percent_resolution(runtime)
     from build_priority import prepare as prepare_build_priority
     prepare_build_priority(runtime)
     from compute_gpu import prepare as prepare_compute_gpu  # (before the parallel-translation chain, which patches its text)
@@ -824,6 +826,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_texture_threads(runtime)
     from px_tex_fast import prepare as prepare_px_tex_fast  # (after texture_threads: lock-free repeat lookups)
     prepare_px_tex_fast(runtime)
+    from pipeline_library import prepare as prepare_pipeline_library  # (last: the draw's final pipeline lines)
+    prepare_pipeline_library(runtime)
+    from gpuprof_idle import prepare as prepare_gpuprof_idle  # size the pass counters from the finished executor
+    prepare_gpuprof_idle(runtime)
     return runtime
 
 
@@ -834,10 +840,64 @@ def run(args, log, env):
         raise ValueError(f'{log.name}:\n' + result.stderr.decode('utf-8', 'replace')[-6000:])
 
 
+LLD_FALLBACK = 'ld.lld não reconheceu as bibliotecas do GCC do sistema; ligando com o linker GNU (ld.bfd).'
+
+
+def link_linux(args, log, env, which=shutil.which):
+    """Links with ld.lld, or with the system's GNU linker when ld.lld cannot read the GCC runtime.
+
+    (#428) CachyOS ships GCC 16 runtime libraries (libgcc.a, libgcc_s.so) that its ld.lld rejects as
+    "unknown file type". GNU ld comes with the GCC that built them and reads them; every other failure
+    and every system where ld.lld works keep the ld.lld result.
+    """
+    try:
+        run(args, log, env)
+    except ValueError as error:
+        if 'unknown file type' not in str(error) or not which('ld.bfd'):
+            raise
+        print(LLD_FALLBACK, flush=True)
+        first = log.read_bytes()
+        try:
+            run(['-fuse-ld=bfd' if a == '-fuse-ld=lld' else a for a in args], log, env)
+        except ValueError as retry:
+            log.write_bytes(first + b'\n--- ld.bfd ---\n' + log.read_bytes())
+            raise ValueError(f'{error}\n\nld.bfd:\n{retry}') from None
+
+
 def prepared_headers(runtime):
     # Prepared C/C++ units include both declarations and implementation fragments.
     return {'prepared/'+str(p.relative_to(runtime)): digest(p)
             for pattern in ('*.h', '*.inc') for p in runtime.rglob(pattern)}
+
+
+TRANSLATOR_FILES = ('nvn/maxwell', 'nvn/castle_blur.h')  # (prepared: every patch to the translator is in them)
+
+
+def translator_id(runtime, flags):
+    """A 64-bit id of the shader translator as built: its prepared sources, the translation cache that stores its
+    output, the compiler and the flags that can change code (not folders). cache/xlate.pack is keyed on it, so an update
+    that leaves the translator alone keeps the player's translations (runtime/mk8/graphics/translation_cache.c)."""
+    h = hashlib.sha256(b'mk8-translator-1\0')
+    files = []
+    for name in TRANSLATOR_FILES:
+        path = runtime/name
+        files.extend(sorted(path.rglob('*')) if path.is_dir() else [path])
+    files.append(ROOT/'runtime/mk8/graphics/translation_cache.c')
+    for path in files:
+        if path.is_file():
+            h.update(path.name.encode() + b'\0' + path.read_bytes().replace(b'\r\n', b'\n') + b'\0')
+    h.update(digest(DEFAULT_COMPILER).encode() + b'\0')
+    h.update(json.dumps([a for a in flags if not a.startswith(('-I', '-ffile-prefix-map='))]).encode())
+    return int.from_bytes(h.digest()[:8], 'little') or 1
+
+
+def write_translator_id(path, runtime, flags):
+    text = ('// Generated by toolchain/host.py: the shader translator this runtime was built with '
+            '(runtime/mk8/graphics/translation_cache.c).\n#include <stdint.h>\n'
+            f'uint64_t mk8_translator_id(void) {{ return 0x{translator_id(runtime, flags):016x}ull; }}\n')
+    if not path.is_file() or path.read_text(encoding='utf-8') != text:
+        path.write_text(text, encoding='utf-8')
+    return path
 
 
 def build_host(source, output, workers=None, game_library=None):
@@ -865,7 +925,8 @@ def build_host(source, output, workers=None, game_library=None):
         # Export only the shared runtime ABI used by the generated game code.
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
-        exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view'])
+        exported.extend(['mk8_variant_overlay', 'mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view',
+                         'mk8_frame_views'])
         from eight_players import EXPORTS as eight_player_exports
         exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',
@@ -914,6 +975,7 @@ def build_host(source, output, workers=None, game_library=None):
     sources.append(output/'imgui.cpp')
     sources += [source/'third_party/imgui'/name for name in ['imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends/imgui_impl_sdl3.cpp', 'backends/imgui_impl_vulkan.cpp']]
     sources = [runtime/p.relative_to(source/'runtime') if p.is_relative_to(source/'runtime') else p for p in sources]
+    sources.append(write_translator_id(output/'mk8_translator_id.c', runtime, common))
     headers = {str(p.relative_to(source)): digest(p) for folder in ['runtime', 'third_party', 'games/mk8d'] for p in (source/folder).rglob('*.h')}
     headers.update(prepared_headers(runtime))
     headers.update({str(p.relative_to(ROOT)): digest(p) for pattern in ('*.h', '*.hpp', '*.inc')
@@ -971,7 +1033,7 @@ def build_host(source, output, workers=None, game_library=None):
     exe = output/HOST_NAME
     if not WINDOWS:
         pending = exe.with_suffix('.pending')
-        run([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
+        link_linux([*cc(cpp=True), *TARGET_FLAGS, '-fuse-ld=lld', '-rdynamic', '@'+str(rsp),
              '-o', pending, *linux_libraries(), '-Wl,-rpath,'+str(LINUX_SDK/'lib'), '-lpthread', '-ldl', '-lm',
              '-Wl,-z,stack-size=268435456'], output/'host-link.log', env)
         if game_library is not None:
@@ -1208,7 +1270,7 @@ def link_elf_game(archive, output, source, library, env):
     require_space(output, 4 * 1024**3 + sum(p.stat().st_size for p in objects.glob('*/*.o')))
     diagnostics = ROOT/'runtime/mk8/support/ubsan_report.c'
     pending = library.with_suffix('.pending.so')
-    run([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
+    link_linux([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
          '-DGAMELIB_ID="'+GAME_ABI_ID+'"', '-I'+str(source/'runtime'),
          '-o', pending, diagnostics, '-Wl,--whole-archive', archive, '-Wl,--no-whole-archive'], output/'game-link.log', env)
     pending.replace(library)

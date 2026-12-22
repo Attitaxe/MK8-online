@@ -6,7 +6,7 @@ typedef struct {
 
 typedef struct {
     SDL_JoystickID id;
-    bool enabled, device_clock, dsu_active;
+    bool enabled, device_clock, dsu_active, rotate_xz;
     uint64_t assigned_at, last_received, stamp[2];
     float pending[2][3];
     bool fresh[2];
@@ -54,6 +54,7 @@ static void mk8_sync_sensors(void) {
         if (!wanted || !SDL_GamepadHasSensor(device, SDL_SENSOR_ACCEL) || !SDL_GamepadHasSensor(device, SDL_SENSOR_GYRO)) continue;
         if (!SDL_SetGamepadSensorEnabled(device, SDL_SENSOR_ACCEL, true)) continue;
         slot->enabled = SDL_SetGamepadSensorEnabled(device, SDL_SENSOR_GYRO, true);
+        slot->rotate_xz = mk8_partner[i] || mk8_wii_remote(device);
         if (!slot->enabled) SDL_SetGamepadSensorEnabled(device, SDL_SENSOR_ACCEL, false);
     }
 }
@@ -77,6 +78,11 @@ static void mk8_sensor_event(const SDL_GamepadSensorEvent *e) {
         if (stamp <= slot->stamp[k]) return;
         slot->stamp[k] = stamp;
         memcpy(slot->pending[k], e->data, sizeof slot->pending[k]);
+        // A sideways remote (D-pad left) needs the same rotation as an upright right Joy-Con.
+        if (slot->rotate_xz) {
+            slot->pending[k][0] = e->data[2];
+            slot->pending[k][2] = -e->data[0];
+        }
         slot->fresh[k] = true;
         if (!slot->fresh[1 - k]) return;
         uint64_t other = slot->stamp[1 - k];

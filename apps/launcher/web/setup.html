@@ -53,13 +53,14 @@
           <label for="data">Jogo e dados<small>Jogo preparado, ferramentas e saves (cerca de 30 GB)</small></label>
           <div class="pick"><input id="data" spellcheck="false" /><button type="button" class="ghost" data-pick="data">Alterar</button></div>
           <p id="space" class="space" role="status"></p>
+          <button type="button" id="space-retry" class="ghost" hidden>Verificar pasta novamente</button>
         </div>
         <label class="check"><input type="checkbox" id="desktop" checked /><span>Criar atalho na área de trabalho</span></label>
         <label class="check"><input type="checkbox" id="launch" checked /><span>Abrir o MK8-online ao concluir</span></label>
         <p id="paths-error" class="error" role="alert"></p>
         <div class="actions">
           <button type="button" class="ghost" data-back="welcome">Voltar</button>
-          <button type="button" id="install" class="primary big">Instalar</button>
+          <button type="button" id="install" class="primary big" disabled>Instalar</button>
         </div>
       </section>
 
@@ -79,7 +80,7 @@
         <p id="progress-error" class="error" role="alert"></p>
         <div class="actions" id="retry-actions" hidden>
           <button type="button" class="ghost" data-back="paths">Voltar</button>
-          <button type="button" id="retry" class="primary">Tentar de novo</button>
+          <button type="button" id="retry" class="primary" disabled>Tentar de novo</button>
         </div>
       </section>
 

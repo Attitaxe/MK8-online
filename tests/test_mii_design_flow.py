@@ -19,13 +19,17 @@ os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "ht
 class MiiDesignFlowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='mk8-mii-flow-')
+        self.addCleanup(self.temp.cleanup)
         self.local = Path(self.temp.name)
         (self.local/'user-no-mii/save').mkdir(parents=True)
         (self.local/'user-no-mii/save/marker').write_bytes(b'preserve')
         self.process = subprocess.Popen(
             [os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(self.local)],
             env={**os.environ, **({} if os.environ.get('MK8_TEST_EMBEDDED') == '1' else {'MK8_WEB_ROOT': str(ROOT/'apps/launcher/web')})},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        self.addCleanup(self.process.wait, timeout=10)
+        self.addCleanup(self.process.terminate)
         deadline = time.monotonic() + 25
         while not (self.local/'launcher.json').is_file():
             self.assertIsNone(self.process.poll())
@@ -33,7 +37,9 @@ class MiiDesignFlowTests(unittest.TestCase):
             time.sleep(.05)
         self.url = json.loads((self.local/'launcher.json').read_text())['url']
         self.pw = sync_playwright().start()
+        self.addCleanup(self.pw.stop)
         self.browser = self.pw.chromium.launch()
+        self.addCleanup(self.browser.close)
         self.page = self.browser.new_page(locale='pt-BR', viewport={'width':1440,'height':1000})
         self.errors = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
@@ -44,15 +50,8 @@ class MiiDesignFlowTests(unittest.TestCase):
         self.token = self.page.locator('meta[name="mk8-token"]').get_attribute('content')
 
     def tearDown(self):
-        try:
-            self.assertEqual(self.errors, [])
-            self.assertEqual((self.local/'user-no-mii/save/marker').read_bytes(), b'preserve')
-        finally:
-            self.browser.close()
-            self.pw.stop()
-            self.process.terminate()
-            self.process.wait(timeout=10)
-            self.temp.cleanup()
+        self.assertEqual(self.errors, [])
+        self.assertEqual((self.local/'user-no-mii/save/marker').read_bytes(), b'preserve')
 
     def export(self):
         return self.page.request.get(self.url+'/api/mii/export', headers={'X-MK8-Token':self.token}).json()['data']['data']
@@ -73,6 +72,7 @@ class MiiDesignFlowTests(unittest.TestCase):
             calls.append(route.request.post_data_json)
             route.fulfill(json={'ok':True,'data':{}})
         page.route('**/api/play', play)
+        page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
         page.locator('#play-offline').click()
@@ -93,14 +93,17 @@ class MiiDesignFlowTests(unittest.TestCase):
         expect(page.locator('#mii-workshop')).to_be_visible()
         expect(page.locator('#mii-save')).to_have_text('Salvar e continuar')
         self.assertFalse(calls)
-        page.locator('#mii-save').click()
+        # Saving the profile finishes asynchronously before the play action starts.
+        with page.expect_response('**/api/play'):
+            page.locator('#mii-save').click()
         page.wait_for_function('() => !busy')
         self.assertEqual(calls, [{'startup':'offline'}])
         page.locator('[data-tab="play"]').click()
         page.locator('#play-options').click()
-        page.locator('#play-offline').click()
+        with page.expect_response('**/api/play'):
+            page.locator('#play-offline').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls[-1], {'startup':'offline'})
+        self.assertEqual(calls, [{'startup':'offline'}, {'startup':'offline'}])
 
     def test_direct_play_editor_can_be_cancelled_without_starting_a_game(self):
         page = self.page

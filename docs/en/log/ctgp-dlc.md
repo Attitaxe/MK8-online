@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/ctgp-dlc.md)
 
+## What a rejected Booster Course Pass held (#225, #257) — 2026-12-20
+
+Two reporters have the same package: a cnmt NCA (712be827…) and one 101,376-byte content NCA (9bad1349…). The native tool accepts its metadata as v65536, but the extracted RomFS does not match the verified `contents.dat`. The import still refuses it, so the game stays identical to the verified edition. When the extracted RomFS fails the profile, the log now lists each extracted file with its size and SHA-256, marked as matching, different or not in the profile. File contents and keys are never printed. The next report then tells another edition from a damaged dump. `tests/test_dlc.py` checks the lines for a short and a same-size `contents.dat`.
+
 ## Booster Course Pass validation (#225) — 2026-12-14
 
 The newer #225 log reaches contents.dat validation after the importer recognizes the repack. The previous message could indicate a size or hash mismatch. The new detail distinguishes the two without printing file contents or keys. Both cases still fail and preserve the previous installation and candidate. An isolated import and reinstall of the verified package passed. Chromium verified both messages in English, Spanish and Brazilian Portuguese, including the v65536 guidance. The reporter's files were unavailable.

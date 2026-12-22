@@ -1,25 +1,25 @@
-"""Warm the driver's graphics-pipeline cache from a recorded catalog (runtime only; no guest code or ABI change).
+"""Build a course's graphics pipelines while it loads, and hand them to the game (runtime/mk8/graphics/pipeline_warm.c).
 
-The first draw that uses a pipeline builds it: a course entry measured several seconds on the render/submit path while
-later visits to the same course were smooth. The driver's VkPipelineCache keeps what it has built, but only for
-pipelines the game has already reached.
+Entering a course creates hundreds of pipelines on the draw path: with every cache warm (driver cache, translation
+pack, SPIR-V pack) each still costs 0.4-0.7 ms in vkCreateGraphicsPipelines, and draws wait for or skip their pipeline
+meanwhile (UHD 620 laptop, Windows 10, 20/12/2026: 294 ms worst frame on entering Mario Kart Stadium, 4,391 draws
+skipped in the course's first seconds). The earlier opt-in replay (cache/pipeline_recipes2.bin) only filled the driver
+cache at the first frame and destroyed what it built, so the game still paid that creation; it measured no gain.
 
-Every successful vkCreateGraphicsPipelines records its full key and the shader bytes it was built from
-(cache/pipeline_recipes2.bin). The guest moves its shader blobs between runs, so the bytes travel with the recipe and
-the replay translates from them. At the first presented frame a low-priority thread replays those keys, creating and
-destroying the pipelines: the driver cache is filled before the race needs them, so the first draw finds a cache hit
-instead of compiling on the frame path. The replay thread runs at the lowest priority (nice 10 on Linux, THREAD_PRIORITY_LOWEST on
-Windows, where it first ran at normal priority beside the game's threads). The replay is bounded (8192 recipes, 120 s, 8 KiB per stage), deduplicated
-across runs, and skips recipes that no longer translate.
+Now every pipeline the game creates is recorded once per course (game_level_name(), the folder of the last
+Course/<name>/ file read) with the SPIR-V pack identity of its stages and its key, in cache/pipeline_recipes3.bin: no
+shader text or guest bytes. When a course starts loading, low-priority warm-up threads rebuild that course's recipes
+from the SPIR-V pack (no translation, no GLSL compile) and leave the pipelines in a pool; build_pipeline then takes
+the one already built for the same stages and key instead of creating it. The pipeline is the one the game would have
+created (same SPIR-V, same key, same create info), so rendering is unchanged. The game never waits for the warm-up:
+what it has not finished, the game builds as before and the warm-up's copy is destroyed; what no draw took is
+destroyed when the next course starts loading.
 
-The replay never calls get_program(): the program table belongs to the game thread, and a second writer poisoned it
-(failed programs made the game skip every draw that later asked for them). Each recipe builds a private Prog, uses it
-for one vkCreateGraphicsPipelines, and frees it, so a stale recipe can only waste its own work. It also translates and
-compiles on its own thread instead of the game's build queues: a queue-based replay once made the prefetch wait 79.8 s.
-
-A missing or tiny cache/vk_pipelines.bin means a cold driver cache, where the game's own on-demand compiles are
-unavoidable and the replay could only compete with them; the replay is skipped then. Recording and replay are opt-in:
-MK8_PIPELINE_WARM=1 turns both on.
+Opt-in: MK8_PIPELINE_WARM=1 turns on recording, warm-up and pool; without it the game creates every pipeline, as
+upstream. On the UHD 620 laptop (i3-10110U, 2 cores / 4 threads, 20/12/2026) three alternated races each way showed no
+gain: 482-516 pipelines were taken per race and none was built late, but the course-entry worst frame (278-459 ms
+against 337-460 ms) and the skipped draws (980-4,288 against 847-2,286) are set by the game's program builds
+(translation, SPIR-V, modules), which the warm-up cannot do without the game's code, and vary widely run to run.
 """
 from pathlib import Path
 
@@ -27,15 +27,16 @@ DECLARE = "typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic i
 DECLARED = (
     DECLARE
     + "static void mk8_pipe_record(const PipeKey *k);  // MK8 (toolchain/pipeline_warm.py)\n"
+    + "static bool mk8_pipe_adopt(const PipeKey *k, VkPipeline *pipe);  // MK8 (toolchain/pipeline_warm.py)\n"
 )
 
-OFFLINE_DECL = "static uint64_t g_prog_creates, g_cs_creates;  // programs made (game thread): the scan's and the draws' share\n"
-OFFLINE_DECLARED = (
-    OFFLINE_DECL
-    + "static _Thread_local int pw_offline;  // MK8 (toolchain/pipeline_warm.py): replay builds outside the game queues\n"
+CREATE = "    VkResult r = vkCreateGraphicsPipelines(g_vk.dev, g_vk.pcache, 1, &pi, NULL, &pp->pipe);\n"
+ADOPT = (
+    "    // MK8 (toolchain/pipeline_warm.py): the same pipeline, built ahead while the course loaded, when it is ready\n"
+    "    VkResult r = mk8_pipe_adopt(k, &pp->pipe) ? VK_SUCCESS\n"
+    "                                              : vkCreateGraphicsPipelines(g_vk.dev, g_vk.pcache, 1, &pi, NULL, &pp->pipe);\n"
 )
-TRANSLATE_TAIL = "    run_build(false, &p->cjob, compile_program, p);\n"
-TRANSLATE_OFFLINE = "    if (pw_offline) compile_program(p); else run_build(false, &p->cjob, compile_program, p);  // MK8 (toolchain/pipeline_warm.py)\n"
+RECORD = "    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n"
 
 TAIL = """    int v = r == VK_SUCCESS ? BUILD_READY : BUILD_FAILED;
     if (pp->async) build_finish(&pp->state, v);
@@ -50,216 +51,227 @@ WARM = r"""
 __declspec(dllimport) void *__stdcall GetCurrentThread(void);
 __declspec(dllimport) int __stdcall SetThreadPriority(void *thread, int priority);
 #endif
-// MK8 (toolchain/pipeline_warm.py): replay the pipelines a previous run recorded, so the driver compiles them before
-// the race's first draw needs them. The keys and shader bytes are host-side only; guest code, render state and the ABI
-// are unchanged.
-#define PW_MAGIC 0x4d4b3850u  /* "MK8P" */
-#define PW_VERSION 2u
-#define PW_TAB 16384
-#define PW_MAX 8192  // MK8: catalog outgrew 4096 (4250+ recipes, replay capped); replay all of it
-#define PW_SECONDS 120
-#define PW_CODE_MAX 8192u
-typedef struct {
-    uint32_t magic, version, stage_mask;
-    uint64_t cmax[3];
-    uint32_t len[3];
-    ShaderKey vkey, fkey;
-    PipeKey k;  // (the program pointer is not persisted)
-} PwHeader;
-static pthread_mutex_t pw_lock = PTHREAD_MUTEX_INITIALIZER;
-static uint64_t pw_seen[PW_TAB];
-static int pw_n, pw_total, pw_loaded, pw_fp_ok, pw_off = -1;
-static int pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read;  // MK8: warm skip reasons (diagnostic)
-static FILE *pw_fp;
-static _Thread_local int pw_quiet;
+// MK8 (toolchain/pipeline_warm.py): record the pipelines each course creates; while a course loads, build its recorded
+// pipelines ahead from the SPIR-V pack and let build_pipeline take them (runtime/mk8/graphics/pipeline_warm.c).
+#define PW_RECIPE (48 + sizeof(PipeKey))  // a recipe: the stages' pack identities, then the key (no program pointer)
+extern const char *game_level_name(void);
+bool mk8pw_on(void);
+void mk8pw_open(size_t key_size);
+void mk8pw_id(const uint64_t spv[6], const void *key, size_t key_size, uint64_t id[2]);
+void mk8pw_record(const char *course, const uint64_t spv[6], const void *key, size_t key_size);
+size_t mk8pw_course(const char *course, size_t key_size, uint8_t **out);
+bool mk8pw_take(const uint64_t id[2], uint64_t *pipe);
+bool mk8pw_begin(const uint64_t id[2]);
+bool mk8pw_finish(const uint64_t id[2], uint64_t pipe);
+size_t mk8pw_drop(uint64_t **pipes);
+void mk8pw_counts(uint64_t *recorded, uint64_t *built, uint64_t *taken, uint64_t *late, uint64_t *dropped);
+uint32_t *mk8_spirv_load_checked(uint64_t key, uint64_t check, size_t *nwords);
+int mk8_usable_cores(void);
 
-// The file may hold earlier runs: its keys are loaded once so a run appends only what is new.
-static void pw_load(void) {
-    if (pw_loaded) return;
-    pw_loaded = 1;
-    FILE *f = fopen("cache/pipeline_recipes2.bin", "rb");
-    if (!f) return;
-    PwHeader h;
-    while (pw_total < PW_MAX && fread(&h, sizeof h, 1, f) == 1) {
-        if (h.magic != PW_MAGIC || h.version != PW_VERSION || h.len[0] > h.cmax[0] || h.len[1] > h.cmax[1] ||
-            h.len[2] > h.cmax[2] || h.cmax[0] > 0x10000 || h.cmax[1] > 0x10000 || h.cmax[2] > 0x10000)
-            break;
-        uint64_t hash = hash_words(0xcbf29ce484222325ull, &h, sizeof h);
-        bool ok = true;
-        for (int i = 0; i < 3 && ok; i++) {
-            if (!h.len[i]) continue;
-            uint8_t *b = malloc(h.len[i]);
-            if (!b) { ok = false; break; }
-            if (fread(b, 1, h.len[i], f) != h.len[i]) ok = false;
-            else hash = hash_words(hash, b, h.len[i]);
-            free(b);
-        }
-        if (!ok) break;
-        if (!hash) hash = 1;
-        uint32_t slot = (uint32_t)(hash ^ (hash >> 29)) & (PW_TAB - 1);
-        while (pw_seen[slot] && pw_seen[slot] != hash) slot = (slot + 1) & (PW_TAB - 1);
-        if (!pw_seen[slot]) { pw_seen[slot] = hash; pw_total++; }
-    }
-    fclose(f);
+static _Thread_local int pw_warming;  // a warm-up thread: its builds are neither recorded nor taken from the pool
+
+// The pool's view of a key: the program's stage identities and the key without the program pointer.
+static bool pw_key(const PipeKey *k, PipeKey *out, const uint64_t **spv) {
+    if (pw_warming || !mk8pw_on() || !k || !k->prog) return false;
+    const uint64_t *s = &k->prog->mk8_spv[0][0];
+    if (!s[0] || !s[2]) return false;  // (no pack identity: the pack is off, or the stages bypassed it)
+    memcpy(out, k, sizeof *out);
+    out->prog = NULL;
+    *spv = s;
+    return true;
 }
 
 static void mk8_pipe_record(const PipeKey *k) {
-    if (pw_off < 0) {
-        const char *e = getenv("MK8_PIPELINE_WARM");
-        pw_off = e && strcmp(e, "0") == 0;  /* default on (measured: fewer entry hitches); MK8_PIPELINE_WARM=0 disables */
-    }
-    if (pw_off || pw_quiet || !k || !k->prog) return;
-    PwHeader h;
-    memset(&h, 0, sizeof h);
-    h.magic = PW_MAGIC;
-    h.version = PW_VERSION;
-    h.stage_mask = 1u | 2u | (k->prog->code[2] ? 4u : 0u);
-    h.vkey = k->prog->vkey;
-    h.fkey = k->prog->fkey;
-    h.k = *k;
-    h.k.prog = NULL;
-    uint8_t *code[3] = {NULL, NULL, NULL};
-    for (int i = 0; i < 3; i++) {
-        if (!k->prog->code[i]) continue;
-        uint64_t cm = k->prog->cmax[i] ? k->prog->cmax[i] : 0x10000;
-        uint32_t len = cm > PW_CODE_MAX ? PW_CODE_MAX : (uint32_t)cm;
-        code[i] = malloc(len ? len : 1);
-        if (!code[i]) goto done;
-        memcpy(code[i], (const void *)(uintptr_t)k->prog->code[i], len);
-        h.cmax[i] = cm;
-        h.len[i] = len;
-    }
-    uint64_t hash = hash_words(0xcbf29ce484222325ull, &h, sizeof h);
-    for (int i = 0; i < 3; i++) hash = hash_words(hash, code[i] ? code[i] : (const uint8_t *)"", h.len[i]);
-    if (!hash) hash = 1;
-    pthread_mutex_lock(&pw_lock);
-    pw_load();
-    uint32_t slot = (uint32_t)(hash ^ (hash >> 29)) & (PW_TAB - 1);
-    while (pw_seen[slot] && pw_seen[slot] != hash) slot = (slot + 1) & (PW_TAB - 1);
-    if (pw_seen[slot] != hash && pw_total < PW_MAX) {
-        pw_seen[slot] = hash;
-        pw_total++;
-        pw_n++;
-        if (!pw_fp && !pw_fp_ok) {
-            mkdir("cache", 0755);
-            pw_fp = fopen("cache/pipeline_recipes2.bin", "ab");
-            pw_fp_ok = pw_fp != NULL;
-        }
-        if (pw_fp) {
-            fwrite(&h, sizeof h, 1, pw_fp);
-            for (int i = 0; i < 3; i++)
-                if (h.len[i]) fwrite(code[i], 1, h.len[i], pw_fp);
-        }
-    }
-    pthread_mutex_unlock(&pw_lock);
-done:
-    for (int i = 0; i < 3; i++) free(code[i]);
+    PipeKey key;
+    const uint64_t *spv;
+    if (pw_key(k, &key, &spv)) mk8pw_record(game_level_name(), spv, &key, sizeof key);
 }
 
-static volatile int pw_stop;
+static bool mk8_pipe_adopt(const PipeKey *k, VkPipeline *pipe) {
+    PipeKey key;
+    const uint64_t *spv;
+    uint64_t id[2], h = 0;
+    if (!pw_key(k, &key, &spv)) return false;
+    mk8pw_id(spv, &key, sizeof key, id);
+    if (!mk8pw_take(id, &h)) return false;
+    *pipe = (VkPipeline)(uintptr_t)h;
+    return true;
+}
 
-// One recipe: a private program, translated and compiled from the recorded bytes, then one pipeline. Nothing enters
-// the game's program or pipeline tables, and no game queue is used; a recipe that no longer matches only fails here.
-static void pw_replay(const PwHeader *h, uint8_t *code[3], int *built, int *skipped) {
-    if ((h->stage_mask & 4u) && !g_vk.geometry) { (*skipped)++; pw_skip_geo++; return; }
-    Prog *p = calloc(1, sizeof *p);
-    if (!p) { (*skipped)++; return; }
-    for (int i = 0; i < 3; i++) {
-        p->code[i] = (uint64_t)(uintptr_t)code[i];
-        p->cmax[i] = h->cmax[i] ? h->cmax[i] : 0x10000;
+static void pw_program_done(Prog *p, bool failed);
+
+// A private program from the pack alone: the stages' SPIR-V, their bindings and the shared layout the game's own
+// program gets (make_layout). Never in the game's program table. NULL when the pack no longer holds a stage.
+static Prog *pw_program(const uint64_t spv[6]) {
+    if (spv[4] && !g_vk.geometry) return NULL;
+    uint32_t *w[3] = {NULL, NULL, NULL};
+    size_t n[3] = {0, 0, 0};
+    Prog *p = NULL;
+    for (int s = 0; s < 3; s++)
+        if (spv[2 * s] && !(w[s] = mk8_spirv_load_checked(spv[2 * s], spv[2 * s + 1], &n[s]))) goto out;
+    if (!(p = calloc(1, sizeof *p))) goto out;
+    for (int s = 0; s < 3; s++)
+        if (w[s]) p->nbinds += vk_reflect(w[s], n[s], p->binds + p->nbinds, MAX_BIND - p->nbinds);
+    p->vs = vk_module(w[0], n[0]);
+    p->fs = vk_module(w[1], n[1]);
+    if (w[2]) p->gs = vk_module(w[2], n[2]);
+    p->layout = make_layout(p, w[2] ? 3 : 2, VK_SHADER_STAGE_VERTEX_BIT, VK_SHADER_STAGE_FRAGMENT_BIT);
+    memcpy(p->mk8_spv, spv, sizeof p->mk8_spv);
+    if (!p->vs || !p->fs || (w[2] && !p->gs)) {  // (a module the driver refused: no pipeline from it)
+        pw_program_done(p, true);
+        p = NULL;
     }
-    p->vkey = h->vkey;
-    p->fkey = h->fkey;
-    p->async = false;
-    pw_offline = 1;  // (translate_program compiles inline: no game queue and no in-flight slot)
-    translate_program(p);
-    pw_offline = 0;
-    if (atomic_load(&p->state) != BUILD_READY) {
-        if (p->vi) maxwell_free(p->vi);
-        if (p->fi) maxwell_free(p->fi);
-        if (p->gi) maxwell_free(p->gi);
-        free(p);
-        (*skipped)++;
-        pw_skip_xlate++;  // MK8: recorded bytes no longer translate (stale recipe)
-        return;
-    }
-    Pipe tmp;
-    memset(&tmp, 0, sizeof tmp);
-    tmp.k = h->k;
-    tmp.k.prog = p;
-    tmp.async = false;
-    build_pipeline(&tmp);
-    if (atomic_load(&tmp.state) == BUILD_READY && tmp.pipe) {
-        vkDestroyPipeline(g_vk.dev, tmp.pipe, NULL);  // (the driver cache keeps the compiled pipeline)
-        (*built)++;
-    } else {
-        (*skipped)++;
-        pw_skip_build++;  // MK8: driver refused the replayed build
-    }
-    if (p->layout) vkDestroyPipelineLayout(g_vk.dev, p->layout, NULL);
-    for (int i = 0; i < 3; i++)
-        if (p->set_layout[i]) vkDestroyDescriptorSetLayout(g_vk.dev, p->set_layout[i], NULL);
+out:
+    for (int s = 0; s < 3; s++) free(w[s]);
+    return p;
+}
+
+// After its pipelines: the modules go (a pipeline keeps what it needs). The layout reference stays, as the game's
+// programs keep theirs: a pipeline handed to the game was created with it.
+static void pw_program_done(Prog *p, bool failed) {
     if (p->vs) vkDestroyShaderModule(g_vk.dev, p->vs, NULL);
     if (p->fs) vkDestroyShaderModule(g_vk.dev, p->fs, NULL);
     if (p->gs) vkDestroyShaderModule(g_vk.dev, p->gs, NULL);
-    if (p->vi) maxwell_free(p->vi);
-    if (p->fi) maxwell_free(p->fi);
-    if (p->gi) maxwell_free(p->gi);
+    if (failed) {  // (nothing was built with it; toolchain/descriptor_cache.py turns these lines into a release)
+    if (p->layout) vkDestroyPipelineLayout(g_vk.dev, p->layout, NULL);
+    for (int i = 0; i < 3; i++)
+        if (p->set_layout[i]) vkDestroyDescriptorSetLayout(g_vk.dev, p->set_layout[i], NULL);
+    }
     free(p);
+}
+
+typedef struct {
+    const char *course;
+    uint8_t *recipes;
+    size_t n, *groups, ngroups;  // groups: the first recipe of each program, in recorded order
+    _Atomic size_t next;
+    _Atomic int built, skipped, stopped;
+} PwPass;
+
+static bool pw_course_is(const char *course) {
+    const char *now = game_level_name();
+    return now && !strcmp(now, course);
+}
+
+static void *pw_worker(void *arg) {
+    PwPass *w = arg;
+    pw_warming = 1;
+#ifdef __linux__
+    if (nice(10) == -1) { /* (unchanged priority) */ }
+#elif defined(_WIN32)
+    SetThreadPriority(GetCurrentThread(), -2);  // THREAD_PRIORITY_LOWEST: below the game and its build pool
+#endif
+    for (size_t g; !atomic_load(&w->stopped) && (g = atomic_fetch_add(&w->next, 1)) < w->ngroups;) {
+        const uint8_t *first = w->recipes + w->groups[g] * PW_RECIPE;
+        Prog *p = NULL;
+        bool used = false;
+        for (size_t i = w->groups[g]; i < w->n; i++) {
+            const uint8_t *r = w->recipes + i * PW_RECIPE;
+            if (memcmp(r, first, 48)) continue;
+            if (!pw_course_is(w->course)) { atomic_store(&w->stopped, 1); break; }  // (the next course is loading)
+            uint64_t spv[6], id[2];
+            memcpy(spv, r, 48);
+            mk8pw_id(spv, r + 48, sizeof(PipeKey), id);
+            if (!mk8pw_begin(id)) continue;  // (the game has it, or it is already built)
+            if (!p && !(p = pw_program(spv))) {
+                mk8pw_finish(id, 0);
+                atomic_fetch_add(&w->skipped, 1);
+                break;
+            }
+            Pipe tmp;
+            memset(&tmp, 0, sizeof tmp);
+            memcpy(&tmp.k, r + 48, sizeof tmp.k);
+            tmp.k.prog = p;
+            tmp.async = false;
+            build_pipeline(&tmp);
+            uint64_t h = atomic_load(&tmp.state) == BUILD_READY ? (uint64_t)(uintptr_t)tmp.pipe : 0;
+            if (h) used = true;
+            if (!mk8pw_finish(id, h) && h) vkDestroyPipeline(g_vk.dev, tmp.pipe, NULL);  // (the game made its own)
+            if (h) atomic_fetch_add(&w->built, 1);
+            else atomic_fetch_add(&w->skipped, 1);
+        }
+        if (p) pw_program_done(p, !used);
+    }
+    return NULL;
+}
+
+// Build a course's recipes ahead, on 1-3 lowest-priority threads by the cores the process may use.
+static void pw_warm_course(const char *course) {
+    PwPass w;
+    memset(&w, 0, sizeof w);
+    w.course = course;
+    w.n = mk8pw_course(course, sizeof(PipeKey), &w.recipes);
+    if (!w.n) return;
+    w.groups = malloc(w.n * sizeof *w.groups);
+    if (!w.groups) { free(w.recipes); return; }
+    for (size_t i = 0; i < w.n; i++) {
+        size_t j = 0;
+        while (j < w.ngroups && memcmp(w.recipes + w.groups[j] * PW_RECIPE, w.recipes + i * PW_RECIPE, 48)) j++;
+        if (j == w.ngroups) w.groups[w.ngroups++] = i;
+    }
+    int cores = mk8_usable_cores(), nt = cores <= 4 ? 1 : cores <= 8 ? 2 : 3;
+    uint64_t t0 = SDL_GetTicksNS();
+    pthread_t t[3];
+    int started = 0;
+    for (int i = 0; i < nt; i++)
+        if (pthread_create(&t[started], NULL, pw_worker, &w) == 0) started++;
+    for (int i = 0; i < started; i++) pthread_join(t[i], NULL);
+    LOG("[mk8:pipelines] %s: %zu recipes of %zu programs, %d built ahead, %d not, %s in %.2f s (%d threads)\n", course,
+        w.n, w.ngroups, atomic_load(&w.built), atomic_load(&w.skipped),
+        atomic_load(&w.stopped) ? "stopped (course changed)" : "done", (double)(SDL_GetTicksNS() - t0) / 1e9, started);
+    free(w.groups);
+    free(w.recipes);
+}
+
+// The counts so far, when they changed since the last time (force: always).
+static void pw_counts_log(bool force) {
+    static uint64_t last = ~0ull;
+    uint64_t recorded, built, taken, late, dropped;
+    mk8pw_counts(&recorded, &built, &taken, &late, &dropped);
+    uint64_t now = recorded + built * 3 + taken * 7 + late * 11 + dropped * 13;
+    if (!force && now == last) return;
+    last = now;
+    LOG("[mk8:pipelines] so far: %llu built ahead, %llu taken by draws, %llu unused, %llu late; %llu recorded\n",
+        (unsigned long long)built, (unsigned long long)taken, (unsigned long long)dropped, (unsigned long long)late,
+        (unsigned long long)recorded);
+}
+
+// The pipelines built ahead that no draw took (they were never bound): destroyed when the next course loads.
+static void pw_drop(void) {
+    uint64_t *pipes = NULL;
+    size_t n = mk8pw_drop(&pipes);
+    for (size_t i = 0; i < n; i++) vkDestroyPipeline(g_vk.dev, (VkPipeline)(uintptr_t)pipes[i], NULL);
+    free(pipes);
+    pw_counts_log(true);
 }
 
 static void *pw_thread(void *arg) {
     (void)arg;
-    pw_quiet = 1;
+    pw_warming = 1;
 #ifdef __linux__
-    nice(10);  // (the game's own builds and the frame thread come first)
+    if (nice(10) == -1) { /* (unchanged priority) */ }
 #elif defined(_WIN32)
-    SetThreadPriority(GetCurrentThread(), -2);  // THREAD_PRIORITY_LOWEST: below the build pool (toolchain/build_priority.py)
+    SetThreadPriority(GetCurrentThread(), -2);
 #endif
-    FILE *f = fopen("cache/pipeline_recipes2.bin", "rb");
-    if (!f) return NULL;
-    uint64_t t0 = SDL_GetTicksNS();
-    int n = 0, built = 0, skipped = 0;
-    PwHeader h;
-    while (!pw_stop && fread(&h, sizeof h, 1, f) == 1) {
-        n++;
-        if (built >= PW_MAX || SDL_GetTicksNS() - t0 > (uint64_t)PW_SECONDS * 1000000000ull) break;
-        if (h.magic != PW_MAGIC || h.version != PW_VERSION || h.len[0] > h.cmax[0] || h.len[1] > h.cmax[1] ||
-            h.len[2] > h.cmax[2] || h.cmax[0] > 0x10000 || h.cmax[1] > 0x10000 || h.cmax[2] > 0x10000) {
-            skipped++;
-            pw_skip_ver++;  // MK8: stale/corrupt recipe header
-            continue;
-        }
-        uint8_t *code[3] = {NULL, NULL, NULL};
-        bool ok = true;
-        for (int i = 0; i < 3; i++) {
-            if (!h.len[i]) continue;
-            code[i] = calloc(1, h.cmax[i] ? h.cmax[i] : 1);
-            if (!code[i] || fread(code[i], 1, h.len[i], f) != h.len[i]) { ok = false; break; }
-        }
-        if (ok) pw_replay(&h, code, &built, &skipped);
-        else { skipped++; pw_skip_read++; }  // MK8: truncated recipe bytes
-        for (int i = 0; i < 3; i++) free(code[i]);
-        if (!ok) break;
-        if (n % 256 == 0) LOG("[mk8:pipelines] warm: %d recipes, %d built, %d skipped (ver %d geo %d xlate %d build %d read %d), %.0f s\n", n, built, skipped, pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read,
-                              (double)(SDL_GetTicksNS() - t0) / 1e9);
+    mk8pw_open(sizeof(PipeKey));
+    char course[48] = "";
+    for (unsigned tick = 1;; tick++) {
+        SDL_Delay(50);
+        if (tick % 600 == 0) pw_counts_log(false);  // (every 30 s, when something changed)
+        const char *now = game_level_name();
+        if (!now || !strcmp(now, course)) continue;
+        bool had = course[0] != 0;
+        snprintf(course, sizeof course, "%s", now);
+        if (had) pw_drop();
+        if (course[0]) pw_warm_course(course);
     }
-    fclose(f);
-    LOG("[mk8:pipelines] warm done: %d recipes, %d built, %d skipped (ver %d geo %d xlate %d build %d read %d), %.0f s\n", n, built, skipped, pw_skip_ver, pw_skip_geo, pw_skip_xlate, pw_skip_build, pw_skip_read,
-        (double)(SDL_GetTicksNS() - t0) / 1e9);
     return NULL;
 }
 
+// At the first presented frame: the thread that follows the course being loaded.
 void mk8_pipeline_warm_start(void) {
     static atomic_flag started = ATOMIC_FLAG_INIT;
-    if (atomic_flag_test_and_set(&started)) return;
-    const char *e = getenv("MK8_PIPELINE_WARM");
-    if (!e || strcmp(e, "1")) return;  /* opt-in: no measured benefit on a warm cache */
-    struct stat st;
-    if (stat("cache/vk_pipelines.bin", &st) != 0 || st.st_size < (1L << 20)) {
-        LOG("[mk8:pipelines] warm skipped: cold driver cache follows the game's own path\n");
-        return;
-    }
+    if (atomic_flag_test_and_set(&started) || !mk8pw_on()) return;
     pthread_t t;
     if (pthread_create(&t, NULL, pw_thread, NULL) == 0) pthread_detach(t);
 }
@@ -285,21 +297,15 @@ def prepare(runtime: Path):
     exec_c = runtime / "nvn/vulkan/exec.c"
     text = exec_c.read_text(encoding="utf-8")
     if "mk8_pipe_record" not in text:
-        if text.count(DECLARE) != 1:
-            raise ValueError("Pipeline record declaration boundary changed upstream")
-        if text.count(TAIL) != 1:
-            raise ValueError("Pipeline build tail boundary changed upstream")
-        if text.count(OFFLINE_DECL) != 1 or text.count(TRANSLATE_TAIL) != 1:
-            raise ValueError("Program translation boundary changed upstream")
-        text = text.replace(OFFLINE_DECL, OFFLINE_DECLARED, 1).replace(
-            TRANSLATE_TAIL, TRANSLATE_OFFLINE, 1
-        )
-        text = text.replace(DECLARE, DECLARED, 1).replace(
-            TAIL,
-            "    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n"
-            + TAIL
-            + WARM,
-            1,
+        if "mk8_spv[3][2]" not in text:
+            raise ValueError("Pipeline warm-up needs the stage identities of toolchain/stage_compile.py")
+        for old, what in ((DECLARE, "Pipe type"), (CREATE, "pipeline creation"), (TAIL, "pipeline build tail")):
+            if text.count(old) != 1:
+                raise ValueError(f"Pipeline warm-up boundary changed upstream: {what}")
+        text = (
+            text.replace(DECLARE, DECLARED, 1)
+            .replace(CREATE, ADOPT, 1)
+            .replace(TAIL, RECORD + TAIL + WARM, 1)
         )
         exec_c.write_text(text, encoding="utf-8")
     device_c = runtime / "nvn/vulkan/device.c"

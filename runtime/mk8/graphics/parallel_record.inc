@@ -13,8 +13,8 @@
 // Present (backend_present) records directly ("direct" segments, real command buffers recorded on this thread):
 // the menu (ImGui) and frame generation get that command buffer and record into it themselves.
 //
-// MK8_PARALLEL_RECORD=1/0 forces it on/off; the default is on for split-screen 2P+. Off whenever DLSS / FSR (their
-// libraries take command buffers) or GPU occlusion conditions (MK8_OCCL_GPU) are on.
+// MK8_PARALLEL_RECORD=1/0 forces it on/off; the default is on in split-screen races and with MK8_EIGHT_PLAYERS.
+// DLSS / FSR need real command buffers, as do explicitly enabled GPU occlusion conditions (MK8_OCCL_GPU).
 
 #define MK8R_FAKE ((VkCommandBuffer)(uintptr_t)0x6d6b38724641ull)  // (never a real handle)
 #define MK8R_W 8          // worker threads at most
@@ -37,6 +37,7 @@ typedef struct {
 static int mk8r_state = -1, mk8r_workers, mk8r_seg_draws = 48;
 static uint64_t mk8r_serial;
 static bool mk8r_direct_mode;
+static VkCommandBuffer mk8r_serial_main[SUBS];
 static Mk8rSeg *mk8r_cur;
 static Mk8rSeg mk8r_segs[SUBS][MK8R_MAXSEG];
 static int mk8r_nseg[SUBS];
@@ -165,25 +166,23 @@ static int mk8r_flag(const char *name) {
     const char *v = getenv(name);
     return v && *v && strcmp(v, "0") != 0;
 }
-extern int mk8_split_players(void);  // (runtime/mk8/graphics/split_screen.c)
-static bool mk8r_on(void) {
-    if (mk8r_state >= 0) return mk8r_state;
+static bool mk8r_split;
+static bool mk8r_eligible(const char **why) {
     const char *v = getenv("MK8_PARALLEL_RECORD");
-    int players = mk8r_flag("MK8_EIGHT_PLAYERS") ? 8 : mk8_split_players();
-    bool want = v ? strcmp(v, "0") != 0 : players >= 2;
-    const char *why = NULL;
+    bool want = v ? strcmp(v, "0") != 0 : mk8r_split || mk8r_flag("MK8_EIGHT_PLAYERS");
     if (want && (mk8r_flag("MK8_DLSS") || mk8r_flag("MK8_DLSS_FG") || mk8r_flag("MK8_FSR4") || mk8r_flag("MK8_FSR_FG") ||
-                 mk8r_flag("MK8_FSR4_CAPTURE")))
-        want = false, why = " (DLSS / FSR on)";
-    if (want && mk8_cr_enabled()) want = false, why = " (MK8_OCCL_GPU on)";
-    if (!want && !v) {
-        // Without an explicit value the player count decides, and it is only known once a race is loaded:
-        // keep watching it (menu, 1 player) instead of deciding off for the whole session.
-        static int logged = -1;
-        if (players != logged) { logged = players; LOG("[mk8] parallel command recording: off (players %d)\n", players); }
+                 mk8r_flag("MK8_FSR4_CAPTURE"))) {
+        if (why) *why = " (DLSS / FSR or depth capture)";
         return false;
     }
-    if (want) {
+    return want;
+}
+static bool mk8r_on(void) {
+    if (mk8r_state >= 0) return mk8r_state;
+    const char *why = NULL;
+    bool want = mk8r_eligible(&why);
+    if (want && mk8_cr_enabled()) want = false, why = " (MK8_OCCL_GPU on)";
+    if (want && !mk8r_workers) {
         const char *t = getenv("MK8_RECORD_THREADS"), *s = getenv("MK8_RECORD_SEG");
         mk8r_workers = t ? atoi(t) : 3;
         if (mk8r_workers < 1) mk8r_workers = 1;
@@ -256,6 +255,7 @@ static void mk8r_cut(bool direct) {
 
 // vk_cmd: a submission's main command buffer begins.
 static void mk8r_begin_main(Sub *s) {
+    mk8r_serial_main[cur_sub] = s->main;
     s->main = MK8R_FAKE;
     s->main_begun = true;
     pthread_mutex_lock(&seq_lock);
@@ -278,16 +278,29 @@ static void mk8r_pass_ended(void) {
     mk8r_cut(false);
 }
 
+// Only switch between submissions. A live GPU predicate must keep its real command buffer.
+extern bool mk8_settings_shared_race(void);
+void mk8r_drain(void);
+static void mk8r_after_present(void) {
+    bool split = mk8_settings_shared_race();
+    if (split == mk8r_split || mk8_cr_live || getenv("MK8_PARALLEL_RECORD") || mk8r_flag("MK8_EIGHT_PLAYERS")) return;
+    Sub *s = &subs[cur_sub];
+    if (s->seq == submit_seq + 1 && (s->main_begun || s->upload_begun)) return;
+    if (mk8r_state > 0) mk8r_drain();
+    mk8r_split = split;
+    mk8r_state = mk8_cr_state = -1;
+}
+
 // device.c backend_present: its commands are recorded directly.
 void mk8r_direct(bool on) {
-    if (mk8r_state <= 0) return;
     if (on) {
-        vk_end_pass();
+        if (mk8r_state > 0) vk_end_pass();
         mk8r_direct_mode = true;
         if (mk8r_cur && !mk8r_cur->direct) mk8r_cut(true);
     } else {
         mk8r_direct_mode = false;
         if (mk8r_cur && mk8r_cur->direct) mk8r_cut(false);
+        mk8r_after_present();
     }
 }
 
@@ -415,7 +428,8 @@ static int mk8r_finish(VkCommandBufferSubmitInfo *cbs, int n) {
 static void mk8r_sets_slot_reset(int slot);
 // sub(): the slot's earlier submission is done; its command buffers can be recorded again.
 static void mk8r_slot_reset(int slot) {
-    if (mk8r_state <= 0) return;
+    if (subs[slot].main != MK8R_FAKE) return;
+    subs[slot].main = mk8r_serial_main[slot];
     for (int w = 0; w <= mk8r_workers; w++)
         if (mk8r_pool[slot][w] && mk8r_used[slot][w]) {
             mk8r_pool_stale[slot][w] = true;  // (reset by the thread that records into it: mk8r_cb_from)

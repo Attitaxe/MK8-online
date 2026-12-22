@@ -1,5 +1,135 @@
 # Technical log — Launcher, installation and tools
 
+## Launcher interaction and layout checks
+
+The installer disables Install while checking the data folder and discards outdated drive checks. An incompatible file system blocks installation. Low disk space and hard disk notices remain advisory. The Steam room controls require an available client. Settings returns to the first invalid field and explains a missing upscaler. Keyboard remapping keeps dialog navigation separate from key capture. Each FSR edit uses the last accepted settings so a failed choice cannot leak into a later save.
+
+Filtering a pack exposes the number of selected folders outside the results. Installed mods use compact rows when the table is narrow. Browsing and cancelling a download remain available during play, with changes locked. Manual diagnostic ZIPs can omit captured images independently of the next launch. The F1 theme samples use the colors of the bundled images because the old menu labels and example values no longer match the game.
+
+Browser checks cover English, Brazilian Portuguese and Spanish at 400, 820, 821, 1024 and 1280 pixels. They use temporary profiles, a 121-mod fixture and simulated service, drive and Linux FSR responses.
+
+On Ubuntu 24.04, WebKitGTK 2.52.6 also exercised all six main tabs at those widths in all three languages. The checks used the launcher's embedded UI, filtered 121 temporary mod folders, recovered an invalid setting, saved an FSR preference and checked the missing Steam library message. The AMD components stayed uninstalled.
+
+Separate cold-start checks with Chromium sometimes stalled before the scripts ran. With a fresh launcher and browser context per attempt, stylesheet requests were still pending after four seconds in 8 of 18 runs on `a2487b76` and 9 of 18 on `c5f50d7c`. This matches [tiny-http #295](https://github.com/tiny-http/tiny-http/issues/295). An isolated experiment accounting for already queued connections as proposed in [tiny-http #291](https://github.com/tiny-http/tiny-http/pull/291) completed 36 of 36 starts. The launcher still uses the existing dependency.
+
+With the native launcher on Xvfb, the window was still blank after five seconds on two of six starts for both the upstream and updated builds. All six starts of the experimental build displayed the first-run notice within five seconds. These checks measure initial rendering only.
+
+## Reusing a package import
+
+The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.
+
+## Folders outside the Windows code page — 2026-12-20
+
+Windows' `tar.exe` reads its arguments in the ANSI code page. A test archive in a folder with Cyrillic and Japanese characters failed with "Error opening archive", while accented Portuguese names worked. The launcher's first start (payload unpack) and the new portable update both handed tar the archive's full path. They now pass only its relative name: the payload sits in its own preparation folder, and the portable ZIP is moved into the update folder first. The working directory, which Windows sets in Unicode, carries the folder. Unit tests extract into a `Пользователь-日本` folder and refuse an archive outside the expected folder.
+
+## Game translation crash with 0xC0000409 (#424) — 2026-12-20
+
+In #424 (0.8.1 portable through RecompLauncher), the build stopped while translating `main`. `gen.py` ended with 3221226505 (0xC0000409), a fault, not an error it reported, and other PCs build the same 0.8.1 input. Each generator runs its own Unicorn emulator, and one translating `main` here used about 1.1 GB. `generate.py` runs up to three modules in parallel, at the same time as the runtime preparation, so an 8 GB PC can run out of memory. A module whose generator ends with a fault (NTSTATUS 0xC… on Windows, a signal on Linux) is now translated again on its own after the others finish. Errors the generator reports itself are not retried. A second fault stops the build with a hint about memory and the page file. The failed attempt's own `*-pending-*` folder is removed. `tests/test_generate_retry.py` covers retry, signal, reported error and second fault. The reporter's RAM was not known, so memory is the likeliest cause, not a confirmed one.
+
+## Native cosmetic variants
+
+In the 4.0.1 development preview, a single `romfs/` folder keeps one installed mod. The launcher stores only individual exceptions under `choices` in `variant.json`, keyed by driver and costume. It compares the pack’s localized `Common.msbt` entries and decoded character portraits against the matching 4.0.1 originals. It registers changed assets only for supported models. Explicit names and linked assets take precedence. Invalid optional archives fall back independently. No complete menu or message archive from the mod is applied in variant mode.
+
+Mega Character Pack V2 (file 1200883) provided 64 choices. Two Inklings require a matching kart. Of the 62 registered choices, 39 had changed English names and portraits, 14 had only changed portraits and nine Birdo colors kept the original names and art in the pack. Those nine received collection labels and generic icons. All 159 changed portraits matched the decoded pixels. Registration also included ten kart thumbnails and 773 audio clips. Seven unsupported voice banks fell back to stock. The 176 choices from Driver Expansion Pass worked alone and with all 62 choices from the other pack. The combined run used 64-pixel selection portraits. All 528 loose portraits and the 159 from archives matched after scaling. The 248 original portraits were unchanged. A separate set of 17 mods retained its 23 driver and four part choices.
+
+On Ubuntu, the result screen initially showed the new portrait beside the original green costume name. Registration now matches the exact original name in the game’s language before substituting the local label. The launcher language remains independent. Sorting model filenames consistently also resolved a difference in registration order. With both languages set to English, Windows and Ubuntu produced identical hashes for all 177 generated files, including 426 character textures across the two archives. A separate test linked a model to an add-on containing only menu archives in all three launcher languages. Selecting only the name and minimap portrait worked. A damaged copy of the common archive still preserved the name.
+
+The Windows launcher in Chromium and the Ubuntu 24.04 package in WebKitGTK both showed 53 thumbnails and two unavailable choices. Filtering for Imposter showed separate rows for the green and orange versions. After saving seven choices and editing the Luigi variant’s name, a fresh Windows launch registered seven and displayed the edited name. Clearing the overrides restored all 62 choices and the original file hashes. Muted Mario Kart Stadium races at 1280×720 on 4.0.1 (Windows `2d7c87eddc2de91`, Ubuntu `95973c04ad6de32`) showed the green portrait and Imposter name in results, including a Spanish game with an English launcher on Windows.
+
+With 121 installed mods in an isolated Windows profile, searching for “Peach” showed ten rows. Searching for “mega” with **Enabled only** showed the one active pack in position 121. Refreshing and opening its driver list kept both filters in Chromium. English, Spanish and Brazilian Portuguese showed the same counts. The browser test also disables the last match, clears both filters and checks that the full order returns.
+
+In a private LAN room, two local players on the Windows guest selected King K. Rool over Roy and Mr L over Luigi. The Ubuntu host used the original Roy with no mods. Both machines completed three laps of Mario Kart Stadium and returned to course selection. Player names, order and points agreed. The Windows minimap and results used the two custom portraits and the host’s original Roy. Ubuntu showed Roy, Luigi and Roy. With periodic captures the Windows guest averaged 57.8 fps and the Ubuntu host 57.6 fps. Both reported 96% game speed. These runs do not qualify audio, public online play or performance. `gameplay_verified=false` remains unchanged.
+
+On the Windows 4.0.1 build from `cbce5847`, 96 driver variants filled the common texture table at Roy during preload. Mario Kart Stadium showed white squares on the minimap. The two calls to `0x70008b3c74` in main unit 82 now add two entries per variant to the original 294 common slots (results and map), and one per variant plus the registered kart thumbnails to the 374 menu slots. Both the name pool and the pointer array use that count. With 96 drivers and eight thumbnails, the same race start used 486 and 478 slots of capacity respectively and all 12 portrait lookups succeeded. With no active variants the original arguments are unchanged.
+
+In four- and seven-choice grids the last icon was centered, but only the left column could reach it. The 4.0.1 selector now puts the last choice in the center cell and preserves its original index for the name, portrait and saved choice. The cursor uses the actual column at `+0x168` in `0x70004552b8`. On Windows, vertical navigation reached Pauline (Rose) and Mario (Swimwear). Reopening the four-choice grid restored Rose. With all 176 variants active, Rose completed three laps of Mario Kart Stadium with Smart Steering. Her minimap portrait, results portrait and name matched the selection. All 12 results portraits rendered. With the collection disabled, the original Yoshi grid, kart preview and minimap showed Yellow Yoshi. The native test checks all nine page sizes.
+
+Development from `fix-chore` at `b8a9542b`. The 4.0.1 adapter checks 21 original translation units before applying hooks to build copies. The main library imports `mk8_variant_overlay`. Only a matching build records a verified `variant-codec` library for the launcher. Updating the host alone leaves older game libraries without this capability.
+
+While holding the game lock, the launcher passes enabled packs with `variant.json` in RomFS order to the local Python environment. The normal overlay skips marked folders. Only a mounted native layout activates variant lookups. With no marked packs enabled, launch skips the catalog step. The game keeps the original driver and part IDs. Local choices use stable pack keys in `user-no-mii/variant-choices.bin`.
+
+The launcher generates the combined menu, asset aliases and `MK8V0001` catalog under `derived/variants/current`. It checks the inputs and outputs before reuse and stages changes separately. An unexpected file blocks replacement. The selector needs a new game process after a change. Neither the build nor the launcher package contains sample mods.
+
+On Windows and Ubuntu 24.04, the launcher's preparation and offline play used isolated copies of an existing import. The Windows web interface toggled the same pack off and on, then started both games offline without changing the build record. Stock Roy and the alternate each reached results at Mario Kart Stadium. Both systems generated the same binary catalog for 17 enabled folders, with 23 driver choices, four parts, six kart thumbnails and 247 voice clips. The Villager test caught an incorrect stock portrait. Both icon lookups now use the verified 64-byte buffer capacity.
+
+The RomFS table reads small markers when it lists mods. Opening **Use as** checks the selected folder with the same driver, part and asset discovery used at launch. The launcher checks the target and selected roles again when saving. The operation lock prevents edits during play. Switching to **Replacement** stores the settings in `variant.json.disabled`. Renaming a pack preserves its ID for incoming links and saved choices. `mods.ini` still controls activation and order.
+
+The launcher and catalog use Unicode case folding for IDs. Lowercasing let `Straße` and `Strasse` pass the editor together and blocked launch. A newly configured pack now gets a distinct ID if its folder name matches a reserved ID, including one stored for a replacement. Existing IDs and saved choices stay intact. The launcher also resolves add-on targets before displaying them.
+
+On a profile with duplicate IDs from an older launcher, the list could show the disabled pack while the game used the enabled one. The list and add-on picker now use the sole enabled owner of a repeated ID and omit ambiguous targets. A unique disabled target stays visible so its link can be edited.
+
+The packaged launchers at `3f58262d` upgraded isolated 4.0.1 imports prepared by Windows 0.8.0 and Ubuntu 24.04 launcher 0.7.1. Both rejected the incompatible library, ran a full preparation with cached compiler objects and preserved all 27 tracked files per copy, including saves, settings and an enabled replacement. Switching that pack to Variant exposed both choices and saved the same preference on both systems. A separate test with matching version labels initially hid the update prompt. A missing `variant-codec` now triggers **Update build** even when the versions match. It does not force a version mismatch or change existing mod settings.
+
+The `be3e95ed` packages prepared 4.0.1 from an empty game object cache on Windows and Ubuntu 24.04. Updating a compatible installation to `5a772e6b` reused the game library on each system and left 150 tracked files per profile unchanged, including all 17 packs, the add-on link and the saved selection. On Windows the portable smoke check could fail while cleaning up because the executable was still in use after process exit. It now waits up to ten seconds for write access without changing the file.
+
+The Windows launcher in Chromium and the Linux launcher in WebKitGTK on Ubuntu 24.04 changed a driver label, switched modes and edited a portrait link. The new label appeared beside Roy in both native selectors. On Windows, installing the model and its other assets from two ZIPs produced the same 12 asset hashes as the combined mod. The linked pack supplied both voice banks, the portraits, emblem and kart colors. A separate kart thumbnail pack exposed only the thumbnail group. The launcher rejected incompatible roles and edits made against stale settings.
+
+Automated game runs used scripted controls, a 1280×720 window and muted audio. The tester separately confirmed four-player play and audible playback on the preceding selector build. The management checks did not repeat those manual tests, public online services or LAN sessions. The installation remains experimental with `gameplay_verified=false`.
+
+### Local players in network races
+
+Infinity and Rustendo obtain sessions separately. Both launch the game with `RECOMP_NET_BACKEND=infinity`. The launcher now prepares variants for both. The game still sends the original driver and part IDs. No variant catalog, mod names or new messages are required by the other PC.
+
+MK8 4.0.1 loads models in local order, while the map, results, voices and headlights use racer numbers. The old lookup assumed that racer zero belonged to controller one outside the LAN relay. The selector now reads the racer number, controller and local player and kart types from the game roster. It clears previous owners and positional sound sources when the roster is rebuilt. Remote players, CPUs, ghosts and unknown owners keep their normal assets. With controller tracing on, `[variants]` records the model slot, zero-based racer and local controller number. Zero in the `local` field means no local controller.
+
+The compiled test assigns local controllers to racers 7 and 11 while a remote player occupies slot 0, then rebuilds a smaller roster. The old guest lookup failed this case. Automated runs on Windows and Ubuntu 24.04 used isolated profiles, muted audio and simulated services. On Ubuntu the launcher started the game through both services and generated identical catalogs. The single-player race on Mario Kart Stadium kept the variant on the local driver through results and assigned none to the 11 CPUs.
+
+Split-screen menus can reload one preview at a time. Clearing the roster during that refresh initially hid the second player's model even though the name and race were correct. The menu now uses its own controller index. The compiled test checks that a partial reload preserves the second player's driver and part in the menu while a remote racer with the same index keeps the originals. It also passed with AddressSanitizer and UndefinedBehaviorSanitizer on Ubuntu.
+
+After the correction, the Windows Play page and the Ubuntu launcher started the game and released the session with each simulated service. All four catalogs matched. On Ubuntu, skipping mods on Infinity or disabling all packs on Rustendo produced no catalog. A Windows four-player test reached the race with four local choices and eight CPUs. One pack uses an invisible driver. The game equipped its matching kart body automatically when unlocked. With that body locked, the standard kart appeared empty.
+
+In a live Infinity Worldwide race on Windows before the split-screen preview correction, model 0 belonged to racer 3 on controller 1. Racers 0, 1, 2 and 4 were remote. Their records had player type 1, kart type 2 and no local controller. The player finished the race and reported no issues. The other players' screens were unavailable. A live Rustendo race still needs verification.
+
+In a private LAN race on Mario Kart Stadium, both PCs selected the same driver variant and different variants of the Prancer. The Ubuntu host owned racer 0 and the Windows guest owned racer 1. Both completed three laps and returned to voting. Each PC showed the other player's original driver and the correct local portrait on the results screen. An earlier run with captures every 120 frames disconnected. The repeat with fewer captures succeeded, but the cause of the disconnect is unconfirmed.
+
+The final LAN test used two local players on the Windows guest and one on an Ubuntu host with no mod folders or catalog. Windows assigned racers 1 and 2 to its controllers and left racer 0 unmodified. The guest showed both local variants in the menu, race and results. The host showed the original drivers. Both machines agreed on the finishing order and points and returned to course voting after three laps.
+
+## Linux link with GCC runtime that ld.lld cannot read (#428) — 2026-12-20
+
+On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.
+
+## GameBanana browsing and downloads — 2026-12-20
+
+The RomFS mod panel opens the public MK8 Deluxe mod and sound catalogs on demand. API v11 supplies the category tree, including individual drivers. Courses has groups but no individual track IDs, so the track picker searches submission titles using the course names shared with Discord and Infinity.
+
+The launcher resolves file IDs again before downloading, checks the game and scan results, restricts redirects to GameBanana file servers and verifies the length and published checksum before saving under `gamebanana/`. It never replaces different files. Installation requires separate confirmation.
+
+Windows and Ubuntu tests used isolated profiles. Live searches returned 52 driver categories. ZIP, RAR and 7Z transfers, cancellation and conflicting filenames were checked. A soundtrack ZIP imported byte-for-byte and stayed disabled. Offline regressions cover filters, retry, paging, blocked files and the archive handoff.
+
+The same importer now handles local and downloaded ZIP, RAR and 7Z mods. Python reads ZIPs and the system libarchive streams RAR and 7Z entries. The importer checks paths, file types, duplicate names, the RomFS root and free space before writing selected files into a temporary folder. It rejects changed headers or incorrect output lengths. The real RAR and 7Z tests installed 7 and 10 files respectively with identical paths and SHA-256 digests on Windows and Ubuntu.
+
+Both system readers accepted a damaged stored RAR4 file with the original length. The importer now reads the expected CRC32 from the legacy file header and checks it while streaming the selected data. Both systems rejected the damaged fixture and accepted valid single-file and multi-file samples. The launcher also rechecks the listing’s visibility and file status before downloading and verifies the entire archive against the published checksum.
+
+In an isolated Windows 4.0.1 profile, a driver ZIP downloaded through the browser matched the reference archive byte for byte. The mod stayed disabled after import. Choosing Variant and enabling it added the driver to the original selector and loaded the model in the kart preview. Disabling it restored the stock selection flow. The original importer rejected collections with several `romfs/` folders.
+
+### Selecting folders in a collection
+
+With the GameBanana browser and collection picker together, the installer now inspects the downloaded path just as it would a file chosen locally. In an isolated Windows profile, the launcher verified the cached Driver Expansion Pass archive, offered all 120 folders and installed them disabled after confirmation.
+
+A separate ZIP download succeeded, but Windows denied the final folder rename (error 5). Holding a file open reproduced the failure. The importer now retries Windows errors 5 and 32 for up to 1.55 seconds per rename during installation and rollback. A temporary lock cleared on retry. A persistent lock on the second mod surfaced the error and rolled back both folders.
+
+The launcher now lists separate roots before installation. The importer checks the archive listing against the selection, streams the selected files in archive order and reserves every destination before publishing. It leaves the existing mods in order and new ones disabled. In an isolated Windows profile, Driver Expansion Pass 2.0.1 yielded 120 choices. All 120 installed in one operation and left eight slots free. Chromium covered filtering across sections, repeated names, capacity and single-mod imports.
+
+The initial catalog recognized 171 choices with three portraits each. The importer associates adjacent PNGs within their folder, and the variant catalog matches costume art only when the driver, role and color are unambiguous. The verified SDL decoder can shrink square portraits up to 256 pixels. An isolated Windows 4.0.1 run with the collection needed an estimated 14.1 MiB extra at 128 pixels. Repacking only the new selection thumbnails at 96 pixels reduced that to 9.43 MiB under the 10 MiB guard. The last fallback uses 64 pixels. All 90 original selection textures and 158 shared textures kept their original pixel data. The stock menu and map icon dimensions are unchanged.
+
+In 4.0.1, DLC models, suits and voice banks use `DrvChr01` through `DrvChr08`. The catalog keeps the existing IDs for saved choices and add-ons. The selector copies the original top level of each emblem, including the 32 KiB BC1 textures for Peachette and Pauline. All eight emblems matched the source bytes in an isolated preparation.
+
+The complete collection now registers 176 choices across 30 drivers from 120 folders. The final menu increase was 9.83 MiB at 96 pixels. All 528 prepared portraits matched the decoded sources at their target sizes. Cowgirl Pauline, Gold Petey Piranha and Gold Wiggler reached Mario Kart Stadium with the expected minimap icons on Windows. Mario (SNES) and Donkey Kong Jr. (SNES) retain their stock menu voices because their banks failed validation. Windows and Ubuntu 24.04 under WSL installed the same 807 files by path and SHA-256. A separate preparation with the Linux decoder and the same 4.0.1 resources produced all 288 outputs byte for byte and reused them on the next run. Linux gameplay remains untested for this collection.
+
+## Portable ZIP updates in place (#433, #325) — 2026-12-20
+
+Players on the Windows portable ZIP could not update from the launcher. Up to 0.6.3 the button stayed disabled with a "development edition" message; from 0.7.0 **Download portable ZIP** only saved the archive for a manual replacement. The installed setup was not affected: an isolated 0.6.3 install updated itself to 0.8.1 through its own `/api/update/install`, reopened at 0.8.1 and kept its data folder.
+
+**Update now** now also covers the portable copy (`apps/launcher/src/update_portable.rs`). The launcher downloads the release's portable ZIP, checks its SHA-256 and extracts it into `portable/update-<nonce>/package`. Only `Launcher.exe`, `LICENSE`, `README.txt`, `recomplauncher.json` and `portable.txt` are accepted, as regular files. A copy of the running launcher (`helper.exe`) then waits for it to exit and replaces the package files one by one, keeping each previous file as `.mk8-old`. It then starts the new launcher. It removes the copies once the new launcher writes its PID to `launcher.json`. If a file cannot be replaced or the new launcher closes while opening, every file goes back and the previous launcher opens. `portable.txt` and `portable/` are never written. The next start removes the extracted folder. The helper is the current launcher, not the new one, because 0.8.1 does not know the handoff command. The first test caught this when the new 0.8.1 simply opened instead of swapping.
+
+Tested on Windows 10 with a portable build of this branch at version `0.8.1-e2etest`:
+- **Update to the published 0.8.1 ZIP:** `Launcher.exe` matched the ZIP byte for byte, the API reported 0.8.1, and `portable.txt` and a test save were unchanged. No `.mk8-old` file remained.
+- **New launcher that exits at once:** the previous files were restored and the old launcher reopened.
+- **Old launcher still open after 60 s:** nothing changed and the helper reported it.
+- **Extra file in the ZIP, or a stage outside `portable/`:** refused.
+
+**Download portable ZIP** stays as a manual fallback. Launchers up to 0.8.1 still need one manual update.
+
 ## Old game data after updates (0.8.1 development)
 
 The manual Windows update used the 0.8.0 build record and a hard-linked managed 4.0.1 import. The old executable was absent. The patched 0.8.1 launcher completed a full build in 420.7 seconds. The executable and 119 file records matched their hashes. All 6,597 RomFS files still shared file identities with the original import. No `game-data` folder existed before or after, so this run verified reuse only.
@@ -47,6 +177,12 @@ On Windows with MK8 4.0.1, Mario Kart Stadium, first lap, 1280 × 720, RTX 5070 
 ## Windows CPython extraction
 
 A 0.8.0 report showed 1,329 "Can't restore time" errors during step 1 of 3, after SHA-256 verification. Windows tar now keeps the extraction time with `-m`, as it does for the launcher payload. Other extraction errors still stop setup before publication. The bootstrap test checks the extracted interpreter's timestamp, repair and reuse. The original volume type is unknown.
+
+## Concurrent requests at launcher startup
+
+On `a2487b76`, several connections could claim the same idle HTTP worker before it woke up. Requests for stylesheets such as `fsr.css` and `gamebanana.css` then waited behind open connections. The launcher now uses [tiny_http_dh](../THIRD_PARTY.md#launcher-http-server), which counts queued work when assigning workers. The regression test sends six requests and keeps all six connections open until the server has handled them. WebKit crash recovery is unchanged.
+
+With fresh profiles and a four-second navigation timeout, Chromium loaded Settings on Ubuntu 24.04 in 10/18 starts before the change and 36/36 after it. Windows went from 18/18 to 36/36. The socket test reproduced the stall on both systems. In native windows, Settings opened on 11/12 attempts before and 12/12 after on WebKitGTK 2.52.6 under Xvfb. All six Windows WebView2 checks passed with the fix.
 
 ## Linux launcher recovery after a WebKit page crash
 

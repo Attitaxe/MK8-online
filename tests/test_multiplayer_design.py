@@ -23,7 +23,8 @@ class MultiplayerDesignTests(unittest.TestCase):
         self.local = Path(self.temp.name)
         self.process = subprocess.Popen([os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(self.local)],
             env={**os.environ, **({} if os.environ.get('MK8_TEST_EMBEDDED') == '1' else {'MK8_WEB_ROOT': str(ROOT/'apps/launcher/web')})},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         self.addCleanup(self.stop_server)
         deadline = time.monotonic() + 25
         while not (self.local/'launcher.json').exists():
@@ -45,8 +46,10 @@ class MultiplayerDesignTests(unittest.TestCase):
             dict(id='44',name='Duda',online=False,presence='offline',room='456'),
         ])
         self.offline = False
+        missing = ('libsteam_api.so não encontrada. Use a biblioteca Steamworks de 64 bits em um jogo '
+                   'instalado na Steam, na pasta de dados do launcher ou no caminho MK8_STEAM_DLL.')
         self.page.route('**/api/steam/friends', lambda route: route.fulfill(json=
-            {'ok':False,'error':'Steam indisponível neste teste.'} if self.offline else {'ok':True,'data':self.friends}))
+            {'ok':False,'error':missing} if self.offline else {'ok':True,'data':self.friends}))
         for endpoint in ('steam/host', 'steam/join', 'steam/dismiss', 'steam/invite', 'session/stop', 'session/steam-overlay-invite'):
             self.page.route('**/api/'+endpoint, self.action)
         self.page.goto(self.url+'/#session')
@@ -157,8 +160,12 @@ class MultiplayerDesignTests(unittest.TestCase):
         self.offline = True
         page.evaluate('loadSteam()')
         expect(page.locator('#steam-state')).to_have_text('Steam desconectada.')
-        expect(page.locator('#steam-detail')).to_contain_text('Steam indisponível neste teste.')
+        expect(page.locator('#steam-detail')).to_contain_text('libsteam_api.so não encontrada')
         expect(page.locator('#steam-friends')).to_contain_text('Abra a Steam')
+        for lang, text in [('en', 'libsteam_api.so was not found'), ('es', 'No se encontró libsteam_api.so')]:
+            page.locator('#language').select_option(lang)
+            expect(page.locator('#steam-detail')).to_contain_text(text)
+        page.locator('#language').select_option('pt-BR')
         self.offline = False
         page.evaluate('loadSteam()')
         expect(page.locator('#steam-state')).to_have_text('Steam em execução.')

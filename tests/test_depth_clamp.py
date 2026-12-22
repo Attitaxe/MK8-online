@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
 from native import DEFAULT_COMPILER, compiler_env
+import pipeline_library
 import pipeline_warm
 
 
@@ -300,7 +301,10 @@ class DepthClampTests(unittest.TestCase):
                 # (the pipeline warm-up sits after the build and has its own tests: the chunk ends where it starts, since
                 # later patches edit its body and an exact match of the whole block would silently stop removing it)
                 'BUILD': between(text,'static VkPrimitiveTopology topo_class_base(',pipeline_warm.WARM[:120])
-                    .replace('    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n', ''),
+                    .replace('    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n', '')
+                    .replace(pipeline_warm.ADOPT, pipeline_warm.CREATE)
+                    # (pipeline_library.py: opt-in parts with their own tests; off, build_pipeline is as before)
+                    .replace(pipeline_library.LIBRARY, '').replace(pipeline_library.HOOK, '').replace(pipeline_library.DECL, ''),
                 'KEY': between(text,'static float fixed_point_key(','static void pipe_key(')
                     +between(text,'static void pipe_key(','\n}\n')+'\n}\n',
                 # (px_thread_state.py's phase seeding sits ahead of exec_list: not part of the state applied)

@@ -1,20 +1,40 @@
 # Project status
 
+**Local split-screen.** When three or four players select 60 FPS, the renderer submits work in smaller batches automatically. This reduced GPU waits on both [test systems](log/performance.md#local-split-screen). The resulting frame rate still depends on the hardware and course. With a rebuilt game, the FPS counter shows the average camera update rate per player alongside game and output FPS.
+
+**Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. The launcher recognizes all eight numbered DLC drivers and associates loose portraits with their driver and color. Large sets can use smaller selection icons to stay within the menu budget. In grids of four or seven, press Down from the middle column to select the centered last option. Choose **Install → Update build** for the minimap fix and portrait scaling.
+
+**Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+
+**Several drivers in one mod.** A single `romfs/` folder can now offer individual drivers and colors. Under **Use as → Variant**, filter, enable or rename each choice. The selector reads changed names and portraits from supported 4.0.1 menu archives. With both test collections enabled, it registered 238 choices and preserved the original portraits.
+
+The installed mod list supports name search and **Enabled only** together. Filtering keeps each mod’s load order and disables reordering while rows are hidden.
+
+Infinity and Rustendo launches now allow local variants. Both use the same race roster to identify local controllers. A player completed a live Infinity Worldwide race on Windows with controller one assigned to the fourth racer and all four opponents identified as remote. Rustendo has only been tested with a simulated service.
+
 **Game data cleanup.** Full builds now check for redundant `game-data` mirrors after publishing the new installation. Runtime-only updates leave them alone. The [installation log](log/launcher-install.md) describes the checks and test limits.
 
 0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.
 
+The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title, including soundtracks. Downloads stay separate from installed mods. The RomFS importer accepts ZIP, RAR and 7Z files. Collections offer individual folder selection and optional driver variants. Each folder starts disabled and counts toward the 128-mod limit.
+
 Optional Discord Rich Presence shows elapsed time, menu status and human player counts across all PCs in lobbies and races. Races also show the course with its picture and cup icon, the mode and, online, the room. Split-screen players count individually. CPUs are excluded. The count is hidden when the race totals disagree. Cross-PC counts still need a live multiplayer check.
 
-Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Game screenshots are optional. Debug mode also logs the first qualifying frame hitch automatically, without an image.
+Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Screenshots require opt-in before launching. Each manual report can omit them, and Support shows the number included in the latest ZIP. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 
-0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
+Local split-screen for five to eight players remains experimental. [The VS Race fix](log/controllers.md) keeps the full group through course selection and fixes a crash when quitting from pause in a later race. Prepare the game again to update the game library. A physical controller retest is pending.
+
+The runtime enables the SDL Wii driver for the Wii U Pro Controller and [Wii Remote Plus](log/controllers.md#wii-remote-plus) by default. Both models ignore buttons held at wake and have rumble disabled. With raw HID access, the Wii U Pro recovers stick center on release. On Windows, **Settings → Launcher settings → Pair controller** pairs one new controller at a time. Set `SDL_JOYSTICK_HIDAPI_WII=0` to opt out, for example when using a DolphinBar. [Test coverage](log/controllers.md#wii-u-pro-controller)
 
 A mouse click at the title screen keeps the current player 1 controller. [Controller tests](log/controllers.md)
 
 Home/Guide opens settings by default. Turn off **Home opens settings** under Controls to leave it to the system. Back + Start and F1 still work. Switching from gamepad to keyboard during menu navigation no longer triggers an ImGui key assertion.
 
+F1 preserves the launcher’s 5–8 player and rendering switches, recognizes shared races through eight players and uses both paired Joy-Cons for navigation and calibration. Settings help, values and multiplayer notices follow the launcher language. Crash recovery tracks the mods loaded for the run. [Runtime checks](log/integration.md#settings-controllers-mods-and-presentation)
+
 Development builds offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. The launcher offers an experimental 5.1 Surround switch, off by default. The original stereo renderer handles both default playback and fallback. F1 also offers Auto. Physical speaker routing remains unverified. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)
+
+Development builds fix a [launcher startup stall](log/launcher-install.md#concurrent-requests-at-launcher-startup) when the webview requests several files at once. Building the launcher from source now requires Rust 1.98.1 or newer.
 
 0.8.0 translates more tool and game preparation messages, checks for updates in the background and skips repeated reads of hidden logs after jobs finish.
 
@@ -40,16 +60,16 @@ Launcher setup in 0.7.0 starts with game files. One **Prepare game** action inst
 
 The project credits and profile links are at the bottom of **Support**.
 
-In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Download portable ZIP** verifies the archive and shows where it was saved for manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
+In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Update now** replaces the portable copy's files in place after verifying the ZIP, and puts the previous version back if the new one does not open. **Download portable ZIP** stays for a manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
 
 **Play → Saves → Import save** validates an extracted 4.0.1 account save, backs up the selected destination, and replaces the Regular or CTGP save. [Save import guide](GUIDE.md#importing-save-data)
 
-The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play.
+The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play. After a successful package build, the launcher selects `imports/mk8-4.0.1/extracted` in your data folder for future rebuilds.
 **Start game** plays online on Infinity. **Start offline**, from the arrow, plays without it. **Online → Steam** and LAN Play in the game also race friends. **Online → Rustendo** signs in to rustendo.network and plays on our own server, still **experimental**; joining a friend's room from the friends list doesn't work yet. The launcher recommends the server that answers faster from your connection; both stay open.
 
-The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs ZIP mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result.
+The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result.
 
-New CTGP imports preserve cup icon colors, play custom course music directly from the matching stream, and restore localized course names and the console badges for retro tracks. Existing packs can be reimported without replacing their saves. **Video → Frame skipping** works in solo and split-screen races and defaults to Off.
+New CTGP imports preserve cup icon colors, play custom course music directly from the matching stream, and restore localized course names and the console badges for retro tracks. Existing packs can be reimported without replacing their saves. **Video → Frame skipping** works in solo and split-screen races and defaults to Off. The race scheduler now detects sustained alternating delays such as 23/17 ms.
 
 CTGP pack revision 4 uses each custom course's sound bank when available and shares the generic race effects. In the added cups layout, DS Rainbow Road uses the native six-channel music event.
 

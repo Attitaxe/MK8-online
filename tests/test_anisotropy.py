@@ -31,7 +31,7 @@ class AnisotropyTests(unittest.TestCase):
     def test_settings_and_catalog_carry_the_option(self):
         catalog = (ROOT/'runtime/mk8/support/settings_catalog.h').read_text(encoding='utf-8')
         self.assertIn('C(ANISOTROPY, GRAPHICS, "Anisotropic filtering", anisotropy, anisotropy, anisotropy_values, 0, '
-                      'ON_RESTART,', catalog)
+                      'ON_RELAUNCH,', catalog)
         self.assertIn('static const int anisotropy_values[]={0,2,4,8,16};', catalog)
         menu = (ROOT/'toolchain/settings_menu.py').read_text(encoding='utf-8')
         self.assertIn('else if (!strcmp(key, "anisotropy")) {', menu)
