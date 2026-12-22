@@ -261,7 +261,10 @@ int main(int argc, char **argv) {
 class SplitRaceCadenceTests(unittest.TestCase):
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_compiler_keeps_mii_and_split_view_adaptations_together(self):
-        from test_native_cache import compile_build, make_build
+        if __package__:
+            from .test_native_cache import compile_build, make_build
+        else:
+            from test_native_cache import compile_build, make_build
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             job = make_build(base, 'job')
