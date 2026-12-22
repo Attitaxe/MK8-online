@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Inicialização das threads gráficas
+
+O teste serial dos pacotes de desenho passou a conferir o pipeline escolhido pelo renderizador preparado (`mk8_gpl_use`). Depois da correção do teste, `MK8_DRAW_PACKET_TSAN=1` no Ubuntu mostrou duas condições de corrida nas caches sem sincronização da prioridade e do número de núcleos disponíveis. Como as consultas ocorrem na inicialização, cada thread agora lê os valores diretamente. Os limites das threads e o comportamento de `MK8_BUILD_PRIORITY=0` continuam iguais.
+
+O teste com quatro threads passou por 100 rodadas com o ThreadSanitizer. A comparação serial, as verificações de memória e comportamento indefinido e o teste sem janela com `MK8_DRAW_PACKET_VULKAN=1` também passaram. No Windows foram verificadas a afinidade do processo e a reutilização de pipelines.
+
 ## Medição em tela dividida
 
 O escalonador da 4.0.1 em `main+0xafecc8` informa a decisão final de cada câmera ocupada uma vez por ciclo. O estado 1 reutiliza a imagem. Os estados 0 e 2 pedem uma nova imagem. `[mk8:views]` informa a média por jogador em pelo menos um segundo, antes da apresentação e da geração de quadros. A meta vem do intervalo do jogo antes de pular quadros. Mudar a quantidade de jogadores ou a meta reinicia a amostra. Após dois segundos sem amostra, o F1 mostra um traço. Bibliotecas antigas do jogo não fornecem essa medição.

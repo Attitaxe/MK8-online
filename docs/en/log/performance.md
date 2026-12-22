@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Graphics worker startup
+
+The serial draw-packet test now checks the actual pipeline handle chosen by the prepared renderer (`mk8_gpl_use`). With the old test repaired, running `MK8_DRAW_PACKET_TSAN=1` on Ubuntu exposed two races in the unsynchronized caches for worker priority and usable cores. These queries run at startup, so workers now read the values directly. The worker limits and `MK8_BUILD_PRIORITY=0` behavior are unchanged.
+
+The four-worker test passed 100 rounds under ThreadSanitizer. The serial comparison, address and undefined-behavior checks and `MK8_DRAW_PACKET_VULKAN=1` offscreen test also passed. Windows checked process affinity and pipeline sharing.
+
 ## Measuring split-screen
 
 The 4.0.1 scheduler at `main+0xafecc8` reports each occupied view's final decision once per tick. State 1 reuses the image. States 0 and 2 request a fresh image. `[mk8:views]` reports the average per player over at least one second, before presentation and frame generation. The nominal target comes from the game's interval before adaptive skipping. A player count or target change resets the sample. After two seconds without a sample, F1 displays a dash. Older guest libraries lack this measurement.

@@ -16,6 +16,8 @@ from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 
 CLANG = shutil.which('clang-18') or shutil.which('clang')
 LAVAPIPE = Path('/usr/share/vulkan/icd.d/lvp_icd.x86_64.json')
+if not LAVAPIPE.is_file():
+    LAVAPIPE = LAVAPIPE.with_name('lvp_icd.json')
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
 TOOLS = Path(os.environ.get('MK8_NATIVE_TOOLS') or ROOT/'local/native-tools')  # (a worktree may use the main checkout's)
 
