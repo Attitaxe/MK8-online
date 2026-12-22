@@ -16,7 +16,7 @@ In Windows Stadium tests with four players, a full-rate sample had 240 fresh vie
 
 With `LARECOMP_VK_PROF`, the pass histogram uses the final length of the prepared executor and reports any overflow separately. Windows and Ubuntu both recorded pass ends at lines 7307 and 7638, previously beyond the table. A full-rate Windows `LARECOMP_GPUPROF_AT` trace dropped 86 marks after the 511th. The log flags incomplete traces and counts omitted marks. Exclude them from whole-frame GPU totals.
 
-With **Show FPS** on, the rate appears in the corner counter during races. The counter moves clear of the item slots for two to four players and sits between the middle views with seven or eight. In five- and six-player races the shorter text fits to the right of the last item slot. F1 still opens the regular pause menu during local multiplayer.
+With **Show FPS** on, the rate appears in the corner counter during races. The counter moves clear of the item slots for two to four players and sits between the middle views with seven or eight. With five or six, the output rate moves to a separate line to clear Player 3’s items even with the wider Linux font. During the local multiplayer pause the counters hide so all players can see their controls. Six-player tests at 768×432 on Windows and Ubuntu checked the item slot, pause and resume. F1 still opens the regular pause menu during local multiplayer.
 
 ## Local split-screen
 

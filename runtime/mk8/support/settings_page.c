@@ -38,7 +38,7 @@ static bool restart_prompt, restart_yes, restart_wait, restart_pressed, exit_pre
 static uint64_t restart_fade_at, controller_fade_at;
 static int controller_press=-1;
 static _Atomic bool from_button;
-static _Atomic bool available, requested;
+static _Atomic bool available, requested, split_pause;
 static _Atomic unsigned race_players;
 static bool overlay_wrench;
 static unsigned category, focus, offset;
@@ -165,6 +165,7 @@ RT_ON_RESET(settings_page_reset) {
     controller_mouse_down=controller_character_shortcut=false;
     controller_armed=controller_click=-1; controller_hover=-2;
     top=top_root=restore_nav=panes->scrollbar=0; available=requested=from_button=race_players=overlay_wrench=false;
+    split_pause=false;
     panes->dialog=panes->dialog_cursor=panes->cursor_animation=panes->back_animation=0;
     restart_prompt=restart_wait=restart_pressed=exit_pressed=false;
     buttons = suppressed = fixed_buttons = raw_buttons = 0; wheel=0;
@@ -320,7 +321,11 @@ static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main
         LOG("[mk8:race:v1] %u %u %u\n",last.mode,last.course,last.humans);
 }
 
-static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {
+static bool race_pause_page(uint64_t manager,uint64_t page,uint64_t end) {
+    return LD32(page+0xa0)==111 && registered_page(manager,page,MAIN_BASE+0x1288638,111,end);
+}
+
+static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence, bool *paused) {
     uint64_t app=LD64(MAIN_BASE+0x1358c70);
     if(app!=MAIN_BASE+0x133ebd0) return false;
     uint64_t end=HEAP_BASE+kernel_heap_size(), node=LD64(app+0x20);
@@ -346,6 +351,7 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
             if(!race_heap(p,0x128,end) || LD32(p+0x120)!=4) continue;
             uint64_t type=LD64(p);
             uint32_t id=LD32(p+0xe8);
+            if(id==111 && players>1 && !LD32(p+0x124) && race_pause_page(manager,p,end)) *paused=true;
             if((id==0x70 && type==MAIN_BASE+0x1288c38) ||
                (id==0x72 && type==MAIN_BASE+0x1288038)) return false;
         }
@@ -360,6 +366,7 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
 #include "infinity_race.h"
 
 unsigned mk8_settings_race_players(void) { return atomic_load(&race_players); }
+bool mk8_settings_split_pause(void) { return atomic_load(&split_pause); }
 bool mk8_settings_shared_race(void) { return mk8_settings_race_players() >= 2; }
 bool mk8_settings_solo_race(void) { return mk8_settings_race_players() == 1; }
 
@@ -495,8 +502,7 @@ static bool update_camera_menu(uint64_t manager,unsigned players,uint64_t end) {
         uint64_t page=LD64(pages+8*i);
         if (!race_heap(page,0x128,end) || LD32(page+0x120)!=4 || LD32(page+0x124)) continue;
         unsigned id=LD32(page+0xe8);
-        bool pause=id==111 && LD32(page+0xa0)==111 && players &&
-            registered_page(manager,page,MAIN_BASE+0x1288638,id,end);
+        bool pause=id==111 && players && race_pause_page(manager,page,end);
         bool parts=(id>=0x14 && id<=0x16) &&
             registered_page(manager,page,MAIN_BASE+0x1279040,id,end);
         if (!pause && !parts) continue;
@@ -2614,9 +2620,10 @@ void mk8_settings_page_frame(uint64_t manager) {
         else if (phase==4 && step==0) title_input=MK8_TITLE_PROMPT;
     }
     mk8_title_input_phase(title_input);
-    bool camera_supported=false;
+    bool camera_supported=false, paused=false;
     uint64_t presence=0;
-    unsigned players=race_scene_players(manager,&camera_supported,&presence);
+    unsigned players=race_scene_players(manager,&camera_supported,&presence,&paused);
+    if(paused!=split_pause) split_pause=paused;
     infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);

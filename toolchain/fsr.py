@@ -313,9 +313,12 @@ def prepare_settings(runtime):
     }''')
     replace('nvn/vulkan/exec.c', '    if (smaa) {  // SMAA 1x:', '    mk8_graphics_result(fsr ? "fsr1" : "native", b->width, b->height, ow, oh);\n    if (smaa) {  // SMAA 1x:')
     # Count based on the same wall-clock window. ImGui is also drawn on interpolated frames.
+    replace('ui/menu.mm', 'if (g_settings.show_fps || g_settings.show_memory) {',
+            'if ((g_settings.show_fps || g_settings.show_memory) && !mk8_settings_split_pause()) {')
     replace('ui/menu.mm', 'ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, 16 * scale), 0, ImVec2(1, 0));',
             '''unsigned tenths, target;
         unsigned players = mk8_view_rate(&tenths, &target);
+        bool compact = players == 5 || players == 6;
         // Leave the top-right item boxes clear. In the four-column layout the free space is in the middle.
         float right = io.DisplaySize.x - 16 * scale;
         if (players >= 2 && players <= 4) right = io.DisplaySize.x * 0.85f;
@@ -327,11 +330,15 @@ def prepare_settings(runtime):
     replace('ui/menu.mm', 'if (out_ratio > 1.05) ImGui::Text("%.0f fps (%.0f with frame generation)", io.Framerate, io.Framerate * out_ratio);\n            else ImGui::Text("%.0f fps", io.Framerate);',
             '''if (game_fps > 0) {
                 Mk8MenuLanguage lang = mk8_menu_language();
-                ImGui::Text("%.0f FPS | %s %.0f | %.1f ms", game_fps, mk8_menu_text(lang, "Output", "Saída", "Salida"),
-                            present_fps, 1000.0 / game_fps);
-                if (players) ImGui::Text("%s %.1f / %u Hz", mk8_menu_text(lang, "Per player", "Por jogador", "Por jugador"),
+                const char *output = mk8_menu_text(lang, "Output", "Saída", "Salida");
+                if (compact) ImGui::Text("%.0f FPS | %.1f ms\\n%s %.0f", game_fps, 1000.0 / game_fps, output, present_fps);
+                else ImGui::Text("%.0f FPS | %s %.0f | %.1f ms", game_fps, output, present_fps, 1000.0 / game_fps);
+                if (players) ImGui::Text("%s %.1f / %u Hz", compact ? mk8_menu_text(lang, "View", "Vista", "Vista") :
+                                         mk8_menu_text(lang, "Per player", "Por jogador", "Por jugador"),
                                          tenths / 10.0, target);
             }''')
+    replace('ui/menu.mm', 'if (left) ImGui::Text("%llu MB (%llu MB left)",',
+            'if (left) ImGui::Text(compact ? "%llu MB\\n%llu MB left" : "%llu MB (%llu MB left)",')
     # Count real and repeated window submissions separately. A held frame can refresh
     # the display without the game rendering a new frame.
     replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;',

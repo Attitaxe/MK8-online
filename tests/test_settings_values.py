@@ -23,6 +23,9 @@ class SettingsValuesTests(unittest.TestCase):
             self.assertNotIn('Controllers start at player 2',fallback)
             self.assertNotIn('Joy-Con mode',fallback)
             self.assertIn('players = mk8_view_rate(&tenths, &target)',fallback)
+            self.assertIn('&& !mk8_settings_split_pause()',fallback)
+            self.assertIn('bool compact = players == 5 || players == 6;',fallback)
+            self.assertIn(r'%.0f FPS | %.1f ms\n%s %.0f',fallback)
             self.assertIn('if (players) ImGui::Text("%s %.1f / %u Hz"',fallback)
             (root/'test.c').write_text(r'''
 #include "rt.h"

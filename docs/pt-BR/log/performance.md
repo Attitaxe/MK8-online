@@ -16,7 +16,7 @@ Em Mario Kart Stadium para quatro no Windows, uma amostra a 60 Hz teve 240 image
 
 Com `LARECOMP_VK_PROF`, o histograma de passes usa o tamanho final do executor preparado e informa os índices fora da faixa separadamente. Windows e Ubuntu registraram fins de passe nas linhas 7307 e 7638, antes fora da tabela. No Windows, um registro de `LARECOMP_GPUPROF_AT` a 60 Hz perdeu 86 marcas após a 511ª. O log sinaliza os registros incompletos e conta as marcas omitidas. Exclua esses registros do cálculo do tempo total da GPU por quadro.
 
-Com **Mostrar FPS** ativo, a frequência aparece no contador durante a corrida. O contador deixa espaço para os itens de dois a quatro jogadores e fica entre as telas centrais com sete ou oito. Para cinco e seis, o texto mais curto cabe à direita do último item. No multijogador local, o F1 continua abrindo a pausa normal durante a corrida.
+Com **Mostrar FPS** ativo, a frequência aparece no contador durante a corrida. O contador deixa espaço para os itens de dois a quatro jogadores e fica entre as telas centrais com sete ou oito. Com cinco ou seis jogadores, a taxa de saída fica em uma linha separada para deixar visíveis os itens do jogador 3 mesmo com a fonte mais larga do Linux. Na pausa do multijogador local, os contadores ficam ocultos para que todos vejam seus controles. Testes com seis jogadores em 768×432 no Windows e no Ubuntu conferiram os itens, a pausa e a retomada. O F1 continua abrindo a pausa normal durante a corrida.
 
 ## Tela dividida local
 

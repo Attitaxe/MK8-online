@@ -798,15 +798,15 @@ static void check_shared_race(uint64_t manager) {
     ST32(scene+0x234,1); ST32(scene+0x238,1); ST32(scene+0x240,3);
     camera_menu_enabled=true;
     // A registered pause page without its native assist layout must not capture input.
-    mk8_settings_page_frame(manager); assert(camera_rows==0);
-    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0);
+    mk8_settings_page_frame(manager); assert(camera_rows==0 && mk8_settings_split_pause());
+    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0 && !mk8_settings_split_pause());
     ST32(hud+0x124,0); ST32(rules+8,3);
     mk8_settings_page_frame(manager); assert(camera_rows==0);
     ST32(scene+0x234,0); ST32(scene+0x238,0); ST32(scene+0x240,0);
     camera_menu_enabled=false;
     ST32(rules+8,3); ST32(manager+0xb50,1);
     ST32(hud+0x120,4); ST32(hud+0xe8,0x70);
-    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());
+    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race() && !mk8_settings_split_pause());
     ST32(manager+0xb50,2); ST64(standings,MAIN_BASE+0x1288c38);
     ST32(standings+0x120,3); ST32(standings+0xe8,0x70);
     mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());
