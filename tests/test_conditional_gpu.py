@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import conditional_gpu
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 CLANG = shutil.which('clang-18') or shutil.which('clang')
 LAVAPIPE = Path('/usr/share/vulkan/icd.d/lvp_icd.x86_64.json')
@@ -112,23 +112,29 @@ static bool mk8_cr_all, mk8_cond_render;
 static int mk8_cr_state = -1;
 typedef struct { int seq; bool main_begun, upload_begun; } Sub;
 static Sub subs[1];
-static int cur_sub, submit_seq, mk8r_state, drains;
-static bool mk8_cr_live, split;
-bool mk8_settings_shared_race(void) { return split; }
+static int cur_sub, submit_seq, mk8r_state = -1, drains, created, mk8r_workers, mk8r_seg_draws;
+static bool mk8_cr_live;
+#define MK8R_W 8
+#define FATAL(...) abort()
+#define pthread_t int
+#define pthread_create(...) (++created, 0)
+#define pthread_detach(...) ((void)0)
 void mk8r_drain(void) { drains++; }
-''' + rec[rec.index('static int mk8r_flag('):rec.index('static bool mk8r_on(void) {')] +
+static bool mk8_cr_enabled(void);
+''' + rec[rec.index('static int mk8r_flag('):rec.index('static Mk8rSeg *mk8r_open(')] +
             rec[rec.index('static void mk8r_after_present('):rec.index('// device.c backend_present:')] +
             self.exec[self.exec.index('static bool mk8_cr_enabled(void) {'):self.exec.index('static bool mk8_cr_slot_buffer(')] + '''
 static int mode(void) {
-    mk8r_state = mk8r_eligible(NULL) && !mk8_cr_enabled();
-    return mk8_cr_enabled() ? (mk8_cr_all ? 2 : 1) : (mk8r_state ? 3 : 0);
+    bool recording = mk8r_on();
+    if (mk8_cr_enabled()) return recording ? -1 : (mk8_cr_all ? 2 : 1);
+    return recording ? 3 : 0;
 }
 int main(int argc, char **argv) {
     mk8_cond_render = atoi(argv[1]);
     int menu = atoi(argv[2]), race = atoi(argv[3]);
     if (mode() != menu) return 1;
     for (int i = 0; i < 2; ++i) {
-        split = mk8_cr_live = true;
+        mk8r_split_requested = mk8_cr_live = true;
         mk8r_after_present();
         if (mode() != menu) return 2;
         mk8_cr_live = false;
@@ -138,14 +144,15 @@ int main(int argc, char **argv) {
         submit_seq++;
         mk8r_after_present();
         if (mode() != race) return 4;
-        split = false;
+        mk8r_split_requested = false;
         mk8r_after_present();
         if (mode() != menu) return 5;
     }
-    return drains != (race == 3 && menu != 3 ? 2 : 0);
+    if (drains != (race == 3 && menu != 3 ? 2 : 0)) return 6;
+    return created != (race == 3 ? 3 : 0);
 }
 ''', encoding='utf-8')
-        subprocess.run([*cc(), *TARGET_FLAGS, src, '-o', exe], env=compiler_env(), check=True)
+        subprocess.run([*cflags(), src, '-o', exe], env=compiler_env(), check=True)
         clean = {k: v for k, v in os.environ.items() if not k.startswith('MK8_')}
         rec = dict(MK8_PARALLEL_RECORD='1')
         both = dict(rec, MK8_FSR4_CAPTURE='1')

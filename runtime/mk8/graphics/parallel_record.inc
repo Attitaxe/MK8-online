@@ -13,7 +13,7 @@
 // Present (backend_present) records directly ("direct" segments, real command buffers recorded on this thread):
 // the menu (ImGui) and frame generation get that command buffer and record into it themselves.
 //
-// MK8_PARALLEL_RECORD=1/0 forces it on/off; the default is on in split-screen races and with MK8_EIGHT_PLAYERS.
+// MK8_PARALLEL_RECORD=1/0 forces it on/off. Otherwise use it for unbatched split-screen and MK8_EIGHT_PLAYERS.
 // DLSS / FSR need real command buffers, as do explicitly enabled GPU occlusion conditions (MK8_OCCL_GPU).
 
 #define MK8R_FAKE ((VkCommandBuffer)(uintptr_t)0x6d6b38724641ull)  // (never a real handle)
@@ -166,7 +166,7 @@ static int mk8r_flag(const char *name) {
     const char *v = getenv(name);
     return v && *v && strcmp(v, "0") != 0;
 }
-static bool mk8r_split;
+static bool mk8r_split, mk8r_split_requested;
 static bool mk8r_eligible(const char **why) {
     const char *v = getenv("MK8_PARALLEL_RECORD");
     bool want = v ? strcmp(v, "0") != 0 : mk8r_split || mk8r_flag("MK8_EIGHT_PLAYERS");
@@ -279,15 +279,14 @@ static void mk8r_pass_ended(void) {
 }
 
 // Only switch between submissions. A live GPU predicate must keep its real command buffer.
-extern bool mk8_settings_shared_race(void);
 void mk8r_drain(void);
 static void mk8r_after_present(void) {
-    bool split = mk8_settings_shared_race();
-    if (split == mk8r_split || mk8_cr_live || getenv("MK8_PARALLEL_RECORD") || mk8r_flag("MK8_EIGHT_PLAYERS")) return;
+    if (mk8r_split_requested == mk8r_split || mk8_cr_live) return;
     Sub *s = &subs[cur_sub];
     if (s->seq == submit_seq + 1 && (s->main_begun || s->upload_begun)) return;
+    mk8r_split = mk8r_split_requested;
+    if (getenv("MK8_PARALLEL_RECORD") || mk8r_flag("MK8_EIGHT_PLAYERS")) return;
     if (mk8r_state > 0) mk8r_drain();
-    mk8r_split = split;
     mk8r_state = mk8_cr_state = -1;
 }
 
@@ -600,7 +599,7 @@ void mk8r_vkCmdBindDescriptorSets(VkCommandBuffer cb, VkPipelineBindPoint a0, Vk
     if (!mk8r_streamed(&cb)) {
         VkDescriptorSet here[32];
         const VkDescriptorSet *sets = a4;
-        if (mk8r_vnext && a3 <= 32) {
+        if (mk8r_state > 0 && mk8r_vnext && a3 <= 32) {
             for (uint32_t i = 0; i < a3; i++) {
                 Mk8rSet *s = mk8r_placeholder(a4[i]);
                 here[i] = s ? mk8r_set_here(s) : a4[i];

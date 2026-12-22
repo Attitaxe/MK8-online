@@ -19,11 +19,13 @@ class ChunkSubmitTests(unittest.TestCase):
             src, exe = Path(folder)/'chunk.c', Path(folder)/'chunk.exe'
             src.write_text('''
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #define LOG(...) ((void)0)
 static uint64_t mk8_vc_item;
+static bool mk8r_split_requested;
 static unsigned players, full, submits;
 unsigned mk8_settings_race_players(void) { return players; }
 int mk8_split_screen_60fps_enabled(void) { return full; }
@@ -42,6 +44,7 @@ int main(int argc, char **argv) {
         int want = forced >= 0 ? forced : states[i].size;
         mk8_chunk_begin();
         assert(mk8_chunk_size == want);
+        assert(mk8r_split_requested == (players >= 2 && !want));
         if (want) {
             assert(mk8_vc_item > last);
             last = mk8_vc_item;

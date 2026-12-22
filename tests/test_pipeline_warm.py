@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import pipeline_warm
 
 HARNESS = r'''
@@ -219,7 +219,7 @@ class PipelineWarmTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS, encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG', '-pthread',
                             '-I'+str(runtime), str(harness), str(ROOT/'runtime/mk8/graphics/pipeline_warm.c'),
                             '-o', str(exe)], env=compiler_env(), check=True, capture_output=True)
             env = {k: v for k, v in os.environ.items() if not k.startswith(('MK8_', 'LARECOMP_'))}

@@ -36,11 +36,12 @@ static void mk8_chunk_begin(void) {
         if (value) configured = atoi(value) > 0 ? atoi(value) : 0;
         else if (eight && *eight && strcmp(eight, "0") != 0) configured = 300;
     }
+    unsigned players = mk8_settings_race_players();
     int size = configured;
-    if (size < 0) {
-        unsigned players = mk8_settings_race_players();
+    if (size < 0)
         size = (players == 3 || players == 4) && mk8_split_screen_60fps_enabled() ? 300 : 0;
-    }
+    // Parallel replay slowed down small batches. Switch only after presentation, between submissions.
+    mk8r_split_requested = players >= 2 && !size;
     if (size != mk8_chunk_size) {
         mk8_chunk_size = size;
         mk8_chunk_count = 0;

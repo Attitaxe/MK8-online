@@ -1,4 +1,4 @@
-"""Eight-player races: Vulkan commands recorded on several threads (runtime/mk8/graphics/parallel_record.inc).
+"""Split-screen races: Vulkan commands recorded on several threads (runtime/mk8/graphics/parallel_record.inc).
 
 vk.h maps every vkCmd* function the runtime calls to an mk8r_vkCmd* wrapper (C files only; the ImGui glue is C++ and
 gets real command buffers). A wrapper given the placeholder main command buffer copies the call into the current

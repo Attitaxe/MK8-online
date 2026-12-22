@@ -1,5 +1,7 @@
 # 4P optimization log
 
+These are the original measurements from [PR #430](https://github.com/Vnnc1/MK8-online/pull/430) on the contributor’s machine. The flags below describe that experiment. See the [current defaults and comparison runs](docs/en/log/performance.md#local-split-screen) for the integrated renderer.
+
 Machine: Arch Linux, i7-2600 (4C/8T), Radeon RX 580 2048SP (RADV/Mesa), 23 GiB RAM.
 Tree: `fix-chore` (0.8.0) + local branch `perf/skip-empty` (skip_empty wiring, host `-O3`).
 
