@@ -9,11 +9,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, has_native_package, shaderc_link
 import interpolation
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(),
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'),
                      'Native shader toolchain required')
 class InterpolationTests(unittest.TestCase):
     def test_header_interpolation_and_multiply(self):
@@ -67,11 +67,11 @@ int main(void) {
             exe = root/'interpolation.exe'
             env = compiler_env()
             env['PATH'] = str(DEPS/'bin')+os.pathsep+env.get('PATH', '')
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            subprocess.run([*cflags(),
                             '-O1', '-UNDEBUG', '-I'+str(runtime/'nvn/maxwell'),
                             '-I'+str(DEPS/'include'), str(program),
                             str(runtime/'nvn/maxwell/translate.c'),
-                            str(DEPS/'lib/libshaderc_shared.dll.a'), '-o', str(exe)],
+                            *shaderc_link(), '-o', str(exe)],
                            env=env, check=True)
             subprocess.run([str(exe)], env=env, check=True, timeout=20)
 

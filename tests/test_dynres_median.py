@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import dynres_median  # noqa: E402
 from host import prepare_host_sources  # noqa: E402
-from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env  # noqa: E402
+from native import DEFAULT_COMPILER, cflags, compiler_env  # noqa: E402
 
 DRIVER = r'''
 #include <assert.h>
@@ -50,7 +50,7 @@ class DynresMedianTests(unittest.TestCase):
             out = Path(folder)
             (out/'median.c').write_text(DRIVER.replace('/*MEDIAN*/', median), encoding='utf-8')
             exe = out/'median.exe'
-            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             str(out/'median.c'), '-o', str(exe)], env=compiler_env(), check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
 
