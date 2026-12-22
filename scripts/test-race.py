@@ -91,6 +91,73 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
     return start + f',2760:A:{max(last_frame - 2750, 10)}'
 
 
+def four_player_setup(args):
+    """Fixed 4.0.1 Grand Prix start. Keep the launcher settings and physical controllers out of the run."""
+    if (not args.expect_gpu or args.input or args.interactive or args.character != 'mario' or args.set
+            or args.last_frame < 4500 or args.shots != 1):
+        raise SystemExit('four-player requires --expect-gpu NAME, default input and settings, one shot and at least 4500 frames')
+    # Multiplayer, four seats, Grand Prix. All seats confirm drivers and parts. P1 toggles smart steering.
+    drivers = ','.join(f'{i}:A:110' for i in range(1830, 2171, 117))
+    parts = ','.join(f'{i}:A:90' for i in range(2500, 3381, 117)) + f',3510:A:{args.last_frame - 3480}'
+    env = dict(args.env)
+    env.update(SDL_AUDIO_DRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_JOYSTICK_HIDAPI='0',
+               LARECOMP_NO_USER_INPUT='1', LARECOMP_HIDDEN='1', LARECOMP_WINDOW='1920x1080')
+    for seat in range(2, 5):
+        env[f'LARECOMP_INPUT{seat}'] = drivers + ',' + parts
+    args.env = list(env.items())
+    args.set = list(dict(resolution='1', frame_skipping='0', split_screen_60fps='1', frame_gen='off',
+                         show_fps='0', show_memory='0', bloom='1', fullscreen='0', aspect='original').items())
+    return ('400:A:6,760:DOWN:6,880:RIGHT:6,940:RIGHT:6,1150:A:8,1400:A:8,1650:A:8,'
+            + drivers + ',2250:PLUS:6,2330:L:6,2410:PLUS:6,' + parts)
+
+
+def four_player_summary(text, gpu, limit):
+    """Compare only complete [vk] intervals inside the same stretch of Mario Kart Stadium."""
+    courses = course_rows(text)
+    if ([name for name, _ in courses] != ['Gu_Menu', 'Gu_FirstCircuit'] or courses[-1][1] < 1016
+            or '[hid] controller support (players 4..4): 4 player(s)' not in text):
+        raise ValueError('Expected four controllers and a Mario Kart Stadium start')
+    devices = set(re.findall(r'^\[vk\] using (.+)$', text, re.M))
+    if devices != {gpu}:
+        raise ValueError(f'Expected {gpu}, found {sorted(devices)}')
+    first = courses[0][1] + 406
+    last = first + 610
+    batch = size = None
+    previous = frames = wait = seconds = compiles = fresh = 0
+    for line in text.splitlines():
+        if line.startswith('[mk8] chunked submission: '):
+            batch = line.split()[-2]
+        if line.startswith('[graphics] '):
+            size = line
+        if first <= previous <= last and line.startswith('[mk8:views]'):
+            view = re.search(r'4 players, target 60 Hz, .*? (\d+)/(\d+) fresh', line)
+            if not view or view[1] != view[2]:
+                raise ValueError('Expected four fresh views per frame')
+            fresh += int(view[1])
+        row = PERF.match(line)
+        if not row:
+            continue
+        start, previous = previous + 1, int(row[2])
+        if previous > last:
+            break
+        if start < first:
+            continue
+        stats = re.search(r'level Gu_FirstCircuit .*? wait (\d+)ms, compile (\d+)', line)
+        if not stats or size != '[graphics] native 1920x1080 -> 1920x1080' or batch != limit:
+            raise ValueError(f'Expected Stadium at 1080p with {limit} draws per batch, found {size}, batch {batch}')
+        n = previous - start + 1
+        if n <= 0 or float(row[3]) <= 0:
+            raise ValueError('Invalid four-player timing sample')
+        frames += n
+        seconds += n / float(row[3])
+        wait += int(stats[1])
+        compiles += int(stats[2])
+    if not frames or not fresh:
+        raise ValueError('Missing timing or per-view samples. Rebuild with the view counter.')
+    return dict(gpu=gpu, submit_draws=int(limit), frames=frames, fps=round(frames / seconds, 2),
+                wait_ms_per_frame=round(wait / frames, 2), compiles=compiles)
+
+
 def profile_environment(profile):
     """Match launcher profile overlays; the native service still validates CharInfo."""
     data = json.loads(profile.read_text(encoding='utf-8'))
@@ -151,6 +218,11 @@ def wait_capture(child, timeout, log):
 
 
 def run(args):
+    if args.mode == 'four-player':
+        script = four_player_setup(args)
+    else:
+        script = race_input(args.mode, args.last_frame, args.course, CUPS.index(args.cup), args.track,
+                            args.character, full_cup=getattr(args, 'full_cup', False))
     if shutil.disk_usage(LOCAL).free < 4 * 1024**3:
         raise SystemExit('Race capture requires at least 4 GiB free on the local drive')
     candidate = json.loads((args.candidate or LOCAL / 'candidate.json').read_text(encoding='utf-8'))
@@ -179,9 +251,6 @@ def run(args):
     profile = session / 'mii-profile.json'
     shutil.copyfile(args.mii_profile or LOCAL / 'mii-profile.json', profile)
 
-    full_cup = getattr(args, 'full_cup', False)
-    script = race_input(args.mode, args.last_frame, args.course, CUPS.index(args.cup), args.track,
-                        args.character, full_cup=full_cup)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(('MK8_', 'LARECOMP_', 'RECOMP_', 'NX_LAN_'))}
     env.update(profile_environment(profile))
@@ -233,21 +302,27 @@ def run(args):
     for elapsed, frame, fps, peak in rows[-8:]:
         print(f'{elapsed}s | frame {frame} | {fps} FPS | max {peak} ms')
     courses = course_rows(log_text)
+    failed = child.returncode or (not args.interactive and not (session / f'frame-{args.last_frame:05d}.png').is_file())
     if courses:
         print('Courses: ' + ', '.join(f'{name} ({frames} frames)' for name, frames in courses), flush=True)
+    if courses or (args.mode == 'four-player' and not failed):
         record = json.loads((session / 'run.json').read_text(encoding='utf-8'))
         record['courses'] = [{'name': name, 'frames': frames} for name, frames in courses]
+        if args.mode == 'four-player' and not failed:
+            record['benchmark'] = four_player_summary(log_text, args.expect_gpu, env.get('MK8_SUBMIT_DRAWS', '300'))
+            print('Four-player start', json.dumps(record['benchmark']), flush=True)
         (session / 'run.json').write_text(json.dumps(record, indent=2), encoding='utf-8')
-    if child.returncode or (not args.interactive and not (session / f'frame-{args.last_frame:05d}.png').is_file()):
+    if failed:
         raise SystemExit('Candidate failed to reach the final capture; inspect game.log')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['grand-prix', 'time-trial'])
+    parser.add_argument('mode', choices=['grand-prix', 'time-trial', 'four-player'])
+    parser.add_argument('--expect-gpu', help='Exact [vk] using device name required for the four-player benchmark')
     parser.add_argument('--last-frame', type=int,
                         help='stop at this frame; the default is a start smoke, a complete race takes about 15000')
-    parser.add_argument('--shots', type=int, default=2)
+    parser.add_argument('--shots', type=int)
     parser.add_argument('--shot-step', type=int, default=400)
     parser.add_argument('--timeout', type=int)
     parser.add_argument('--full-cup', action='store_true', help='200cc full-cup recipe (user-verified menu flow); implies a long window unless --last-frame/--timeout are given')
@@ -268,6 +343,15 @@ if __name__ == '__main__':
     parser.add_argument('--candidate', type=Path, help='candidate.json of another data folder (e.g. a fresh build)')
     parser.add_argument('--interactive', action='store_true', help='Use live controls and close the game normally; keeps isolated saves and the timeout')
     args = parser.parse_args()
+    if args.shots is None:
+        args.shots = 1 if args.mode == 'four-player' else 2
+    if args.mode == 'four-player':
+        if args.last_frame is None:
+            args.last_frame = 5600
+        if args.timeout is None:
+            args.timeout = 360
+    elif args.expect_gpu:
+        parser.error('--expect-gpu requires four-player')
     if args.full_cup and (args.mode != 'grand-prix' or args.character != 'mario'):
         parser.error('--full-cup requires grand-prix with Mario')
     if args.last_frame is None:

@@ -67,7 +67,7 @@ class RaceScriptTests(unittest.TestCase):
             args = SimpleNamespace(candidate=None, mode='time-trial', cache_from=None,
                 mii_profile=None, mii_resources=None, course='stadium', cup='mushroom',
                 track=None, character='mario', last_frame=3400, shots=2, shot_step=400,
-                env=[], input=None, interactive=True, timeout=15)
+                env=[], set=[], input=None, interactive=True, timeout=15)
             with patch.dict(script['run'].__globals__, LOCAL=root):
                 script['run'](args)
             session, = root.glob('race-time-trial-*')
@@ -177,6 +177,43 @@ class RaceScriptTests(unittest.TestCase):
         self.assertTrue(all(button == 'A' for frame, button, _ in steps if int(frame) >= 2400))
         self.assertEqual(held[0], (2400, 119))
         self.assertGreaterEqual(held[-1][0] + held[-1][1], 46000)
+
+    def test_four_player_inputs_are_muted_and_isolated(self):
+        args = SimpleNamespace(expect_gpu='GPU', input=None, interactive=False, character='mario', set=[],
+                               last_frame=5600, shots=1, env=[('MK8_SUBMIT_DRAWS', '0')])
+        p1 = script['four_player_setup'](args)
+        env = dict(args.env)
+        self.assertEqual(p1.count(':RIGHT:'), 2)
+        for seat in range(2, 5):
+            other = env[f'LARECOMP_INPUT{seat}']
+            self.assertIn('1830:A:', other)
+            self.assertTrue(other.endswith('3510:A:2120'))
+        self.assertEqual(env['SDL_AUDIO_DRIVER'], 'dummy')
+        self.assertEqual(env['LARECOMP_NO_USER_INPUT'], '1')
+        self.assertEqual(env['MK8_SUBMIT_DRAWS'], '0')
+        self.assertEqual(dict(args.set)['split_screen_60fps'], '1')
+        self.assertEqual(dict(args.set)['frame_skipping'], '0')
+
+    def test_four_player_measurement_requires_the_actual_race_and_renderer(self):
+        summary = script['four_player_summary']
+        log = """[vk] using GPU
+[graphics] native 1920x1080 -> 1920x1080
+[hid] controller support (players 4..4): 4 player(s)
+[mk8] chunked submission: 300 draws
+[vk] t=50.0 frame 3500 50.0 fps max 33ms level Gu_FirstCircuit (1 draws, wait 999ms, compile 5)
+[mk8:views] 4 players, target 60 Hz, 50.0 Hz per view, 200/200 fresh in 1.000 s
+[vk] t=52.0 frame 3600 50.0 fps max 23ms level Gu_FirstCircuit (1 draws, wait 150ms, compile 2)
+[vk] t=54.0 frame 3720 60.0 fps max 19ms level Gu_FirstCircuit (1 draws, wait 70ms, compile 0)
+[mk8:perf] course Gu_Menu: 3000 frames
+[mk8:perf] course Gu_FirstCircuit: 2000 frames
+"""
+        expected = dict(gpu='GPU', submit_draws=300, frames=220, fps=55.0, wait_ms_per_frame=1.0, compiles=2)
+        self.assertEqual(summary(log, 'GPU', '300'), expected)
+        self.assertEqual(summary(log.replace('300 draws', '0 draws'), 'GPU', '0')['submit_draws'], 0)
+        for mismatch in ('4..4', 'Gu_FirstCircuit', 'using GPU', '300 draws', 'native 1920', '200/200',
+                         'target 60', '[mk8:views]', 'wait 150ms'):
+            with self.subTest(mismatch=mismatch), self.assertRaises(ValueError):
+                summary(log.replace(mismatch, 'unexpected'), 'GPU', '300')
 
     def test_capture_monitor_preserves_exit_status(self):
         with subprocess.Popen([sys.executable, '-c', 'raise SystemExit(7)']) as child:

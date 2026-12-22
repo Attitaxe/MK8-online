@@ -85,6 +85,14 @@ python -m unittest discover -s tests -p test_launcher_languages.py  # traduçõe
 - Mudanças de interface exigem os testes de navegador.
 - Um teste nativo deve exercer o comportamento, não só procurar texto no código.
 
+**Desempenho com quatro jogadores.** Use uma build preparada da 4.0.1 com o contador por câmera. Informe o nome exato do dispositivo que aparece em `[vk] using` no log do jogo.
+
+```powershell
+python scripts/test-race.py four-player --expect-gpu "Intel(R) Graphics"
+```
+
+O teste sem som copia o save, o INI e o perfil Mii de `local` e conduz quatro controles até Mario Kart Stadium em 1080p nativos. Confere o dispositivo, a pista, os jogadores, o tamanho dos lotes e a atualização de todas as câmeras. Compare `benchmark` em cada `run.json` com o mesmo `--cache-from CAMINHO` e alterne a ordem das execuções. Use `--env MK8_SUBMIT_DRAWS=0` para a referência sem lotes. A medição cobre a largada. [Detalhes da medição](log/performance.md#tela-dividida-local)
+
 **Importação de DLC pela linha de comando**, numa pasta de dados isolada e preparada:
 
 ```powershell
