@@ -2,6 +2,8 @@
 
 ## Updating to 0.9.0
 
+In 0.8.1, the optional DLC hint and the failure message still directed players to Install. Both now point to **Play → Additional content → Booster Course Pass** in all three languages. The file field queues one request. The installed state comes from the verified DLC. The browser test checks the directions, the request and the log button. The report in [#455](https://github.com/Vnnc1/MK8-online/issues/455) did not include an import log, so the outcome of that import remains unknown.
+
 Windows portable versions through 0.8.1 need a manual `Launcher.exe` replacement. From 0.9.0 onward, **Update now** can replace the files in place. Keep `portable.txt` and `portable/`. The [update instructions](../GUIDE.md#updating-portable-mode-and-uninstalling) also apply to an already prepared game.
 
 On a fresh Windows checkout, the import translation, collection selection and GameBanana installation tests failed without `local/python`. With Python 3.12 and the pinned dependencies installed, all three passed without changing the launcher. The contribution guides now document this prerequisite.

@@ -788,6 +788,7 @@ class LauncherTests(unittest.TestCase):
         try:
             self.show_files(page,ready=True)
             expect(page.locator('#prepare-dlc-package')).to_be_visible()
+            expect(page.locator('#prepare-dlc-hint')).to_contain_text('Jogar → Conteúdo adicional → Booster Course Pass')
             page.locator('#prepare-dlc-package').fill('optional-owned-dlc.nsp')
             page.screenshot(path=str(ROOT/'local/screenshots/optional-dlc-install.png'),full_page=True)
             requests = []
@@ -837,6 +838,7 @@ class LauncherTests(unittest.TestCase):
             page.locator('[data-tab="play"]').click()
             page.locator('#play-content').click()
             expect(page.locator('#play').locator('#dlc-card')).to_be_visible()
+            expect(page.locator('#dlc-card [data-log="dlc-log"]')).to_be_visible()
             page.locator('[data-play-addon="ctgp"]').click()
             expect(page.locator('#play').locator('#ctgp-card')).to_be_visible()
             page.locator('[data-play-addon="mods"]').click()

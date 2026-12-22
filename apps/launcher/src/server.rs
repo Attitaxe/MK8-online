@@ -951,7 +951,7 @@ impl App {
             self.prepare_dlc_running = false;
             if self.dlc_import.status()["state"] != "done" {
                 self.build.record_start(Err(
-                    "Falha na importação opcional de DLC. Confira o log de DLC em Instalar.".into(),
+                    "Falha na importação opcional de DLC. Acesse Jogar → Conteúdo adicional → Booster Course Pass → Ver log.".into(),
                 ));
             }
         }

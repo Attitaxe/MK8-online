@@ -270,7 +270,9 @@ If automatic entry stops, continue by hand: at the main menu hold **L + R** and 
 
 Import it during preparation (**Game files**) or later in **Play → Additional content → Booster Course Pass**: select the Booster Course Pass v65536 NSP or NSZ (title `0100152000023001`) and, if needed, your keys, then **Import DLC NSP/NSZ…**. The importer verifies NCA hashes, the CNMT and the extracted files. A failed reinstall keeps the previous installation.
 
-In **Play → Additional content → Booster Course Pass**, use the switch after the launcher verifies the installation. New imports start disabled. If verification fails, turn the DLC off to play the base game while you repair the import. Your files and saves stay in place. **Reinstall or select another NSP/NSZ** lets you pick a new package. The launcher replaces files after validation.
+The optional file field only queues a package for the next build. It can be blank after restarting the launcher even if the DLC is installed. To check the import, open **Play → Additional content → Booster Course Pass** and choose **Show log**.
+
+Use the switch after the launcher verifies the installation. New imports start disabled. If verification fails, turn the DLC off to play the base game while you repair the import. Your files and saves stay in place. **Reinstall or select another NSP/NSZ** lets you pick a new package. The launcher replaces files after validation.
 
 ## CTGP Deluxe course pack
 

@@ -272,7 +272,9 @@ Se a entrada automática parar, continue à mão: no menu principal, segure **L 
 
 Importe na preparação (**Arquivos do jogo**) ou depois em **Jogar → Conteúdo adicional → Booster Course Pass**: selecione o NSP ou NSZ do Booster Course Pass v65536 (título `0100152000023001`) e, se necessário, suas chaves, e use **Importar DLC NSP/NSZ…**. O importador confere os hashes dos NCAs, o CNMT e os arquivos extraídos. Uma reinstalação com falha preserva a instalação anterior.
 
-Em **Jogar → Conteúdo adicional → Booster Course Pass**, use o interruptor depois que o launcher verificar a instalação. Novas importações começam desativadas. Se a verificação falhar, desative a DLC para jogar o jogo base enquanto corrige a importação. Seus arquivos e saves ficam no lugar. **Reinstalar ou selecionar outro NSP/NSZ** permite escolher outro pacote. O launcher substitui os arquivos depois de validá-los.
+O campo opcional só indica o pacote a importar após a próxima build. Ele pode ficar vazio ao reiniciar o launcher mesmo com a DLC instalada. Para conferir a importação, acesse **Jogar → Conteúdo adicional → Booster Course Pass** e escolha **Ver log**.
+
+Use o interruptor depois que o launcher verificar a instalação. Novas importações começam desativadas. Se a verificação falhar, desative a DLC para jogar o jogo base enquanto corrige a importação. Seus arquivos e saves ficam no lugar. **Reinstalar ou selecionar outro NSP/NSZ** permite escolher outro pacote. O launcher substitui os arquivos depois de validá-los.
 
 ## Pacote de pistas CTGP Deluxe
 
