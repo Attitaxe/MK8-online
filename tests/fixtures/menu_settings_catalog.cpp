@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
@@ -161,7 +162,11 @@ int main() {
         if(frame(dev==BIND_DEV_PAD ? "Reset controller to defaults" : "Reset keyboard to defaults")) return 1;
         assert(bind_is_default(dev));
     }
+#ifdef _WIN32
     assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+#else
+    assert(!setenv("MK8_SETTINGS_LANGUAGE","es",1));
+#endif
     g_bind_key[BIND_B]=SDL_SCANCODE_F10;
     click="Restaurar teclado";
     ImGui::NewFrame();
