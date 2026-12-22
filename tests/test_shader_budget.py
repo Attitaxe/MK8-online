@@ -8,12 +8,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags
+from host import prepare_host_sources
+from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env, dep_include
 import shader_budget
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
 def unwrap_profile(text):
     """The text with each MK8_DP_CALL(kind, call) replaced by its call."""
     out, at, mark = [], 0, 'MK8_DP_CALL('
@@ -29,6 +28,7 @@ def unwrap_profile(text):
 
 
 class ShaderBudgetTests(unittest.TestCase):
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_budget_bounds_waits_per_frame(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
@@ -40,16 +40,17 @@ class ShaderBudgetTests(unittest.TestCase):
             budget = execute[execute.index('// MK8 (toolchain/shader_budget.py): MK8_SHADER_WAIT_MS'):
                              execute.index('static bool prog_ready(Prog *p) {')]
             source = out/'budget.c'
-            from native import WINDOWS
             platform = (runtime/('platform/windows.c' if WINDOWS else 'platform/linux.c')).read_text(encoding='utf-8')
-            timing = platform[platform.index('uint64_t plat_now_ns(void)'):platform.index('void plat_thread_realtime')]
+            start = 'static LARGE_INTEGER qpf;' if WINDOWS else 'uint64_t plat_now_ns(void)'
+            timing = platform[platform.index(start):platform.index('void plat_thread_realtime')]
             source.write_text(r'''
 #define _GNU_SOURCE
 #define LOG(...) ((void)0)
-#include <sched.h>
-#include <unistd.h>
-#include <sys/resource.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <errno.h>
+#endif
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -67,14 +68,13 @@ static TexBackend screen_b = {.scalable = true, .mk8_begun = true}, probe_b = {.
 static NvnTexture screen_t, probe_t;
 static struct { struct { int ncolor; NvnTexture *color[8]; NvnTexture *depth; } rt; } st;
 static void target(NvnTexture *t) { st.rt.ncolor = 1; st.rt.color[0] = t; }
-static uint64_t SDL_GetTicksNS(void) {
-    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
-}
+''' + timing + r'''
+static uint64_t SDL_GetTicksNS(void) { return plat_now_ns(); }
 static uint64_t frame_no;
 uint64_t vk_frame_counter(void) { return frame_no; }
-static void slow(void *arg) { long ms = (long)(uintptr_t)arg; struct timespec d = {ms / 1000, (ms % 1000) * 1000000L}; nanosleep(&d, NULL); }
-''' + timing + budget + r'''
+static void wait_ms(uint64_t ms) { plat_sleep_until_ns(plat_now_ns() + ms * 1000000ull); }
+static void slow(void *arg) { wait_ms((uintptr_t)arg); }
+''' + budget + r'''
 int main(int argc, char **argv) {
     (void)argv;
     screen_t.backend = &screen_b; screen_t.target = 1; screen_t.flags = 8;
@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
         JobQueue *q = jobq_create(1);
         BuildJob busy = {0}, draw = {0};
         jobq_submit(q, &busy, slow, (void *)(uintptr_t)120);
-        { struct timespec d = {0, 10000000L}; nanosleep(&d, NULL); }
+        wait_ms(10);
         jobq_submit(q, &draw, slow, (void *)(uintptr_t)1);
         if (mk8_job_ready(q, &draw) || atomic_load(&draw.state) != JOB_QUEUED) return 21;
         color.target = 8; if (mk8_targets_redrawn()) return 22; color.target = 1;
@@ -143,14 +143,14 @@ int main(int argc, char **argv) {
         JobQueue *q = jobq_create(1);
         BuildJob a = {0}, b = {0};
         jobq_submit(q, &a, slow, (void *)(uintptr_t)60);
-        { struct timespec d = {0, 10000000L}; nanosleep(&d, NULL); }
+        wait_ms(10);
         jobq_submit(q, &b, slow, (void *)(uintptr_t)1);
         return mk8_job_ready(q, &b) && atomic_load(&b.state) == JOB_DONE ? 0 : 10;
     }
     JobQueue *q = jobq_create(1);
     BuildJob a = {0}, b = {0};
     jobq_submit(q, &a, slow, (void *)(uintptr_t)120);  /* the worker is busy with a for 120 ms */
-    { struct timespec d = {0, 10000000L}; nanosleep(&d, NULL); }
+    wait_ms(10);
     jobq_submit(q, &b, slow, (void *)(uintptr_t)1);    /* b waits in the queue behind it */
     uint64_t t0 = SDL_GetTicksNS();
     if (mk8_job_ready(q, &a)) return 1;                 /* 8 ms budget: a is still running */
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
     if ((SDL_GetTicksNS() - t0) / 1e6 > 5) return 4;
     if (atomic_load(&b.state) != JOB_QUEUED) return 5;  /* never run inline by the draw */
     frame_no++;                                         /* the next frame has its own budget */
-    { struct timespec d = {0, 150000000L}; nanosleep(&d, NULL); }                                         /* both finish on the worker meanwhile */
+    wait_ms(150); /* both finish on the worker meanwhile */
     if (!mk8_job_ready(q, &a) || !mk8_job_ready(q, &b)) return 6;
     if (mk8_sb_skips != 2) return 7;
     /* a draw into a probe (drawn once) is never skipped: it waits for its build in full */
@@ -185,14 +185,11 @@ int main(int argc, char **argv) {
     return mk8_sb_skips == 2 ? 0 : 10;
 }
 ''', encoding='utf-8')
-            from host import TOOLS
-            dep_include = DEPS/'include' if TOOLS.name and __import__('os').name == 'nt' else TOOLS/'deps/linux/include'
             exe = out/'budget.exe'
-            env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
             build = subprocess.run([*cflags(), '-O2',
-                                    '-DLOG(...)=((void)0)', '-I'+str(runtime/'nvn'), '-I'+str(runtime), '-I'+str(dep_include),
+                                    '-DLOG(...)=((void)0)', '-I'+str(runtime/'nvn'), '-I'+str(runtime), '-I'+str(dep_include()),
                                     str(source), str(runtime/'nvn/buildsync.c'), '-o', str(exe)],
-                                   env=env, capture_output=True, text=True)
+                                   env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
             subprocess.run([str(exe), 'timing'], check=True, timeout=30)
             subprocess.run([str(exe), 'split'], check=True, timeout=30,

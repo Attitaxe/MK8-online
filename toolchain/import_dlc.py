@@ -196,6 +196,31 @@ def stage_repacked(stream, index, stage, missing):
         stage_member(stream, index, name, size, stage, staged)
 
 
+def log_extracted(folder):
+    """(#225, #257) What the package's RomFS held when it is not the verified edition: names, sizes and hashes
+    only, so a report tells another edition from a damaged dump. Never the contents."""
+    try:
+        found = sorted(folder.iterdir()) if folder.is_dir() and not is_link(folder) else []
+    except OSError:
+        found = []
+    if not found:
+        print("DLC: a ferramenta não extraiu nenhum arquivo da RomFS.", flush=True)
+    for path in found[:16]:
+        if is_link(path) or not path.is_file():
+            print(f"DLC: extraído {path.name}: não é um arquivo comum.", flush=True)
+            continue
+        size, digest = path.stat().st_size, sha(path)
+        expected = FILES.get(path.name)
+        if not expected:
+            print(f"DLC: extraído {path.name}: {size} bytes, SHA-256 {digest} (fora do perfil).", flush=True)
+        elif (size, digest) == expected:
+            print(f"DLC: extraído {path.name}: {size} bytes, SHA-256 {digest} (igual ao perfil).", flush=True)
+        else:
+            print(f"DLC: extraído {path.name}: {size} bytes, SHA-256 {digest} (diferente do perfil).", flush=True)
+    if len(found) > 16:
+        print(f"DLC: (+{len(found) - 16} arquivos extraídos omitidos)", flush=True)
+
+
 def install(package, keys, local, *, reinstall=False):
     local = local.absolute()
     regular_path(local)
@@ -288,6 +313,7 @@ def install(package, keys, local, *, reinstall=False):
         try:
             validate_files(stage / "output/romfs")
         except ValueError as error:
+            log_extracted(stage / "output/romfs")
             raise ValueError(f"{error} O Booster Course Pass do pacote não corresponde à edição v65536 verificada; "
                              "extraia uma nova cópia do seu console.") from error
         publish = stage / "publish"

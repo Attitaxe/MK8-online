@@ -41,7 +41,7 @@ This guide covers installing, configuring and playing MK8-online. On Linux, star
 1. Download `MK8-online-<version>-setup.exe` from [Releases](https://github.com/Vnnc1/MK8-online/releases) and choose the application and data folders. Installation is per user and needs no administrator rights. The installer can open the launcher in the same window when it finishes.
 2. In **Install → Game files**, select the base game and the 4.0.1 update. The launcher finds keys next to the game, or you can select your own. You can also add an optional Booster Course Pass NSP/NSZ here.
 3. Choose **Prepare game**. The launcher downloads missing tools, builds the game and imports any selected DLC. A clean build takes around 30 minutes. If preparation stops, **Try again** reuses finished work.
-4. Choose **Play now**, then **Start game**. **Start game** plays online on [Infinity](#infinity-account): without an account it opens the sign-in under **Online → Infinity**. Choose **Start offline** from the arrow to start a local game with online integration off, for example when Infinity fails. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
+4. Choose **Play now**, select [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then choose **Start game**. If you are signed out, the launcher opens the selected service’s sign-in page under **Online**. To play locally without an account, choose **Start offline** from the arrow. While the game is running, **Stop game** asks it to close normally. The launcher opens in **Play** on later starts when the build is current.
 
 **Already extracted folder.** Select the parent folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). The launcher displays what it finds for the executable, `romfs/Course` and the version read from `control.nacp` before you build. Extract the game with the 4.0.1 update applied. The launcher uses system fonts when no console font folder is configured.
 
@@ -65,7 +65,7 @@ Discord Rich Presence is on by default: while you play, Discord shows **Playing 
 
 **Start with the Windows Portable ZIP.** Extract `MK8-online-<version>-windows-x64-portable.zip` (`MK8-online-<version>-portable.zip` through 0.6.4) to a writable folder before opening `Launcher.exe`. The included `portable.txt` enables portable mode. On first launch, it creates `portable/` beside the executable for the launcher files, tools, and game data. Saves and settings live in `portable/data/` by default. Open the launcher from the same extracted folder each time. A separate installed copy keeps its own data.
 
-**Update a portable copy.** In **Support**, check for updates and choose **Download portable ZIP**. The launcher verifies the download with the release's SHA-256 and shows where it saved the ZIP. Open that folder, close the game and launcher, and replace only `Launcher.exe` using the file from the new ZIP. Keep `portable.txt` and `portable/`. Reopen the launcher and choose **Update the build** if prompted. For older launchers, get the portable ZIP from GitHub Releases and follow the same replacement steps.
+**Update a portable copy.** In **Support**, check for updates and choose **Update now**. The launcher downloads the new portable ZIP, verifies it with the release's SHA-256, closes, replaces its own files in the same folder and opens again. `portable.txt` and `portable/` (saves, settings and builds) stay as they are. If the new version does not open, the previous one is put back and opens instead. Then choose **Update the build** if prompted. **Download portable ZIP** remains available for a manual update: close the game and launcher, and replace only `Launcher.exe` with the file from the new ZIP. Launchers up to 0.8.1 cannot replace themselves, so update those once by hand from GitHub Releases with the same steps.
 
 **Move or back up a portable copy.** Open the launcher once before moving it. In **Support → Portable mode**, choose **Open portable folder**. Close the game and launcher, then copy or move the whole folder, including `Launcher.exe`, `portable.txt`, and `portable/`. Restart from the new location to repair internal paths and the Python environment. The launcher keeps the previous metadata in `portable/.relocation-backups/`. Update any desktop or Steam shortcuts to point to the new executable. Files selected outside `portable/` stay at their original paths. If you use `--data-dir` outside the portable folder, back up that folder separately and keep the shortcut pointed to it.
 
@@ -123,15 +123,19 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **5–8 player local split-screen** is off by default. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
 
-**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
+**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS targets an update for every view on every frame and increases GPU load. Adaptive frame skipping can still reduce that rate under load.
 
-**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. On an Intel UHD 620 this took a race from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both also turn on frame skipping, which in a race draws every other frame only while the PC falls behind, so the game keeps its speed; Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
+With 60 FPS enabled, three- and four-player races automatically submit work every 300 draws so the GPU can start earlier. The 5–8 player mode already uses these batches. Leave the experimental option off for automatic selection. Enabling it forces batching even in menus and solo play.
+
+**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. In 0.8.1, which drew fewer pixels at 75%, Medium took a race on an Intel UHD 620 from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both enable adaptive frame skipping. When the PC falls behind, each camera may update half as often to help maintain game speed. Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
 
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 
-**Frame generation (experimental, off by default):** interpolates one image between real frames while the game stays at 60 Hz. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.
+**Frame generation (experimental, off by default):** interpolates one image between rendered frames. This increases the output rate without speeding up the simulation. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.
 
 **FPS counter:** shows game FPS, output FPS and milliseconds per game frame.
+
+Turn on **F1 → Settings → Interface → Show FPS** before starting a race. **Per player** shows the average camera updates per second across occupied views and the target. For example, **30.0 / 60 Hz** means about 30 updates per second per camera with a target of 60. Generated frames do not count. During local multiplayer F1 opens the regular pause menu. Advanced also shows the rate when available, or a dash without a recent sample. Rebuild the game if your previous build predates this counter. The Support log estimates game speed from frame times.
 
 ## Controllers
 
@@ -185,17 +189,17 @@ Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. If Ho
 
 **Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
 
-**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Return to the list and confirm **Restart the game to apply** after saving your progress. Install or remove mods in **Play → Additional Content** in the launcher.
+**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Save your progress and return to the list. For ordinary replacements, confirm **Restart the game to apply**. If you see **Variant changes**, close the game and reopen it from the launcher to refresh the selector. This also applies to presets that change variants. Variants are excluded from shared-file conflicts. Install or remove mods in **Play → Additional Content** in the launcher.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 
 In the launcher, **In-game settings** covers video, audio, button icons, and input bindings. Select a binding and press the new input on the corresponding device. **Launcher settings** lets you change the color scheme or enable **Rounded corners**. In-game settings share `user-no-mii/mk8d.ini` with the F1 menu. **Play → Language** offers separate choices for Spanish (Spain), Spanish (Latin America), and Portuguese (Portugal). **Save settings** applies changes on the next start. **Reload from game** reads values saved by the F1 menu. Settings cannot be saved while the game or a preparation is using the data.
 
-In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
+In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply these preferences and **Graphics → Anisotropic filtering**. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
 
-Under **Controls → Calibrate sticks**, release both sticks on the first gamepad and select **Start**. After half a second the game samples peak radial drift for two seconds, rounds up and adds one percentage point. Select **Apply** to set the shared dead zone for all gamepads. Retry if the result exceeds 50% or there were too few samples.
+Under **Controls → Calibrate sticks**, release both sticks on the first gamepad and select **Start**. A paired set of Joy-Cons counts as one gamepad. After half a second the game samples peak radial drift for two seconds, rounds up and adds one percentage point. Select **Apply** to set the shared dead zone for all gamepads. Retry if the result exceeds 50% or there were too few samples.
 
-**Gameplay → P1 camera** shares the first player's pause-menu view for this session. **Advanced** shows rendered FPS, mean frame time and output FPS including generated frames. These readings refresh once per second with the menu open and do not measure simulation speed.
+**Gameplay → P1 camera** shares the first player's pause-menu view for this session. **Advanced** shows rendered FPS, mean frame time and output FPS including generated frames. An active provider takes priority over built-in 120 FPS interpolation. When the provider cannot report its output, **Submitted frames** shows how many frames the game sent to it. These readings refresh once per second with the menu open and do not measure simulation speed.
 
 **Controls → Controller test** shows buttons, triggers and sticks on the first SDL gamepad. Inputs still navigate the menu. **Interface → Reduce menu motion** skips F1 page slides and selection pulses.
 
@@ -274,13 +278,55 @@ If you imported the pack before 0.7.1, choose the same extracted CTGP folder wit
 
 ## RomFS mods
 
-Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from ZIP**, enter a name, and choose the ZIP. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
+**Browse GameBanana** opens the public MK8 Deluxe catalog from **Play → Additional Content → RomFS mods**. Opening it contacts GameBanana for listings and previews. Searches send the title and filters. You can still use local mods offline.
+
+1. Choose **Mods → Skins → Characters** and a driver, **Courses** for track mods, or **Sounds & music → Soundtrack** for music. Categories come from GameBanana and keep their original names. Use the category menu in a narrow window.
+2. Search within the current category, sort the results or change pages. **Search by track name** fills the title search. It can miss uploads that omit the name or use a different spelling.
+3. Open a listing and check **View on GameBanana** for requirements and author instructions. Choose **Download** next to the file you want. **Open downloads** shows the `gamebanana/` directory inside the launcher data folder.
+4. After downloading a ZIP, RAR or 7Z, choose **Install from file**, review the suggested name or select folders and confirm. Downloading alone leaves the installed list unchanged.
+
+The launcher downloads ZIP, RAR and 7Z files up to 4 GiB with completed, clean GameBanana checks. It verifies size and checksum and keeps at least 4 GiB free. These checks cannot guarantee safety or compatibility. Use trusted authors and check that the mod supports RomFS on 4.0.1. An identical download is reused. If a different file has the same name, move it aside before retrying.
+
+Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from file**, select a ZIP, RAR or 7Z and name the mod. Use an unencrypted, single-volume archive. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. RAR and 7Z require the system archive reader. If it is unavailable, use a ZIP or install manually. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
+
+When an archive contains several `romfs/` folders, **Choose mods from this pack** replaces the name field. Filter by folder or section and use **Select visible** to add the matches to your selection. The picker counts checked folders hidden by the filter. **Install** includes them and **Clear selection** clears them too. Each folder gets its own switch. The picker adds a number to repeated names and shows how many of the 128 slots remain. Disabled mods use slots too.
+
+You can search installed mods and reopen GameBanana to cancel a download while the game is running. Close the game before installing or editing mods. Use **Clear filters** to see the full load order before moving a mod.
+
+On builds with the native selector, leave **Use drivers as variants** checked to offer compatible driver replacements alongside the originals. Clear it to use those folders as ordinary replacements. Enable the mods you want after installation. A collection with a single `romfs/` folder installs as one mod. Choose its drivers after installation under **Use as → Variant**.
+
+The importer looks for portrait PNGs next to each driver’s `romfs/` folder. For a single model, it can match `tc_Chara_…^l.png` (selection), `tc_MapChara_…^l.png` (minimap) and `tc_edChara_…^l.png` (results), including numbered colors. Matching PNGs in `romfs/UI/` take priority over embedded portraits. Each missing portrait uses a generic icon. The original files stay intact. If the full set exceeds the menu budget, the launcher tries 96- and then 64-pixel selection thumbnails. If it still cannot fit, disable some variants.
+
+Use **Search installed mods** to find a mod by name. Select **Enabled only** to narrow the results to active mods. The numbers still show the full load order. Clear the filters to reorder mods if any rows are hidden.
 
 Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
 
 Enabled mods load with **Start game** and **Start offline**. Online, use only cosmetic mods.
 
-Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
+Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod set to **Replacement** that changes the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
+
+### Native cosmetic variants
+
+On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
+
+1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP, RAR or 7Z, or use an existing folder. New imports start disabled. The **Enabled** switch and load order are independent of **Use as**.
+2. Select the button under **Use as** to inspect the pack. **Replacement** applies its files across the game. Choose **Variant** for a supported driver, kart, tire or glider. Under **Drivers in this pack**, select drivers or colors and edit their names. **Select visible** and **Clear visible** apply only to filtered rows. Unavailable rows explain what is missing. Save and enable the pack.
+3. For a separate pack of names, portraits, voices, vehicle colors or part thumbnails, configure the driver first. On the separate pack choose **Add-on**, select the target variant and check the assets you want. Enable both packs. An add-on has no selector entry of its own.
+4. Use **Start game** or **Start offline**. Select the original driver to see the choices or press **X** on the original kart, tire or glider. **L/R** switch driver pages. Pick the original to return to the stock appearance. Base unlocks still apply.
+
+The selector compares the pack’s menu archives with your 4.0.1 files. It uses changed names and portraits for compatible models and colors while keeping the original menus and other drivers intact. Each driver can have a different portrait for selection, the minimap and results. Linked add-ons take priority for the assets you select.
+
+A name you enter for a driver takes priority. Clear it to restore the suggested name. The launcher checks your language, then English. If the pack supplies no changed name, a collection uses the pack name and the original driver or color. A single model shared across slots keeps one pack name unless you give the choices different names.
+
+Keep the original filenames for DLC drivers. The selector recognizes `Driver/DrvChr01.szs` through `Driver/DrvChr08.szs` and the corresponding numbered suit and voice files. For example, a mod with `Driver/DrvChr08.szs` appears under Pauline.
+
+Disable a mod to hide its choices. Switch back to **Replacement** to apply all its files globally. The launcher remembers the variant settings and keeps links when you rename a mod. Keep unrelated replacements in a different folder because the selector reserves the entire pack. Existing `variant.json` files still work.
+
+If an older setup reports a duplicate variant ID, leave only one of the conflicting variants enabled and check its add-ons before playing. Renaming a folder preserves its ID.
+
+The selector supports up to four local players. In a network race, each PC applies variants only to its own players. The game sends the original driver and part IDs. Other players see your base driver and parts even if they have the same packs. They don't need to install yours. **Replacement** mods still apply globally on the PC that runs them. Infinity and Rustendo support is experimental.
+
+The selector stays off for CTGP, 5–8 player mode, launches that skip mods and conflicting menu layouts. Marked packs stay out of global replacements on this runtime even when the selector is off. Mii outfits are unsupported. If preparation fails, check the marker and disable the affected pack. Cosmetic preferences are separate from game saves.
 
 ## Console fonts
 
@@ -301,7 +347,7 @@ Debug mode can affect performance. It applies to one launch. Choose **Disabled**
 1. To include a game window screenshot, check the option before playing. It defaults to off. Capturing an image may briefly pause the game and can show player names without redaction.
 2. Press **F10** as soon as you notice the problem. The timeline includes up to 30 seconds of prior history (limited to 4,096 frames) and the following five seconds. The optional image shows the next presented frame. If the game stops presenting frames, use the launcher's hang report.
 3. Keep playing for five seconds. Further presses during that interval are ignored. You can mark up to three incidents per launch.
-4. Create the report before closing the launcher or starting another game. Review the ZIP before sharing it. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
+4. Create the report before closing the launcher or starting another game. If you enabled screenshots, you can omit them from this ZIP without changing the next launch. Support shows the image count for the latest ZIP. Review it before sharing. It includes the profile used and hardware information. Debug mode does not record video, audio or input sequences, or upload the report automatically.
 
 With the updated runtime, the first qualifying gap between frames over 100 ms and under two seconds on a course automatically creates `hitch.log`. The detector waits five seconds after course entry or a pause of at least two seconds. It skips the menu identified as Gu_Menu and active manual captures. This log uses the same timeline without an image and leaves all three F10 slots available. Use F10 for visual problems that do not affect frame timing.
 

@@ -46,6 +46,10 @@ class InstalledMods(unittest.TestCase):
             run('soft-reset')
             ini = cwd/'mods/mods.ini'
             ini.write_text('A=0\nB=1\n')
+            run('crash-snapshot')
+            self.assertEqual((cwd/'mods/.crashed').read_text().splitlines(),['B'])
+            (cwd/'mods/.crashed').unlink()
+            ini.write_text('A=0\nB=1\n')
             (cwd/'mods/mods.ini.tmp').mkdir()
             run('blocked')
             self.assertEqual(ini.read_text(), 'A=0\nB=1\n')
@@ -55,7 +59,11 @@ class InstalledMods(unittest.TestCase):
                 run('blocked')
             self.assertEqual(ini.read_text(), 'A=0\nB=1\n')
             self.assertFalse((cwd/'mods/mods.ini.tmp').exists())
+            orphan=cwd/'mods/.mk8-preset-1.tmp'
+            orphan.write_bytes(b'interrupted')
             run('preset')
+            self.assertEqual(orphan.read_bytes(), b'interrupted')
+            self.assertEqual(list((cwd/'mods').glob('.mk8-preset-1.*.tmp')), [])
             preset = cwd/'mods/.mk8-preset-1'
             for content in ('A=1\n', 'B=1\nB=1\n', 'A=1\nC=1\n', 'A=1\nB=2\n', 'A=1\nB=1\nC=1\n'):
                 preset.write_bytes(('Test\n'+content).encode())
@@ -83,6 +91,24 @@ class InstalledMods(unittest.TestCase):
             asset('mods/B/romfs',menu,'custom-menu')
             run('read',menu,'custom-menu','0','1',**native)
             run('read',common,'roster','0','1',**native)
+            # A variant may supply the very same files as another mod. Only the generated
+            # aliases and combined layouts belong to the game. The base and other mods survive.
+            asset('mods/B', 'variant.json', '{}')
+            asset('combined', menu, 'variants')
+            asset('combined', common, 'variants-common')
+            variant = dict(native, MK8_SETTINGS_ROMFS='combined', MK8_VARIANT_CATALOG='variants.bin')
+            ini.write_text('A=1\nB=0\n')
+            run('variant-enable', **native)
+            self.assertEqual((cwd/'mods/.crashed').read_text().splitlines(),['A'])
+            (cwd/'mods/.crashed').unlink()
+            run('variant-changes', **variant)
+            self.assertEqual((cwd/'mods/.crashed').read_text().splitlines(),['A','B'])
+            (cwd/'mods/.crashed').unlink()
+            run('read', path, 'first', **variant, EXPECT_VARIANTS='1')
+            run('read', menu, 'variants', '1', '1', **variant, EXPECT_VARIANTS='1')
+            run('read', menu, 'settings', '1', '1', **native, EXPECT_VARIANTS='0')
+            (cwd/'mods/B/variant.json').unlink()
+            run('read', menu, 'custom-menu', '0', '1', **variant, EXPECT_VARIANTS='0')
             asset('mods/A/romfs',common,'custom-common')
             run('read',common,'custom-common','0','0',**native)
             run('read',menu,'custom-menu','0','0',**native)

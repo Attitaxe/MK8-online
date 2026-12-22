@@ -1,4 +1,5 @@
 extern "C" bool mk8_settings_page_active(void);
+extern "C" bool mk8_settings_split_pause(void);
 extern "C" void mk8_settings_page_back(void);
 extern "C" bool mk8_settings_page_key(int);
 extern "C" bool mk8_settings_page_toggle(void);

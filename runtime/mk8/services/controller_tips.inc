@@ -1,7 +1,7 @@
 #include "controller_tips.h"
 
 // Only the SDL thread touches device handles. The render thread publishes the selected icon family.
-typedef struct { enum Mk8TipSource source; int half; uint32_t buttons; bool raw_pair; } Mk8TipDevice;
+typedef struct { enum Mk8TipSource source; int half; uint32_t buttons; bool raw_pair, remote; } Mk8TipDevice;
 typedef struct {
     Mk8TipDevice p1, settings;
     int16_t keys[BIND_KEY_COUNT], buttons[BIND_PAD_COUNT];
@@ -15,12 +15,27 @@ static int mk8_prompt_family;
 
 uint32_t texpatch_generation(void) { return mk8_prompt_revision; }
 
+static const char *mk8_remote_label(int button) {
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return "1";
+    case SDL_GAMEPAD_BUTTON_EAST: return "2";
+    case SDL_GAMEPAD_BUTTON_WEST: return "Minus";
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return "A";
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return "B";
+    default: return NULL;
+    }
+}
+
 // Common menu textures are shared by all players, like the P1 navigation hints.
 const char *mk8_prompt_label(unsigned index) {
     static const int slots[]={BIND_A,BIND_B,BIND_X,BIND_Y,BIND_L,BIND_R,BIND_ZL,BIND_ZR};
     SDL_LockSpinlock(&mk8_tip_lock);
-    const char *label=mk8_prompt_family && index<sizeof slots/sizeof *slots ?
-        bind_pad_label(mk8_tip_snapshot.buttons[slots[index]],mk8_prompt_family) : NULL;
+    const char *label=NULL;
+    if (index<SDL_arraysize(slots)) {
+        int button=mk8_tip_snapshot.buttons[slots[index]];
+        if (mk8_tip_snapshot.p1.remote) label=mk8_remote_label(button);
+        else if (mk8_prompt_family) label=bind_pad_label(button,mk8_prompt_family);
+    }
     SDL_UnlockSpinlock(&mk8_tip_lock);
     return label;
 }
@@ -43,7 +58,11 @@ static Mk8TipDevice mk8_tip_device(SDL_Gamepad *device, bool keyboard, bool pair
     case PROMPTS_XBOX: return (Mk8TipDevice){MK8_TIP_XBOX};
     case PROMPTS_PLAYSTATION: return (Mk8TipDevice){MK8_TIP_PLAYSTATION};
     }
-    if(nintendo) return (Mk8TipDevice){MK8_TIP_NINTENDO};
+    if ((product==0x0306 || product==0x0330) &&
+        SDL_GetBooleanProperty(SDL_GetGamepadProperties(device),"mk8.wii.remote",false))
+        return (Mk8TipDevice){MK8_TIP_NINTENDO, .remote=true};
+    if (nintendo || (product == 0x0330 && mk8_wii_u_pro(device)))
+        return (Mk8TipDevice){MK8_TIP_NINTENDO};
     switch (type) {
     case SDL_GAMEPAD_TYPE_XBOX360: case SDL_GAMEPAD_TYPE_XBOXONE: return (Mk8TipDevice){MK8_TIP_XBOX};
     case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5: return (Mk8TipDevice){MK8_TIP_PLAYSTATION};
@@ -124,7 +143,8 @@ void mk8_tip_sync(void) {
         family=choice==PROMPTS_XBOX ? 1 : choice==PROMPTS_PLAYSTATION ? 2 : 0;
     }
     SDL_LockSpinlock(&mk8_tip_lock);
-    if (family!=mk8_prompt_family || (family && memcmp(snap.buttons,mk8_tip_snapshot.buttons,sizeof snap.buttons))) {
+    if (family!=mk8_prompt_family || snap.p1.remote!=mk8_tip_snapshot.p1.remote ||
+        ((family || snap.p1.remote) && memcmp(snap.buttons,mk8_tip_snapshot.buttons,sizeof snap.buttons))) {
         mk8_prompt_family=family;
         ++mk8_prompt_revision;
     }
@@ -185,6 +205,10 @@ void mk8_tip_event(const SDL_Event *e, bool settings) {
 
 static const char *mk8_tip_button(Mk8TipDevice d, int button) {
     if (button<0 || button>=PADB_HOST_COUNT || !(d.buttons & (1u<<button))) return "";
+    if (d.remote) {
+        const char *label=mk8_remote_label(button);
+        if (label) return label;
+    }
     if (d.half && button>=SDL_GAMEPAD_BUTTON_SOUTH && button<=SDL_GAMEPAD_BUTTON_NORTH) {
         static const char *const face[2][4]={{"Left","Down","Up","Right"},{"A","X","B","Y"}};
         return face[d.half-1][button-SDL_GAMEPAD_BUTTON_SOUTH];

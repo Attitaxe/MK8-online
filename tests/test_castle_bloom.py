@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from castle_bloom import prepare
-from native import DEFAULT_COMPILER, TOOLS, cflags, compiler_env, dep_include, shaderc_link
+from native import DEFAULT_COMPILER, TOOLS, cflags, compiler_env, dep_include, has_native_package, shaderc_link
 
 DEPS = TOOLS/'deps/packages/ucrt64'
 HARNESS = r'''
@@ -133,7 +133,7 @@ int main(int argc,char **argv) {
 '''
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(), 'Native shader tools required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'), 'Native shader tools required')
 class CastleBloomTests(unittest.TestCase):
     def test_fragment_variants(self):
         with tempfile.TemporaryDirectory() as folder:

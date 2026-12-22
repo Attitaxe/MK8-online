@@ -4,15 +4,35 @@
 
 > Translation of the Portuguese file, which remains the reference record. If the two disagree, the Portuguese text and the license files in [docs/licenses](../licenses/) prevail.
 
+## Wii Remote Plus
+
+The [SDL 3.4.18 Wii driver](https://github.com/libsdl-org/SDL/blob/release-3.4.18/src/joystick/hidapi/SDL_hidapi_wii.c) and physical input traces informed the sideways mapping. [Dolphin's Windows Bluetooth implementation](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/WiimoteReal/IOWin.cpp) and [BlueZ's controller identification](https://github.com/bluez/bluez/blob/master/plugins/autopair.c#L31-L62) document the red SYNC protocol. The launcher uses the Windows Bluetooth API through windows-sys. It ships no Dolphin or BlueZ code.
+
 ## DualSense USB haptics (Windows, optional)
 
 [RenHDrum 0.8.0](https://github.com/trzz1214/RenHDrum/releases/tag/v0.8.0) by Three-Dola translates vibration into left and right actuator signals through its [C API](https://github.com/trzz1214/RenHDrum/tree/0f6875bd193f215271b6f44fe3566211e7615d6d). The Windows launcher fetches the official `renhdrum.dll` only after opt-in. The launcher includes the [MIT license, project notices and Opus BSD license](../licenses/RenHDrum-0.8.0.txt) and writes them to `NOTICES.txt` alongside the cached library.
 
 The pinned Windows x64 release is 1,053,696 bytes with SHA-256 `cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338`. See the [USB setup guide](GUIDE.md#controllers).
 
+## Variant IDs
+
+The launcher uses [UniCase](https://github.com/seanmonstar/unicase) for Unicode case folding when comparing mod IDs and resolving links. [MIT license](../licenses/unicase-MIT.txt)
+
 ## Community icons
 
 The launcher sidebar uses the GitHub and Discord marks from Bootstrap Icons 1.11.3. [Project](https://github.com/twbs/icons/tree/v1.11.3) · [MIT license](../licenses/bootstrap-icons-MIT.txt)
+
+## Launcher HTTP server
+
+The launcher uses [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.12.4), Danny Heijl’s fork of tiny_http (MIT or Apache-2.0). It includes the [worker scheduling fix](https://github.com/tiny-http/tiny-http/pull/291). The relay still uses tiny_http 0.12.0.
+
+## GameBanana
+
+For RAR and 7Z imports the launcher reads entries with the system [libarchive](https://www.libarchive.org/) library (Windows archiveint.dll or Linux libarchive.so.13). No archive library is bundled.
+
+[GameBanana](https://gamebanana.com/games/6507) supplies the public MK8 Deluxe mod and sound catalogs through API v11. Previews come from its image server. Mods, descriptions and artwork belong to their respective authors. The launcher links to the original submission and ships no community downloads. Follow each author's terms.
+
+The [OpenSmash mod browser](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/blob/main/docs/PLAYING.md) was a design reference. This implementation uses the launcher's own HTTP client and RomFS importer. [RustCrypto md-5](https://crates.io/crates/md-5/0.10.6) ([MIT](../licenses/md-5-MIT.txt) or Apache-2.0) compares file bytes with the checksum published by GameBanana. This detects transfer errors and does not authenticate the author.
 
 ## Online service icons
 

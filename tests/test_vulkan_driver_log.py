@@ -7,8 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
+from host import prepare_host_sources
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include, has_native_package
 import vulkan_driver_log
 
 HARNESS = r'''
@@ -74,7 +74,7 @@ int main(void) {
 '''
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (dep_include()/'vulkan/vulkan.h').is_file(), 'Native tools required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('vulkan', 'include/vulkan/vulkan.h'), 'Native tools required')
 class VulkanDriverLogTests(unittest.TestCase):
     def test_prepared_report_bounds_driver_strings_and_layer_list(self):
         with tempfile.TemporaryDirectory() as folder:

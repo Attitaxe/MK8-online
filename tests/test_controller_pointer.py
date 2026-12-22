@@ -9,10 +9,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, has_native_package, sdl3_flags
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS / 'bin/SDL3.dll').is_file(), 'Native SDL toolchain required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('sdl3', 'bin/SDL3.dll'), 'Native SDL toolchain required')
 class ControllerPointerTests(unittest.TestCase):
     def test_scaled_window_and_letterbox(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -71,7 +71,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = out / 'pointer.exe'
             subprocess.run([*cflags(), '-O1', '-UNDEBUG',
-                            '-I' + str(DEPS / 'include'), src, DEPS / 'lib/libSDL3.dll.a', '-o', exe],
+                            src, *sdl3_flags(), '-o', exe],
                            env=compiler_env(), check=True, timeout=90)
             env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', PATH=str(DEPS / 'bin') + os.pathsep + os.environ['PATH'])
             subprocess.run([exe], env=env, check=True, timeout=20)

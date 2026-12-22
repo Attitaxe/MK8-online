@@ -6,6 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -62,6 +63,17 @@ def validate_nso(path, window):
     return raw[0x40:0x60].hex()
 
 
+RETRY_ALONE = "O gerador de C fechou com erro enquanto traduzia módulos em paralelo; tentando de novo, um módulo por vez."
+CRASHED_AGAIN = ("O gerador de C fechou com erro de novo, traduzindo sozinho. Isso costuma indicar falta de memória: "
+                 "feche outros programas, confira o arquivo de paginação do Windows e tente de novo.")
+
+
+def crashed(returncode):
+    """A process that was ended by a fault (Windows NTSTATUS 0xC...: access violation, abort, out of memory)
+    or by a POSIX signal, rather than one that reported an error itself."""
+    return returncode < 0 or returncode >= 0xC0000000
+
+
 def generate(source, exefs, output, profile):
     output.mkdir(parents=True, exist_ok=True)
     tools = source / "tools"
@@ -84,7 +96,11 @@ def generate(source, exefs, output, profile):
             except (FileNotFoundError, ValueError):
                 pass  # Interrupted metadata cannot prove that generated code is reusable.
         stage = output / f"{name}-pending-{time.time_ns()}"
-        subprocess.run([sys.executable, tools / "gen.py", name, path, base, stage, "--simd", profile["simd"]], cwd=tools, check=True)
+        try:
+            subprocess.run([sys.executable, tools / "gen.py", name, path, base, stage, "--simd", profile["simd"]], cwd=tools, check=True)
+        except subprocess.CalledProcessError:
+            shutil.rmtree(stage, ignore_errors=True)  # (only this attempt's own pending output)
+            raise
         if sha(path) != identity["sha256"]:
             raise ValueError(f"{name}: input changed while generating")
         if not list(stage.glob("*.c")):
@@ -102,10 +118,33 @@ def generate(source, exefs, output, profile):
         os.replace(temp,receipt)
         return name, identity
 
+    def attempt(module):
+        try:
+            return generate_module(module), None
+        except subprocess.CalledProcessError as error:
+            return None, error
+
     # The modules share read-only tools but each publishes to its own directory.
     modules = profile["modules"]
-    with ThreadPoolExecutor(max_workers=max(1, min(3, len(modules), os.cpu_count() or 1))) as pool:
-        identities = dict(pool.map(generate_module, modules.items()))
+    workers = max(1, min(3, len(modules), os.cpu_count() or 1))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(attempt, modules.items()))
+    # (#424) Up to three generators, each with its own emulator, can exhaust memory on smaller PCs; the
+    # process then ends with a fault (0xC0000409 on Windows) instead of an error. Such a module is translated
+    # again on its own. Errors the generator reports itself, and a second fault, stop the build as before.
+    identities = {}
+    for module, (done, error) in zip(modules.items(), results):
+        if error is not None:
+            if workers == 1 or not crashed(error.returncode):
+                raise error
+            print(RETRY_ALONE, flush=True)
+            try:
+                done = generate_module(module)
+            except subprocess.CalledProcessError as again:
+                if crashed(again.returncode):
+                    print(CRASHED_AGAIN, flush=True)
+                raise
+        identities[done[0]] = done[1]
     (output / "MODULES.json").write_text(json.dumps(identities,indent=2),encoding="utf-8")
     return identities
 

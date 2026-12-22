@@ -340,9 +340,16 @@ class DlcImportTests(unittest.TestCase):
                 ]:
                     with self.subTest(detail=detail):
                         (authored / "contents.dat").write_bytes(payload)
-                        with self.assertRaises(ValueError) as error:
+                        log = io.StringIO()
+                        with redirect_stdout(log), self.assertRaises(ValueError) as error:
                             import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
                         self.assertEqual(str(error.exception.__cause__), f"DLC: {detail}")
+                        # (#225, #257) The report names what the package held, by size and hash only.
+                        self.assertIn(f"DLC: extraído contents.dat: {len(payload)} bytes, SHA-256 "
+                                      f"{hashlib.sha256(payload).hexdigest()} (diferente do perfil).", log.getvalue())
+                        self.assertIn("DLC: extraído version.txt:", log.getvalue())
+                        self.assertIn("(igual ao perfil).", log.getvalue())
+                        self.assertNotIn(payload.decode(), log.getvalue().replace("bytes", ""))
                         self.assertIn("v65536", str(error.exception))
                         self.assertEqual(before, (local / "candidate.json").read_bytes())
                         import_dlc.validate_installation(local / "dlc")

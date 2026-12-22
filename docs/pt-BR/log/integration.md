@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/integration.md)
 
+## Ajustes, controles, mods e apresentação
+
+Ao salvar, o F1 preserva os valores explícitos de `eight_players`, `parallel_record`, `prefetch_thread`, `chunk_submit`, `occlusion_visible` e `occlusion_known`. As mudanças de canais de áudio e filtro anisotrópico valem quando o processo do jogo inicia novamente. Os ajustes e a renderização em tela dividida leem a mesma contagem de jogadores locais. A câmera continua limitada a quatro vistas. O F1 usa o mapeamento da corrida para o par de Joy-Con e mede os dois analógicos na calibração.
+
+A recuperação após falha usa os mods comuns carregados na última inicialização do jogo e a seleção de variantes do início do processo, se a sobreposição de variantes estava ativa. Só substituições comuns entram na prioridade de arquivos. A tela de detalhes reutiliza a lista de mods com arquivos em comum até a próxima varredura ou mudança de configuração. Cada gravação de perfil usa um arquivo temporário próprio.
+
+O provedor ativo de geração de quadros tem prioridade antes da alocação da imagem intermediária. A saída do FSR usa o contador de apresentações da swapchain. Se o provedor não tiver contador, o menu mostra os quadros enviados. Quando a compilação de um pipeline termina logo após a consulta do relógio, o cache aguarda o próximo período de inatividade.
+
+As verificações no Windows cobrem o menu nativo compilado, controles e avisos traduzidos, controles virtuais, releitura dos ajustes, recuperação de mods, contagens simuladas do provedor e temporização do cache. Ainda falta validar controles físicos, geração de quadros real e uma corrida completa nesta build.
+
 ## Saída PCM de seis canais
 
 O identificador do dispositivo continua em `audio_output`. O launcher e o F1 salvam `audio_channels` em `mk8d.ini` (0 Automático, 1 Estéreo, 2 5.1 Surround). A opção experimental do launcher grava 1 quando desativada e 2 quando ativada. O modo Automático do F1 aparece como ativado e é preservado até que o usuário altere a opção. Valores ausentes ou inválidos selecionam estéreo. Reabra o jogo para aplicar. O runtime verifica o dispositivo aberto e tenta estéreo se os seis canais estiverem indisponíveis. Com a opção desativada ou sem os seis canais disponíveis, o runtime usa o renderizador e a fila de estéreo originais. A saída direta AudioOut mantém o caminho original da SDL em todos os modos.

@@ -41,18 +41,22 @@ static const char *mod_text(const char *en, const char *pt, const char *es) {
     return mk8_menu_text(mk8_menu_language(),en,pt,es);
 }
 
+static const char *variant_help() {
+    return mod_text("Reopen the game from the launcher.","Reabra o jogo pelo launcher.","Abre el juego desde el launcher.");
+}
+
 static const char *mod_status(const UserMod &m) {
     if (!m.has_romfs || !m.nfiles) return mod_text("No files","Sem arquivos","Sin archivos");
     return m.enabled ? mod_text("Enabled","Ativado","Activado") : mod_text("Disabled","Desativado","Desactivado");
 }
 
 static void mod_details(int i, int count, const UserMod &m) {
-    const char *order = mod_text("Later mods win for shared files.","O último mod vence nos arquivos comuns.","El último mod gana en archivos comunes.");
+    const char *order = m.variant ? variant_help() : mod_text("Later mods win for shared files.","O último mod vence nos arquivos comuns.","El último mod gana en archivos comunes.");
     bool usable=m.has_romfs && m.nfiles;
     if (usable) {
         const char *help=m.enabled ? mod_text("Disable. Restart to apply.","Desative e reinicie para aplicar.","Desactiva y reinicia para aplicar.") :
                                      mod_text("Enable. Restart to apply.","Ative e reinicie para aplicar.","Activa y reinicia para aplicar.");
-        if (opt_action(m.name,mod_status(m),help,false))
+        if (opt_action(m.name,mod_status(m),m.variant ? variant_help() : help,false))
             mod_write_failed=!usermods_set_enabled(i,!m.enabled,nullptr,0);
     } else mod_info(m.name,mod_status(m),mod_text("No RomFS files.","Sem arquivos RomFS.","Sin archivos RomFS."));
 
@@ -74,7 +78,7 @@ static void mod_details(int i, int count, const UserMod &m) {
     if (mod_write_failed)
         mod_info(mod_text("Save failed","Falha ao salvar","Error al guardar"),"",mod_text("Check the mods folder and retry.","Verifique a pasta de mods e tente de novo.","Revisa la carpeta de mods y vuelve a intentarlo."));
     if (m.has_exefs) mod_info(mod_text("Code patches","Patches de código","Parches de código"),mod_text("Unsupported","Sem suporte","Sin soporte"),"");
-    if (usable) {
+    if (usable && !m.variant) {
         int shared[128];
         int total=mk8_shared_mods(g_mod,shared,128);
         for (int k=0;k<total;++k) {
@@ -154,7 +158,8 @@ static void mod_presets() {
                  mod_text("enabled","ativos","activos"));
         const char *label=preset_status==MK8_PRESET_SAVE ? mod_text("Preset saved","Perfil salvo","Perfil guardado") :
             mod_text("Preset loaded","Perfil carregado","Perfil cargado");
-        mod_info(label,summary,mod_text("Return to Mods to restart if needed.","Volte a Mods para reiniciar.","Vuelve a Mods para reiniciar."));
+        mod_info(label,summary,mk8_variants_changed() ? variant_help() :
+                 mod_text("Return to Mods to restart if needed.","Volte a Mods para reiniciar.","Vuelve a Mods para reiniciar."));
     }
     if (preset_status<0) mod_info(mod_text("Preset failed","Falha no perfil","Error de perfil"),
         mod_text("No changes","Sem alterações","Sin cambios"),
@@ -189,7 +194,10 @@ void mods_page(void) {
     }
     if (*usermods_crash_note())
         mod_info(mod_text("Disabled after a crash","Desativados após falha","Desactivados tras un fallo"),usermods_crash_note(),"");
-    if (usermods_changed_since_start() && opt_button(mod_text("Restart the game to apply","Reiniciar para aplicar","Reiniciar para aplicar"),
+    if (mk8_variants_changed())
+        mod_info(mod_text("Variant changes","Alterações de variantes","Cambios de variantes"),
+                 mod_text("Relaunch required","Reabrir o jogo","Volver a abrir el juego"),variant_help());
+    else if (usermods_changed_since_start() && opt_button(mod_text("Restart the game to apply","Reiniciar para aplicar","Reiniciar para aplicar"),
             mod_text("Changes pending.","Alterações pendentes.","Cambios pendientes."))) {
         confirm_restart=true;
         return;
@@ -215,7 +223,8 @@ void mods_page(void) {
         char status[48];
         snprintf(status,sizeof status,"#%d  ·  %s",i+1,mod_status(m));
         ImGui::PushID(m.id);
-        if (opt_action(m.name,status,mod_text("Open details. Later mods take priority.","Detalhes. O último mod tem prioridade.","Detalles. El último mod tiene prioridad."),false)) g_mod=i;
+        if (opt_action(m.name,status,m.variant ? variant_help() :
+                       mod_text("Open details. Later mods take priority.","Detalhes. O último mod tem prioridade.","Detalles. El último mod tiene prioridad."),false)) g_mod=i;
         ImGui::PopID();
     }
     if (!found) mod_info(mod_text("No matches","Sem resultados","Sin resultados"),"","");

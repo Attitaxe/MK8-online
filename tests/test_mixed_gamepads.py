@@ -60,6 +60,10 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
                            'JOYSTICK_WGI', 'WINDOWS_GAMEINPUT', 'JOYSTICK_GAMEINPUT', 'JOYSTICK_GAMEINPUT_RAW'):
                 env['SDL_' + driver] = '0'
             for order, layout, expected in (
+                ('forward', None, 'wii-u-pro'),
+                ('forward', None, 'wii-remote'),
+                ('forward', None, 'wii-default'),
+                ('forward', None, 'wii-disabled'),
                 ('forward', None, 'title'),
                 ('forward', None, 'eighth-sideways'),
                 *((device, None, 'lan-claim') for device in ('keyboard', 'mouse', 'touch', 'pro', 'right', 'pair')),
@@ -101,10 +105,16 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
             ):
                 with self.subTest(order=order, layout=layout, run=expected):
                     scenario = env.copy()
+                    scenario.pop('SDL_JOYSTICK_HIDAPI_WII', None)
+                    if expected in ('wii-default', 'wii-disabled'):
+                        scenario.pop('SDL_JOYSTICK_HIDAPI')
+                    if expected == 'wii-disabled':
+                        scenario['SDL_JOYSTICK_HIDAPI_WII'] = '0'
                     if expected=='steam-title':
                         scenario['SDL_VIDEO_DRIVER']='dummy'
                         scenario.pop('SteamAppId',None)
                         scenario.pop('SteamGameId',None)
+                        scenario.pop('MK8_STEAM_INPUT',None)
                     if expected=='title-blocked':
                         scenario['LARECOMP_NO_USER_INPUT']='1'
                     if expected=='title-script':

@@ -38,7 +38,7 @@ class MenuAudioTests(unittest.TestCase):
                     text = header.read_text(encoding="utf-8")
                     marker = '    T(FULLSCREEN, VIDEO,'
                     self.assertEqual(text.count(marker),1)
-                    header.write_text(text.replace(marker, '    T(SYNTHETIC, VIDEO, "Synthetic field", fullscreen, false, ALWAYS, "Test field.") \\\n' + marker), encoding="utf-8")
+                    header.write_text(text.replace(marker, '    T(SYNTHETIC, VIDEO, "Synthetic field", fullscreen, false, ALWAYS, "Test field.", "Teste.", "Prueba.") \\\n' + marker), encoding="utf-8")
                 subprocess.run(command, env=compiler_env(), check=True)
                 result = subprocess.run([exe], cwd=root, env=env, text=True, capture_output=True, timeout=20)
                 self.assertEqual(result.returncode, int(missing), result.stderr)

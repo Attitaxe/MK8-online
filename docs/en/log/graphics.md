@@ -2,6 +2,32 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Dynamic resolution
+
+`dynres_median.py` uses the final renderer's texture cap and rounding on both axes when choosing the next step. Only a different size starts the 1.5-second cooldown. The median, nominal 50–100% bounds, fixed scales and probes for spare capacity are unchanged.
+
+In four-player Mario Kart Stadium at 1080p, the Windows Intel run changed its requested factor eight times for two size changes. With the fix, all four changes affected the target (1080 → 864 → 648 → 864 → 1080 lines). Ubuntu on a GTX 1650 SUPER reached the same 432-line minimum in three steps instead of six. These runs used Dynamic and are separate from the native-resolution FPS comparison.
+
+## Depth capture and parallel recording
+
+On Windows the launcher's depth request follows the current temporal upscaler in F1. Switching to the fallback stops copying depth. Standalone capture and frame generation still request their own copies. Linux keeps the launcher selection. The compiled render-pass test counts copies across a switch away and back for FSR 3, FSR 4 and DLSS. With FSR 3 launch flags and the fallback selected, a four-player Stadium run on Intel stopped logging captures. The Ubuntu GTX 1650 SUPER still logged them. This check did not load provider SDKs.
+
+The recorder and GPU visibility tests now share the same check for incompatible graphics options. With both `MK8_PARALLEL_RECORD=1` and `MK8_FSR4_CAPTURE=1`, Windows and Ubuntu used the single-query condition after a reset where both paths used to be off. Without capture the recorder still started three workers. `MK8_OCCL_GPU=0` still forces the wait.
+
+## 75% and 50% internal resolution drew at 60% and 40% — 2026-12-21
+
+A player reported a very pixelated image with FSR 1. The runtime rounded every render scale down to a multiple of 0.2, and since #390 the presented image is drawn at that scale too. The percentages (`toolchain/percent_resolution.py`) now go to the nearest multiple of 0.1, a tie to the lower one:
+
+| Screen | 75% before | 75% now | 50% before | 50% now |
+|---|---|---|---|---|
+| 1280×720 | 768×432 | 960×540 | 384×216 | 576×324 |
+| 1366×768 | 768×432 | 960×540 | 384×216 | 768×432 |
+| 1920×1080 | 1152×648 | 1344×756 | 768×432 | 960×540 |
+| 2560×1440 | 1920×1080 | 1920×1080 | 1152×648 | 1344×756 |
+| 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
+
+The game's 1920×1080 image and its 1440×810 scene still scale to whole pixels. Match display, Dynamic and the multiples keep the 0.2 step. The Medium and Light presets use 75% and 50%, so they draw more pixels than before and can be slower on a weak GPU. `tests/test_percent_resolution.py` runs the real scale calculation. Not checked in a race: the image, the frame rate, and seams between layers at the new scales (0.3 showed none in one course on 2026-12-14). The report did not name the screen or the setting, so this is a likely cause, not a confirmed one.
+
 ## Internal resolution at presentation (#390)
 
 On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.
@@ -847,6 +873,8 @@ The Vulkan set caches reused 39.7% of draw sets. Lookup and payload preparation 
 #### Adaptive frame skipping in 5–8 player races (2026-12-05)
 
 Video → Frame skipping defaults to Off. On uses the existing cached-view path when several updates miss their budget, from a normal two-tick cycle to four ticks per view until the renderer can recover. It keeps the original simulation step and uses the native first-draw path when no image is cached.
+
+The native scheduler test for #412 reproduced a missed slowdown at alternating 23/17 ms (50 Hz). Each quick frame canceled a late vote. In addition to the existing trigger, eight samples with at least four misses and a mean above 18 ms now request reduced rendering. Each sample contributes at most 25 ms. Alternating 20/13.33 ms with an isolated stall stays at normal cadence. The Vega 3 report contains aggregate timings, so the exact pattern on that device remains unknown.
 
 In the isolated Windows Balloon Battle test on Battle Stadium, eight virtual controllers used the same script and warm cache at 2× scale. With a synthetic 7 µs cost per draw, 33 seconds elapsed on the HUD clock over 61.2 seconds of real time with the option Off and 36.7 seconds with it On. From frames 5150–7148 the presentation rate rose from 32.7 to 54.4 FPS. The renderer returned to its normal cadence after the extra cost ended. The unperturbed runs both held about 59.6 FPS over the measured segment. The experiment measured one eight-player case. Physical input and Linux gameplay remain unverified. `gameplay_verified=false`.
 

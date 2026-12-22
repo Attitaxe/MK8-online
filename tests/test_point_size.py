@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include, shaderc_link
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include, has_native_package, shaderc_link
 
 CHECK = r'''
 #include "translate.c"
@@ -55,7 +55,7 @@ int main(void) { check_vertex(false); check_vertex(true); }
 '''
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(), 'Native shader tools required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'), 'Native shader tools required')
 class PointSizeTests(unittest.TestCase):
     def test_point_size_store_in_spirv(self):
         with tempfile.TemporaryDirectory() as folder:

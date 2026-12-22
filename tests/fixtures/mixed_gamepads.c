@@ -675,6 +675,8 @@ static void check_spare_seats(void) {
         else assert(edit(MK8_EDIT_APPLY,0,0)==MK8_EDIT_APPLIED);
     }
     assert(pad==SDL_GetGamepadFromID(ids[PAIR_L]) && mk8_partner[0]==SDL_GetGamepadFromID(ids[PAIR_R]));
+    assert(mk8_pair_side(pad,"mk8.pair.right")==mk8_partner[0]);
+    assert(mk8_pair_side(mk8_partner[0],"mk8.pair.left")==pad);
     assert(extra_pad[0]==SDL_GetGamepadFromID(ids[PRO]) && !extra_pad[1] && mk8_assigned_keyboard()==-1);
     assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
     assert(edit(MK8_EDIT_ASSIGN,1,0)==MK8_EDIT_LISTEN);
@@ -682,6 +684,7 @@ static void check_spare_seats(void) {
     assert(edit(MK8_EDIT_APPLY,0,0)==MK8_EDIT_APPLIED);
     assert(extra_pad[0]==SDL_GetGamepadFromID(ids[SOLO_L]));
     assert(extra_pad[2]==SDL_GetGamepadFromID(ids[SOLO_R]) && !mk8_partner[3]);
+    assert(!mk8_pair_side(extra_pad[0],"mk8.pair.right") && !mk8_pair_side(extra_pad[2],"mk8.pair.left"));
     // Re-form the pair from one active and one spare grip.
     assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
     assert(edit(MK8_EDIT_ASSIGN,1,0)==MK8_EDIT_LISTEN);
@@ -987,6 +990,171 @@ void check_gameinput_title(SDL_JoystickID first, SDL_JoystickID second, uint32_t
     assert(mk8_assigned_keyboard()==0 && title_pad_seat(second)>0);
 }
 
+static void check_wii_wake_button(SDL_Joystick *j, int button) {
+    Mk8WiiWake *wake = mk8_wii_wake(pad);
+    assert(wake);
+    wake->opened = SDL_GetTicks();
+    assert(SDL_SetJoystickVirtualButton(j, button, true));
+    pump();
+    assert(!guest_buttons(0));
+    wake->opened -= 100;
+    recompute_pad();
+    assert(!guest_buttons(0));
+    assert(SDL_SetJoystickVirtualButton(j, button, false));
+    pump();
+    assert(SDL_SetJoystickVirtualButton(j, button, true));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_A));
+    assert(SDL_SetJoystickVirtualButton(j, button, false));
+    pump();
+}
+
+static void check_wii_remote(void) {
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    SDL_VirtualJoystickSensorDesc motion[] = {{SDL_SENSOR_ACCEL, 100}, {SDL_SENSOR_GYRO, 100}};
+    d.sensors = motion;
+    d.nsensors = SDL_arraysize(motion);
+    d.SetSensorsEnabled = sensors;
+    d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.vendor_id = 0x057e;
+    d.product_id = 0x0306;
+    d.name = "Nintendo Wii Remote";
+    d.nbuttons = 26;
+    d.userdata = &buzzing[PRO];
+    d.Rumble = rumble;
+    const char *stock = "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+        "guide:b5,start:b6,x:b2,y:b3,";
+    const int buttons[] = {18, 17, 15, 16, 20, 19, 25, 24, 22, 23};
+    const int actions[] = {BIND_A, BIND_B, BIND_L, BIND_R, BIND_Y, BIND_PLUS,
+                           BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT};
+    for (int pass = 0; pass < 2; ++pass) {
+        ids[PRO] = SDL_AttachVirtualJoystick(&d);
+        SDL_Joystick *j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+        assert(j && SDL_SetGamepadMapping(ids[PRO], stock));
+        if (!pass) scan_gamepads();
+        pump();
+        assert(pad && SDL_GetGamepadID(pad) == ids[PRO] && !mk8_wii_u_pro(pad));
+        check_wii_wake_button(j, 18);
+        for (unsigned i = 0; i < SDL_arraysize(buttons); ++i) {
+            assert(SDL_SetJoystickVirtualButton(j, buttons[i], true));
+            pump();
+            assert(guest_buttons(0) == (1ull << actions[i]));
+            assert(SDL_SetJoystickVirtualButton(j, buttons[i], false));
+            pump();
+            assert(!guest_buttons(0));
+        }
+        struct Mk8ControlTips tips;
+        mk8_control_tips(false, &tips);
+        assert(!strcmp(tips.label[MK8_TIP_CONFIRM], "2") && !strcmp(tips.label[MK8_TIP_BACK], "1"));
+        assert(!strcmp(mk8_prompt_label(0), "2") && !strcmp(mk8_prompt_label(1), "1"));
+        assert(!strcmp(mk8_prompt_label(3), "Minus") && !strcmp(mk8_prompt_label(5), "B"));
+        check_motion(0, PRO, true);
+        check_pulse(0, 0, DEVICE_COUNT);
+        check_pulse(0, 1, DEVICE_COUNT);
+        detach_title_pad(PRO);
+    }
+}
+
+static void check_wii_u_pro(void) {
+    // Synthetic 0x3d reports in LX, RX, LY, RY order, including both sticks held at wake.
+    Mk8WiiWake wake = {0};
+    Uint8 held[22] = {0x3d, 0x80,12, 0,4, 0,4, 0x80,12};
+    Uint8 rest[22] = {0x3d, 0x3b,8, 0xd9,7, 0xaf,7, 0xb2,7};
+    assert(!mk8_wii_report(&wake, held, 9));
+    for (int i=0; i<50; ++i) assert(mk8_wii_report(&wake, held, sizeof held));
+    assert(wake.corrected && !wake.center[0] && !wake.axis[0]);
+    for (int i=0; i<8; ++i) assert(mk8_wii_report(&wake, rest, sizeof rest));
+    assert(wake.center[0]==2107 && wake.center[1]==1967 && wake.center[2]==2009 && wake.center[3]==1970);
+    for (int i=0; i<50; ++i) assert(mk8_wii_report(&wake, held, sizeof held));
+    assert(wake.axis[0]==32767 && wake.axis[1]>30000 && wake.axis[2]<-30000 && wake.axis[3]==-32767);
+    assert(mk8_wii_report(&wake, rest, sizeof rest));
+    for (int i=0; i<4; ++i) assert(!wake.axis[i]);
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.vendor_id = 0x057e;
+    d.product_id = 0x0330;
+    d.name = "Nintendo Wii U Pro Controller";
+    d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+    d.userdata = &buzzing[PRO];
+    d.Rumble = rumble;
+    ids[PRO] = SDL_AttachVirtualJoystick(&d);
+    SDL_Joystick *j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+    assert(j);
+    // Reproduce the Bluetooth mapping reported by SDL 3.4.18, including the absent hat.
+    const char *stock = "*,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+        "guide:b5,leftshoulder:b9,leftstick:b7,lefttrigger:a4,leftx:a0,lefty:a1,rightshoulder:b10,"
+        "rightstick:b8,righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,";
+    assert(SDL_SetGamepadMapping(ids[PRO], stock));
+    SDL_FlushEvent(SDL_EVENT_GAMEPAD_ADDED); // A controller already present at startup.
+    scan_gamepads();
+    char *mapping = SDL_GetGamepadMapping(pad);
+    assert(mapping && strstr(mapping, ",dpdown:h0.4,") && strstr(mapping, ",dpup:b11,"));
+    SDL_free(mapping);
+    check_wii_wake_button(j, SDL_GAMEPAD_BUTTON_EAST);
+    assert(SDL_SetJoystickVirtualButton(j, 11, true));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_UP));
+    assert(SDL_SetJoystickVirtualButton(j, 11, false));
+    attach_as(PAIR_L, PRO);
+    pump();
+    assert(edit(MK8_EDIT_BEGIN, 2, 0) == MK8_EDIT_READY);
+    assert(edit(MK8_EDIT_CLEAR_ALL, 0, 0) == MK8_EDIT_LISTEN);
+    shoulders(j);
+    shoulders(sticks[PAIR_L]);
+    assert(edit(MK8_EDIT_APPLY, 0, 0) == MK8_EDIT_APPLIED);
+    assert(SDL_GetGamepadID(pad) == ids[PRO] && !mk8_camera_sideways(0));
+    // A new SDL attachment must reclaim P1 and restore the D-pad without disturbing P2.
+    detach_title_pad(PRO);
+    assert(!pad && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    ids[PRO] = SDL_AttachVirtualJoystick(&d);
+    j = sticks[PRO] = SDL_OpenJoystick(ids[PRO]);
+    assert(j && SDL_SetGamepadMapping(ids[PRO], stock));
+    pump();
+    assert(SDL_GetGamepadID(pad) == ids[PRO] && SDL_GetGamepadID(extra_pad[0]) == ids[PAIR_L]);
+    check_wii_wake_button(j, SDL_GAMEPAD_BUTTON_EAST);
+    const int directions[] = {BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT};
+    for (unsigned i = 0; i < SDL_arraysize(directions); ++i) {
+        assert(SDL_SetJoystickVirtualButton(j, 11 + i, true));
+        pump();
+        assert(guest_buttons(0) == (1ull << directions[i]));
+        assert(SDL_SetJoystickVirtualButton(j, 11 + i, false));
+        pump();
+        assert(!guest_buttons(0));
+    }
+    button(j, SDL_GAMEPAD_BUTTON_EAST, true);
+    assert(guest_buttons(0) == (1ull << BIND_A));
+    struct Mk8ControlTips tips;
+    mk8_control_tips(false, &tips);
+    assert(tips.source == MK8_TIP_NINTENDO && !strcmp(tips.label[MK8_TIP_CONFIRM], "A"));
+    button(j, SDL_GAMEPAD_BUTTON_EAST, false);
+    button(j, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    assert(guest_buttons(0) == (1ull << BIND_B));
+    button(j, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767));
+    pump();
+    assert(guest_buttons(0) == (1ull << BIND_ZR));
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_LEFTX, 24000));
+    assert(SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHTX, -16000));
+    pump();
+    expect_sticks(0, 24000, 0, -16000, 0);
+    check_pulse(0, 0, DEVICE_COUNT);
+    check_pulse(0, 1, DEVICE_COUNT);
+    check_pulse(1, 0, PAIR_L);
+    detach_title_pad(PRO);
+    detach_title_pad(PAIR_L);
+
+    // A different SDL layout with the same PID must keep its own bindings.
+    d.name = "Nintendo Wii Remote";
+    SDL_JoystickID remote_id = SDL_AttachVirtualJoystick(&d);
+    SDL_Gamepad *remote = SDL_OpenGamepad(remote_id);
+    assert(remote && mk8_tip_device(remote, false, false).source == MK8_TIP_GENERIC);
+    SDL_CloseGamepad(remote);
+    assert(SDL_DetachVirtualJoystick(remote_id));
+}
+
 static void check_eighth_sideways_controller(void) {
     const unsigned seat = 7;
     _Static_assert(EXTRA_PADS >= 7, "the test needs an eighth seat");
@@ -1008,6 +1176,12 @@ int main(int argc, char **argv) {
     assert(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS, "1"));
     assert(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, "1"));
     assert(mk8_init_joycon_input());
+    if (!strcmp(argv[2], "wii-default") || !strcmp(argv[2], "wii-disabled")) {
+        bool enabled = !strcmp(argv[2], "wii-default");
+        assert(SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, !enabled) == enabled);
+        return 0;
+    }
+    assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_WII, false)); // Global HIDAPI opt-out.
     assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS,true));
     assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS,true));
     assert(SDL_Init(SDL_INIT_GAMEPAD));
@@ -1015,6 +1189,12 @@ int main(int argc, char **argv) {
     SDL_JoystickID *physical = SDL_GetJoysticks(&count);
     assert(physical && !count);
     SDL_free(physical);
+    if (!strcmp(argv[2], "wii-u-pro")) {
+        check_wii_u_pro(); SDL_Quit(); return 0;
+    }
+    if (!strcmp(argv[2], "wii-remote")) {
+        check_wii_remote(); SDL_Quit(); return 0;
+    }
     if (!strcmp(argv[2], "eighth-sideways")) {
         check_eighth_sideways_controller(); SDL_Quit(); return 0;
     }
@@ -1100,6 +1280,12 @@ int main(int argc, char **argv) {
     mk8_controller_names(empty);
     assert(!memcmp(empty[0], u"Keyboard", sizeof(u"Keyboard")));
     for (unsigned i=1; i<4; i++) assert(!memcmp(empty[i], u"Unassigned", sizeof(u"Unassigned")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    mk8_controller_names(empty);
+    assert(!memcmp(empty[0], u"Teclado", sizeof(u"Teclado")));
+    assert(!memcmp(empty[1], u"Sin asignar", sizeof(u"Sin asignar")));
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+    mk8_controller_names(empty);
     for (int i = 0; i < DEVICE_COUNT; ++i) {
         if (i == 2 && !strcmp(argv[2],"editor")) {
             pump();

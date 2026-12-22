@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from texture_size_hoist import prepare
-from native import DEFAULT_COMPILER, TOOLS, cflags, dep_include, shaderc_link
+from native import DEFAULT_COMPILER, TOOLS, cflags, dep_include, has_native_package, shaderc_link
 
 DEPS = TOOLS/'deps/packages/ucrt64'
 HARNESS = r'''
@@ -123,7 +123,7 @@ int main(void) {
 '''
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(),
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'),
                      'Native shader toolchain required')
 class TextureSizeHoistTests(unittest.TestCase):
     def test_native_translation_and_shaderc(self):

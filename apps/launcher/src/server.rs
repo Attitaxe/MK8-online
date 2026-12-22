@@ -94,6 +94,7 @@ pub struct App {
     /// Set by a started update: the server exits after answering, so the installer can replace the launcher.
     exit_requested: bool,
     last_report: Option<String>,
+    last_report_images: usize,
     native_job: Option<(Child, mk8_installer::mii_native::Pending)>,
     native_state: &'static str,
     native_detail: String,
@@ -284,6 +285,7 @@ impl App {
             window,
             exit_requested: false,
             last_report: None,
+            last_report_images: 0,
             native_job: None,
             native_state: "idle",
             native_detail: String::new(),
@@ -1212,15 +1214,20 @@ impl App {
             if let Some(profile) = self.last_debug {
                 summary["debug"] = profile.report();
             }
-            self.last_report = report::create(
+            if let Ok((path, images)) = report::create(
                 &self.local,
                 runtime,
                 "game-exit",
                 summary,
                 self.incidents.as_ref(),
-            )
-            .ok()
-            .map(|p| p.display().to_string());
+                true,
+            ) {
+                self.last_report = Some(path.display().to_string());
+                self.last_report_images = images;
+            } else {
+                self.last_report = None;
+                self.last_report_images = 0;
+            }
         }
         self.game_exit = Some(shown.clone());
         shown
@@ -1284,8 +1291,9 @@ impl App {
                 return true;
             }
             // An existing host can predate the capability fields within the same test version.
-            // A matching host alone does not establish that the guest calls the cadence hook.
+            // Cadence and variant hooks also require a compatible game library.
             !game.split_screen_60fps_supported
+                || !game.files.contains_key("variant-codec")
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
                 || (cfg!(windows) && !game.dualsense_hd_supported)
@@ -1346,6 +1354,10 @@ impl App {
             .or_else(|| self.steam_room.as_ref().map(|room| room.code.clone()))
             .or(p2p_code);
         let mut status = json!({"dlc":dlc,"dlc_import":self.dlc_import.status(),"ctgp":ctgp,"ctgp_import":self.ctgp_import.status(),"mii_preparation":mii_preparation,"package_import":package_import,"import_ready":package_import && imported.is_dir(),"room_menu":self.room_menu,"setup":self.setup.status(),"tools":self.tools,"tools_ready":self.tools.iter().all(|c|c["ok"]==true),"native_dialogs":self.window.is_some(),"build":build,"candidate":candidate_exists,"candidate_stale":candidate_stale,"candidate_version":candidate_version,"game_exit":self.game_exit,"installed":install.is_some(),"profile":install.as_ref().map(|i|&i.profile),"gameplay_verified":install.as_ref().is_some_and(|i|i.gameplay_verified),"game_pid":self.game.as_ref().map(|c|c.id()),"session":{"hosting":self.host.is_some(),"internet_available":relay::url().is_some(),"room_code":room_code,"stun_endpoint":self.host.as_ref().and_then(|h|h.stun_endpoint.map(|e|e.to_string())),"steam_available":steam_status.dll_found,"steam_active":self.steam_room.is_some(),"steam_lobby_id":self.steam_room.as_ref().map(|r|r.lobby_id.to_string()),"steam_persona":steam_status.persona,"steam_ready":steam_status.ready,"steam_invites":self.steam_invites.len(),"steam_error":self.steam_error,"pending_play":self.pending_play.map(|play| play.role),"steam_auto_join":self.steam_auto_join,"relay":self.host.as_ref().map(|h|h.address.to_string()),"participants":self.host.as_ref().map(|h|h.connected()).unwrap_or(0),"connected":self.gateway.as_ref().is_some_and(|g|g.connected()),"slot":self.gateway.as_ref().map(|g|g.slot),"bridge_port":self.gateway.as_ref().map(|g|g.local_addr.port()),"diagnostic_only":install.is_none() && self.candidate().is_none()},"checks":mk8_installer::inspect(&paths),"files":game_files(&self.config, package_import && imported.is_dir()),"upstream":"Runtime local","root":self.root,"version":update::CURRENT,"updates":{"configured":update::repository().is_some(),"installable":update::installable(self.portable_home.is_some())},"last_report":self.last_report,"data_dir":self.local,"windowed":self.window.is_some(),"platform":std::env::consts::OS});
+        // Resolve on every launch so a moved portable installation keeps using its own import.
+        if package_import && imported.is_dir() && candidate.is_some() {
+            status["files"]["import_folder"] = json!(Path::new(&paths.exefs).parent());
+        }
         // (the launcher refuses to start a build made by another version, and the UI keeps only Install and Support open)
         status["candidate_outdated"] = json!(
             candidate_exists
@@ -1358,6 +1370,11 @@ impl App {
             .is_some_and(|game| game.incident_capture_supported));
         status["next_debug"] = json!(self.next_debug);
         status["last_debug"] = json!(self.last_debug);
+        status["last_report_images"] = json!(self.last_report_images);
+        status["report_screenshots"] = json!(self
+            .incidents
+            .as_ref()
+            .is_some_and(|s| s.capture.screenshots));
         status["debug_screenshots"] = json!(if self.game.is_some() {
             self.incidents
                 .as_ref()
@@ -2435,9 +2452,10 @@ impl App {
                 }
                 Ok(json!({"message":"Sessão encerrada."}))
             }
-            ("GET", "/api/mods") => Ok(json!(
-                crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-            )),
+            ("GET", "/api/mods") => crate::romfs_mods::variants::listing(
+                &self.local,
+                self.installation().or_else(|| self.candidate()).as_ref(),
+            ),
             ("POST", "/api/mods/crash/ack") => {
                 self.mod_crash_notice = None;
                 Ok(json!(null))
@@ -2460,16 +2478,39 @@ impl App {
                         .as_str()
                         .filter(|path| !path.is_empty())
                         .map(PathBuf::from)
-                        .ok_or("Selecione um arquivo ZIP do mod.")?;
-                    let target = romfs_mods::prepare_import(&self.local, name()?)?;
+                        .ok_or("Selecione um mod em ZIP, RAR ou 7Z.")?;
+                    let selection: Option<romfs_mods::Selection> =
+                        serde_json::from_value(value["selection"].clone()).map_err(|_| {
+                            "A seleção não corresponde ao pacote. Selecione o arquivo de novo."
+                        })?;
+                    let target = romfs_mods::prepare_import(
+                        &self.local,
+                        value["name"].as_str(),
+                        selection.as_ref(),
+                    )?;
                     drop(guards);
                     self.mod_import.language = self.tool_language();
-                    self.mod_import
-                        .start_mod_import(&self.root, &self.local, &archive, &target)?;
+                    self.mod_import.start_mod_import(
+                        &self.root,
+                        &self.local,
+                        &archive,
+                        &target,
+                        selection.as_ref(),
+                    )?;
                     return Ok(self.mod_import.status());
                 }
                 let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
+                let install = self.installation().or_else(|| self.candidate());
                 let edit = match value["action"].as_str() {
+                    Some("inspect" | "configure") => {
+                        return romfs_mods::variants::manage(
+                            &self.root,
+                            &self.local,
+                            install.as_ref(),
+                            &self.tool_language(),
+                            &value,
+                        )
+                    }
                     None | Some("toggle") => Edit::Toggle(
                         id()?,
                         value["enabled"]
@@ -2484,9 +2525,7 @@ impl App {
                     _ => return Err("Ação de mod inválida.".into()),
                 };
                 romfs_mods::edit(&self.local, edit)?;
-                Ok(json!(
-                    romfs_mods::list(&self.local).map_err(|error| error.to_string())?
-                ))
+                romfs_mods::variants::listing(&self.local, install.as_ref())
             }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -2564,6 +2603,12 @@ impl App {
                 Ok(json!({"message":message}))
             }
             ("POST", "/api/report") => {
+                let include_images = if body.is_empty() {
+                    true
+                } else {
+                    let options: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                    options.get("screenshots").is_none_or(|v| v == true)
+                };
                 let mut summary = self.status();
                 if self.game.is_some() {
                     summary["hang_snapshot"] = json!(report::capture_hang(&self.local));
@@ -2573,14 +2618,16 @@ impl App {
                 if let Some(profile) = self.last_debug {
                     summary["debug"] = profile.report();
                 }
-                let path = report::create(
+                let (path, images) = report::create(
                     &self.local,
                     runtime,
                     "manual",
                     summary,
                     self.incidents.as_ref(),
+                    include_images,
                 )?;
                 self.last_report = Some(path.display().to_string());
+                self.last_report_images = images;
                 Ok(
                     json!({"path":path,"message":"Relatório de logs criado. Envie o arquivo .zip junto com a descrição do problema."}),
                 )
@@ -2594,6 +2641,7 @@ impl App {
                     Some("saves") => self.local.join("user-no-mii"),
                     Some("save-backups") => self.local.join("save-backups"),
                     Some("mods") => crate::romfs_mods::folder(&self.local),
+                    Some("gamebanana") => crate::gamebanana::folder(&self.local)?,
                     Some("portable") => self
                         .portable_home
                         .as_deref()
@@ -2687,7 +2735,7 @@ impl App {
     }
 }
 
-fn api_response(req: Request, result: Result<Value>) {
+pub(crate) fn api_response(req: Request, result: Result<Value>) {
     let (code, data) = match result {
         Ok(value) => (200, json!({"ok":true,"data":value})),
         Err(error) => (400, json!({"ok":false,"error":error})),
@@ -2730,7 +2778,7 @@ pub(crate) fn response(req: Request, code: u16, text: String, mime: &str) {
 }
 fn binary_response(req: Request, code: u16, bytes: Vec<u8>, mime: &str) {
     let mut res = Response::from_data(bytes).with_status_code(code);
-    for (key,value) in [("Content-Type",mime),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")] {res.add_header(Header::from_bytes(key,value).unwrap());}
+    for (key,value) in [("Content-Type",mime),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob: https://images.gamebanana.com/img/ss/; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")] {res.add_header(Header::from_bytes(key,value).unwrap());}
     // The loop serves one request at a time. A body larger than the socket buffers waits for the page to read
     // it; the Mii creator reads the AFL only after FFL's wasm arrives from this same loop, so writing it here
     // froze every launcher request (issues #15/#16). Large bodies are written on their own thread.
@@ -2749,10 +2797,7 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     let language = value["language"].as_str().unwrap_or("en").to_string();
     let current = value["current"].as_str().unwrap_or("").to_string();
     let filter = match value["kind"].as_str() {
-        Some("mod-zip") => Some((
-            crate::language::pick(&language, "Mods ZIP", "ZIP mods", "Mods ZIP"),
-            &["zip"][..],
-        )),
+        Some("mod-zip") => Some(("Mods (ZIP, RAR, 7Z)", &["zip", "rar", "7z"][..])),
         Some("dlc") => Some((
             crate::language::pick(
                 &language,
@@ -2914,6 +2959,10 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     #[cfg(debug_assertions)]
     let web_root = std::env::var_os("MK8_WEB_ROOT").map(PathBuf::from);
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
+    #[cfg(windows)]
+    let mut wii_pair: Option<std::thread::JoinHandle<()>> = None;
+    let mut mod_scan: Option<std::thread::JoinHandle<()>> = None;
+    let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
         // A minimized webview may stop requesting status while the game is running.
         let mut req = if app.window.is_some() && app.game.is_some() {
@@ -3032,6 +3081,24 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                 200,
                 include_str!("../web/installation.css").into(),
                 "text/css; charset=utf-8",
+            );
+            continue;
+        }
+        if method == Method::Get && path == "/gamebanana.css" {
+            response(
+                req,
+                200,
+                include_str!("../web/gamebanana.css").into(),
+                "text/css; charset=utf-8",
+            );
+            continue;
+        }
+        if method == Method::Get && path == "/gamebanana.js" {
+            response(
+                req,
+                200,
+                include_str!("../web/gamebanana.js").into(),
+                "text/javascript; charset=utf-8",
             );
             continue;
         }
@@ -3326,6 +3393,9 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
         }
         let limit = if path == "/api/mii/composer/save" {
             9 * 1024 * 1024
+        } else if path == "/api/mods" {
+            // A collection edit carries both the previous marker and the new driver preferences.
+            96 * 1024
         } else {
             32768
         };
@@ -3354,6 +3424,40 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                     "application/json; charset=utf-8",
                 ),
             }
+            continue;
+        }
+        #[cfg(windows)]
+        if method == Method::Post && path == "/api/wii/pair" {
+            if wii_pair.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(req, Err("Pareamento em andamento.".into()));
+            } else {
+                wii_pair = Some(std::thread::spawn(move || {
+                    api_response(
+                        req,
+                        crate::wii_pair::pair()
+                            .map(Value::from)
+                            .map_err(String::from),
+                    );
+                }));
+            }
+            continue;
+        }
+        if method == Method::Post && path == "/api/mods/inspect" {
+            if mod_scan.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(
+                    req,
+                    Err("Aguarde a leitura do pacote e tente de novo.".into()),
+                );
+            } else {
+                let (root, local) = (app.root.clone(), app.local.clone());
+                mod_scan = Some(std::thread::spawn(move || {
+                    api_response(req, crate::romfs_mods::inspect(&root, &local, &body))
+                }));
+            }
+            continue;
+        }
+        if method == Method::Post && path == "/api/gamebanana" {
+            gamebanana.handle(req, &app.local, &body);
             continue;
         }
         if method == Method::Post && path == "/api/update/check" {
@@ -3396,18 +3500,50 @@ mod tests {
             {"id":"New", "enabled":false},
             {"id":"Água", "enabled":false},
         ]);
+        for items in [
+            json!([[0, "ÁGUA"]]),
+            json!([[0, "First"], [1, "first"]]),
+            json!([[0, "../outside"]]),
+            json!((0..125)
+                .map(|i| (i, format!("item{i}")))
+                .collect::<Vec<_>>()),
+        ] {
+            let request = json!({"path":"collection.zip", "selection":{
+                "stamp":"0".repeat(64), "items":items, "variants":true
+            }});
+            assert!(app
+                .handle(&Method::Post, "/api/mods/import", &request.to_string())
+                .is_err());
+            assert_eq!(fs::read(mods.join("mods.ini")).unwrap(), before);
+        }
         assert_eq!(
             app.handle(&Method::Get, "/api/mods", "").unwrap()["mods"],
             expected
         );
         assert!(crate::romfs_mods::any_enabled(&root));
+        assert!(crate::romfs_mods::enabled_variants(&root)
+            .unwrap()
+            .is_empty());
+        for name in ["Paint", "Água"] {
+            fs::write(mods.join(name).join("variant.json"), "{}").unwrap();
+        }
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint"]
+        );
 
         let toggle = r#"{"id":"Água","enabled":true}"#;
+        let replace = r#"{"action":"configure","id":"Paint","mode":"replacement","previous":{"active":true,"marker":{}}}"#;
         let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
         assert!(app.handle(&Method::Post, "/api/mods", toggle).is_err());
+        assert!(app.handle(&Method::Post, "/api/mods", replace).is_err());
         drop(guards);
         let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
         assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
+        assert_eq!(
+            crate::romfs_mods::enabled_variants(&root).unwrap(),
+            ["Paint", "Água"]
+        );
         assert_eq!(
             fs::read(mods.join("mods.ini")).unwrap(),
             [before.as_slice(), "New=0\nÁgua=1\n".as_bytes()].concat(),
@@ -3430,6 +3566,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(renamed["mods"][1], json!({"id":"Water","enabled":true}));
+        assert_eq!(renamed["variants"]["Water"]["marker"]["id"], "Água");
         assert_eq!(renamed["crashed"], json!(["Paint", "Water"]));
         assert!(mods.join("Water/romfs").is_dir());
         assert!(!mods.join("Água").exists());
@@ -3458,6 +3595,32 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn startup_requests_reach_the_launcher_while_connections_stay_open() {
+        use std::io::Write;
+        use std::net::{TcpListener, TcpStream};
+
+        // Repeat the initial burst because the race depends on when the four idle workers wake up.
+        for _ in 0..12 {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let addr = listener.local_addr().unwrap();
+            let mut clients = Vec::new();
+            for _ in 0..6 {
+                let mut client = TcpStream::connect(addr).unwrap();
+                write!(client, "GET /style.css HTTP/1.1\r\nHost: {addr}\r\n\r\n").unwrap();
+                clients.push(client);
+            }
+            let server = Server::from_listener(listener, None).unwrap();
+            for _ in &clients {
+                let req = server
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .expect("an idle keep-alive connection blocked another startup request");
+                response(req, 200, String::new(), "text/plain");
+            }
+        }
+    }
 
     #[test]
     fn launcher_defaults_to_classic_orange_with_rounded_corners() {
@@ -3879,6 +4042,38 @@ mod tests {
     }
 
     #[test]
+    fn package_rebuild_finds_local_import_after_packages_are_removed() {
+        let root = std::env::temp_dir().join(format!("mk8-reuse-import-{}", std::process::id()));
+        let import = root.join("imports/mk8-4.0.1");
+        fs::create_dir_all(import.join("extracted")).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        app.config.base_package = "removed.nsp".into();
+        app.config.update_package = "removed-update.nsz".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
+        save(
+            &root.join("candidate.json"),
+            &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
+                "executable":{"path":"fixture.exe","sha256":"a".repeat(64),"bytes":1},
+                "files":{}, "data_root":import,"shader_root":".","gameplay_verified":false}),
+        )
+        .unwrap();
+        let status = app.status();
+        assert_eq!(status["candidate_stale"], true);
+        assert_eq!(
+            status["files"]["import_folder"],
+            json!(import.join("extracted"))
+        );
+        fs::remove_dir(import.join("extracted")).unwrap();
+        assert_eq!(app.status()["files"]["import_folder"], json!(import));
+        app.config.base_package.clear();
+        app.config.update_package.clear();
+        app.config.exefs = "custom/exefs".into();
+        assert!(app.status()["files"]["import_folder"].is_null());
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_build_from_another_launcher_version_cannot_be_played() {
         let root = std::env::temp_dir().join(format!("mk8-outdated-build-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
@@ -3925,6 +4120,7 @@ mod tests {
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
             "dualsense_hd_supported":true,"course_music_supported":true,"direct_lan_guest_supported":true,"infinity_supported":true});
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
         // Every other capability is current: only the missing guest cadence hook makes it stale.
@@ -3932,6 +4128,11 @@ mod tests {
         candidate["split_screen_60fps_supported"] = json!(true);
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert_eq!(app.status()["candidate_stale"], false);
+        candidate["files"] = json!({});
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert_eq!(app.status()["candidate_stale"], true);
+        assert!(!app.candidate_outdated());
+        candidate["files"]["variant-codec"] = candidate["executable"].clone();
         candidate
             .as_object_mut()
             .unwrap()
@@ -4016,7 +4217,8 @@ mod tests {
         )
         .unwrap();
         save(&root.join("candidate.json"), &json!({"schema":2, "identity":"fixture", "profile":"mk8d-smm2-experimental",
-            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
+            "executable":{"path":"fixture.exe","sha256":hash,"bytes":1},
+            "files":{"variant-codec":{"path":"fixture.codec","sha256":hash,"bytes":1}},
             "data_root":".","shader_root":".","gameplay_verified":false,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
             "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,

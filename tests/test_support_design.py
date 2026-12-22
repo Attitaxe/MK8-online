@@ -27,7 +27,8 @@ class SupportDesignTests(unittest.TestCase):
         (self.local/'game.log').write_text('Diagnostic example '+os.environ.get('USERPROFILE','')+'\\example\n')
         self.process = subprocess.Popen([os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(self.local)],
             env={**os.environ, **({} if os.environ.get('MK8_TEST_EMBEDDED') == '1' else {'MK8_WEB_ROOT': str(ROOT/'apps/launcher/web')})},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         self.addCleanup(self.stop_server)
         deadline = time.monotonic() + 25
         while not (self.local/'launcher.json').exists():
@@ -63,6 +64,9 @@ class SupportDesignTests(unittest.TestCase):
 
     def fill_bug(self):
         self.page.locator('#support-bug-title').fill('Controle sem resposta na sala')
+        for area in ['Mods / GameBanana', 'Online (Infinity / Rustendo)']:
+            self.page.locator('#support-bug-area').select_option(label=area)
+            expect(self.page.locator('#support-bug-area')).to_have_value(area)
         self.page.locator('#support-bug-area').select_option(label='Multijogador Steam')
         self.page.locator('#support-bug-description').fill('Após abrir a sala, o controle deixou de responder. <b>Texto literal</b>')
         self.page.locator('.support-more summary').click()

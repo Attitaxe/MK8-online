@@ -85,6 +85,14 @@ python -m unittest discover -s tests -p test_launcher_languages.py  # launcher/i
 - Interface changes need the browser tests.
 - A native test must exercise the behaviour, not just search the source for text.
 
+**Four-player performance.** Use a prepared 4.0.1 build with the view counter. Supply the exact device name from `[vk] using` in the game log.
+
+```powershell
+python scripts/test-race.py four-player --expect-gpu "Intel(R) Graphics"
+```
+
+This muted test copies the save, INI and Mii profile from `local` and drives four controllers into Mario Kart Stadium at native 1080p. It checks the device, course, seats, batch size and full-rate views. Compare `benchmark` in each `run.json` with the same `--cache-from PATH` and alternate run order. Use `--env MK8_SUBMIT_DRAWS=0` for the unbatched control. The measurement covers the start of the race. [Measurement details](docs/en/log/performance.md#local-split-screen)
+
 **DLC import from the command line**, against an isolated prepared data folder:
 
 ```powershell

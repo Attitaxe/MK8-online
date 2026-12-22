@@ -20,9 +20,8 @@ __declspec(dllimport) int __stdcall SetThreadPriority(void *thread, int priority
 #else
 #include <unistd.h>
 #endif
+// These startup queries can run concurrently on newly created workers.
 int mk8_usable_cores(void) {
-    static int cores;
-    if (cores) return cores;
     int n = 0;
 #ifdef _WIN32
     unsigned long long mask = 0, system = 0;
@@ -30,13 +29,11 @@ int mk8_usable_cores(void) {
 #else
     n = (int)sysconf(_SC_NPROCESSORS_ONLN);
 #endif
-    cores = n > 0 ? n : 1;
-    return cores;
+    return n > 0 ? n : 1;
 }
 bool mk8_build_priority_on(void) {  // MK8_BUILD_PRIORITY=0: the previous pool size and priority
-    static int on = -1;
-    if (on < 0) { const char *e = getenv("MK8_BUILD_PRIORITY"); on = !e || e[0] != '0'; }
-    return on;
+    const char *e = getenv("MK8_BUILD_PRIORITY");
+    return !e || e[0] != '0';
 }
 static void mk8_build_thread_priority(void) {  // with few cores, the game's threads come first
     if (!mk8_build_priority_on() || mk8_usable_cores() > 8) return;

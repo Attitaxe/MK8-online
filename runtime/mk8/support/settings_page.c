@@ -38,7 +38,7 @@ static bool restart_prompt, restart_yes, restart_wait, restart_pressed, exit_pre
 static uint64_t restart_fade_at, controller_fade_at;
 static int controller_press=-1;
 static _Atomic bool from_button;
-static _Atomic bool available, requested;
+static _Atomic bool available, requested, split_pause;
 static _Atomic unsigned race_players;
 static bool overlay_wrench;
 static unsigned category, focus, offset;
@@ -165,6 +165,7 @@ RT_ON_RESET(settings_page_reset) {
     controller_mouse_down=controller_character_shortcut=false;
     controller_armed=controller_click=-1; controller_hover=-2;
     top=top_root=restore_nav=panes->scrollbar=0; available=requested=from_button=race_players=overlay_wrench=false;
+    split_pause=false;
     panes->dialog=panes->dialog_cursor=panes->cursor_animation=panes->back_animation=0;
     restart_prompt=restart_wait=restart_pressed=exit_pressed=false;
     buttons = suppressed = fixed_buttons = raw_buttons = 0; wheel=0;
@@ -176,9 +177,7 @@ static void heap(uint64_t p, size_t n) {
 }
 
 uint64_t kernel_heap_size(void);
-static bool race_heap(uint64_t p,size_t size,uint64_t end) {
-    return !(p&7) && p>=HEAP_BASE && p<end && size<=end-p;
-}
+#include "race_rules.h"
 
 static bool registered_page(uint64_t manager,uint64_t page,uint64_t vtable,unsigned id,uint64_t end) {
     uint64_t registry=LD64(manager+0x30);
@@ -320,22 +319,14 @@ static void race_presence(uint64_t rules,uint64_t manager,uint64_t end,bool main
         LOG("[mk8:race:v1] %u %u %u\n",last.mode,last.course,last.humans);
 }
 
-static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence) {
-    uint64_t app=LD64(MAIN_BASE+0x1358c70);
-    if(app!=MAIN_BASE+0x133ebd0) return false;
-    uint64_t end=HEAP_BASE+kernel_heap_size(), node=LD64(app+0x20);
-    if(!race_heap(node,0x10,end)) return false;
-    uint64_t scene=LD64(node+8);
-    if(!race_heap(scene,0x188,end) || LD32(scene+0x184)!=4) return false;
-    uint64_t context=LD64(app+0x28);
-    if(!race_heap(context,0x248,end)) return false;
-    uint64_t config=LD64(context+0x240);
-    if(!race_heap(config,0x18,end)) return false;
-    uint64_t rules=LD64(config+0x10);
-    if(!race_heap(rules,0x1a0,end)) return false;
-    // MK8's local-player accessor (MAIN+0x86f154), including its alternate count for kind 4.
-    uint32_t kind=LD32(rules+8);
-    uint32_t players=LD32(rules+(kind==4 ? 0x19c : 0x188));
+static bool race_pause_page(uint64_t manager,uint64_t page,uint64_t end) {
+    return LD32(page+0xa0)==111 && registered_page(manager,page,MAIN_BASE+0x1288638,111,end);
+}
+
+static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uint64_t *presence, bool *paused) {
+    uint64_t end=HEAP_BASE+kernel_heap_size(), rules=race_rules(end);
+    if(!rules) return 0;
+    uint32_t kind=LD32(rules+8), players=race_local_players(rules);
     if(players<1 || players>8) return false;
     // The race scene stays loaded under the standings and the following Next Round menu.
     if(race_heap(manager,0xb60,end)) {
@@ -346,12 +337,14 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
             if(!race_heap(p,0x128,end) || LD32(p+0x120)!=4) continue;
             uint64_t type=LD64(p);
             uint32_t id=LD32(p+0xe8);
+            if(id==111 && players>1 && !LD32(p+0x124) && race_pause_page(manager,p,end)) *paused=true;
             if((id==0x70 && type==MAIN_BASE+0x1288c38) ||
                (id==0x72 && type==MAIN_BASE+0x1288038)) return false;
         }
     }
     if(kind<=3 && race_heap(rules,0x1a4,end)) *presence=rules;
-    if(players>4) return false;
+    // Camera panes only cover four players. Keep the race and seat guards for all eight.
+    if(players>4) return mk8_eight_players() ? players : 0;
     *camera_supported=(kind==0 || (kind==1 && LD8(rules+0x27)<=1) || (kind==2 && players==1) ||
                        (kind==3 && LD32(rules+0xc)<=4 && LD8(rules+0x27)<=1));
     return players;
@@ -359,8 +352,10 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
 
 #include "infinity_race.h"
 
-bool mk8_settings_shared_race(void) { return atomic_load(&race_players) >= 2; }
-bool mk8_settings_solo_race(void) { return atomic_load(&race_players) == 1; }
+unsigned mk8_settings_race_players(void) { return atomic_load(&race_players); }
+bool mk8_settings_split_pause(void) { return atomic_load(&split_pause); }
+bool mk8_settings_shared_race(void) { return mk8_settings_race_players() >= 2; }
+bool mk8_settings_solo_race(void) { return mk8_settings_race_players() == 1; }
 
 // The native 4.0.1 pane tree uses intrusive child links and centers on a 1280×720 canvas.
 static uint64_t camera_pane(uint64_t parent, const char *name, uint64_t end) {
@@ -494,8 +489,7 @@ static bool update_camera_menu(uint64_t manager,unsigned players,uint64_t end) {
         uint64_t page=LD64(pages+8*i);
         if (!race_heap(page,0x128,end) || LD32(page+0x120)!=4 || LD32(page+0x124)) continue;
         unsigned id=LD32(page+0xe8);
-        bool pause=id==111 && LD32(page+0xa0)==111 && players &&
-            registered_page(manager,page,MAIN_BASE+0x1288638,id,end);
+        bool pause=id==111 && players && race_pause_page(manager,page,end);
         bool parts=(id>=0x14 && id<=0x16) &&
             registered_page(manager,page,MAIN_BASE+0x1279040,id,end);
         if (!pause && !parts) continue;
@@ -1706,61 +1700,79 @@ static void controller_draw(Cpu *c,enum Mk8EditState state,int listening,const u
     bool changed=refresh || source_changed || last_panel!=controller_panel || last_state!=state || previous_player!=player ||
         paired!=last_paired || keyboard!=last_keyboard;
     if(changed) {
-        const char *heading="Controller assignment", *help=NULL;
-        const char *left="Cancel", *right="Apply";
-        char title[40];
+        Mk8MenuLanguage lang=mk8_menu_language();
+        const char *cancel_label=mk8_menu_text(lang,"Cancel","Cancelar","Cancelar");
+        const char *back_label=mk8_menu_text(lang,"Back","Voltar","Volver");
+        const char *clear_all_label=mk8_menu_text(lang,"Clear all","Limpar tudo","Borrar todo");
+        const char *use_keyboard_label=mk8_menu_text(lang,"Use keyboard","Usar teclado","Usar teclado");
+        const char *join_keyboard_label=mk8_menu_text(lang,"Join keyboard","Usar teclado","Usar teclado");
+        const char *heading=mk8_menu_text(lang,"Controller assignment","Atribuir controles","Asignar mandos"), *help=NULL;
+        const char *left=cancel_label, *right=mk8_menu_text(lang,"Apply","Aplicar","Aplicar");
+        char title[64];
         if(controller_panel==ROW_ACTIONS) {
-            snprintf(title,sizeof title,"Player %d options",action_player+1);
-            heading=title; help="Select an action for this player."; left="Back"; right="Clear all";
+            snprintf(title,sizeof title,mk8_menu_text(lang,"Player %d options","Opções do jogador %d","Opciones del jugador %d"),action_player+1);
+            heading=title;
+            help=mk8_menu_text(lang,"Select an action for this player.","Escolha uma ação para este jogador.","Elige una acción para este jugador.");
+            left=back_label; right=clear_all_label;
         } else if(controller_panel==SWAP_TARGET) {
-            snprintf(title,sizeof title,"Swap Player %d with...",action_player+1);
-            heading=title; help="Select another player to swap inputs."; left="Back";
+            snprintf(title,sizeof title,mk8_menu_text(lang,"Swap Player %d with...","Trocar o jogador %d com...","Cambiar al jugador %d por..."),action_player+1);
+            heading=title;
+            help=mk8_menu_text(lang,"Select another player to swap inputs.","Escolha com quem trocar o controle.","Elige con quién intercambiar el mando.");
+            left=back_label;
         } else if(enrolling) {
-            const char *format=panes->symbol_help && (state==MK8_EDIT_NEED_LEFT || state==MK8_EDIT_NEED_RIGHT) ? "Player %d: pair Joy-Cons" :
-                state==MK8_EDIT_LISTEN && panes->join_buttons[0] ? "Player %d: choose how to join" :
-                panes->keycaps[0] ? "Player %d: [L] + [R] to join" : "Player %d: [L] + [R] or SL + SR";
+            const char *format=
+                panes->symbol_help && (state==MK8_EDIT_NEED_LEFT || state==MK8_EDIT_NEED_RIGHT) ?
+                    mk8_menu_text(lang,"Player %d: pair Joy-Cons","Jogador %d — parear Joy-Con","Jugador %d — vincular Joy-Con") :
+                state==MK8_EDIT_LISTEN && panes->join_buttons[0] ?
+                    mk8_menu_text(lang,"Player %d: choose how to join","Jogador %d — como entrar","Jugador %d — cómo unirse") :
+                panes->keycaps[0] ?
+                    mk8_menu_text(lang,"Player %d: [L] + [R] to join","Jogador %d — [L] + [R] para entrar","Jugador %d — [L] + [R] para unirse") :
+                mk8_menu_text(lang,"Player %d: [L] + [R] or SL + SR","Jogador %d — [L] + [R] ou SL + SR","Jugador %d — [L] + [R] o SL + SR");
             snprintf(title,sizeof title,format,listening+1);
-            heading=title; left="Back"; right="Use keyboard";
+            heading=title;
+            left=back_label; right=use_keyboard_label;
             switch(state) {
             case MK8_EDIT_AMBIGUOUS:
-                snprintf(title,sizeof title,"Player %d: multiple Joy-Cons",listening+1);
-                help=panes->symbol_help ? "Release both. Pair one set at a time." : "Release all. One player holds [L] + [R]."; break;
+                snprintf(title,sizeof title,mk8_menu_text(lang,"Player %d: multiple Joy-Cons","Jogador %d — vários Joy-Con","Jugador %d — varios Joy-Con"),listening+1);
+                help=panes->symbol_help ?
+                    mk8_menu_text(lang,"Release both. Pair one set at a time.","Solte ambos. Pareie um par por vez.","Suelta ambos. Vincula un par a la vez.") :
+                    mk8_menu_text(lang,"Release all. One player holds [L] + [R].","Soltem. Um jogador segura [L] + [R].","Soltad. Un jugador pulsa [L] + [R]."); break;
             case MK8_EDIT_PAIR_HELD:
-                snprintf(title,sizeof title,"Player %d: Joy-Con pair ready",listening+1);
-                help="Release both shoulder buttons to join."; break;
-            case MK8_EDIT_NEED_LEFT: help="Hold [R]. Press [L] on the left Joy-Con."; break;
-            case MK8_EDIT_NEED_RIGHT: help="Hold [L]. Press [R] on the right Joy-Con."; break;
-            default: help=paired ? "SL + SR on one Joy-Con splits the pair." :
-                "To pair two Joy-Cons, hold L and R."; break;
+                snprintf(title,sizeof title,mk8_menu_text(lang,"Player %d: Joy-Con pair ready","Jogador %d — par de Joy-Con pronto","Jugador %d — par de Joy-Con listo"),listening+1);
+                help=mk8_menu_text(lang,"Release both shoulder buttons to join.","Solte os dois botões para entrar.","Suelta ambos botones para unirte."); break;
+            case MK8_EDIT_NEED_LEFT: help=mk8_menu_text(lang,"Hold [R]. Press [L] on the left Joy-Con.","Segure [R]. Aperte [L] no Joy-Con (E).","Mantén [R]. Pulsa [L] en Joy-Con izq."); break;
+            case MK8_EDIT_NEED_RIGHT: help=mk8_menu_text(lang,"Hold [L]. Press [R] on the right Joy-Con.","Segure [L]. Aperte [R] no Joy-Con (D).","Mantén [L]. Pulsa [R] en Joy-Con der."); break;
+            default: help=paired ? mk8_menu_text(lang,"SL + SR on one Joy-Con splits the pair.","SL + SR em um Joy-Con separa o par.","SL + SR en un Joy-Con separa el par.") :
+                mk8_menu_text(lang,"To pair two Joy-Cons, hold L and R.","Para parear dois Joy-Con, segure L e R.","Mantén L y R para vincular dos Joy-Con."); break;
             }
-        } else if(state==MK8_EDIT_FAILED) help="Assign every player a connected input.";
-        else if(state==MK8_EDIT_PENDING) help="Updating controller assignments...";
+        } else if(state==MK8_EDIT_FAILED) help=mk8_menu_text(lang,"Assign every player a connected input.","Atribua um controle a cada jogador.","Asigna un mando a cada jugador.");
+        else if(state==MK8_EDIT_PENDING) help=mk8_menu_text(lang,"Updating controller assignments...","Atualizando controles...","Actualizando mandos...");
         if(controller_required) {
             controller_ready_button=state==MK8_EDIT_READY;
-            left=controller_ready_button ? "OK" : "Cancel";
-            if(state==MK8_EDIT_READY) help="All players are ready.";
+            left=controller_ready_button ? "OK" : cancel_label;
+            if(state==MK8_EDIT_READY) help=mk8_menu_text(lang,"All players are ready.","Todos estão prontos.","Todos listos.");
         }
         instruction(c,panes->title_label,40,heading);
-        const struct TipAction roster[]={{MK8_TIP_CONFIRM,"Assign"},{MK8_TIP_SWAP,"Swap"},
-            {MK8_TIP_CLEAR,tips.source==MK8_TIP_KEYBOARD ? "Clear row" : "Clear"},{MK8_TIP_CLEAR_ALL,"Clear all"}};
-        static const struct TipAction submenu[]={{MK8_TIP_CONFIRM,"Select"},{MK8_TIP_BACK,"Back"}};
+        const struct TipAction roster[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Assign","Atribuir","Asignar")},{MK8_TIP_SWAP,mk8_menu_text(lang,"Swap","Trocar","Cambiar")},
+            {MK8_TIP_CLEAR,tips.source==MK8_TIP_KEYBOARD ? mk8_menu_text(lang,"Clear row","Limpar linha","Borrar fila") : mk8_menu_text(lang,"Clear","Limpar","Borrar")},{MK8_TIP_CLEAR_ALL,clear_all_label}};
+        const struct TipAction submenu[]={{MK8_TIP_CONFIRM,mk8_menu_text(lang,"Select","Escolher","Elegir")},{MK8_TIP_BACK,back_label}};
         static const struct TipAction ready={MK8_TIP_CONFIRM,"OK"};
-        const struct TipAction back_tip={MK8_TIP_BACK,controller_required ? "Cancel" : "Back"};
-        if(!help) action_tips(c,NULL,roster,4,"Click a player for assignment options.");
-        else if(controller_panel!=PLAYERS) action_tips(c,help,submenu,2,"Click an action or Back.");
-        else if(controller_required && state==MK8_EDIT_READY) action_tips(c,help,&ready,1,"Click OK.");
+        const struct TipAction back_tip={MK8_TIP_BACK,controller_required ? cancel_label : back_label};
+        if(!help) action_tips(c,NULL,roster,4,mk8_menu_text(lang,"Click a player for assignment options.","Clique no jogador para ver as opções.","Haz clic en un jugador para ver más."));
+        else if(controller_panel!=PLAYERS) action_tips(c,help,submenu,2,mk8_menu_text(lang,"Click an action or Back.","Clique em uma ação ou em Voltar.","Haz clic en una acción o en Volver."));
+        else if(controller_required && state==MK8_EDIT_READY) action_tips(c,help,&ready,1,mk8_menu_text(lang,"Click OK.","Clique em OK.","Haz clic en OK."));
         else if(state==MK8_EDIT_LISTEN && panes->keycaps[0]) {
             const char *key[]={"SL","SR",keyboard ? "Enter" : tips.label[MK8_TIP_BACK]};
             bool chords=panes->join_buttons[0]!=0;
-            const char *sideways=paired ? "Join sideways or split pair" : "Sideways Joy-Con";
-            const char *verb[]={chords ? "Controller or paired Joy-Cons" : "+",chords ? sideways : "Join sideways",
-                                keyboard ? "Join keyboard" : back_tip.verb};
+            const char *sideways=paired ? mk8_menu_text(lang,"Join sideways or split pair","Usar de lado ou separar","Usar de lado o separar") : mk8_menu_text(lang,"Sideways Joy-Con","Joy-Con de lado","Joy-Con horizontal");
+            const char *verb[]={chords ? mk8_menu_text(lang,"Controller or paired Joy-Cons","Controle ou par de Joy-Con","Mando o par de Joy-Con") : "+",chords ? sideways : mk8_menu_text(lang,"Join sideways","Usar de lado","Usar de lado"),
+                                keyboard ? join_keyboard_label : back_tip.verb};
             bool third=keyboard || ((panes->symbol_help || tips.source==MK8_TIP_KEYBOARD) && *key[2] && strcmp(key[2],"(none)"));
             keycap_tips(c,chords ? NULL : help,key,verb,third ? 3 : 2,NULL,chords,keyboard);
         }
         else if(panes->symbol_help && (state==MK8_EDIT_NEED_LEFT || state==MK8_EDIT_NEED_RIGHT)) {
             const char *keys[]={keyboard ? "Enter" : tips.label[MK8_TIP_BACK]};
-            const char *verbs[]={keyboard ? "Join keyboard" : back_tip.verb};
+            const char *verbs[]={keyboard ? join_keyboard_label : back_tip.verb};
             bool bound=*keys[0] && strcmp(keys[0],"(none)");
             keycap_tips(c,"",keys,verbs,bound,NULL,false,keyboard);
             hint_background(c,true,880);
@@ -1768,17 +1780,17 @@ static void controller_draw(Cpu *c,enum Mk8EditState state,int listening,const u
             float y=hint_text_y(true,false);
             call(c,0x70008ade74ull,panes->action_labels[3],true,0,0,0);
             hint_box(c,panes->action_labels[3],-205,y,96,50);
-            text(c,panes->action_labels[3],"Press");
+            text(c,panes->action_labels[3],mk8_menu_text(lang,"Press","Aperte","Pulsa"));
             show_symbol(c,3,state==MK8_EDIT_NEED_LEFT ? 4 : 5,-134,y);
             hint_box(c,panes->hint,77,y,350,50);
-            text(c,panes->hint,"on other Joy-Con to pair.");
+            text(c,panes->hint,mk8_menu_text(lang,"on other Joy-Con to pair.","no outro Joy-Con.","en el otro Joy-Con."));
         }
         else if(enrolling && keyboard) {
-            const char *key[]={"Enter"}, *verb[]={"Join keyboard"};
+            const char *key[]={"Enter"}, *verb[]={join_keyboard_label};
             if(!keycap_tips(c,help,key,verb,1,NULL,false,true))
-                action_tips(c,"Enter joins with the keyboard.",&back_tip,1,"Esc cancels.");
+                action_tips(c,mk8_menu_text(lang,"Enter joins with the keyboard.","Enter para usar o teclado.","Intro para usar el teclado."),&back_tip,1,mk8_menu_text(lang,"Esc cancels.","Esc cancela.","Esc cancela."));
         }
-        else if(enrolling) action_tips(c,help,&back_tip,1,"Click Back.");
+        else if(enrolling) action_tips(c,help,&back_tip,1,mk8_menu_text(lang,"Click Back.","Clique em Voltar.","Haz clic en Volver."));
         else action_tips(c,help,NULL,0,"");
         const char *footer_key=tips.label[controller_required && state==MK8_EDIT_READY ? MK8_TIP_CONFIRM : MK8_TIP_BACK];
         bool footer_binding=enrolling || (controller_required && state==MK8_EDIT_READY);
@@ -1803,7 +1815,9 @@ static void controller_draw(Cpu *c,enum Mk8EditState state,int listening,const u
         } else text(c,panes->dialog_labels[1],left);
         text(c,panes->dialog_labels[2],right);
         visible(c,panes->root,"L_SettingsNo",!controller_required && controller_panel!=SWAP_TARGET);
-        static const char *actions[]={"Assign controller","Use keyboard","Swap with player","Clear player"};
+        const char *actions[]={
+            mk8_menu_text(lang,"Assign controller","Atribuir controle","Asignar mando"),use_keyboard_label,
+            mk8_menu_text(lang,"Swap with player","Trocar com jogador","Cambiar con jugador"),mk8_menu_text(lang,"Clear player","Limpar jogador","Quitar jugador")};
         controller_place(c,find(c,panes->root,"L_SettingsHint"),0,controller_hint_y());
         controller_place(c,find(c,panes->root,"L_SettingsYes"),controller_required ? 0 : -200,controller_footer_y());
         controller_place(c,find(c,panes->root,"L_SettingsNo"),200,controller_footer_y());
@@ -1816,7 +1830,7 @@ static void controller_draw(Cpu *c,enum Mk8EditState state,int listening,const u
             uint64_t row=find(c,panes->root,pane);
             controller_place(c,row,0,controller_row_y((int)i));
             pane_scale(row,controller_compact() ? .82f : 1.f);
-            snprintf(label,sizeof label,"Player %u",i+1);
+            snprintf(label,sizeof label,mk8_menu_text(lang,"Player %u","Jogador %u","Jugador %u"),i+1);
             controller_place(c,panes->labels[i+1],controller_panel==ROW_ACTIONS ? 0 : -245,0);
             text(c,panes->labels[i+1],controller_panel==ROW_ACTIONS ? actions[i] : label);
             if(controller_panel==ROW_ACTIONS) text(c,panes->values[i+1],"");
@@ -1897,7 +1911,7 @@ static void controller_layout(Cpu *c,bool required) {
         }
     }
     stock_cursors(c,show ? HIDE_CURSORS : RESTORE_CURSORS);
-    if(!show) text(c,panes->title_label,"Settings");
+    if(!show) text(c,panes->title_label,mk8_menu_label(mk8_menu_language(),mk8_menu_pages[MENU_SETTINGS]));
     visible(c,panes->root,"L_SettingsRow0",!show);
     visible(c,panes->root,"L_SettingsBack",!show);
     visible(c,panes->root,"L_SettingsDialog",!show);
@@ -2055,7 +2069,8 @@ static void build_widgets(Cpu *c,uint64_t page) {
     panes->row_focus=call(c,0x70008ad8e8ull,panes->root,string(c,"N_RowFocus"),0,0,0);
     panes->shown_theme=-1;
     uint64_t title=attach(c,page,panes->root,"L_SettingsTitle");
-    panes->title_label=find(c,title,"T_Title_00"); text(c,panes->title_label,"Settings");
+    panes->title_label=find(c,title,"T_Title_00");
+    text(c,panes->title_label,mk8_menu_label(mk8_menu_language(),mk8_menu_pages[MENU_SETTINGS]));
     uint64_t help=attach(c,page,panes->root,"L_SettingsHint");
     panes->symbol_help=call(c,0x70008ad8e8ull,help,string(c,"P_Map0A"),0,0,0) ? help : 0;
     panes->symbol_dialog=0;
@@ -2613,9 +2628,10 @@ void mk8_settings_page_frame(uint64_t manager) {
         else if (phase==4 && step==0) title_input=MK8_TITLE_PROMPT;
     }
     mk8_title_input_phase(title_input);
-    bool camera_supported=false;
+    bool camera_supported=false, paused=false;
     uint64_t presence=0;
-    unsigned players=race_scene_players(manager,&camera_supported,&presence);
+    unsigned players=race_scene_players(manager,&camera_supported,&presence,&paused);
+    if(paused!=split_pause) split_pause=paused;
     infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {
         mk8_camera_menu_publish(0);

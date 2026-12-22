@@ -9,11 +9,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags, compiler_env, shaderc_link
+from native import DEFAULT_COMPILER, cflags, compiler_env, has_native_package, shaderc_link
 import interpolation
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(),
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'),
                      'Native shader toolchain required')
 class InterpolationTests(unittest.TestCase):
     def test_header_interpolation_and_multiply(self):

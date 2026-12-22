@@ -109,6 +109,13 @@ int main(void) {
 #ifndef MK8_TEST_TITLE_INPUT
     check_joystick_backends();  // (the title run starts after SDL already ran in this process)
 #endif
+    // Any one of these starts the GameInput reader; the last is all an online game gets.
+    static const char *const steam_keys[] = {"SteamAppId", "SteamGameId", "MK8_STEAM_INPUT"};
+    for (int i = 0; i < 3; ++i) {
+        assert(!steam_session());
+        assert(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), steam_keys[i], "1", true) && steam_session());
+        assert(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), steam_keys[i]));
+    }
     assert(mk8_init_window_input() && !input);
     static const GIMethods api_methods = {.read=read_state};
     GI api = {&api_methods};

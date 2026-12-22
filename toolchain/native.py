@@ -45,61 +45,46 @@ def cc(compiler=DEFAULT_COMPILER, cpp=False):
     return [shutil.which('clang++') or 'clang++'] if cpp else [compiler]
 
 
-def sdl3_flags():
-    """SDL3 include and link flags for a native harness, on either host.
-
-    The tests used to pass `-I DEPS/include` and `DEPS/lib/libSDL3.dll.a`, the MinGW import library that only exists on
-    Windows. On Linux SDL3 is a system package, so pkg-config supplies the same flags.
-    """
-    if WINDOWS:
-        deps = TOOLS / 'deps/packages/ucrt64'
-        return ['-I' + str(deps / 'include'), str(deps / 'lib/libSDL3.dll.a')]
-    import shlex
-    import subprocess
-    env = dict(os.environ)
-    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
-    if env.get('PKG_CONFIG_PATH'):
-        pkg += os.pathsep + env['PKG_CONFIG_PATH']
-    env['PKG_CONFIG_PATH'] = pkg
-    return shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl3'], text=True, env=env))
-
-
-def shaderc_link():
-    """The shaderc link arguments for a native harness, on either host.
-
-    The tests passed DEPS/'lib/libshaderc_shared.dll.a', the MinGW import library that only exists on Windows. On
-    Linux shaderc is a system package, so pkg-config supplies the same link flags.
-    """
-    if WINDOWS:
-        return [str(TOOLS / 'deps/packages/ucrt64/lib/libshaderc_shared.dll.a')]
-    import shlex
-    import subprocess
-    env = dict(os.environ)
-    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
-    if env.get('PKG_CONFIG_PATH'):
-        pkg += os.pathsep + env['PKG_CONFIG_PATH']
-    env['PKG_CONFIG_PATH'] = pkg
-    return shlex.split(subprocess.check_output(['pkg-config', '--libs', 'shaderc'], text=True, env=env))
+def cflags(cpp=False):
+    """Compiler and target for harnesses that run on the build host."""
+    return [*cc(cpp=cpp), *TARGET_FLAGS]
 
 
 def dep_include():
-    """The include directory of the pinned native dependencies (VulkanMemoryAllocator et al).
-
-    The tests passed DEPS/'include', the MinGW ucrt64 tree, which only exists on Windows. On Linux the pinned
-    dependencies are unpacked under TOOLS/'deps/linux/include'.
-    """
-    return TOOLS / 'deps/packages/ucrt64/include' if WINDOWS else TOOLS / 'deps/linux/include'
+    """Pinned headers such as VulkanMemoryAllocator."""
+    return TOOLS / ('deps/packages/ucrt64/include' if WINDOWS else 'deps/linux/include')
 
 
-def cflags(cpp=False):
-    """The compile flags for the host target, for native harnesses that are built and run here.
+def _pkg_config(*args):
+    import shlex
+    env = os.environ.copy()
+    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
+    if env.get('PKG_CONFIG_PATH'):
+        pkg += os.pathsep + env['PKG_CONFIG_PATH']
+    env['PKG_CONFIG_PATH'] = pkg
+    return shlex.split(subprocess.check_output(['pkg-config', *args], text=True, env=env))
 
-    The tests used to hardcode `zig cc -target x86_64-windows-gnu`, which only works on Windows where DEFAULT_COMPILER
-    is the Zig multicall binary and its `cc` subcommand selects the C driver. On Linux DEFAULT_COMPILER is clang, which
-    has no `cc` subcommand, so the same command line fails before it compiles anything. TARGET_FLAGS already carries the
-    right target for the host, and the harness C uses no platform API, so no extra include or link flags are needed.
-    """
-    return [*cc(cpp=cpp), *TARGET_FLAGS]
+
+def has_native_package(package, windows_file):
+    if WINDOWS:
+        return (TOOLS / 'deps/packages/ucrt64' / windows_file).is_file()
+    try:
+        _pkg_config('--exists', package)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return False
+    return True
+
+
+def sdl3_flags():
+    if WINDOWS:
+        return ['-I' + str(dep_include()), str(TOOLS / 'deps/packages/ucrt64/lib/libSDL3.dll.a')]
+    return _pkg_config('--cflags', '--libs', 'sdl3')
+
+
+def shaderc_link():
+    if WINDOWS:
+        return [str(TOOLS / 'deps/packages/ucrt64/lib/libshaderc_shared.dll.a')]
+    return _pkg_config('--cflags', '--libs', 'shaderc')
 
 
 def archiver(compiler=DEFAULT_COMPILER):
@@ -324,6 +309,7 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
     from auto_lan import patch_guest as patch_lan_guest
     from infinity import patch_guest as patch_infinity_guest
     from eight_players import patch_unit as patch_eight_players_unit
+    from variant_hooks import patch_unit as patch_variants
 
     def patch_guest(pair):
         src, obj = pair
@@ -336,7 +322,8 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
         src = patch_lan_guest(src, original, output)
         src = patch_friend_card(src, output, original)
         src = patch_infinity_guest(src, output, original)
-        src = patch_eight_players_unit(src, original, output, generated)  # (last: hunks over the others)
+        src = patch_eight_players_unit(src, original, output, generated)
+        src = patch_variants(src, original, output)
         return src, obj
 
     entries = [patch_guest(pair) for pair in entries]

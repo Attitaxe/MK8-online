@@ -22,7 +22,7 @@ class FrameCaptureTests(unittest.TestCase):
 #include <string.h>
 #include <assert.h>
 #ifdef _WIN32
-#define set_env(k, v) set_env((k), (v))
+#define set_env(k, v) _putenv_s((k), (v))
 #else
 #define set_env(k, v) setenv((k), (v), 1)
 #endif

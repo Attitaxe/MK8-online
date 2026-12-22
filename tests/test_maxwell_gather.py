@@ -9,10 +9,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, cflags, shaderc_link
+from native import DEFAULT_COMPILER, cflags, has_native_package, shaderc_link
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(), 'Native shader toolchain required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and has_native_package('shaderc', 'include/shaderc/shaderc.h'), 'Native shader toolchain required')
 class GatherTests(unittest.TestCase):
     def test_plain_gather_all_components_and_unsupported_variants(self):
         with tempfile.TemporaryDirectory() as folder:

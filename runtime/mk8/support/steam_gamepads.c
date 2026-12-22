@@ -4,6 +4,7 @@
 #include <cfgmgr32.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "wii_windows.inc"
 
 // One slot per seat: 5-8 player sessions (#261) track up to eight Windows controllers, other sessions four as before.
 enum { max_players = 8, gamepad_kind = 0x40000, connected = 1, enumerate_existing = 2 };
@@ -131,6 +132,9 @@ static void log_sdl_gamepad(const char *what, SDL_JoystickID id) {
 }
 
 static bool SDLCALL log_devices(void *ctx, SDL_Event *event) {
+    if (event->type == SDL_EVENT_JOYSTICK_ADDED) observe_wii_pad(event->jdevice.which, true);
+    if (event->type == SDL_EVENT_JOYSTICK_REMOVED)
+        InterlockedCompareExchange(&wii_pad_id, -1, (LONG)event->jdevice.which);
     if (event->type == SDL_EVENT_GAMEPAD_ADDED) log_sdl_gamepad("added", event->gdevice.which);
     return true;
 }
@@ -299,6 +303,7 @@ static bool ours(SDL_JoystickID id) {
 }
 
 void mk8_poll_steam_gamepads(void) {
+    poll_wii_reconnect();
     bool motion_target_changed = false;
     if (steam_motion_enabled) {
         bool ambiguous = false;
@@ -581,6 +586,12 @@ void mk8_select_joystick_backends(bool eight_players) {
     SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_WGI, "1", SDL_HINT_OVERRIDE);
 }
 
+// Steam can hide controllers from SDL. The launcher starts an online game without Steam's ids (its shader recorder
+// would take the game for application 480) and sets MK8_STEAM_INPUT when it had them.
+static bool steam_session(void) {
+    return SDL_getenv("SteamAppId") || SDL_getenv("SteamGameId") || SDL_getenv("MK8_STEAM_INPUT");
+}
+
 bool mk8_init_window_input(void) {
     extern int mk8_eight_players(void);
     mk8_select_joystick_backends(mk8_eight_players() != 0);
@@ -591,14 +602,17 @@ bool mk8_init_window_input(void) {
         fprintf(stderr, "[input] SDL joystick backends: RawInput %d, WGI %d, XInput %d; %d gamepad(s)\n",
                 SDL_GetHintBoolean(SDL_HINT_JOYSTICK_RAWINPUT, false), SDL_GetHintBoolean(SDL_HINT_JOYSTICK_WGI, false),
                 SDL_GetHintBoolean(SDL_HINT_XINPUT_ENABLED, true), count);
-        for (int i = 0; ids && i < count; ++i) log_sdl_gamepad("present", ids[i]);
+        for (int i = 0; ids && i < count; ++i) {
+            observe_wii_pad(ids[i], false);
+            log_sdl_gamepad("present", ids[i]);
+        }
         SDL_free(ids);
         SDL_AddEventWatch(log_devices, NULL);
         if (GetModuleHandleW(L"gameoverlayrenderer64.dll"))
             fprintf(stderr, "[input] Steam overlay loaded; Windows lists %d XInput-class controller(s)\n",
                     windows_xinput_controllers());
     }
-    if (input || (!SDL_getenv("SteamAppId") && !SDL_getenv("SteamGameId"))) return true;
+    if (input || !steam_session()) return true;
     if (!steam_motion_enabled) {
         steam_motion_enabled = true;
         atexit(mk8_stop_steam_motion);

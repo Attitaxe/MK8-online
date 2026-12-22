@@ -9,9 +9,8 @@ Vulkan memory model and subgroup-size control. Cooperative matrix/float8 are alr
 toolchain/fsr.py; the remaining device extensions/features are enabled only in fsr4. No guest code
 or ABI changes.
 
-The depth capture and the main-draw matrix scan already exist for the upscaler (toolchain/fsr.py);
-this script extends both to MK8_FSR_FG so the frame-generation prepare has real inputs when the game
-provides them. That is why fsr.prepare runs before fsr_fg.prepare in toolchain/host.py.
+toolchain/fsr.py owns depth capture for upscaling and frame generation. This script extends
+its main-draw matrix scan to MK8_FSR_FG.
 """
 from pathlib import Path
 
@@ -27,10 +26,6 @@ def _replace(text, old, new, what):
 def prepare_exec(runtime):
     exec_c = runtime / 'nvn/vulkan/exec.c'
     text = exec_c.read_text(encoding='utf-8')
-    text = _replace(text,
-                    'if (getenv("MK8_FSR4_CAPTURE") && g_pass_depth',
-                    'if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_pass_depth',
-                    'Depth capture condition')
     text = _replace(text,
                     'if (getenv("MK8_FSR4") || getenv("MK8_DLSS")) {',
                     'if (getenv("MK8_FSR4") || getenv("MK8_DLSS") || getenv("MK8_FSR_FG")) {',
@@ -336,17 +331,11 @@ def prepare_device(runtime):
         text = text.replace('        VkResult r = vkQueuePresentKHR(g_vk.queue, &pi);',
                             '        VkResult r = mk8_fsr_fg_present(g_vk.queue, &pi);')
 
+    # Decide after any resize, before allocating or submitting a second image.
     text = _replace(text,
-                    'static void frame_end(const char *shot_path, uint64_t present_at) {\n'
-                    '    if (!cur_frame.ok || cur_frame.off) return;',
-                    'static void frame_end(const char *shot_path, uint64_t present_at) {\n'
-                    '    if (!cur_frame.ok || cur_frame.off) return;\n'
-                    '    if (present_at && mk8_fsr_fg_active()) {\n'
-                    '        static int said;\n'
-                    '        if (!said++) LOG("[fsr_fg] native frame generation takes the present path; the game\'s 120 Hz image interpolation is ignored\\n");\n'
-                    '        present_at = 0;\n'
-                    '    }',
-                    'Frame end start')
+                    'else if (fg_on && g_vk.swapchain && g_vk.sc_extent.width && g_vk.sc_extent.height)',
+                    'else if (fg_on && !mk8_fsr_fg_active() && g_vk.swapchain && g_vk.sc_extent.width && g_vk.sc_extent.height)',
+                    'Built-in frame generation')
 
     text = _replace(text,
                     '    VkCommandBuffer cb = vk_cmd();\n'

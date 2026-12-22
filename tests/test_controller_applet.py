@@ -281,7 +281,7 @@ int main(void) {
             source.write_text(harness.replace('/*STATE*/', state).replace('/*FUNCTIONS*/', '\n'.join(functions)),
                               encoding='utf-8')
             exe = out/'order.exe'
-            built = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            built = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                     '-I', str(ROOT/'runtime/mk8/support'), str(source), '-o', str(exe)],
                                    env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr[-3000:])
