@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import controller_applet
 
 HARNESS = r'''
@@ -70,7 +70,7 @@ class ControllerAppletTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*QUEUE*/', queue), encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-Wno-unused-variable',
+            subprocess.run([*cflags(), '-O1', '-Wno-unused-variable',
                             '-Wno-unused-function', str(harness), '-o', str(exe)], env=compiler_env(), check=True,
                            capture_output=True)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
@@ -130,11 +130,164 @@ int main(void) {
             source = out/'support.c'
             source.write_text(harness.replace('/*BODY*/', body + '\n'), encoding='utf-8')
             exe = out/'support.exe'
-            built = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1',
+            built = subprocess.run([*cflags(), '-O1',
                             str(source), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+    def test_five_to_eight_players_choose_their_order_after_player_one(self):
+        # Startup seats every controller, so the join prompt used to return at once and 5-8 players kept device order.
+        source = (ROOT/'runtime/mk8/services/controller_applet_wait.inc').read_text(encoding='utf-8')
+        state = source[:source.index('unsigned mk8_controller_join_players(void) {')]
+        functions = []
+        for declaration in ('int mk8_controller_applet_wait(int min, int max, int live) {', 'void mk8_edit_pump(void) {'):
+            start = source.index(declaration)
+            functions.append(source[start:source.index('\n}\n', start) + 3])
+        harness = r'''
+#include <assert.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "controller_edit.h"
+#define EXTRA_PADS 7
+#define LOG(...) ((void)0)
+#define SDL_snprintf snprintf
+#define SDL_max(a, b) ((a) > (b) ? (a) : (b))
+typedef uint64_t Uint64;
+typedef unsigned SDL_JoystickID;
+enum { BIND_A, BIND_B };
+static bool g_rt_unwind, mk8_title_focused = true, eight = true;
+static struct { int rows, keyboard, listening; bool focused; SDL_JoystickID slots[1 + EXTRA_PADS][2]; } mk8_editor;
+static SDL_JoystickID live[1 + EXTRA_PADS];
+static unsigned mk8_live_seats(void) { unsigned m = 0; for (int i = 0; i <= EXTRA_PADS; i++) if (live[i]) m |= 1u << i; return m; }
+static bool mk8_settings_shared_race(void) { return false; }
+bool input_user_blocked(const void *e) { (void)e; return false; }
+int mk8_eight_players(void) { return eight; }
+void kernel_host_wait_begin(void) {}
+void kernel_host_wait_end(void) {}
+void menu_notice(const char *text, double seconds) { (void)text; (void)seconds; }
+bool mk8_controller_join_visible(void) { return false; }
+bool mk8_controller_layout_available(void) { return false; }
+int mk8_steam_hidden_controllers(int seats) { (void)seats; return 0; }
+static void mk8_applet_hold_inputs(void) {}
+static uint64_t mk8_controller_p1_navigation(void) { return 0; }
+static Uint64 p1_press, ticks;
+static Uint64 mk8_applet_p1_buttons(void) { return p1_press; }
+static Uint64 SDL_GetTicks(void) { return ticks; }
+static void SDL_Delay(int ms);
+/*STATE*/
+// The editor's draft: SDL-thread commands, committed to the live seats only on Apply.
+static enum Mk8EditState mail = MK8_EDIT_CLOSED;
+static int pending_command = -1, pending_row, begins, clears, first_listen = -1, cleared_when_listening;
+bool mk8_edit_command(enum Mk8EditCommand command, int row, int other) {
+    (void)other;
+    if (pending_command >= 0 && command != MK8_EDIT_CANCEL) return false;
+    pending_command = command, pending_row = row, mail = MK8_EDIT_PENDING;
+    return true;
+}
+enum Mk8EditState mk8_edit_view(uint16_t names[][80], unsigned capacity, int *row) { (void)names, (void)capacity, (void)row; return mail; }
+static void mk8_edit_process(void) {
+    int command = pending_command, row = pending_row;
+    if (command < 0) return;
+    pending_command = -1;
+    mail = MK8_EDIT_READY;
+    if (command == MK8_EDIT_BEGIN) {
+        memset(&mk8_editor, 0, sizeof mk8_editor);
+        mk8_editor.rows = row, mk8_editor.keyboard = mk8_editor.listening = -1, mk8_editor.focused = true;
+        for (int i = 0; i < row; i++) mk8_editor.slots[i][0] = live[i];
+        begins++;
+    } else if (command == MK8_EDIT_CLEAR) {
+        mk8_editor.slots[row][0] = mk8_editor.slots[row][1] = 0, mk8_editor.listening = -1;
+        clears++;
+    } else if (command == MK8_EDIT_ASSIGN) {
+        if (first_listen < 0) {
+            first_listen = row;
+            for (int i = 1; i < mk8_editor.rows; i++) if (mk8_editor.slots[i][0]) cleared_when_listening = -1;
+        }
+        mk8_editor.listening = row, mail = MK8_EDIT_LISTEN;
+    } else if (command == MK8_EDIT_APPLY) {
+        for (int i = 0; i < mk8_editor.rows; i++) live[i] = mk8_editor.slots[i][0];
+        mk8_editor.rows = 0, mail = MK8_EDIT_APPLIED;
+    } else if (command == MK8_EDIT_CANCEL) mk8_editor.rows = 0, mail = MK8_EDIT_CLOSED;
+}
+/*FUNCTIONS*/
+// The user: pads in this order press L + R, then P1 confirms (or P1 presses Back at the first prompt).
+static const SDL_JoystickID *joins;
+static int joined;
+static bool cancel_at_prompt;
+static void SDL_Delay(int ms) {
+    ticks += ms;
+    mk8_edit_pump();
+    p1_press = 0;
+    if (!mk8_editor.rows || mail == MK8_EDIT_PENDING) return;
+    int row = mk8_editor.listening;
+    if (cancel_at_prompt && row >= 0) { p1_press = 1ull << BIND_B; return; }
+    if (row >= 0 && joins[joined]) {
+        assert(row > 0);  // P1 is kept
+        for (int i = 0; i < mk8_editor.rows; i++) assert(mk8_editor.slots[i][0] != joins[joined]);
+        mk8_editor.slots[row][0] = joins[joined++], mk8_editor.listening = -1, mail = MK8_EDIT_READY;
+    } else if (row < 0 && !joins[joined]) p1_press = 1ull << BIND_A;
+}
+static int ask(int players, const SDL_JoystickID *order, bool cancel) {
+    joins = order, joined = 0, cancel_at_prompt = cancel, first_listen = -1, cleared_when_listening = 1;
+    int result = mk8_controller_applet_wait(players, players, players);
+    for (int i = 0; i < 200 && mk8_editor.rows; i++) SDL_Delay(16);  // the editor closes after the guest returns
+    return result;
+}
+int main(void) {
+    const SDL_JoystickID boot[] = {4, 1, 2, 3, 5, 6, 7, 8}, order[] = {8, 7, 6, 5, 3, 2, 1, 0}, none[] = {0};
+    memcpy(live, boot, sizeof live);
+    mk8_title_visit = 1;
+    // 8 players, all seated by startup: the prompt opens with P1 kept and seats 2-8 cleared.
+    assert(ask(8, order, false) == 8);
+    assert(begins == 1 && clears == 7 && first_listen == 1 && cleared_when_listening == 1);
+    const SDL_JoystickID chosen[] = {4, 8, 7, 6, 5, 3, 2, 1};
+    assert(!memcmp(live, chosen, sizeof live));
+    // Back to character select in the same title visit: no second prompt.
+    assert(ask(8, none, false) == 8 && begins == 1);
+    // A new title visit asks again; cancelling keeps the confirmed seats and asks once more next time.
+    mk8_title_visit = 2;
+    assert(ask(8, order, true) == 0 && begins == 2 && clears == 14);
+    assert(!memcmp(live, chosen, sizeof live));
+    const SDL_JoystickID five[] = {2, 3, 1, 5, 0};
+    assert(ask(5, five, false) == 5 && begins == 3 && clears == 18 && first_listen == 1);
+    const SDL_JoystickID after[] = {4, 2, 3, 1, 5, 3, 2, 1};
+    assert(!memcmp(live, after, sizeof live));
+    // 2-4 players and the 4-player mode keep returning at once when every seat is filled.
+    assert(ask(4, none, false) == 4 && begins == 3);
+    eight = false;
+    mk8_title_visit = 3;
+    assert(ask(6, none, false) == 6 && begins == 3);
+    // The LAN P2 registration clears row 1 only, even when the request asks for more seats.
+    eight = true;
+    mk8_title_visit = 4;
+    mk8_lan_enrolling = true;
+    const SDL_JoystickID lan[] = {9, 0};
+    assert(ask(6, lan, false) == 6 && begins == 4 && clears == 19 && first_listen == 1);
+    const SDL_JoystickID enrolled[] = {4, 9, 3, 1, 5, 3, 2, 1};
+    assert(!memcmp(live, enrolled, sizeof live));
+    mk8_lan_enrolling = false;
+    puts("ok");
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            source = out/'order.c'
+            source.write_text(harness.replace('/*STATE*/', state).replace('/*FUNCTIONS*/', '\n'.join(functions)),
+                              encoding='utf-8')
+            exe = out/'order.exe'
+            built = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
+                                    '-I', str(ROOT/'runtime/mk8/support'), str(source), '-o', str(exe)],
+                                   env=compiler_env(), capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stderr[-3000:])
+            result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('ok', result.stdout)
 
 
 if __name__ == '__main__':

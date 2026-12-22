@@ -1,7 +1,7 @@
 {
  "game": "MK8 4.0.1 main, BID 158C0C7399AABD7BF83795C2EF3484C7",
  "mod": "mk8dx-8p 87856f9 (runtime/mk8/eight_players)",
- "source_sha256": "092fab4f7b4c1309dd9819dfda5393dbba3bba2edb842cf19132c749d8c37a9c",
+ "source_sha256": "92900e1fed5c5b5aac3c9ee1ceb141809d1015b14f38e8deeec1b2e6687a70d9",
  "sites": [
   {
    "addr": "0x7000027334",
@@ -849,6 +849,10 @@
   },
   {
    "addr": "0x7000551a0c",
+   "kind": "inline"
+  },
+  {
+   "addr": "0x7000551b70",
    "kind": "inline"
   },
   {

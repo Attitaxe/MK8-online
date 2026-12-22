@@ -140,6 +140,25 @@ class SettingsModulesTests(unittest.TestCase):
         self.save_settings()
         self.assertIn('theme = Neon', ini.read_text())
 
+    def test_compact_navigation_and_settings_fit_around_the_sidebar_breakpoint(self):
+        page = self.page
+        for lang in ('pt-BR', 'en', 'es'):
+            page.locator('#language').select_option(lang)
+            expect(page.locator('html')).to_have_attribute('lang', lang)
+            for width in (400, 820, 821, 1024, 1280):
+                page.set_viewport_size({'width':width, 'height':560})
+                for tab, selectors in [('session', '.online-services button'),
+                                       ('settings', '.config-subnav button, .config-option-copy')]:
+                    page.locator(f'[data-tab="{tab}"]').click()
+                    overflow = page.locator(selectors).evaluate_all(
+                        'items => items.filter(e => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)')
+                    self.assertEqual(overflow, [], (lang, width, tab, overflow))
+        page.set_viewport_size({'width':400, 'height':560})
+        page.locator('[data-tab="play"]').click()
+        for shortcut in ['play-language', 'play-content', 'play-saves']:
+            page.locator('#' + shortcut).click()
+            expect(page.locator('#' + shortcut + '-panel')).to_be_in_viewport()
+
     def test_settings_footer_reserves_space_and_desktop_preview_sticks(self):
         page = self.page
         page.set_viewport_size({'width': 1280, 'height': 620})
@@ -230,7 +249,7 @@ class SettingsModulesTests(unittest.TestCase):
         self.assertTrue(result['ok'], result)
         expect(self.page.locator('#settings-save')).to_be_disabled()
 
-    def test_theme_screenshots_follow_drafts_and_saved_selection(self):
+    def test_theme_samples_follow_drafts_and_saved_selection(self):
         page = self.page
         theme = page.locator('#config-field-theme')
         image = page.locator('#config-theme-screenshot')
@@ -251,12 +270,13 @@ class SettingsModulesTests(unittest.TestCase):
         self.save_settings()
         page.reload()
         expect(image).to_have_attribute('src','/menu-themes/ember.webp')
-        for lang,label,alt in [('en','Game screenshot','Video menu with the Ember theme.'),
-                               ('es','Captura del juego','Menú de vídeo con el tema Ascua.'),
-                               ('pt-BR','Captura do jogo','Menu de vídeo no tema Brasa.')]:
+        for lang,label,name in [('en','Theme sample','Ember'),
+                                ('es','Muestra del tema','Ascua'),
+                                ('pt-BR','Amostra do tema','Brasa')]:
             page.locator('#language').select_option(lang)
             expect(page.locator('#config-preview-kind')).to_have_text(label)
-            expect(image).to_have_accessible_name(alt)
+            expect(page.locator('#config-theme-name')).to_have_text(name)
+            expect(image).to_have_attribute('alt','')
         for width in (1440,390):
             page.set_viewport_size({'width':width,'height':844})
             image.scroll_into_view_if_needed()
@@ -267,6 +287,9 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertLessEqual(box['x']+box['width'],width)
         page.locator('#config-field-aspect').focus()
         expect(image).to_have_attribute("src", "/settings-previews/aspect-original.webp")
+        expect(page.locator('#config-theme-name')).to_be_hidden()
+        expect(page.locator('#config-preview-kind')).to_have_text('Captura do jogo')
+        expect(image).to_have_css('filter', 'none')
 
         ini.unlink()
         page.reload()
@@ -277,7 +300,7 @@ class SettingsModulesTests(unittest.TestCase):
         ini.write_text('theme = constructor\n', encoding='utf-8')
         page.reload()
         expect(image).to_have_attribute('src','/menu-themes/native.webp')
-        expect(image).to_have_accessible_name('Menu de vídeo no tema Nativo.')
+        expect(page.locator('#config-theme-name')).to_have_text('Nativo')
         self.assertIn('theme = constructor',ini.read_text())
 
     def test_native_theme_migrates_existing_opt_in_and_allows_an_explicit_change(self):
@@ -393,6 +416,21 @@ class SettingsModulesTests(unittest.TestCase):
         expect(photo).to_be_hidden()
         self.assertFalse(page.evaluate("api('status')")['debug_screenshots'])
 
+    def test_report_can_omit_previous_screenshots_independently_of_next_game(self):
+        page = self.page
+        page.locator('[data-tab="support"]').click()
+        status = page.evaluate("api('status')")
+        status.update(last_debug='graphics', report_screenshots=True, next_debug='controllers',
+                      debug_screenshots=False, incident_capture_supported=True)
+        page.route('**/api/status', lambda r: r.fulfill(json={'ok': True, 'data': status}))
+        page.evaluate('refresh()')
+        expect(page.locator('#debug-png')).not_to_be_checked()
+        page.locator('#report-png').uncheck()
+        with page.expect_request('**/api/report') as request:
+            page.locator('#report').click()
+        self.assertEqual(request.value.post_data_json, {'screenshots': False})
+        expect(page.locator('#report-png')).not_to_be_checked()
+
     def test_old_candidate_keeps_native_selected_when_other_settings_change(self):
         from hashlib import sha256
         layout = self.local/'test-layout'
@@ -428,6 +466,32 @@ class SettingsModulesTests(unittest.TestCase):
         expect(page.locator('#notice')).to_contain_text('Atualize a build do jogo para usar as novas cores')
         self.assertEqual((ini.read_bytes(),debug.read_bytes()),saved)
 
+    def test_invalid_hidden_setting_and_reverted_draft(self):
+        page = self.page
+        camera = page.locator('#config-field-camera_distance')
+        original = camera.input_value()
+        camera.fill('22')
+        page.locator('#config-sub-audio').click()
+        page.locator('#settings-save').click()
+        expect(camera).to_be_focused()
+        expect(page.locator('#settings-error')).to_contain_text('75')
+        page.locator('[data-tab="play"]').click()
+        page.locator('#play-drafts').click()
+        camera.fill(original)
+        expect(page.locator('#settings-save')).to_be_disabled()
+        expect(page.locator('#settings-error')).to_be_hidden()
+        page.locator('#config-sub-controls').click()
+        deadzone = page.locator('#config-field-stick_deadzone')
+        original = deadzone.input_value()
+        deadzone.fill('')
+        page.locator('#config-sub-image').click()
+        page.locator('#settings-save').click()
+        expect(deadzone).to_be_focused()
+        expect(page.locator('#settings-error')).to_contain_text('50')
+        deadzone.fill(original)
+        page.locator('[data-tab="play"]').click()
+        expect(page.locator('#play-drafts')).to_be_hidden()
+
     def test_linux_video_settings_link_to_fsr_controls(self):
         page = self.page
         link = page.locator('#graphics-linux-fsr')
@@ -453,6 +517,27 @@ class SettingsModulesTests(unittest.TestCase):
         link.click()
         expect(page.locator('#fsr-upscaling')).to_be_visible()
         expect(page.locator('[data-tab="fsr"]')).to_have_attribute('aria-selected', 'true')
+
+        settings = dict(upscaling='off', frame_generation='off', provider_lib='', dxc='')
+        saves = []
+        def save(route):
+            saves.append(route.request.post_data_json)
+            if len(saves) == 1:
+                return route.fulfill(json={'ok':False, 'error':'Save failed'})
+            settings.update(saves[-1])
+            route.fulfill(json={'ok':True, 'data':{}})
+        page.route('**/api/fsr', lambda route: route.fulfill(json={'ok':True, 'data':{
+            'platform':'linux', 'settings':settings, 'state':'not-installed'}}))
+        page.route('**/api/fsr/settings', save)
+        page.evaluate('() => window.mk8Fsr.load(true)')
+        upscale = page.locator('#fsr-upscaling')
+        upscale.focus()
+        upscale.select_option('3.1.6')
+        expect(page.locator('#notice')).to_contain_text('Save failed')
+        expect(upscale).to_have_value('off')
+        with page.expect_response('**/api/fsr/settings'):
+            page.locator('#fsr-fg').select_option('fsr3')
+        self.assertEqual(saves[-1]['upscaling'], 'off')
 
     def test_upscaler_hint_flags_resolutions_without_upscaling(self):
         page = self.page
@@ -516,6 +601,10 @@ class SettingsModulesTests(unittest.TestCase):
         expect(scaler.locator('option[value="fsr4"]')).to_have_js_property('disabled', True)
         scaler.select_option('fsr3')
         expect(page.locator('#settings-save')).to_be_disabled()
+        page.locator('#config-sub-audio').click()
+        expect(page.locator('#settings-pending')).to_contain_text('AMD FSR 3.1.6')
+        page.locator('#settings-provider').click()
+        expect(scaler).to_be_focused()
         expect(page.locator('#graphics-install')).to_be_disabled()
         page.locator('#graphics-license').click()
         expect(page.locator('#graphics-license-text')).to_have_text('Test component license')
@@ -590,11 +679,18 @@ class SettingsModulesTests(unittest.TestCase):
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['course_music_supported'] = True  # (#236)
+        candidate['files']['variant-codec'] = {'path':'fixture.codec', 'sha256':'2'*64, 'bytes':1}
         path.write_text(json.dumps(candidate))
         self.assertEqual(page.evaluate("api('status')")['candidate_stale'], os.name == 'nt')
         candidate['dualsense_hd_supported'] = True
+        codec = candidate['files'].pop('variant-codec')
+        path.write_text(json.dumps(candidate))
+        self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
+        self.assertFalse(page.evaluate("api('mods')")['variant_support'])
+        candidate['files']['variant-codec'] = codec
         path.write_text(json.dumps(candidate))
         self.assertFalse(page.evaluate("api('status')")['candidate_stale'])
+        self.assertTrue(page.evaluate("api('mods')")['variant_support'])
         page.evaluate('refresh()')
         if os.name == 'nt':
             expect(hd).to_be_enabled()
@@ -963,6 +1059,10 @@ class SettingsModulesTests(unittest.TestCase):
         pad = page.locator('#config-field-bind_pad_a-binding')
         pad.click()
         expect(page.locator('#binding-dialog #config-controller-preview')).to_be_visible()
+        expect(page.locator('#binding-cancel')).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(page.locator('#binding-dialog')).to_be_hidden()
+        pad.click()
         page.keyboard.press('KeyJ')
         expect(page.locator('#binding-dialog')).to_be_visible()
         page.evaluate('qaButtons[0].pressed = true')
@@ -970,6 +1070,17 @@ class SettingsModulesTests(unittest.TestCase):
         expect(page.locator('#config-field-bind_pad_b')).to_have_value('east')
         expect(page.locator('#binding-dialog')).to_be_hidden()
         page.get_by_text('Mapeamento do teclado', exact=True).click()
+        key = page.locator('#config-field-bind_key_a')
+        original = key.input_value()
+        page.locator('#config-field-bind_key_a-binding').click()
+        for _ in range(3):
+            page.keyboard.press('Tab')
+        expect(page.locator('#binding-cancel')).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(key).to_have_value(original)
+        page.locator('#config-field-bind_key_a-binding').click()
+        page.locator('#binding-tab').click()
+        expect(key).to_have_value('Tab')
         page.locator('#config-field-bind_key_a-binding').click()
         expect(page.locator('#binding-dialog #config-controller-preview')).to_have_count(0)
         page.evaluate('qaButtons[1].pressed = true')
@@ -1047,6 +1158,30 @@ class SettingsModulesTests(unittest.TestCase):
         page.route('**/api/status',lambda route:route.fulfill(json={'ok':True,'data':state}))
         page.evaluate('refresh()')
         expect(page.locator('#play-game-language')).to_be_disabled()
+
+    def test_wii_pairing_is_windows_only_and_retries(self):
+        page = self.page
+        page.locator('#config-tab-launcher').click()
+        pair = page.locator('#wii-pair')
+        token = page.locator('meta[name="mk8-token"]').get_attribute('content')
+        state = page.request.get(self.url+'/api/status', headers={'X-MK8-Token':token}).json()['data']
+        page.route('**/api/status', lambda route: route.fulfill(json={'ok':True, 'data':state}))
+        for platform in ('linux', 'windows'):
+            state['platform'] = platform
+            page.evaluate('refresh()')
+            expect(pair).to_be_visible(visible=platform == 'windows')
+        # Never start real Bluetooth discovery from the browser suite.
+        requests = []
+        page.route('**/api/wii/pair', lambda route: requests.append(route))
+        for reply, message in [({'ok':False, 'error':'Falha'}, 'Falha'),
+                               ({'ok':True, 'data':'Wii U Pro Controller'}, 'Wii U Pro Controller conectado.')]:
+            pair.click()
+            expect(pair).to_be_disabled()
+            expect(page.locator('#wii-result')).to_contain_text('Bluetooth')
+            self.assertEqual(requests[0].request.method, 'POST')
+            requests.pop().fulfill(json=reply)
+            expect(pair).to_be_enabled()
+            expect(page.locator('#wii-result')).to_have_text(message)
 
     def test_discord_presence_on_by_default(self):
         page = self.page

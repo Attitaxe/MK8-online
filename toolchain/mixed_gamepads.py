@@ -8,6 +8,14 @@ SOURCE = Path(__file__).resolve().parents[1] / 'runtime/mk8/services'
 
 
 def prepare(runtime):
+    patch = runtime / 'nvn/texpatch.c'
+    text = patch.read_text(encoding='utf-8')
+    start = text.index('int texpatch_identify(')
+    end = text.index('int texpatch_bottle_kind(', start)
+    icons = (SOURCE.parent / 'graphics/button_icons.inc').read_text(encoding='utf-8')
+    other = text[end:text.index('uint32_t texpatch_generation(', end)] + text[text.index('int texpatch_heart_kind(', end):]
+    patch.write_text(text[text.index('#include "texpatch.h"'):start] + icons + '\n' + other, encoding='utf-8')
+
     # Capture (SDL), Reset (render thread) and reload share these arrays with the tip snapshot.
     bindings = runtime / 'hle/bindings.c'
     text = bindings.read_text(encoding='utf-8')
@@ -140,13 +148,6 @@ static void mk8_signal_styles(void) {''')
     text = replace(text, text[removed:end], '    case SDL_EVENT_GAMEPAD_REMOVED:\n        mk8_remove_assigned(e->gdevice.which);\n        break;\n')
     text = replace(text, 'SDL_Gamepad *device = i ? extra_pad[i - 1] : pad;',
                    'SDL_Gamepad *device = mk8_partner[i] ? mk8_partner[i] : *mk8_primary_slot(i);')
-    mark = '        memcpy(slot->pending[k], e->data, sizeof slot->pending[k]);'
-    text = replace(text, mark, mark + '''
-        if (mk8_partner[i]) {
-            // SDL's single right Joy-Con rotates X/Z for sideways use. Restore its upright grip.
-            slot->pending[k][0] = e->data[2];
-            slot->pending[k][2] = -e->data[0];
-        }''')
     # Keep discovery independently testable; use the same owner thread as SDL hotplug and rumble.
     marker = 'void input_handle_event(const SDL_Event *e) {'
     edit = (SOURCE / 'controller_edit.inc').read_text(encoding='utf-8')
@@ -158,6 +159,8 @@ static void mk8_signal_styles(void) {''')
     text = replace(text, marker, marker + '\n    mk8_edit_event(e);')
     shutil.copyfile(SOURCE.parent / 'support/controller_edit.h', runtime / 'controller_edit.h')
     shutil.copyfile(SOURCE.parent / 'support/controller_tips.h', runtime / 'controller_tips.h')
+    shutil.copyfile(SOURCE.parent / 'support/wii_input.h', runtime / 'wii_input.h')
+    shutil.copyfile(SOURCE.parent / 'support/paired_input.h', runtime / 'paired_input.h')
     # Route the existing key bindings and both sticks to the selected guest player.
     text = replace(text, 'key_buttons | pad_buttons | touch_buttons_dpad()',
                    'mk8_player_keys(0).buttons | pad_buttons | touch_buttons_dpad()', 2)

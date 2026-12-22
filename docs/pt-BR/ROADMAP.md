@@ -6,6 +6,13 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real · **[próximo]** planejado para depois desta versão.
 
+## Versão 0.9.0
+
+- **[validação] Variantes em rede.** Uma corrida mundial com variantes foi concluída no Infinity no Windows. Falta conferir o Rustendo em uma partida real e ampliar os testes entre Windows e Linux. Até quatro jogadores locais podem usar o [seletor](GUIDE.md#variantes-cosméticas-nativas).
+- **[validação] Controles e tela dividida.** Repetir a sequência de duas pistas e saída pelo menu de pausa com cinco a oito controles físicos. O [teste com seis jogadores](log/controllers.md) já passou com comandos por script nos dois sistemas.
+- **[validação] Desempenho.** Comparar a frequência de atualização por jogador e a velocidade da corrida em mais GPUs. A [gravação paralela dos comandos gráficos](log/performance.md#tela-dividida-local) varia com o número de jogadores e a meta de cada câmera.
+- **[validação] Fluxo online.** Conferir o login, a busca de salas e a volta ao modo offline nos dois serviços. A 0.9.0 mantém **Iniciar offline** na seta ao lado de **Iniciar jogo**.
+
 ## Versão 0.8.1
 
 - **[validação] Rustendo entre casas.** Entrar e jogar pelo launcher funciona; a sala de um amigo ainda não chega ao jogo.
@@ -16,7 +23,7 @@ Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá
 
 ## Versão 0.8.0
 
-- **[validação] Infinity entre duas casas.** **Iniciar jogo** entra no online do Infinity (beta). Duas instâncias no mesmo PC correram num servidor local, por conexão direta e pelo relay. Falta: uma corrida entre duas casas pelo servidor oficial, Room ID e amigos entre casas, o relay pela internet e o Linux.
+- **[validação] Infinity entre duas casas.** O Infinity está disponível em **Jogar**. Duas instâncias no mesmo PC correram num servidor local, por conexão direta e pelo relay. Falta: uma corrida entre duas casas pelo servidor oficial, Room ID e amigos entre casas, o relay pela internet e o Linux.
 - **[validação] Vibração HD do DualSense por USB e movimento via DSU** (#377). Confirmar em controles físicos fora dos testes dos autores.
 - **[validação] Tela dividida para 5 a 8 jogadores.** Entradas por script chegaram a uma corrida com oito jogadores; controles físicos ainda pendentes.
 - **[visível] Pausas de shader em Dolphin Shoals.** A primeira montagem dos shaders da água pode pausar a corrida por 2 a 5 s com o cache vazio.

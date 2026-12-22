@@ -12,11 +12,13 @@
     <link rel="stylesheet" href="/installation.css" />
     <link rel="stylesheet" href="/workspace.css" />
     <link rel="stylesheet" href="/fsr.css" />
+    <link rel="stylesheet" href="/gamebanana.css" />
     <script src="/i18n.js" defer></script>
     <script src="/app.js" defer></script>
     <script src="/workspace.js" defer></script>
     <script src="/installation.js" defer></script>
     <script src="/fsr.js" defer></script>
+    <script src="/gamebanana.js" defer></script>
   </head>
   <body>
     <div id="notice-popup" hidden>
@@ -116,22 +118,152 @@
         <button id="mod-crash-ok" type="button" class="primary" autofocus>OK</button>
       </div>
     </dialog>
-    <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
-      <form id="mod-edit-form">
-        <h2 id="mod-edit-title">Instalar de um ZIP</h2>
-        <label for="mod-name">Nome do mod</label>
-        <input id="mod-name" type="text" maxlength="95" required autofocus>
-        <div id="mod-zip-fields">
-          <label for="mod-zip">Arquivo ZIP</label>
-          <div class="row">
-            <input id="mod-zip" type="text" spellcheck="false" required>
-            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo ZIP" hidden>Escolher</button>
+    <dialog id="gamebanana" aria-labelledby="gb-heading">
+      <header class="gb-heading">
+        <h2 id="gb-heading">GameBanana</h2><span>Mario Kart 8 Deluxe</span>
+        <button type="button" id="gb-folder" class="ghost" hidden>Abrir downloads</button>
+        <button type="button" id="gb-close" class="ghost" aria-label="Fechar">×</button>
+      </header>
+      <div id="gb-browser">
+        <aside>
+          <div id="gb-kinds">
+            <button data-kind="Mod" aria-pressed="true">Mods</button>
+            <button data-kind="Sound" aria-pressed="false">Sons e música</button>
+          </div>
+          <select id="gb-narrow" aria-label="Categorias"></select>
+          <nav id="gb-categories" aria-label="Categorias"></nav>
+          <label id="gb-track-filter" hidden>Pesquisar por nome da pista
+            <select id="gb-track"><option value="">Todas as pistas</option></select>
+          </label>
+        </aside>
+        <div class="gb-content">
+          <form id="gb-search" role="search">
+            <input id="gb-term" type="search" aria-label="Pesquisar por título" placeholder="Pesquisar por título" maxlength="100" autocomplete="off" />
+            <button type="submit" class="primary">Pesquisar</button>
+            <select id="gb-sort" aria-label="Ordenar por">
+              <option value="Newest">Mais recentes</option>
+              <option value="MostLiked">Mais curtidos</option>
+              <option value="MostDownloaded">Mais baixados</option>
+              <option value="LatestUpdated">Atualizados recentemente</option>
+            </select>
+          </form>
+          <div id="gb-grid" data-user-content></div>
+          <div class="gb-pager">
+            <span id="gb-count" role="status"></span>
+            <button id="gb-prev" class="ghost" aria-label="Página anterior" disabled>‹</button>
+            <span id="gb-page"></span>
+            <button id="gb-next" class="ghost" aria-label="Próxima página" disabled>›</button>
           </div>
         </div>
+      </div>
+      <div id="gb-detail" hidden>
+        <div class="gb-links">
+          <button id="gb-back" class="ghost">Voltar aos resultados</button>
+          <button id="gb-source" class="link">Ver no GameBanana</button>
+        </div>
+        <div class="gb-summary">
+          <div id="gb-selected" data-user-content></div>
+          <section aria-labelledby="gb-files-heading">
+            <h3 id="gb-files-heading">Arquivos</h3>
+            <p class="hint">Baixar não instala nem ativa o mod. Confira a compatibilidade e as instruções do autor antes de instalar.</p>
+            <div id="gb-files" data-user-content></div>
+            <div id="gb-progress" hidden>
+              <progress id="gb-bar" aria-label="Progresso do download"></progress>
+              <button id="gb-cancel" class="ghost">Cancelar</button>
+            </div>
+            <p id="gb-state" class="hint" role="status"></p>
+            <p id="gb-path" data-user-content hidden></p>
+            <button id="gb-install" class="primary" hidden>Instalar de um arquivo</button>
+            <p id="gb-locked" class="hint">Aguarde o fim da operação para instalar mods.</p>
+          </section>
+        </div>
+      </div>
+      <p id="gb-error" class="error" role="alert" hidden></p>
+    </dialog>
+    <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
+      <form id="mod-edit-form">
+        <h2 id="mod-edit-title">Instalar de um arquivo</h2>
+        <div id="mod-name-fields">
+          <label for="mod-name">Nome do mod</label>
+          <input id="mod-name" type="text" maxlength="95" required autofocus>
+        </div>
+        <div id="mod-zip-fields">
+          <label for="mod-zip">Mod (ZIP, RAR ou 7Z)</label>
+          <div class="row">
+            <input id="mod-zip" type="text" spellcheck="false" required>
+            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo de mod" hidden>Escolher</button>
+          </div>
+        </div>
+        <p id="mod-reading" class="hint" role="status" hidden>Lendo o pacote…</p>
+        <section id="mod-collection" hidden>
+          <div class="row">
+            <input id="mod-filter" type="search" aria-label="Filtrar pastas" placeholder="Filtrar pastas">
+            <button id="mod-select" type="button" class="ghost">Selecionar visíveis</button>
+            <button id="mod-clear" type="button" class="link">Limpar seleção</button>
+          </div>
+          <div id="mod-choices" data-user-content></div>
+          <p id="mod-empty" class="hint" hidden>Nenhuma pasta encontrada.</p>
+          <p id="mod-count" class="hint" role="status"></p>
+            <p id="mod-hidden-count" class="hint" role="status" hidden></p>
+          <label id="mod-variants-field"><input id="mod-variants" type="checkbox">Usar os pilotos como variantes</label>
+          <p class="hint">Cada pasta será instalada como um mod separado e desativado.</p>
+        </section>
         <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
         <div class="row">
           <button id="mod-edit-cancel" type="button" class="ghost">Cancelar</button>
           <button id="mod-edit-submit" type="submit" class="primary">Instalar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="mod-usage-dialog" class="confirmation-dialog" aria-labelledby="mod-usage-title">
+      <form id="mod-usage-form">
+        <h2 id="mod-usage-title" data-user-content></h2>
+        <p id="mod-usage-detected" class="hint" role="status"></p>
+        <fieldset id="mod-usage-options" hidden>
+          <legend>Usar como</legend>
+          <label class="mod-mode">
+            <input type="radio" name="mode" value="replacement">
+            <span><strong>Substituição</strong>Aplica os arquivos do mod em todo o jogo.</span>
+          </label>
+          <label class="mod-mode" id="mod-variant-option">
+            <input type="radio" name="mode" value="variant">
+            <span><strong>Variante</strong><span id="mod-variant-hint"></span></span>
+          </label>
+          <label class="mod-mode" id="mod-link-option">
+            <input type="radio" name="mode" value="link">
+            <span><strong>Complemento</strong>Usa estes arquivos apenas com uma variante de piloto.</span>
+          </label>
+          <label id="mod-variant-name"><span id="mod-variant-name-title">Nome no jogo</span>
+            <input id="mod-variant-label" maxlength="56" type="text" spellcheck="false">
+          </label>
+          <section id="mod-drivers" aria-labelledby="mod-drivers-title" hidden>
+            <div class="mod-drivers-heading">
+              <strong id="mod-drivers-title">Pilotos do pacote</strong>
+              <span id="mod-driver-count" role="status"></span>
+            </div>
+            <div class="mod-drivers-tools">
+              <input type="search" id="mod-driver-filter" aria-label="Filtrar por nome ou piloto" placeholder="Filtrar por nome ou piloto">
+              <button type="button" id="mod-driver-select" class="ghost">Selecionar visíveis</button>
+              <button type="button" id="mod-driver-clear" class="link">Desmarcar visíveis</button>
+            </div>
+            <div class="mod-driver-head"><span>Piloto original</span><span>Nome no jogo</span></div>
+            <div id="mod-driver-list"><p id="mod-driver-empty" class="hint" hidden>Nenhum piloto encontrado.</p></div>
+          </section>
+          <div id="mod-link-fields">
+            <label>Variante de destino
+              <select id="mod-link-target" required><option value="">Escolha uma variante</option></select>
+            </label>
+            <fieldset id="mod-link-assets">
+              <legend>Arquivos a vincular</legend>
+              <div id="mod-link-roles"></div>
+            </fieldset>
+          </div>
+        </fieldset>
+        <p class="hint" id="mod-usage-help" hidden></p>
+        <p id="mod-usage-error" class="hint error" role="alert" hidden></p>
+        <div class="row">
+          <button id="mod-usage-cancel" type="button" class="ghost">Cancelar</button>
+          <button id="mod-usage-save" type="submit" class="primary" disabled>Salvar</button>
         </div>
       </form>
     </dialog>
@@ -262,11 +394,11 @@
                 <div class="file-tile" id="tile-dlc">
                   <span class="ft-icon" aria-hidden="true">D</span>
                   <span class="ft-text"><strong>DLC (opcional)</strong><small>Booster Course Pass v65536 · arquivo .nsp/.nsz</small></span>
-                  <input id="prepare-dlc-package" aria-label="DLC opcional" spellcheck="false" placeholder="Deixe vazio para preparar sem importar DLC" />
+                  <input id="prepare-dlc-package" aria-label="DLC opcional" aria-describedby="prepare-dlc-hint" spellcheck="false" placeholder="Deixe vazio para preparar sem importar DLC" />
                   <button type="button" class="ghost" data-browse="prepare-dlc-package" data-kind="dlc" aria-label="Escolher DLC" hidden>Escolher</button>
                 </div>
               </div>
-              <p class="hint">A DLC selecionada será importada após a build, na mesma preparação. Se já instalou uma DLC, deixar o campo vazio mantém a configuração atual. Você também pode importar depois em Instalar → Conteúdo adicional.</p>
+              <p id="prepare-dlc-hint" class="hint">O launcher importa a DLC selecionada após a build. Deixe o campo vazio para manter a DLC e a configuração atuais. Para importar depois ou ativar a DLC, acesse Jogar → Conteúdo adicional → Booster Course Pass.</p>
             </div>
           </article>
 
@@ -537,6 +669,7 @@
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
             </div>
+            <button id="play-drafts" type="button" class="ghost" hidden>O jogo usará os ajustes salvos. Revisar alterações</button>
           </div>
           <div class="play-shortcuts" role="group" aria-label="Opções do jogo">
             <button type="button" id="play-saves" aria-expanded="false" aria-controls="play-saves-panel"><span>Saves</span><small>Veja e gerencie os dados salvos</small></button>
@@ -652,28 +785,35 @@
               </fieldset>
             </article>
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
-              <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled>
+              <p id="romfs-mod-import-status" class="hint" role="status" hidden></p>
                 <div class="row">
-                  <button type="button" class="ghost" id="install-mod">Instalar de um ZIP</button>
-                  <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+                  <button type="button" id="browse-gamebanana">Explorar GameBanana</button>
+                  <button type="button" class="ghost" id="install-mod" disabled>Instalar de um arquivo</button>
+                  <button type="button" class="ghost" id="open-mods" hidden disabled>Abrir pasta de mods</button>
                   <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
                 </div>
                 <div id="mods-recovery" hidden>
                   <p class="hint">Os mods sinalizados estavam ativos durante a falha. Desative-os e reative um de cada vez para testar.</p>
-                  <button id="recover-mods" type="button" class="ghost">Desativar mods sinalizados</button>
+                  <button id="recover-mods" type="button" class="ghost" disabled>Desativar mods sinalizados</button>
                 </div>
                 <div id="romfs-mods-table" hidden>
-                  <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
-                  <div class="mods-table-scroll">
+                  <div class="row mod-filters">
+                    <input id="mod-search" type="search" aria-label="Buscar nos mods instalados" placeholder="Buscar nos mods instalados" spellcheck="false">
+                    <label><input id="mod-enabled-only" type="checkbox">Somente ativos</label>
+                    <button type="button" class="link" id="mod-clear-filters" hidden>Limpar filtros</button>
+                    <span id="mod-list-count" role="status"></span>
+                  </div>
+                  <p id="romfs-mods-order" class="hint"></p>
+                  <p id="mod-no-matches" class="row" hidden>Nenhum mod corresponde aos filtros.</p>
+                  <p id="mod-usage-unavailable" class="hint" hidden>Prepare o jogo com esta versão do launcher para usar variantes.</p>
+                  <fieldset class="mods-table-scroll" id="romfs-mods-list" aria-label="Mods RomFS" disabled>
                     <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">
-                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
+                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th id="mod-usage-column" scope="col">Usar como</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
                       <tbody id="romfs-mods-rows"></tbody>
                     </table>
-                  </div>
+                  </fieldset>
                 </div>
-              </fieldset>
               <p id="romfs-mods-empty" class="hint" hidden>Nenhum mod RomFS encontrado.</p>
-              <p id="romfs-mod-import-status" class="hint" role="status" hidden></p>
             </article>
           </section>
         </section>
@@ -751,7 +891,6 @@
           <section id="online-steam-panel" class="online-panel" aria-labelledby="online-steam">
             <div class="online-block">
               <p id="steam-state" role="status">Verificando a Steam…</p>
-              <p id="steam-detail" class="hint" hidden></p>
             </div>
             <div class="online-block">
               <h2>Convites e salas de amigos</h2>
@@ -761,10 +900,11 @@
             </div>
             <div class="online-block">
               <h2>Sua sala</h2>
-              <div class="row">
+              <p id="steam-detail" class="hint" hidden></p>
+              <fieldset id="steam-create" class="row" aria-describedby="steam-state steam-detail" disabled>
                 <button id="steam-host" type="button">Criar sala</button>
                 <button id="steam-host-manual" type="button">Criar sala manual</button>
-              </div>
+              </fieldset>
               <div id="steam-room" hidden>
                 <p id="peers" role="status"></p>
                 <div class="row">
@@ -807,11 +947,11 @@
               <div class="row">
                 <button id="update-check" class="ghost">Verificar atualizações</button>
                 <button id="update-install" class="primary" disabled>Atualizar agora</button>
-                <button id="update-portable" class="primary" hidden disabled>Baixar ZIP portátil</button>
+                <button id="update-portable" class="ghost" hidden disabled>Baixar ZIP portátil</button>
               </div>
               <p id="update-help" class="fine">As atualizações vêm dos Releases do projeto e passam por verificação SHA-256. Seus arquivos, builds e saves ficam.</p>
               <div id="portable-update-help" hidden>
-                <p class="fine">Depois de baixar, feche o jogo e o launcher. Extraia só o Launcher.exe do ZIP e substitua o executável na pasta portátil. Mantenha portable.txt e a pasta portable.</p>
+                <p class="fine">Atualizar agora troca os arquivos desta cópia portátil e reabre o launcher; portable.txt e a pasta portable (saves, configurações e builds) ficam. Se preferir, baixe o ZIP e, com o jogo e o launcher fechados, substitua só o Launcher.exe.</p>
                 <p id="portable-update-saved" hidden><code class="storage-path" id="portable-update-path" data-user-content></code></p>
                 <button id="open-updates" class="ghost" hidden>Abrir pasta de atualizações</button>
               </div>
@@ -820,10 +960,15 @@
               <h2>Relatório de problemas</h2>
               <p class="muted">Junta os logs do jogo, da preparação e das ferramentas num .zip. Caminhos pessoais são ocultados; saves e chaves não entram.</p>
               <div class="row">
-                <button id="report" class="primary">Gerar relatório</button>
+                <button id="report" class="primary" aria-describedby="report-run">Gerar relatório</button>
                 <button id="open-reports" class="ghost" hidden>Abrir pasta</button>
               </div>
+              <div id="report-run" hidden>
+                <p id="report-source" class="hint"></p>
+                <label><input type="checkbox" id="report-png" checked><span>Incluir imagens disponíveis neste ZIP. Elas podem mostrar nomes de jogadores.</span></label>
+              </div>
               <p id="report-path" class="hint"></p>
+              <p id="report-images" class="hint" role="status" hidden></p>
               <div class="debug-mode">
                 <label for="debug-profile">Modo de depuração</label>
                 <select id="debug-profile" aria-describedby="debug-detail debug-scope" disabled>
@@ -837,7 +982,7 @@
               <p id="debug-detail" class="hint" aria-live="polite"></p>
               <div id="debug-incidents" hidden>
                 <p class="hint">Pressione F10 no jogo para registrar até 30 s antes e 5 s depois do problema. Até três registros por execução.</p>
-                <label><input id="debug-png" type="checkbox"><span>Incluir imagens do jogo no ZIP (podem mostrar nomes de jogadores)</span></label>
+                <label><input id="debug-png" type="checkbox"><span id="debug-capture-label">Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.</span></label>
               </div>
               <p id="debug-update" class="hint" hidden>Atualize a build do jogo para registrar problemas com F10.</p>
               <p id="debug-scope" class="fine"></p>
@@ -872,6 +1017,8 @@
       <div id="settings-actions" class="row settings-actions" hidden>
         <button type="submit" form="game-settings" id="settings-save" class="primary" disabled>Salvar configurações</button>
         <span id="settings-pending" class="hint" role="status"></span>
+        <button type="button" id="settings-provider" class="ghost" hidden>Ver em Imagem</button>
+        <span id="settings-error" class="field-error" role="alert" hidden></span>
       </div>
     </div>
 

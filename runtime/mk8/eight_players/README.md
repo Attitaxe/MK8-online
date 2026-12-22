@@ -29,6 +29,7 @@ Changes to the mod's source are marked `MK8-online:`:
 - `mk8dx::Fn` returns a guest call; the six vtable calls and five function-pointer calls through game memory too;
 - `__builtin_return_address(0)` / `__builtin_frame_address(0)` are the guest caller's `x30` / `x29`;
 - the NVN viewport/scissor hooks (logging only) leave the game's function slots unchanged (they are host functions here);
+- the VS course picker keeps the selected local player count across races. The quit snapshot holds up to four records.
 - the AArch64 crash report (`ExcDiagHook`) and `exl_exception_entry` are not compiled for this host.
 
 The release options of the mod's `scripts/build.sh` are fixed in `lib.hpp`.

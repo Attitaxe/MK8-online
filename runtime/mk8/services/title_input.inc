@@ -144,6 +144,11 @@ void mk8_title_after_events(void) {
 }
 
 void mk8_title_pump(void) {
+    // A miscentered SDL axis can stop producing events while the physical stick is moving.
+    for (unsigned i = 0; i <= EXTRA_PADS; ++i) {
+        if (!mk8_wii_poll(*mk8_primary_slot(i))) continue;
+        if (i) recompute_extra(i - 1); else recompute_pad();
+    }
     int title_state = mk8_title_state;
     bool waiting = mk8_claim_waiting(title_state) || title_state == MK8_TITLE_ARMED;
     unsigned visit = mk8_title_visit;
@@ -164,6 +169,16 @@ void mk8_title_pump(void) {
 }
 
 bool mk8_title_event(const SDL_Event *e, bool captured) {
+    if ((e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+        e->gbutton.button < 32) {
+        Mk8WiiWake *wake = mk8_wii_wake(SDL_GetGamepadFromID(e->gbutton.which));
+        if (wake && e->type == SDL_EVENT_GAMEPAD_BUTTON_UP)
+            wake->held &= ~(1u << e->gbutton.button);
+        else if (wake && SDL_GetTicks() - wake->opened < 80) {
+            wake->held |= 1u << e->gbutton.button;
+            return true;
+        }
+    }
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         mk8_lan_claim_key = SDL_SCANCODE_UNKNOWN;
         mk8_lan_pointer.type = 0;
@@ -242,7 +257,11 @@ bool mk8_title_event(const SDL_Event *e, bool captured) {
         // fall through
     case SDL_EVENT_FINGER_DOWN:
         if (!focused) break;
-        mk8_title_choose(0, 0);
+        // A title click confirms the current P1 grip, including both halves of a Joy-Con pair.
+        if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && state != MK8_LAN_WAIT && pad)
+            mk8_title_choose(SDL_GetGamepadID(pad), mk8_partner[0] ? SDL_GetGamepadID(mk8_partner[0]) : 0);
+        else
+            mk8_title_choose(0, 0);
         if (state == MK8_LAN_WAIT && mk8_lan_chosen) { mk8_lan_pointer = *e; return true; }
         return mk8_title_state == MK8_TITLE_ACCEPTED;
     }

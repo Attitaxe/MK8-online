@@ -37,17 +37,34 @@ static char g_overlay'''),
     ])
     # Both the launcher and the game use the last enabled layer for each file.
     adapt('usermods.h', [
+        ('    bool enabled;', '    bool enabled;\n    bool variant;'),
         ('void usermods_move(', 'bool usermods_move('),
         ('int usermods_conflicts(', '''enum { MK8_PRESET_READ, MK8_PRESET_SAVE, MK8_PRESET_LOAD, MK8_PRESET_NAME=48 };
 bool mk8_mod_preset(int slot, int action, char name[MK8_PRESET_NAME]);
+bool mk8_variants_changed(void);
 int mk8_shared_mods(int i, int *indices, int cap);
 int usermods_conflicts('''),
         ('bool usermods_remove(int i);              // deletes its folder', ''),
         ('void usermods_set_enabled(', 'bool usermods_set_enabled('),
     ], omit=('// On / off. Turning one on', 'void usermods_set_enabled('))
     adapt('usermods.c', [
+        # An enrolled mod contributes aliases to the selector, never global RomFS replacements.
+        # Keep it in the installed list, change detection and crash recovery.
+        ('    read_info(id, &e->m);', '''    read_info(id, &e->m);
+    snprintf(p, sizeof p, USERMODS_DIR "/%s/variant.json", id);
+    struct stat marker;
+    e->m.variant = !stat(p, &marker);'''),
+        ('        int w = snprintf(buf + l,', '        if (g_e[i].m.variant) continue;\n        int w = snprintf(buf + l,'),
+        ('        found = (size_t)snprintf(out, cap,', '        if (g_e[i].m.variant) continue;\n        found = (size_t)snprintf(out, cap,'),
+        ('    read_files(a), read_files(b);', '    if (a->m.variant || b->m.variant) return false;\n    read_files(a), read_files(b);'),
+        ('static void scan_locked(void) {', 'static void scan_locked(void) {\n    shared_index = -1;'),
         ('static void save_ini(void);', 'static bool save_ini(void);'),
-        ('static void save_ini(void) {', '#include <SDL3/SDL_filesystem.h>\nstatic bool save_ini(void) {'),
+        ('static void save_ini(void) {', '''#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_timer.h>
+// All toggles, moves and preset loads go through save_ini under g_lock.
+static int shared_index = -1;
+static bool save_ini(void) {
+    shared_index = -1;'''),
         ('    if (!f) return;\n    fputs("# The installed', '    if (!f) return false;\n    fputs("# The installed'),
         ('    fclose(f);\n    remove(INI);\n    rename(INI ".tmp", INI);', """    bool ok = !ferror(f);
     if (fclose(f)) ok = false;
@@ -85,11 +102,21 @@ bool usermods_move(int i, int delta) {
 }
 // Use indices, since display names may repeat or contain commas.
 int mk8_shared_mods(int i, int *indices, int cap) {
+    static int matches[MAX_MODS], count;
+    if (!indices || cap <= 0) return 0;
     pthread_mutex_lock(&g_lock);
     ensure_scanned();
     int n = 0;
-    for (int k = 0; i >= 0 && i < g_n && k < g_n && n < cap; k++)
-        if (k != i && g_e[k].m.enabled && share_a_file(&g_e[i], &g_e[k])) indices[n++] = k;
+    if (i >= 0 && i < g_n && !g_e[i].m.variant) {
+        if (shared_index != i) {
+            shared_index = i;
+            count = 0;
+            for (int k = 0; k < g_n; k++)
+                if (k != i && g_e[k].m.enabled && share_a_file(&g_e[i], &g_e[k])) matches[count++] = k;
+        }
+        n = count < cap ? count : cap;
+        memcpy(indices, matches, n * sizeof *indices);
+    }
     pthread_mutex_unlock(&g_lock);
     return n;
 }
@@ -97,9 +124,13 @@ int usermods_conflicts("""),
         ('#include "rt.h"', '#include "rt.h"\n#include "hle.h"'),
         ('static char g_started[4096];', 'static char g_started[MAX_MODS * (sizeof g_e[0].m.id + 33) + 1];'),
         ('static bool g_started_set;', '''static bool g_started_set;
+// A guest reboot rebuilds ordinary overlays. Only a new process can load a new variant catalog.
+static char started_variants[sizeof g_started];
+static bool catalog_captured;
+extern bool mk8_variant_overlay(void);
 bool mk8_active_romfs_mods(void) {
     pthread_mutex_lock(&g_lock);
-    bool active = g_started_set && g_started[0];
+    bool active = g_started_set && (g_started[0] || (started_variants[0] && mk8_variant_overlay()));
     pthread_mutex_unlock(&g_lock);
     return active;
 }
@@ -109,6 +140,42 @@ RT_ON_RESET(installed_mods_reset) {
     g_started_set = false;
     pthread_mutex_unlock(&g_lock);
 }'''),
+        ('static void identity_locked(char *buf, size_t cap) {',
+         'static void identity_locked(char *buf, size_t cap, int variants) {'),
+        ('        size_t l = strlen(buf);', '''        if (variants >= 0 && g_e[i].m.variant != variants) continue;
+        size_t l = strlen(buf);'''),
+        ('    identity_locked(buf, cap);', '    identity_locked(buf, cap, -1);'),
+        ('    if (!g_started_set) identity_locked(g_started, sizeof g_started), g_started_set = true;',
+         '''    if (!catalog_captured) {
+        identity_locked(started_variants, sizeof started_variants, true);
+        catalog_captured = true;
+    }
+    if (!g_started_set) {
+        identity_locked(g_started, sizeof g_started, false);
+        g_started_set = true;
+    }'''),
+        ('bool usermods_changed_since_start(void) {', 'static bool changed_since_start(bool variants) {'),
+        ('    identity_locked(now, sizeof now);\n    bool changed = g_started_set && strcmp(now, g_started);',
+         '''    identity_locked(now, sizeof now, variants);
+    bool changed = g_started_set && strcmp(now, variants ? started_variants : g_started);'''),
+        ('bool usermods_find(', '''bool mk8_variants_changed(void) { return changed_since_start(true); }
+bool usermods_changed_since_start(void) { return changed_since_start(false) || mk8_variants_changed(); }
+bool usermods_find('''),
+        ('    if (!g_started_set || !g_started[0] || pthread_mutex_trylock(&g_lock)) return;', '''    if (pthread_mutex_trylock(&g_lock)) return;
+    bool variants = started_variants[0] && mk8_variant_overlay();
+    if (!g_started_set || (!g_started[0] && !variants)) { pthread_mutex_unlock(&g_lock); return; }'''),
+        (r'''    for (int i = 0; f && i < g_n; i++)
+        if (g_e[i].m.enabled && g_e[i].m.has_romfs) fprintf(f, "%s\n", g_e[i].m.id);''',
+         r'''    // Each snapshot line is id:file_count:bytes. IDs cannot contain ':' or newlines.
+    const char *loaded[] = {g_started, started_variants};
+    for (int i = 0; f && i <= variants; i++) {
+        for (const char *p = loaded[i]; *p; ) {
+            const char *colon = strchr(p, ':'), *end = strchr(p, '\n');
+            if (!colon || !end || colon >= end) break;
+            fprintf(f, "%.*s\n", (int)(colon - p), p);
+            p = end + 1;
+        }
+    }'''),
         ('    if (g_n >= MAX_MODS || find_id(id) >= 0) return;', '''    if (!*id || *id == '#' || !strcmp(id, ".") || !strcmp(id, "..") || strpbrk(id, "/\\\\:=\\r\\n") ||
         strlen(id) >= sizeof g_e[0].m.id || g_n >= MAX_MODS || find_id(id) >= 0) return;'''),
     ], omit=('void usermods_set_enabled(', 'int usermods_conflicts('))

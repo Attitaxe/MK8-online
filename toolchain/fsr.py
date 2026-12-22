@@ -27,9 +27,7 @@ CALL = ANCHOR + """    if (mk8_temporal_requested()) { extern VkImageView mk8_fs
       if (fsr4) { vk_full_barrier(cb); vk_frame_resume(); return fsr4; } }
 """
 
-# (toolchain/fsr_fg.py and dlss_fg.py extend this exact condition. The Windows launcher sets
-# MK8_FSR4_CAPTURE with a temporal provider: apps/launcher/src/graphics.rs.)
-CAPTURE = """    if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_pass_depth && g_pass_depth->backend) {
+CAPTURE = """    if (g_pass_depth && g_pass_depth->backend && mk8_depth_requested()) {
         TexBackend *db = (TexBackend *)g_pass_depth->backend;
         if (db->image && db->width >= 640 && db->height >= 360 && db->width * 9 == db->height * 16) {
             // Frame generation consumes the depth at the presented size: its FFX context is created
@@ -38,7 +36,7 @@ CAPTURE = """    if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_p
             // depth_copy pass the upscaler uses. Only for FG, and only when the aspects match;
             // FG off keeps the render-size capture unchanged.
             uint32_t cw = db->width, ch = db->height;
-            if (getenv("MK8_FSR_FG") && g_vk.sc_extent.width && g_vk.sc_extent.height &&
+            if (mk8_depth_flag(getenv("MK8_FSR_FG")) && g_vk.sc_extent.width && g_vk.sc_extent.height &&
                 db->width * g_vk.sc_extent.height == db->height * g_vk.sc_extent.width)
                 cw = g_vk.sc_extent.width, ch = g_vk.sc_extent.height;
             static int cap_log;
@@ -133,6 +131,15 @@ static bool mk8_temporal_requested(void) {
     // Linux selects the provider on the launcher's FSR page (apps/launcher/src/fsr), not in the game menu.
     return requested != 0;
 #endif
+}
+static bool mk8_depth_flag(const char *value) {
+    return value && *value && strcmp(value, "0") != 0;
+}
+static bool mk8_depth_requested(void) {
+    if (mk8_depth_flag(getenv("MK8_FSR_FG")) || mk8_depth_flag(getenv("MK8_DLSS_FG"))) return true;
+    if (!mk8_depth_flag(getenv("MK8_FSR4_CAPTURE"))) return false;
+    // Standalone depth diagnostics have no provider. Launcher requests follow the live upscaler.
+    return (!getenv("MK8_FSR4") && !getenv("MK8_DLSS")) || mk8_temporal_requested();
 }
 ''', 1)
     old = 'static NvnTexture *g_pass_depth;'
@@ -306,20 +313,42 @@ def prepare_settings(runtime):
     }''')
     replace('nvn/vulkan/exec.c', '    if (smaa) {  // SMAA 1x:', '    mk8_graphics_result(fsr ? "fsr1" : "native", b->width, b->height, ow, oh);\n    if (smaa) {  // SMAA 1x:')
     # Count based on the same wall-clock window. ImGui is also drawn on interpolated frames.
+    replace('ui/menu.mm', 'if (g_settings.show_fps || g_settings.show_memory) {',
+            'if ((g_settings.show_fps || g_settings.show_memory) && !mk8_settings_split_pause()) {')
+    replace('ui/menu.mm', 'ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, 16 * scale), 0, ImVec2(1, 0));',
+            '''unsigned tenths, target;
+        unsigned players = mk8_view_rate(&tenths, &target);
+        bool compact = players == 5 || players == 6;
+        // Leave the top-right item boxes clear. In the four-column layout the free space is in the middle.
+        float right = io.DisplaySize.x - 16 * scale;
+        if (players >= 2 && players <= 4) right = io.DisplaySize.x * 0.85f;
+        if (players >= 7) ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, 16 * scale), 0, ImVec2(0.5f, 0));
+        else ImGui::SetNextWindowPos(ImVec2(right, 16 * scale), 0, ImVec2(1, 0));''')
     replace('ui/menu.mm', 'static double t0, out_ratio;', 'static double t0, game_fps, present_fps;')
     replace('ui/menu.mm', 'out_ratio = dr ? 1.0 + (double)dg / dr : 1.0;',
             'if (t0 && now > t0) { game_fps = dr / (now - t0); present_fps = (dr + dg) / (now - t0); }')
     replace('ui/menu.mm', 'if (out_ratio > 1.05) ImGui::Text("%.0f fps (%.0f with frame generation)", io.Framerate, io.Framerate * out_ratio);\n            else ImGui::Text("%.0f fps", io.Framerate);',
-            'if (game_fps > 0) ImGui::Text("Game %.0f FPS | Output %.0f FPS | %.1f ms", game_fps, present_fps, 1000.0 / game_fps);')
+            '''if (game_fps > 0) {
+                Mk8MenuLanguage lang = mk8_menu_language();
+                const char *output = g_mk8_submitted_only ? mk8_menu_text(lang, "Submitted", "Enviados", "Enviados") :
+                                                           mk8_menu_text(lang, "Output", "Saída", "Salida");
+                if (compact) ImGui::Text("%.0f FPS | %.1f ms\\n%s %.0f", game_fps, 1000.0 / game_fps, output, present_fps);
+                else ImGui::Text("%.0f FPS | %s %.0f | %.1f ms", game_fps, output, present_fps, 1000.0 / game_fps);
+                if (players) ImGui::Text("%s %.1f / %u Hz", compact ? mk8_menu_text(lang, "View", "Vista", "Vista") :
+                                         mk8_menu_text(lang, "Per player", "Por jogador", "Por jugador"),
+                                         tenths / 10.0, target);
+            }''')
+    replace('ui/menu.mm', 'if (left) ImGui::Text("%llu MB (%llu MB left)",',
+            'if (left) ImGui::Text(compact ? "%llu MB\\n%llu MB left" : "%llu MB (%llu MB left)",')
     # Count real and repeated window submissions separately. A held frame can refresh
     # the display without the game rendering a new frame.
-    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;', 'extern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
-    replace('nvn/framegen.c', 'uint64_t g_fg_real, g_fg_generated;', 'uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
+    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;', 'extern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;\nunsigned mk8_view_rate(unsigned *tenths, unsigned *target);\nextern bool g_mk8_submitted_only;\nuint64_t mk8_output_frame_delta(bool *submitted_only);')
+    replace('nvn/framegen.c', 'uint64_t g_fg_real, g_fg_generated;', 'uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;\nbool g_mk8_submitted_only;')
     replace('ui/menu.mm', 'uint64_t dr = g_fg_real - real0, dg = g_fg_generated - gen0;', 'uint64_t dr = g_mk8_game_frames - real0, output = g_mk8_output_frames - gen0;')
     replace('ui/menu.mm', 'present_fps = (dr + dg) / (now - t0);', 'present_fps = output / (now - t0);')
     replace('ui/menu.mm', 'real0 = g_fg_real, gen0 = g_fg_generated, t0 = now;', 'real0 = g_mk8_game_frames, gen0 = g_mk8_output_frames, t0 = now;')
     replace('nvn/vulkan/device.c', 'else vk_frame_end(shot || req ? shot_path : NULL);',
-            'else vk_frame_end(shot || req ? shot_path : NULL);\n        g_mk8_output_frames++;\n        if (!g_held) g_mk8_game_frames++;')
+            'else vk_frame_end(shot || req ? shot_path : NULL);\n        g_mk8_output_frames += mk8_output_frame_delta(&g_mk8_submitted_only);\n        if (!g_held) g_mk8_game_frames++;')
     # Increment after the intermediate frame is submitted.
     replace('nvn/framegen.c', '    if (gen) g_fg_generated++;', '    // The Vulkan presenter counts the generated image after submission.')
     replace('nvn/vulkan/device.c', 'vk_frame_end(fg_base[0] ? gen_path : NULL);', 'vk_frame_end(fg_base[0] ? gen_path : NULL);\n                g_fg_generated++; g_mk8_output_frames++;')

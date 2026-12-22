@@ -2,6 +2,72 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Quitting the second VS Race with five to eight players — 2026-12-21
+
+With six local players in 4.0.1, finish Wii Mushroom Gorge, choose Wii Rainbow Road and quit from the regular pause menu. On Windows both `1f9df8ab` and `9c73a2d8` failed at `main+0x552240` reading address `0x50` for P5. The first race alone did not trigger it. The failure also occurred with scripted input.
+
+Returning to course selection called `main+0x869180` with four players. P5 and P6 already had missing entries before pause. The adapter now uses the selected count (5–8) for that call at `main+0x4fa260`. A separate snapshot at `main+0x551b70` only has room for four records. Its count stays within that limit so later indices cannot overwrite P1. The race itself keeps all players. Both changes require preparing the game again.
+
+After the fix the same six-player sequence returned to the menu on Windows and Ubuntu. P5 and P6 still controlled separate karts on the second track. Ubuntu also passed Thwomp Ruins to N64 Yoshi Valley. On Windows the offline launcher accepted pause and quit from P5 in Mario Kart Stadium. The compiled hook test covers counts 0–9 and an explicit switch to four. A retest with physical controllers is pending.
+
+## Controllers hidden by Steam Input in online games — 2026-12-21
+
+In 0.8.1 a player's controller worked offline, but online the game only answered to the keyboard. Their offline log listed the controller (3537:1010) only as a Windows GameInput device. Since 0.8.1 the launcher removes `SteamAppId` and `SteamGameId` from Infinity and Rustendo games on Windows, to keep Steam's shader recorder out, and the runtime started its GameInput reader only when one of them was present.
+
+The launcher now sets `MK8_STEAM_INPUT=1` when it removes either id, and the runtime starts the reader for that too. The ids stay out of the game and the Fossilize layer stays off. Automated tests cover the variable the online game receives and the condition that starts the reader. Not yet tested: a physical controller with Steam Input in an online game.
+
+## Windows pairing and rumble
+
+Press the red SYNC button on one new Wii Remote or Wii U Pro Controller and select **Settings → Launcher settings → Pair controller**. Windows authenticates the controller over Bluetooth and enables its HID service. The launcher verifies the connection and never removes existing pairings. If an old blank-PIN pairing prevents reconnection, remove only that controller in Windows before retrying.
+
+SDL's Wii driver treats any nonzero vibration as full motor power. The runtime skips rumble output for Nintendo devices `057e:0306` and `057e:0330`. The virtual test sends full-strength pulses to both sides of each model and checks that a Switch Pro in another slot can still vibrate.
+
+With the Windows 11 test launcher (`2780d008d186`), Windows reported the Wii U Pro as authenticated, remembered and connected. Runtime `b45f946de53f` detected the returning controller at least three times in the same MK8D 4.0.1 Mario Kart Stadium Time Trial with vibration intensity set to 100%. The Wii Remote Plus pairing test below used the same protocol outside the launcher.
+
+After the physical tests below, Windows build `4afe12abc2ed` extended the corrected readings to F1 navigation and the dead-zone meter. The virtual navigation test covers a held confirm button and an offset SDL axis. No physical F1 or Linux test was performed.
+
+## Wii Remote Plus
+
+Both Wii controllers ignore buttons held during the first 80 ms of a connection until released. The remote already resets sensor history and uses gravity for steering. In a Windows 11 Mario Kart Stadium Time Trial (MK8D 4.0.1, runtime `08b1e6e28a35`), the game detected two reconnections. The player confirmed that waking with 2 held and the remote tilted left kept the game paused. A fresh press resumed play, steering returned to neutral when level and worked both ways, and the motor stayed quiet at 100% intensity.
+
+Use the remote on its own, buttons facing you and D-pad on the left. With default bindings, **2** confirms and accelerates, **1** goes back and brakes, **A** uses an item, the rear **B** trigger hops and drifts, and **+** pauses. Use **−** in pause to switch between tilt and D-pad steering. Home opens settings. There is no dedicated rear-view button or right stick.
+
+On Windows 11 the classic wizard with a blank PIN connected the remote for one session. Windows remembered the remote without authenticating it. After power-off, pressing 2 flashed the LEDs once and did not reconnect. For the second test we replaced that pairing with a one-time Windows Bluetooth authentication using the red SYNC button and enabled the HID service. The game itself neither pairs nor forgets Bluetooth devices.
+
+SDL 3.4.18 reported Nintendo 057e:0306, 26 buttons, no hat and both sensors. The stock mapping referenced a missing hat. The runtime uses the dedicated remote buttons, rotates the D-pad and applies the same X/Z rotation to acceleration and angular velocity. The virtual fixture verifies input, motion, hints and reattachment. A player tested menu navigation and both steering modes in a Mario Kart Stadium Time Trial on MK8D 4.0.1 (Windows runtime `1b424fad1df0`). After authenticated pairing, the player powered off, waited ten seconds, woke the remote with 2 and confirmed that controls and tilt returned in the same race. The common 1/2 and minus prompts were added after this driving test.
+
+## Wii U Pro Controller
+
+On Windows 11 with MK8D 4.0.1 (runtime `08b1e6e28a35`), the Pro started centered and used the physical center correction on three reconnects. The player verified that holding A and the stick through wake did not confirm a selection or leave a steering offset. Navigation and steering worked after release at character select and in a Mario Kart Stadium Time Trial.
+
+SDL 3.4.18 takes the first reading on each axis as its center. Holding a stick while waking the controller shifted that center in the pairing test. When raw HID reports are available, the runtime waits for six stable readings near the physical center of each axis. A stick held to one side remains neutral until released. A normal start closes the extra reader. If raw reports are unavailable and the stick drifts, power off, wait ten seconds and wake with A with both sticks at rest.
+
+On the Windows 11 test PC, **Settings → Bluetooth & devices → Add device → Bluetooth** found the controller but disabled **Connect** with an empty PIN. The classic wizard (`DevicePairingWizard.exe`) accepted an empty PIN twice for `Nintendo RVL-CNT-01-UC`, but Windows remembered the controller without authenticating it.
+
+On Windows, the player verified all four D-pad directions on character select and left/right steering in a Mario Kart Stadium Time Trial with a physical Bluetooth controller (MK8D 4.0.1, runtime `7663b5bd86e7`).
+
+At character select, powering off the controller, waiting ten seconds and waking it with A restored the Windows Bluetooth connection but left the LEDs flashing. SDL 3.4.18 saw no change to the HID path. A delayed open also hit the Wii input timeout before SDL initialized the timer. Requesting a status report before opening the returning controller restored input in a standalone test.
+
+After a Wii U Pro disconnects, the Windows runtime checks the cached Bluetooth connection once per second and refreshes the Wii driver on wake. Recovery waits if another Wii Remote or Wii U Pro is still active. Restoring the player slot also reapplies the D-pad bindings. A virtual test reconnects Player 1 with a Switch Pro still assigned to Player 2.
+
+With runtime `6e312683c21d`, the same physical controller reconnected twice in one session after ten seconds off. The player confirmed A and the D-pad at character select, then steering, acceleration and pause in a Mario Kart Stadium Time Trial. Both returns produced SDL gamepad-added events without restarting or pairing again.
+
+The runtime enables SDL's Wii driver before gamepad initialization unless explicitly disabled. A Wii Remote Plus can report the same USB identifiers (`057e:0330`), so automatic prompts also check SDL's device name. The game sees a full controller and uses its own Switch Pro diagram.
+
+On Windows, SDL 3.4.18 opened a Bluetooth Wii U Pro and reported six axes including ZL/ZR, 15 buttons and rumble. The virtual test covered L+R assignment alongside a Switch Pro, both sticks, A/B, ZR, Nintendo prompts, rumble routing, the shared product ID and the driver opt-out.
+
+In a Mario Kart Stadium Time Trial the D-pad did nothing. The physical controller sent buttons 11–14 for up, down, left and right. SDL mapped them to hat 0 even though it reported zero hats. Replacing the hat bindings outright failed because SDL converted the new button bindings back to a hat. For this model with 15 buttons, zero hats and the affected mapping, the runtime keeps the hat bindings and appends the four buttons. All four directions then registered on the Bluetooth controller. The virtual test replays the faulty mapping and checks each direction and release in the guest.
+
+## Shared menu prompts (#423)
+
+The runtime matches the eight common 4.0.1 button textures (A, B, X, Y, L, R, ZL, ZR) by content after deswizzling. It changes the label on upload using the same binding snapshot as the controller hints. Changes to the family or bindings invalidate cached prompts. Automatic mode keeps the original artwork for keyboard and unrecognized controllers. Single sideways Joy-Cons, custom textures and unsupported bindings retain their original artwork.
+
+## Mouse clicks at the title screen
+
+On the MK8 4.0.1 title screen, a click used to select the keyboard and move the player 1 controller to another slot. A click now confirms the current controller or Joy-Con pair. With no controller in the first slot, it selects the keyboard. Keyboard, touch and direct LAN room selection are unchanged.
+
+At base commit `8378f457`, the new checks failed in two title scenarios and in the simulated Steam GameInput scenario. After the fix, all 43 scenarios in `test_mixed_gamepads.py` passed with virtual SDL devices, including a click before the first controller press. The tester confirmed that the controller still worked after clicking the title screen in the local build with Steam Input enabled.
+
 ## Extra rows in F1 after eight-player support — 2026-12-15
 
 The shared Settings layout initially showed all eight rows. F1 updates only the first five, leaving row 6 at the same height as the help panel. Rows 6–8 now start hidden until controller setup requests them. Regenerate the settings layout for existing builds. Verified the packed MK8 4.0.1 layout used by both cursor and fader pages and the compiled eight-seat controller test. In-game appearance still needs confirmation.

@@ -70,6 +70,16 @@ def main():
             finally:
                 child.terminate()
                 child.wait(timeout=10)
+                # Windows can keep the executable mapped briefly after wait() returns.
+                deadline = time.monotonic() + 10
+                while True:
+                    try:
+                        with (folder / "Launcher.exe").open("r+b"):
+                            break
+                    except PermissionError:
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.05)
     print("Windows portable startup and extracted host key passed")
 
 

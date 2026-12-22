@@ -5,6 +5,11 @@
 .config-modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .config-subnav { display: flex; margin-bottom: 1.1rem; }
 .config-subnav button { flex: 1; }
+@media (max-width: 32rem) {
+  .config-subnav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: var(--control-radius); }
+  #settings .config-subnav > button { border-radius: 0; }
+  .config-subnav button:nth-child(3)::before { display: none; }
+}
 :is(.config-modules, .config-subnav, .mii-creation-steps, .mii-area-tabs, .flow-addon-tabs, .flow-steps) button {
   min-width: 0;
   margin: 0;
@@ -46,7 +51,8 @@
 .config-modular .settings-grid .config-option { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, .85fr); align-items: center; gap: .8rem; padding: .75rem .55rem; border-bottom: 1px solid var(--line); border-left: 2px solid transparent; border-radius: 0; transition: background 120ms; }
 .config-modular .config-option:hover, .config-modular .config-option:focus-within { background: var(--surface); }
 .config-modular .settings-grid .config-option-active { border-left-color: var(--accent); background: var(--surface); }
-.config-option-copy { display: block; min-width: 0; }
+.config-modular .settings-grid .config-toggle-row { grid-template-columns: minmax(0, 1fr) auto; }
+.config-option-copy { display: block; min-width: 0; overflow-wrap: anywhere; }
 .camera-distance-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .3rem; }
 .camera-distance-controls input { text-align: center; }
 .camera-distance-controls input::-webkit-inner-spin-button { appearance: none; }
@@ -68,6 +74,9 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .binding-help { margin: .4rem 0 .75rem; }
 :is(#binding-dialog, .confirmation-dialog) { width: min(28rem, 90vw); padding: 1.25rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); }
 :is(#binding-dialog, .confirmation-dialog)::backdrop { background: rgb(0 0 0 / 65%); }
+#binding-prompt:focus { padding: .8rem; outline: 2px solid var(--accent); outline-offset: 2px; }
+#play-drafts { display: block; margin: .7rem auto 0; white-space: normal; }
+.settings-actions:has(#settings-error:not([hidden])) #settings-pending { display: none; }
 .config-controller-preview { width: min(100%, 20rem); margin: .4rem auto .7rem; }
 .config-controller-preview svg { width: 100%; height: auto; display: block; }
 .config-controller-preview [data-pad] { fill: url(#config-pad-rubber); stroke: #777c85; stroke-width: 1.2; }
@@ -76,10 +85,18 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .config-controller-preview .config-pad-shoulder text { font-size: 12px; fill: #e2e5ec; }
 .config-controller-preview .config-pad-light { fill: var(--accent); }
 .config-preview { min-width: 0; border-inline-start: 1px solid var(--line); padding-inline-start: 1.2rem; }
-@media (min-width: 821px) and (min-height: 550px) {
+@media (min-width: 961px) and (min-height: 550px) {
   .config-preview { position: sticky; top: 1rem; }
 }
-#config-theme-screenshot { display: block; width: 100%; height: auto; margin-top: 1rem; }
+.config-preview-frame { position: relative; overflow: hidden; margin-top: 1rem; border-radius: var(--control-radius); }
+#config-theme-screenshot { display: block; width: 100%; height: auto; }
+/* The old captures supply only the theme colors. Their menu categories and values are obsolete. */
+#config-theme-screenshot:has(+ #config-theme-name:not([hidden])) { filter: blur(14px); }
+#config-theme-name {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: white; font: 700 1.45rem var(--heading); text-shadow: 0 1px 5px #000;
+  background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 1.5rem 1.5rem, #0003;
+}
 .config-preview-label { color: var(--accent); font-size: .75rem; }
 .config-preview h2 { font: 600 1.5rem/1.15 var(--heading); letter-spacing: -.025em; margin: .6rem 0 .4rem; }
 .config-preview header > p { color: var(--muted); font-size: .85rem; }
@@ -92,7 +109,7 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
   .config-workspace.config-image { grid-template-columns: minmax(0, 1fr) minmax(260px, .85fr); gap: 1rem; }
   .config-modules button { font-size: .9rem; }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .config-workspace.config-image { grid-template-columns: minmax(0, 1fr); }
   .config-preview { border-inline-start: 0; border-top: 1px solid var(--line); padding: 1rem 0 0; }
   .config-modules button { padding-inline: .35rem; font-size: .8rem; }

@@ -1873,6 +1873,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1926,7 +1936,7 @@ dependencies = [
 
 [[package]]
 name = "mk8-build-manager"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "libc",
  "mk8-manifest",
@@ -1937,7 +1947,7 @@ dependencies = [
 
 [[package]]
 name = "mk8-installer"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "crc32fast",
  "mk8-manifest",
@@ -1949,7 +1959,7 @@ dependencies = [
 
 [[package]]
 name = "mk8-manifest"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1958,11 +1968,12 @@ dependencies = [
 
 [[package]]
 name = "mk8-online"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "flate2",
  "libc",
  "libloading 0.8.9",
+ "md-5",
  "mk8-build-manager",
  "mk8-installer",
  "mk8-manifest",
@@ -1976,14 +1987,15 @@ dependencies = [
  "tar",
  "tauri",
  "tauri-build",
- "tiny_http",
+ "tiny_http_dh",
+ "unicase",
  "webkit2gtk",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "mk8-session"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "libloading 0.8.9",
@@ -1997,7 +2009,7 @@ dependencies = [
 
 [[package]]
 name = "mk8-transport"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "chacha20poly1305",
  "rand",
@@ -3674,6 +3686,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiny_http_dh"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b52d7a88c96dcb1fddd21eeb97a9393a6369b533cc88f40a859b740390022c1"
+dependencies = [
+ "ascii",
+ "chunked_transfer",
+ "httpdate",
+ "log",
+]
+
+[[package]]
 name = "tinystr"
 version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3915,6 +3939,12 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"

@@ -23,7 +23,7 @@ static void tab_quit(float scale, bool in_game) {
         mk8_quit_save_failed=false;
         if (!in_game) opt_disable_next();
         if (opt_action(tr("Restart Game","Reiniciar jogo","Reiniciar juego"),"",
-            tr("Restart to apply settings and mods.","Reinicia e aplica ajustes e mods.","Reinicia y aplica ajustes y mods."))) ask=Restart;
+            tr("Restart without closing the game.","Reinicia sem fechar o jogo.","Reinicia sin cerrar el juego."))) ask=Restart;
         if (windowed && opt_action(tr("Return to Launcher","Voltar ao launcher","Volver al launcher"),"",
             tr("Close the game and show the launcher.","Fecha o jogo e mostra o launcher.","Cierra el juego y abre el launcher."))) ask=Launcher;
         if (opt_action(tr("Quit to Desktop","Sair para a área de trabalho","Salir al escritorio"),"",

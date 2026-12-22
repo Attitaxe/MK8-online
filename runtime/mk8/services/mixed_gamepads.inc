@@ -50,8 +50,104 @@ static unsigned mk8_pause_bindings(uint32_t host) {
     return buttons;
 }
 
+#include "paired_input.h"
+#include "ui/menu_language.h"
+
+static void SDLCALL mk8_wii_close(void *unused, void *value) {
+    Mk8WiiWake *wake = value;
+    if (wake->hid) SDL_hid_close(wake->hid);
+    SDL_free(wake);
+}
+
+static void mk8_wii_begin(SDL_Gamepad *device, bool pro) {
+    if (mk8_wii_wake(device)) return;
+    Mk8WiiWake *wake = SDL_calloc(1, sizeof *wake);
+    if (!wake) return;
+    // SDL's Wii U driver uses the first sample as center even at full lock.
+    if (pro && !SDL_IsJoystickVirtual(SDL_GetGamepadID(device))) {
+        const char *path = SDL_GetJoystickPathForID(SDL_GetGamepadID(device));
+        if (path) wake->hid = SDL_hid_open_path(path);
+    }
+    wake->opened = SDL_GetTicks();
+    SDL_SetPointerPropertyWithCleanup(SDL_GetGamepadProperties(device), "mk8.wii.wake", wake, mk8_wii_close, NULL);
+}
+
+// Report 0x3d carries LX, RX, LY, RY as little-endian 12-bit values. Never learn a held turn.
+static bool mk8_wii_report(Mk8WiiWake *wake, const Uint8 *report, int size) {
+    if (size != 22 || report[0] != 0x3d) return false;
+    int raw[4];
+    for (int i = 0; i < 4; ++i) {
+        static const int offsets[] = {1, 5, 3, 7};
+        int offset = offsets[i];
+        raw[i] = report[offset] | (report[offset+1] << 8);
+        if (raw[i] <= 0 || raw[i] >= 4095) return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!wake->center[i]) {
+            if (abs(raw[i] - 2048) > 160) {
+                wake->stable[i] = 0;
+                wake->corrected = true;
+                continue;
+            }
+            if (abs(raw[i] - wake->candidate[i]) > 16) {
+                wake->candidate[i] = raw[i];
+                wake->stable[i] = 0;
+            }
+            if (++wake->stable[i] < 6) continue;
+            wake->center[i] = raw[i];
+        }
+        // Match SDL's 100-unit dead zone and nominal 1000..3000 travel.
+        int delta = raw[i] - wake->center[i];
+        int range = delta < 0 ? wake->center[i] - 1000 : 3000 - wake->center[i];
+        int value = SDL_clamp(abs(delta) - 100, 0, range - 100) * 32767 / (range - 100);
+        wake->axis[i] = ((delta < 0) != (i & 1)) ? -value : value;
+    }
+    return true;
+}
+
+static bool mk8_wii_poll(SDL_Gamepad *device) {
+    Mk8WiiWake *wake = mk8_wii_wake(device);
+    if (!wake || !wake->hid) return false;
+    Uint64 now = SDL_GetTicks();
+    bool was_corrected = wake->corrected;
+    Uint8 report[64];
+    int count = 0;
+    // The F1 drift meter reads these axes under the same lock on the render thread.
+    SDL_LockJoysticks();
+    for (int n = 0; n < 64; ++n) {
+        count = SDL_hid_read_timeout(wake->hid, report, sizeof report, 0);
+        if (count <= 0) break;
+        if (mk8_wii_report(wake, report, count)) wake->last = now;
+    }
+    bool lost = count < 0 || now - (wake->last ? wake->last : wake->opened) > 250;
+    bool settled = wake->last && now - wake->opened >= 80;
+    if (!lost && !wake->corrected && settled) {
+        for (int i = 0; i < 4; ++i)
+            if (abs(SDL_GetGamepadAxis(device, (SDL_GamepadAxis)i)) > 4000)
+                wake->corrected = true;
+    }
+    if (lost || (!wake->corrected && settled)) {
+        LOG("[input] Wii U Pro sticks: %s\n", lost ? "no raw reports" : "centered");
+        SDL_hid_close(wake->hid);
+        wake->hid = NULL;
+    } else if (!was_corrected && wake->corrected)
+        LOG("[input] Wii U Pro sticks: using physical center after displaced start\n");
+    SDL_UnlockJoysticks();
+    return true;
+}
+
+static Uint32 mk8_wii_buttons(SDL_Gamepad *device, Uint32 host) {
+    Mk8WiiWake *wake = mk8_wii_wake(device);
+    if (!wake) return host;
+    // Ignore wake presses until released, without swallowing later presses on other buttons.
+    if (SDL_GetTicks() - wake->opened < 80) wake->held |= host;
+    wake->held &= host;
+    return host & ~wake->held;
+}
+
 // SDL still reports held shortcut buttons on every axis event after the menu consumes their press.
 static uint32_t mk8_filter_shortcut(unsigned player, SDL_Gamepad *primary, uint32_t host) {
+    host = mk8_wii_buttons(primary, host);
     uint32_t held = mk8_shortcut[player].buttons & host;
     if (held) {
         SDL_JoystickID id = mk8_shortcut[player].device;
@@ -73,6 +169,60 @@ static void mk8_rumble_attach(int player, SDL_Gamepad *device);
 static SDL_SpinLock mk8_name_lock;
 static uint16_t mk8_slot_names[1 + EXTRA_PADS][80];
 
+static bool mk8_wii_u_pro(SDL_Gamepad *device) {
+    // Wii Remote Plus shares PID 0330. SDL identifies the Pro after probing the extension.
+    if (SDL_GetGamepadVendor(device) != 0x057e || SDL_GetGamepadProduct(device) != 0x0330) return false;
+    const char *name = SDL_GetJoystickName(SDL_GetGamepadJoystick(device));
+    return name && !strcmp(name, "Nintendo Wii U Pro Controller");
+}
+
+static bool mk8_wii_remote(SDL_Gamepad *device) {
+    Uint16 pid = SDL_GetGamepadProduct(device);
+    if (SDL_GetGamepadVendor(device) != 0x057e || (pid != 0x0306 && pid != 0x0330)) return false;
+    SDL_Joystick *j = SDL_GetGamepadJoystick(device);
+    const char *name = SDL_GetJoystickName(j);
+    return name && !strcmp(name, "Nintendo Wii Remote") && SDL_GetNumJoystickButtons(j) == 26 &&
+           SDL_GetNumJoystickHats(j) == 0;
+}
+
+static void mk8_fix_wii_mapping(SDL_Gamepad *device) {
+    if (mk8_wii_remote(device)) {
+        mk8_wii_begin(device, false);
+        // SDL's dedicated remote buttons 15–25 remain distinct from extension and hat bindings.
+        SDL_JoystickID id = SDL_GetGamepadID(device);
+        char *mapping = SDL_GetGamepadMappingForID(id);
+        const char *stock = ",a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,"
+                            "guide:b5,start:b6,x:b2,y:b3,";
+        bool sideways = mapping && strstr(mapping, ",a:b17,b:b18,");
+        if (mapping && strstr(mapping, stock)) {
+            sideways = SDL_SetGamepadMapping(id, "*,*,a:b17,b:b18,x:b20,guide:b5,start:b19,"
+                "leftshoulder:b15,rightshoulder:b16,dpup:b25,dpdown:b24,dpleft:b22,dpright:b23,");
+            if (!sideways) LOG("[input] Wii Remote mapping failed: %s\n", SDL_GetError());
+        }
+        SDL_SetBooleanProperty(SDL_GetGamepadProperties(device), "mk8.wii.remote", sideways);
+        SDL_free(mapping);
+        return;
+    }
+    if (!mk8_wii_u_pro(device)) return;
+    mk8_wii_begin(device, true);
+    SDL_Joystick *stick = SDL_GetGamepadJoystick(device);
+    if (SDL_GetNumJoystickHats(stick) != 0 || SDL_GetNumJoystickButtons(stick) != 15) return;
+    // SDL 3.4.18 reports buttons 11–14 but binds them to a nonexistent hat.
+    // Append after the hat: SDL_FixupHIDAPIMapping converts button-only bindings back to hats.
+    SDL_JoystickID id = SDL_GetGamepadID(device);
+    char *mapping = SDL_GetGamepadMappingForID(id);
+    if (!mapping) return;
+    const char *hats = ",dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,";
+    if (strstr(mapping, hats) && !strstr(mapping, ",dpup:b")) {
+        char *fixed = NULL;
+        if (SDL_asprintf(&fixed, "%sdpdown:b12,dpleft:b13,dpright:b14,dpup:b11,", mapping) < 0 ||
+            !SDL_SetGamepadMapping(id, fixed))
+            LOG("[input] Wii U Pro D-pad mapping failed: %s\n", SDL_GetError());
+        SDL_free(fixed);
+    }
+    SDL_free(mapping);
+}
+
 static const char *mk8_attached_name(SDL_Gamepad *gamepad) {
     // SDL can reuse a mapping name across different devices of the same model.
     const char *name = SDL_GetJoystickName(SDL_GetGamepadJoystick(gamepad));
@@ -81,7 +231,7 @@ static const char *mk8_attached_name(SDL_Gamepad *gamepad) {
 
 static size_t mk8_device_name(const char *name, uint16_t out[81]) {
     size_t used = 0;
-    if (!name || !*name) name = "Unnamed controller";
+    if (!name || !*name) name = mk8_menu_text(mk8_menu_language(),"Unnamed controller","Controle sem nome","Mando sin nombre");
     while (*name && used < 80) {
         Uint32 cp = SDL_StepUTF8(&name, NULL);
         if (cp < 0x10000) out[used++] = (uint16_t)cp;
@@ -106,10 +256,18 @@ static size_t mk8_copy_name(uint16_t *out, const uint16_t *name, size_t length, 
     return keep;
 }
 
+static void mk8_controller_label(uint16_t row[80], const char *name) {
+    uint16_t label[81];
+    size_t n=mk8_device_name(name,label);
+    row[mk8_copy_name(row,label,n,79)]=0;
+}
+
 static void mk8_label_device(uint16_t row[80], SDL_Gamepad *primary, SDL_Gamepad *partner, bool keyboard) {
     if (!primary) {
-        if (keyboard) memcpy(row, u"Keyboard", sizeof(u"Keyboard"));
-        else memcpy(row, u"Unassigned", sizeof(u"Unassigned"));
+        Mk8MenuLanguage lang=mk8_menu_language();
+        const char *name=keyboard ? mk8_menu_text(lang,"Keyboard","Teclado","Teclado") :
+            mk8_menu_text(lang,"Unassigned","Sem atribuição","Sin asignar");
+        mk8_controller_label(row,name);
         return;
     }
     uint16_t left[81], right[81];
@@ -120,7 +278,7 @@ static void mk8_label_device(uint16_t row[80], SDL_Gamepad *primary, SDL_Gamepad
     }
     size_t m = mk8_device_name(mk8_attached_name(partner), right);
     if (n + 3 + m > 24) {
-        memcpy(row, u"Paired Joy-Cons", sizeof(u"Paired Joy-Cons"));
+        mk8_controller_label(row,mk8_menu_text(mk8_menu_language(),"Paired Joy-Cons","Par de Joy-Con","Par de Joy-Con"));
         return;
     }
     memcpy(row, left, n * sizeof(*row));
@@ -143,9 +301,8 @@ void mk8_controller_names(uint16_t out[4][80]) {
     _Static_assert(sizeof mk8_slot_names >= 4 * sizeof mk8_slot_names[0], "named rows exceed the seats");
     memcpy(out, mk8_slot_names, 4 * sizeof mk8_slot_names[0]);  // the four rows the settings page draws
     SDL_UnlockSpinlock(&mk8_name_lock);
-    if (!out[0][0]) memcpy(out[0], u"Keyboard", sizeof(u"Keyboard"));
-    for (unsigned i = 1; i < 4; i++)
-        if (!out[i][0]) memcpy(out[i], u"Unassigned", sizeof(u"Unassigned"));
+    for (unsigned i = 0; i < 4; i++)
+        if (!out[i][0]) mk8_label_device(out[i],NULL,NULL,i==0);
 }
 
 static uint64_t mk8_navigation_axes(uint64_t b, int x, int y) {
@@ -187,45 +344,4 @@ static void mk8_controller_filter_extra(int i,uint64_t *b,int32_t *lx,int32_t *l
         if (abs(*axes[j])<=8000) atomic_fetch_and(&mk8_extra_axes_held[i],~(1u<<j));
         else *axes[j]=0;
     }
-}
-
-static int mk8_gamepad_axis(SDL_Gamepad *left, SDL_Gamepad *right, SDL_GamepadAxis axis) {
-    if (!right) return SDL_GetGamepadAxis(left, axis);
-    switch (axis) {
-    case SDL_GAMEPAD_AXIS_LEFTX: return -(int)SDL_GetGamepadAxis(left, SDL_GAMEPAD_AXIS_LEFTY);
-    case SDL_GAMEPAD_AXIS_LEFTY: return SDL_GetGamepadAxis(left, SDL_GAMEPAD_AXIS_LEFTX);
-    case SDL_GAMEPAD_AXIS_RIGHTX: return SDL_GetGamepadAxis(right, SDL_GAMEPAD_AXIS_LEFTY);
-    case SDL_GAMEPAD_AXIS_RIGHTY: return -(int)SDL_GetGamepadAxis(right, SDL_GAMEPAD_AXIS_LEFTX);
-    default: return 0;
-    }
-}
-
-static uint32_t mk8_pair_buttons(SDL_Gamepad *left, SDL_Gamepad *right) {
-    // SDL HIDAPI Switch mini-mode maps the upright shoulders/triggers onto the paddles.
-    static const struct { SDL_GamepadButton input; unsigned output; } left_map[] = {
-        {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_DPAD_UP},
-        {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_DPAD_DOWN},
-        {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_DPAD_LEFT},
-        {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_LEFT_STICK},
-        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
-        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE2, PADB_LTRIGGER},
-    }, right_map[] = {
-        {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST},
-        {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST},
-        {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_NORTH},
-        {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_SOUTH},
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_START},
-        {SDL_GAMEPAD_BUTTON_GUIDE, SDL_GAMEPAD_BUTTON_GUIDE},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK},
-        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
-        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, PADB_RTRIGGER},
-    };
-    uint32_t buttons = 0;
-    for (size_t i = 0; i < SDL_arraysize(left_map); i++)
-        if (SDL_GetGamepadButton(left, left_map[i].input)) buttons |= 1u << left_map[i].output;
-    for (size_t i = 0; i < SDL_arraysize(right_map); i++)
-        if (SDL_GetGamepadButton(right, right_map[i].input)) buttons |= 1u << right_map[i].output;
-    return buttons;
 }

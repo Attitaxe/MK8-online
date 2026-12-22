@@ -16,12 +16,7 @@ The version lives in `Cargo.toml` (`[workspace.package]`) and in `apps/launcher/
 
 ## Through GitHub Actions (recommended)
 
-```powershell
-python scripts/release.py --bump 0.5.0   # updates Cargo.toml, tauri.conf.json and Cargo.lock
-git commit -am "Release 0.5.0"
-git tag v0.5.0
-git push origin master v0.5.0
-```
+Run `python scripts/release.py --bump 0.9.0` with the new version number. Review `Cargo.toml`, `apps/launcher/tauri.conf.json` and `Cargo.lock`. Include the notes and guides in the same change. Merge into `fix-chore`, then promote it to `master`. Check the remote URL, the exact `master` commit and the CI results before pushing the matching tag. A successful tagged workflow publishes the packages automatically.
 
 The tag triggers `.github/workflows/release.yml`:
 
@@ -52,7 +47,7 @@ python scripts/release.py --skip-package   # only re-copies target/portable/Laun
 
 The scripts resolve the output folder through `cargo metadata`: `target/` above means the configured `target_directory`, including when it is on another drive. Do not move or clean builds to match a literal example path.
 
-To publish already-tested binaries, prepare a draft from the `master` revision with the title and bilingual notes. Attach the setup, portable ZIP, amd64 AppImage and tar.gz, each with its SHA-256, plus the FFmpeg source and build script. Check the draft's hashes before making it public. When the tag already has a published release, the workflow checks the existing assets and keeps the tested binaries.
+To publish already-tested binaries, prepare a draft from the `master` revision with the title and notes in all three languages. Attach the setup, portable ZIP, amd64 AppImage and tar.gz, each with its SHA-256, plus the FFmpeg source and build script. Check the draft's hashes before making it public. When the tag already has a published release, the workflow checks the existing assets and keeps the tested binaries.
 
 ## What goes into the installer
 
@@ -67,8 +62,8 @@ To publish already-tested binaries, prepare a draft from the `master` revision w
 - [ ] Browser tests: `python -m unittest discover -s tests -p test_launcher_e2e.py` (with `MK8_TEST_RELAY_EXE` for the relay)
 - [ ] Install the setup into a temporary folder (`setup.exe /SILENT /DIR=... /DATADIR=... /DESKTOP=0 /NOLAUNCH`), open the launcher and uninstall with `Launcher.exe --uninstall /SILENT`; open the setup window and walk through all four screens
 - [ ] `docs/{en,pt-BR}/STATUS.md` and `ROADMAP.md` updated; no personal paths or game data in versioned files
-- [ ] `README.md` and `README.pt-BR.md` in sync, as well as each `docs/en` / `docs/pt-BR` pair; links and images checked
-- [ ] `python -m unittest discover -s tests -p test_launcher_languages.py`; check the launcher and installer in both languages, including persistence after restart
+- [ ] Check the README and contribution guides in English, Brazilian Portuguese and Spanish. Keep the `docs/en` and `docs/pt-BR` guides in sync. Verify images, download links and the versioned commands in both Linux guides.
+- [ ] `python -m unittest discover -s tests -p test_launcher_languages.py`; check the launcher and installer in all three languages and confirm the language survives a restart
 - [ ] Review new files, Git history and authorship metadata before opening the repository; `.gitignore` does not remove information already committed. Setting a public identity and `noreply` email for future commits does not change old ones
 - [ ] Separately review release assets, public logs and GitHub settings/secrets; the local scan does not cover those services
 - [ ] Use `scripts/package-launcher.py` for the public executable: packaging remaps Rust paths and enables `tauri/custom-protocol` so the development config directory is not embedded. Also check the binary's bytes and payload; the development executable in `target/release` contains the checkout path and is not a distribution package

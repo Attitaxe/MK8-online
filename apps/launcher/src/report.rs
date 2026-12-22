@@ -33,6 +33,20 @@ pub fn record_launch_failure(local: &Path, executable: &Path, error: &str) {
     }
 }
 
+/// A launch that worked but may misbehave (for example, the game started with Steam's overlay).
+pub fn record_launch_notice(local: &Path, notice: &str) {
+    let path = local.join("launch.log");
+    if crate::debug_options::plain(&path).is_ok() {
+        let _ = fs::write(
+            path,
+            redact(&format!(
+                "[launch] notice (unix time {})\n[launch] {notice}\n",
+                stamp()
+            )),
+        );
+    }
+}
+
 /// Ask the live runtime for a bounded scheduler snapshot before archiving game.log.
 pub fn capture_hang(local: &Path) -> &'static str {
     let signal = local.join("hang-request");
@@ -272,14 +286,15 @@ fn previous_game_logs(local: &Path, count: usize) -> Vec<PathBuf> {
     logs
 }
 
-/// Writes `reports/mk8-report-<time>.zip` and returns its path.
+/// Returns the ZIP path and the number of screenshots actually written.
 pub fn create(
     local: &Path,
     runtime: Option<&Path>,
     reason: &str,
     summary: Value,
     incidents: Option<&crate::debug_options::Incidents>,
-) -> Result<PathBuf> {
+    include_images: bool,
+) -> Result<(PathBuf, usize)> {
     let reports = folder(local);
     crate::debug_options::plain(&reports)?;
     fs::create_dir_all(&reports).map_err(|e| e.to_string())?;
@@ -292,7 +307,16 @@ pub fn create(
     );
     let stage = reports.join(format!("{name}.partial"));
     fs::create_dir(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
-    let result = fill(local, runtime, &stage, reason, summary, incidents).and_then(|files| {
+    let result = fill(
+        local,
+        runtime,
+        &stage,
+        reason,
+        summary,
+        incidents,
+        include_images,
+    )
+    .and_then(|files| {
         let zip = reports.join(format!("{name}.zip"));
         let mut cmd = crate::archive_command()?;
         cmd.arg("-a")
@@ -323,7 +347,7 @@ pub fn create(
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
-        Ok(zip)
+        Ok((zip, files.iter().filter(|f| f.ends_with(".png")).count()))
     });
     // (the staging folder was created above by this call: nothing else lives in it)
     let _ = fs::remove_dir_all(&stage);
@@ -359,6 +383,7 @@ fn fill(
     reason: &str,
     summary: Value,
     incidents: Option<&crate::debug_options::Incidents>,
+    include_images: bool,
 ) -> Result<Vec<String>> {
     let mut files = Vec::new();
     let mut sources: Vec<(String, PathBuf)> = vec![
@@ -404,7 +429,7 @@ fn fill(
                 continue;
             }
             sources.push((log, path));
-            if session.capture.screenshots {
+            if include_images && session.capture.screenshots {
                 let name = format!("incident-{i}.png");
                 if let Some(bytes) = incident_image(&session.dir.join(&name)) {
                     fs::write(stage.join(&name), bytes).map_err(|e| e.to_string())?;
@@ -498,13 +523,25 @@ mod tests {
         let stage = local.join("stage");
         fs::create_dir(&stage).unwrap();
         let collect = |s: &crate::debug_options::Incidents| {
-            fill(&local, None, &stage, "manual", json!({}), Some(s)).unwrap()
+            fill(&local, None, &stage, "manual", json!({}), Some(s), true).unwrap()
         };
         let files = collect(&session);
         assert!(files.iter().any(|f| f == "incident-1.log"));
         assert!(files.iter().any(|f| f == "hitch.log"));
         assert!(!files.iter().any(|f| f.ends_with(".png")));
         session.capture.screenshots = true;
+        let logs_only = fill(
+            &local,
+            None,
+            &stage,
+            "manual",
+            json!({}),
+            Some(&session),
+            false,
+        )
+        .unwrap();
+        assert!(logs_only.iter().any(|f| f == "incident-1.log"));
+        assert!(!logs_only.iter().any(|f| f.ends_with(".png")));
         fs::write(&image, &png[..8]).unwrap();
         assert!(!collect(&session).iter().any(|f| f.ends_with(".png")));
         fs::write(&image, png).unwrap();
@@ -644,14 +681,16 @@ mod tests {
         )
         .unwrap();
         fs::write(runtime.join("private-save.bin"), "never include").unwrap();
-        let zip = create(
+        let (zip, images) = create(
             &local,
             Some(&runtime),
             "test",
             json!({"build":"idle"}),
             None,
+            true,
         )
         .unwrap();
+        assert_eq!(images, 0);
         assert!(zip.is_file());
         assert_eq!(
             download(&local, zip.to_str()).unwrap(),

@@ -14,8 +14,8 @@ static bool save_preset(const char *path, const char *name) {
     if (!*name || strlen(name) >= MK8_PRESET_NAME) return false;
     for (const unsigned char *p = (const unsigned char *)name; *p; ++p)
         if (*p < 32) return false;
-    char temp[80];
-    snprintf(temp, sizeof temp, "%s.tmp", path);
+    char temp[96];
+    snprintf(temp, sizeof temp, "%s.%llu.tmp", path, (unsigned long long)SDL_GetTicksNS());
     FILE *f = fopen(temp, "wbx");
     if (!f) return false;
     fprintf(f, "%s\n", name);

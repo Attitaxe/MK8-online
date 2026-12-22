@@ -1,5 +1,9 @@
 # Registro técnico — Steam e multijogador
 
+## Integração opcional com a Steam (#446)
+
+Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Se a Steam já estiver conectada, reinicie o launcher. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.
+
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
 ## Votação da comunidade sobre o servidor online padrão; onde ficam os servidores — 17/12/2026
@@ -33,7 +37,7 @@ Verificação no Windows: `cargo fmt --check`, Clippy com `-D warnings`, `cargo 
 - O menu trata do Infinity, a menos que o launcher abra o jogo para o Nextendo (`MK8_NEXTENDO_TEST=1`). Cada texto que cita o serviço tem as duas versões (`Mk8OnlineLabel`), então o menu do Nextendo continua igual nesse caso. `runtime/mk8/ui/menu_infinity.h` preenche os dados que o overlay e o menu nativo já compartilham.
 - Durante uma execução, o launcher grava as salas do servidor em `RECOMP_INFINITY_STATUS`, e o jogo grava o id da pista em que corre em `RECOMP_INFINITY_RACE` (0 fora de uma corrida), no máximo uma vez por segundo e só quando muda. O launcher envia a pista com `PUT /seat/v1/sessions/:id/game` quando ela muda, ou a cada 15 s, e a resposta são as salas. Um servidor sem esse endereço aparece como um que não lista salas.
 - A pista é lida em `rules+0x1a0`, depois que `race_scene_players` confere os ponteiros até as regras.
-- No Windows, um jogo do Infinity abre sem `SteamAppId` e `SteamGameId`, e com a camada Fossilize da Steam desligada. Em uma corrida de 15/12/2026, o jogo de um dos jogadores carregou essa camada como o aplicativo 480 e parou por cerca de 25 s enquanto compilava shaders. A camada é suspeita, não causa comprovada. Sem esses ids, o runtime não acompanha o GameInput para controles do Steam Input; o SDL continua lendo os controles.
+- No Windows, um jogo do Infinity abre sem `SteamAppId` e `SteamGameId`, e com a camada Fossilize da Steam desligada. Em uma corrida de 15/12/2026, o jogo de um dos jogadores carregou essa camada como o aplicativo 480 e parou por cerca de 25 s enquanto compilava shaders. A camada é suspeita, não causa comprovada. Até a 0.8.1, sem esses ids, o runtime não acompanhava o GameInput para controles do Steam Input; agora acompanha ([Controles](controllers.md#controles-escondidos-pelo-steam-input-no-online--21122026)).
 - O menu da chave inglesa mostrava as linhas 6 a 8 do layout com texto de exemplo ("Featured Driver 1") até a página de controles ser aberta uma vez: o layout tem oito linhas desde a página de controles de 5-8 jogadores, e o menu só escondia as cinco dele. Agora ele as esconde sempre que é desenhado.
 
 Verificação no Windows: testes do launcher com servidor e jogo substitutos, testes do menu nativo nos dois modos, `cargo fmt --check` e Clippy, e o menu no jogo aberto no servidor oficial. Ainda não testado: a lista de salas e as pistas de um servidor real (precisam do DeluxeKartMP 0.3.0), um controle do Steam Input no Infinity, e o Linux.

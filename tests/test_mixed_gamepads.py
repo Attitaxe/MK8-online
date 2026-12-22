@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS / 'bin/SDL3.dll').is_file(), 'Native SDL toolchain required')
@@ -43,11 +43,11 @@ extern "C" int mk8_pause_owner(SDL_JoystickID id);
 extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
 ''' + chord + '\nextern "C" bool settings_test_chord(const SDL_Event *e,bool captured) { return mk8_settings_chord(e,captured); }', encoding='utf-8')
             bridge=out / 'chord.o'
-            build=subprocess.run([DEFAULT_COMPILER,'c++','-target','x86_64-windows-gnu','-O1','-I'+str(DEPS/'include'),
+            build=subprocess.run([*cflags(cpp=True),'-O1','-I'+str(DEPS/'include'),
                                   '-c',out/'chord.cpp','-o',bridge],env=compiler_env(),capture_output=True,text=True,timeout=90)
             self.assertEqual(build.returncode,0,build.stderr)
             exe = out / 'mixed.exe'
-            build = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            build = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                     '-I' + str(out), '-I' + str(runtime), '-I' + str(DEPS / 'include'),
                                     '-DMK8_TEST_TITLE_INPUT', '-I' + str(ROOT / 'runtime/mk8/support'),
                                     ROOT / 'tests/steam_gamepads_harness.c', ROOT / 'tests/fixtures/mixed_gamepads.c', ROOT / 'runtime/mk8/support/joycon_modes.c',
@@ -60,6 +60,10 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
                            'JOYSTICK_WGI', 'WINDOWS_GAMEINPUT', 'JOYSTICK_GAMEINPUT', 'JOYSTICK_GAMEINPUT_RAW'):
                 env['SDL_' + driver] = '0'
             for order, layout, expected in (
+                ('forward', None, 'wii-u-pro'),
+                ('forward', None, 'wii-remote'),
+                ('forward', None, 'wii-default'),
+                ('forward', None, 'wii-disabled'),
                 ('forward', None, 'title'),
                 ('forward', None, 'eighth-sideways'),
                 *((device, None, 'lan-claim') for device in ('keyboard', 'mouse', 'touch', 'pro', 'right', 'pair')),
@@ -101,10 +105,16 @@ extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
             ):
                 with self.subTest(order=order, layout=layout, run=expected):
                     scenario = env.copy()
+                    scenario.pop('SDL_JOYSTICK_HIDAPI_WII', None)
+                    if expected in ('wii-default', 'wii-disabled'):
+                        scenario.pop('SDL_JOYSTICK_HIDAPI')
+                    if expected == 'wii-disabled':
+                        scenario['SDL_JOYSTICK_HIDAPI_WII'] = '0'
                     if expected=='steam-title':
                         scenario['SDL_VIDEO_DRIVER']='dummy'
                         scenario.pop('SteamAppId',None)
                         scenario.pop('SteamGameId',None)
+                        scenario.pop('MK8_STEAM_INPUT',None)
                     if expected=='title-blocked':
                         scenario['LARECOMP_NO_USER_INPUT']='1'
                     if expected=='title-script':

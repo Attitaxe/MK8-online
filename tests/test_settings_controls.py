@@ -8,7 +8,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER,compiler_env
+from native import DEFAULT_COMPILER,cflags,compiler_env,sdl3_flags
 from host import DEPS,prepare_host_sources
 import settings_menu
 
@@ -24,7 +24,7 @@ class SettingsControlsTests(unittest.TestCase):
             menu=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
             (root/'fixture_quit.inc').write_text(
                 menu[menu.index('static int mk8_quit_choice;'):menu.index('static void tab_about(void) {')],encoding='utf-8')
-            subprocess.run([str(DEFAULT_COMPILER),'c++','-std=c++17','-O1','-UNDEBUG','-I'+str(root),'-I'+str(runtime),'-I'+str(imgui),
+            subprocess.run([*cflags(cpp=True),'-std=c++17','-O1','-UNDEBUG','-I'+str(root),'-I'+str(runtime),'-I'+str(imgui),
                             ROOT/'tests/fixtures/hub_language.cpp',runtime.parent/'imgui.cpp', *(imgui/name for name in ('imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp')),'-o',exe],
                            env=compiler_env(),check=True)
             subprocess.run([exe,'native-content'],cwd=root,env=dict(os.environ,MK8_SETTINGS_LANGUAGE='en',
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
 }
 ''',encoding='utf-8')
             exe=root/'actions.exe'
-            subprocess.run([DEFAULT_COMPILER,'cc','-UNDEBUG','-I'+str(ROOT/'runtime/mk8/ui'),probe,
+            subprocess.run([*cflags(),'-UNDEBUG','-I'+str(ROOT/'runtime/mk8/ui'),probe,
                             ROOT/'runtime/mk8/support/launcher_bridge.c','-o',exe],check=True,env=compiler_env())
             names=['MK8_MII_MENU_SIGNAL','MK8_ROOM_MENU_SIGNAL']
             env={k:v for k,v in os.environ.items() if k not in names}
@@ -130,7 +130,7 @@ int main() {
 }
 ''',encoding='utf-8')
             exe=root/'distance.exe'
-            result=subprocess.run([DEFAULT_COMPILER,'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
+            result=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
                                    root/'distance.cpp','-o',exe],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             result=subprocess.run([exe],capture_output=True,text=True,timeout=10)
@@ -166,6 +166,11 @@ int main() {
 #include <initializer_list>
 #include <cmath>
 #include <pthread.h>
+#ifdef _WIN32
+#define set_env(k, v) _putenv_s((k), (v))
+#else
+#define set_env(k, v) setenv((k), (v), 1)
+#endif
 #define CHECK(condition) do { if(!(condition)) { std::fprintf(stderr,"shortcut check failed: %s\n",#condition); std::exit(1); } } while(0)
 static std::atomic<bool> g_open,g_last_pad,g_text_busy,g_want_fullscreen_apply;
 static std::atomic<int> g_kbd;
@@ -223,7 +228,9 @@ static bool mk8_gfx_enabled() { return false; }
 static void mk8_gfx_fullscreen_apply(bool,bool,bool,unsigned,unsigned) {}
 static ImGuiKey key_from_scancode(SDL_Scancode) { return ImGuiKey_None; }
 static ImGuiKey key_from_pad(int) { return ImGuiKey_None; }
+#if !defined(__GLIBC__)
 static size_t strlcpy(char *out,const char *in,size_t count) { size_t n=std::strlen(in); if(count)std::snprintf(out,count,"%s",in);return n; }
+#endif
 ''' + child + '\n' + notice + '\n' + set_open + '\n' + toggle + '\n' + predicate + '\n' + event + r'''
 static std::atomic<bool> mk8_pads_apply;
 static void input_pads_reassign() {}
@@ -291,18 +298,27 @@ int main() {
     clock_ms+=9000; check_notice(nullptr,0);
     set_open(true); can_save=true; set_open(false);
     CHECK(legacy_saves==failed_save+1); check_notice(nullptr,0);
-    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint,1);
-    clock_ms+=10000; check_notice(mk8_lan_claim_hint,1);
+    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint.en,1);
+    clock_ms+=10000; check_notice(mk8_lan_claim_hint.en,1);
     menu_notice("Network notice",2);
     for(variant=0; variant<4; ++variant) check_notice("Network notice",1);
     variant=0;
-    clock_ms+=2000; check_notice(mk8_lan_claim_hint,1);
+    clock_ms+=2000; check_notice(mk8_lan_claim_hint.en,1);
     mk8_lan_claim_notice(0); check_notice(nullptr,0);
     mk8_lan_claim_notice(1); mk8_lan_claim_notice(2);
     clock_ms+=200; check_notice("Player 1 · Joy-Con (R)",1);
     clock_ms+=3200; check_notice(nullptr,0);
+    CHECK(!set_env("MK8_SETTINGS_LANGUAGE","pt-BR"));
+    mk8_lan_claim_notice(1); check_notice(mk8_lan_claim_hint.pt,1);
+    mk8_lan_claim_notice(2); clock_ms+=200; check_notice("Jogador 1 · Joy-Con (R)",1);
+    CHECK(!set_env("MK8_SETTINGS_LANGUAGE","es"));
+    shared_race=true;
+    CHECK(mk8_block_shared_settings());
+    check_notice("Los ajustes no están disponibles en carreras multijugador.",1);
+    clock_ms+=3400; shared_race=false;
+    CHECK(!set_env("MK8_SETTINGS_LANGUAGE",""));
     for(selected_theme=0;selected_theme<5;++selected_theme) for(const char *hub : {"","0","1"}) {
-        CHECK(!_putenv_s("MK8_MENU_PROTOTYPE",hub));
+        CHECK(!set_env("MK8_MENU_PROTOTYPE",hub));
         bool intercept=selected_theme==2;
         {
             // Start Race can be confirmed one tick before the F1 event arrives.
@@ -409,10 +425,10 @@ int main() {
 ''',encoding='utf-8')
             exe=root/'shortcuts.exe'
             imgui=ROOT/'upstream/smm2recomp/recomp/third_party/imgui'
-            result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2',
-                '-I'+str(DEPS/'include'),'-I'+str(imgui),'-I'+str(runtime/'ui'),'-I'+str(ROOT/'tests/fixtures'),
+            result=subprocess.run([*cflags(cpp=True),'-O2',
+                '-I'+str(imgui),'-I'+str(runtime/'ui'),'-I'+str(ROOT/'tests/fixtures'),
                 *(str(imgui/name) for name in ('imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp')),
-                str(root/'shortcuts.cpp'),str(DEPS/'lib/libSDL3.dll.a'),'-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
+                str(root/'shortcuts.cpp'),*sdl3_flags(),'-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
             result=subprocess.run([str(exe)],env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ.get('PATH','')),
                                   capture_output=True,text=True,timeout=10)
@@ -428,9 +444,9 @@ int main() {
             (root/'settings_ui_loop.inc').write_text(source[start:source.index('\n}',loop)+2],encoding='utf-8')
             exe=root/'loop.exe'
             deps=DEPS
-            result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
-                '-I'+str(root),'-I'+str(deps/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
-                str(ROOT/'tests/native_settings_event_loop.cpp'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
+            result=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
+                '-I'+str(root),'-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),'-I'+str(runtime),
+                str(ROOT/'tests/native_settings_event_loop.cpp'),*sdl3_flags(),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
             result=subprocess.run([str(exe)],env=dict(os.environ,PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH','')),
@@ -493,6 +509,7 @@ int main() {
     d.type=SDL_JOYSTICK_TYPE_GAMEPAD;d.naxes=SDL_GAMEPAD_AXIS_COUNT;d.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
     d.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;d.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;
     d.name="Settings live state test";
+    d.vendor_id=0x057e;d.product_id=0x0330;
     SDL_JoystickID ids[2];SDL_Joystick *sticks[2];SDL_Gamepad *pads[2];
     for(int i=0;i<2;i++) {
         ids[i]=SDL_AttachVirtualJoystick(&d);assert(ids[i]);
@@ -500,6 +517,33 @@ int main() {
         pads[i]=SDL_OpenGamepad(ids[i]);assert(pads[i]);
     }
     swapped=false;frame();
+    // An offset SDL axis and a held wake press must not move or confirm the menu.
+    Mk8WiiWake wake={};
+    wake.hid=(SDL_hid_device *)&wake;
+    wake.held=1u<<SDL_GAMEPAD_BUTTON_EAST;
+    SDL_PropertiesID props=SDL_GetGamepadProperties(pads[0]);
+    assert(SDL_SetPointerProperty(props,"mk8.wii.wake",&wake));
+    assert(mk8_wii_wake(pads[0])==&wake);
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,30000));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_EAST,true));frame();assert(!held);
+    wake.axis[0]=-30000;frame();assert(held==(1ull<<12));
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,0));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_EAST,false));
+    assert(SDL_ClearProperty(props,"mk8.wii.wake"));frame();assert(!held);
+    // The right half is enumerated first. Its face buttons must not also act as a second controller.
+    mk8_link_pair(pads[1],pads[0],true);
+    assert(SDL_SetJoystickVirtualButton(sticks[1],SDL_GAMEPAD_BUTTON_EAST,true));frame();assert(held==(1ull<<15));
+    assert(SDL_SetJoystickVirtualButton(sticks[1],SDL_GAMEPAD_BUTTON_EAST,false));
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,true));frame();assert(held==1);
+    swapped=true;frame();assert(!held);
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,false));frame();
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,true));frame();assert(held==2);
+    assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_SOUTH,false));swapped=false;frame();
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,30000));frame();assert(!held);
+    assert(SDL_SetJoystickVirtualAxis(sticks[1],SDL_GAMEPAD_AXIS_LEFTY,30000));frame();assert(held==(1ull<<12));
+    assert(SDL_SetJoystickVirtualAxis(sticks[0],SDL_GAMEPAD_AXIS_LEFTX,0));
+    assert(SDL_SetJoystickVirtualAxis(sticks[1],SDL_GAMEPAD_AXIS_LEFTY,0));
+    mk8_link_pair(pads[1],pads[0],false);frame();assert(!held);
     // No guest P1 poll; releases can be absent while SDL handles are reassigned.
     for(int i=0;i<24;i++) {
         assert(SDL_SetJoystickVirtualButton(sticks[0],SDL_GAMEPAD_BUTTON_DPAD_RIGHT,true));
@@ -534,9 +578,9 @@ int main() {
 }
 ''',encoding='utf-8')
             exe=root/'test.exe'
-            build=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
-                '-I'+str(DEPS/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
-                str(root/'test.cpp'),str(DEPS/'lib/libSDL3.dll.a'),
+            build=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
+                '-I'+str(ROOT/'runtime/mk8/ui'),'-I'+str(ROOT/'runtime/mk8/support'),
+                '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'),str(root/'test.cpp'),*sdl3_flags(),
                 '-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr[-3000:])
             env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ.get('PATH',''))

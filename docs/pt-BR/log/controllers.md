@@ -2,6 +2,72 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Saída da segunda corrida VS com cinco a oito jogadores — 21/12/2026
+
+Com seis jogadores locais na 4.0.1, conclua Wii Mushroom Gorge, escolha Wii Rainbow Road e saia pelo menu de pausa normal. No Windows, tanto `1f9df8ab` quanto `9c73a2d8` falharam em `main+0x552240` ao ler o endereço `0x50` para o quinto jogador. A primeira corrida isolada não provocou a falha. A reprodução com comandos simulados deu o mesmo resultado.
+
+A volta à seleção de pista chamava `main+0x869180` com quatro jogadores. O quinto e o sexto já estavam sem entradas antes da pausa. O adaptador agora usa a quantidade selecionada (5–8) nessa chamada em `main+0x4fa260`. Uma cópia separada em `main+0x551b70` só comporta quatro registros. O limite nessa cópia impede que os índices seguintes sobrescrevam o registro do primeiro jogador. A corrida mantém todos os jogadores. É preciso preparar o jogo de novo para aplicar as duas mudanças.
+
+Após a correção, a mesma sequência com seis jogadores voltou ao menu no Windows e no Ubuntu. O quinto e o sexto jogadores continuaram controlando karts distintos na segunda pista. O Ubuntu também passou de Thwomp Ruins a N64 Yoshi Valley. No Windows, o quinto jogador conseguiu pausar e sair em Mario Kart Stadium pelo launcher offline. O teste compilado dos hooks cobre contagens de 0 a 9 e a seleção explícita de quatro jogadores. Ainda falta repetir o teste com controles físicos.
+
+## Controles escondidos pelo Steam Input no online — 21/12/2026
+
+Na 0.8.1, o controle de um jogador funcionava offline, mas no online o jogo só respondia ao teclado. O log offline dele mostrava o controle (3537:1010) apenas como dispositivo do GameInput do Windows. Desde a 0.8.1, o launcher remove `SteamAppId` e `SteamGameId` dos jogos do Infinity e do Rustendo no Windows, para manter fora o gravador de shaders da Steam, e o runtime só iniciava a leitura pelo GameInput quando um deles existia.
+
+Agora o launcher define `MK8_STEAM_INPUT=1` quando remove um desses ids, e o runtime também inicia a leitura nesse caso. Os ids continuam fora do jogo e a camada Fossilize continua desligada. Testes automatizados cobrem a variável que o jogo online recebe e a condição que inicia a leitura. Ainda não testado: um controle físico com Steam Input em um jogo online.
+
+## Pareamento no Windows e vibração
+
+Pressione o botão vermelho SYNC em um Wii Remote ou Wii U Pro Controller novo e selecione **Configurações → Configurações do launcher → Parear controle**. O Windows autentica o controle por Bluetooth e ativa o serviço HID. O launcher verifica a conexão e não remove pareamentos existentes. Se um pareamento antigo com PIN em branco impedir a reconexão, remova apenas esse controle no Windows antes de tentar novamente.
+
+O driver Wii da SDL aciona o motor com força máxima para qualquer vibração acima de zero. O runtime não envia vibração aos dispositivos Nintendo `057e:0306` e `057e:0330`. O teste virtual envia pulsos na intensidade máxima aos dois lados de cada modelo e verifica se um Pro Controller do Switch em outra posição ainda vibra.
+
+Com o launcher de teste no Windows 11 (`2780d008d186`), o Windows registrou o Wii U Pro como autenticado, salvo e conectado. O runtime `b45f946de53f` detectou o retorno do controle pelo menos três vezes na mesma corrida de Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 com intensidade de vibração em 100%. O teste de pareamento do Wii Remote Plus abaixo usou o mesmo protocolo fora do launcher.
+
+Após os testes físicos abaixo, a build Windows `4afe12abc2ed` estendeu as leituras corrigidas à navegação do F1 e à medição da zona morta. O teste virtual da navegação cobre o botão de confirmação mantido e um eixo deslocado na SDL. O F1 não foi testado com controle físico e não houve teste no Linux.
+
+## Wii Remote Plus
+
+Os dois controles Wii ignoram os botões pressionados nos primeiros 80 ms da conexão até serem soltos. O Wii Remote já reinicia o histórico dos sensores e usa a gravidade como referência para a direção. No Contra o Relógio em Mario Kart Stadium no Windows 11 (MK8D 4.0.1, runtime `08b1e6e28a35`), o jogo detectou duas reconexões. O jogador confirmou que religar o controle inclinado para a esquerda com 2 pressionado manteve a pausa. Um novo toque retomou o jogo, a direção voltou ao centro ao nivelar o controle e funcionou para os dois lados, e o motor não vibrou com a intensidade em 100%.
+
+Use o controle sem acessórios, com os botões voltados para você e o direcional à esquerda. No mapeamento padrão, **2** confirma e acelera, **1** volta e freia, **A** usa o item, o gatilho traseiro **B** pula e derrapa e **+** pausa. Na pausa, **−** alterna entre direção por movimento e pelo direcional. Home abre as configurações. Não há botão dedicado à visão traseira nem analógico direito.
+
+No Windows 11, o assistente clássico com PIN em branco conectou o controle por uma sessão. O Windows se lembrou do controle sem autenticá-lo. Depois de desligá-lo, pressionar 2 fez as luzes piscarem uma vez, sem reconexão. No segundo teste, substituímos esse pareamento pela autenticação Bluetooth do Windows com o botão vermelho SYNC e ativamos o serviço HID. O jogo não pareia nem remove dispositivos Bluetooth.
+
+A SDL 3.4.18 identificou o Nintendo 057e:0306 com 26 botões, nenhum hat e os dois sensores. O mapeamento padrão usava um hat inexistente. O runtime usa os botões próprios do controle, gira o direcional e aplica a mesma rotação X/Z à aceleração e à velocidade angular. O teste virtual cobre comandos, movimento, dicas e reconexão. Um jogador testou os menus e os dois modos de direção no Contra o Relógio em Mario Kart Stadium no MK8D 4.0.1 (runtime Windows `1b424fad1df0`). Depois do pareamento autenticado, o jogador desligou o controle, esperou dez segundos, ligou-o com 2 e confirmou a volta dos comandos e da direção por movimento na mesma corrida. As dicas comuns de 1, 2 e menos foram adicionadas depois desse teste de direção.
+
+## Wii U Pro Controller
+
+No Windows 11 com MK8D 4.0.1 (runtime `08b1e6e28a35`), o Pro iniciou centralizado e usou a correção de centro físico em três reconexões. O jogador confirmou que manter A e o analógico pressionados ao religar não confirmou uma opção nem desviou a direção. Após soltar os comandos, a navegação e a direção funcionaram na seleção de personagem e no Contra o Relógio em Mario Kart Stadium.
+
+A SDL 3.4.18 usa a primeira leitura de cada eixo como centro. No teste de pareamento, segurar um analógico ao religar o controle deslocou esse centro. Quando há dados HID brutos, o runtime aguarda seis leituras estáveis perto do centro físico de cada eixo. Um analógico mantido para o lado fica neutro até ser solto. Na inicialização normal, o runtime fecha o leitor adicional. Se os dados brutos estiverem indisponíveis e houver desvio, desligue o controle, aguarde dez segundos e aperte A com os dois analógicos em repouso.
+
+No PC de teste com Windows 11, **Configurações → Bluetooth e dispositivos → Adicionar dispositivo → Bluetooth** encontrou o controle, mas manteve **Conectar** desativado com o PIN em branco. O assistente clássico (`DevicePairingWizard.exe`) aceitou o PIN em branco duas vezes para `Nintendo RVL-CNT-01-UC`, mas o Windows salvou o pareamento sem autenticar o controle.
+
+No Windows, o jogador confirmou as quatro direções na seleção de personagem e as curvas à esquerda e à direita com o direcional em uma corrida contra o tempo no Mario Kart Stadium, usando um controle Bluetooth físico (MK8D 4.0.1, runtime `7663b5bd86e7`).
+
+Na seleção de personagem, o jogador desligou o controle, esperou dez segundos e apertou A. O Windows restabeleceu a conexão Bluetooth, mas os LEDs continuaram piscando. A SDL 3.4.18 não detectou mudança no caminho HID. Ao abrir o controle após alguns segundos, a SDL também verificava o prazo de entrada do Wii antes de iniciar o temporizador. Solicitar um relatório de estado antes de reabrir o controle recuperou a entrada no teste isolado.
+
+Após a desconexão do Wii U Pro, o runtime consulta uma vez por segundo o estado da conexão Bluetooth registrado pelo Windows e reinicializa o driver Wii quando o controle volta. A recuperação aguarda se outro Wii Remote ou Wii U Pro continuar ativo. A restauração da vaga também reaplica o mapeamento do direcional. O teste virtual reconecta o jogador 1 com um Pro Controller do Switch ainda atribuído ao jogador 2.
+
+Com o runtime `6e312683c21d`, o mesmo controle físico reconectou duas vezes na mesma sessão após dez segundos desligado. O jogador confirmou o botão A e o direcional na seleção de personagem, depois a direção, a aceleração e a pausa em uma corrida contra o tempo no Mario Kart Stadium. A SDL registrou as duas conexões sem reiniciar o jogo nem repetir o pareamento.
+
+O runtime ativa o driver Wii da SDL antes de inicializar os controles, salvo desativação explícita. O Wii Remote Plus pode informar os mesmos identificadores USB (`057e:0330`), por isso a seleção automática de ícones também confere o nome do dispositivo na SDL. O jogo recebe um controle completo e usa a ilustração do Pro Controller do Switch.
+
+No Windows, a SDL 3.4.18 abriu um Wii U Pro via Bluetooth e informou seis eixos incluindo ZL/ZR, 15 botões e vibração. O teste virtual cobriu a atribuição por L+R junto com um Pro Controller do Switch, os dois analógicos, A/B, ZR, ícones Nintendo, envio de vibração, o identificador compartilhado e a desativação do driver.
+
+Em uma corrida contra o tempo no Mario Kart Stadium, o direcional não respondia. O controle físico enviou os botões 11 a 14 para cima, baixo, esquerda e direita. A SDL associou os botões ao direcional 0 (hat), embora informasse zero direcionais desse tipo. A substituição direta falhou porque a SDL converteu as novas associações de volta para hat. Para esse modelo com 15 botões, nenhum hat e o mapeamento afetado, o runtime mantém as associações de hat e acrescenta os quatro botões. As quatro direções passaram a responder no controle Bluetooth. O teste virtual reproduz o mapeamento incorreto e confere no guest cada direção ao pressionar e soltar.
+
+## Ícones compartilhados dos menus (#423)
+
+O runtime identifica pelo conteúdo as oito texturas comuns de botões da versão 4.0.1 (A, B, X, Y, L, R, ZL, ZR) após o deswizzle. Durante o envio à GPU, troca o símbolo com o mesmo mapeamento usado nas dicas do controle. Mudanças de família ou de mapeamento invalidam os ícones em cache. O modo automático mantém a arte original para o teclado e controles desconhecidos. Joy-Con individual na horizontal, texturas personalizadas e mapeamentos sem suporte preservam a arte original.
+
+## Clique do mouse na tela de título
+
+Na tela de título do MK8 4.0.1, um clique selecionava o teclado e deslocava o controle do jogador 1 para outra vaga. Agora o clique confirma o controle ou o par de Joy-Con atual. Se a primeira vaga estiver sem controle, o clique seleciona o teclado. A seleção pelo teclado, pelo toque e na entrada direta em salas LAN permanece igual.
+
+Na base `8378f457`, as novas verificações falharam em dois cenários do título e na simulação do GameInput com Steam. Após a correção, os 43 cenários de `test_mixed_gamepads.py` passaram com dispositivos SDL virtuais, inclusive o clique antes do primeiro botão do controle. O usuário confirmou que o controle continuou funcionando após clicar na tela de título na build local com a Entrada Steam ativa.
+
 ## Linhas extras no F1 após o suporte a oito jogadores — 15/12/2026
 
 O layout compartilhado de configurações mostrava as oito linhas de início. O F1 só atualiza as cinco primeiras, deixando a sexta na altura do painel de ajuda. As linhas 6–8 agora começam ocultas até a configuração de controles solicitá-las. Nas builds existentes é preciso gerar novamente o layout de configurações. Foram verificados o layout empacotado do MK8 4.0.1 usado pelas páginas de cursor e transição e o teste compilado com oito vagas. Ainda falta confirmar a aparência no jogo.

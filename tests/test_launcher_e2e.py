@@ -169,6 +169,245 @@ class LauncherTests(unittest.TestCase):
         page.locator("#language").select_option("pt-BR")
         page.close()
 
+    def test_gamebanana_filters_files_and_explicit_archive_handoff(self):
+        page = self.page()
+        page.locator("#language").select_option("en")
+        archive = Path(self.temporary.name) / "paint.zip"
+        with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+            package.writestr("Red/romfs/Driver/paint.bin", b"red")
+            package.writestr("Blue/romfs/Driver/paint.bin", b"blue")
+        requests = []
+        pending = []
+
+        def catalog(route):
+            req = route.request.post_data_json
+            requests.append(req)
+            action = req["action"]
+            if action == "courses":
+                return route.continue_()  # Local course names, no network.
+            if action == "categories":
+                tree = {
+                    None: [(1, "Skins", 1), (4, "Courses", 0)],
+                    1: [(2, "Characters", 1)], 2: [(3, "Mario", 0)],
+                }
+                rows = [(5, "Soundtrack", 0)] if req["kind"] == "Sound" else tree[req.get("parent")]
+                data = [dict(id=i, name=n, children=c) for i, n, c in rows]
+            elif action == "browse":
+                if sum(r["action"] == "browse" for r in requests) == 1:
+                    return route.fulfill(json={"ok": False, "error": "Resposta inválida do GameBanana."})
+                data = {"items": [dict(id=11, name="Test paint", category="Mario", author="<i>Author</i>")],
+                        "count": 13, "pages": 2}
+            elif action == "files":
+                data = {"files": [dict(id=8, name="old.exe", blocked="format"),
+                                  dict(id=9, name=archive.name, size=archive.stat().st_size)]}
+            elif action == "download":
+                if not pending:
+                    pending.append(route)
+                    return
+                data = {"path": str(archive)}
+            elif action == "progress":
+                data = 0
+            elif action == "cancel":
+                pending[0].fulfill(json={"ok": False, "error": "Canceled"})
+                data = {}
+            else:
+                self.fail(req)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/gamebanana", catalog)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        self.assertEqual(requests, [])
+        page.get_by_role("button", name="Browse GameBanana").click()
+        dialog = page.locator("#gamebanana")
+        expect(dialog).to_contain_text("Invalid response from GameBanana.")
+        dialog.get_by_role("button", name="Try again").click()
+        expect(dialog.locator(".gb-by")).to_have_text("<i>Author</i>")
+        expect(dialog.locator("#gb-count")).to_have_text("Results · 13")
+        for category in ["Skins", "Characters", "Mario"]:
+            dialog.locator("#gb-categories").get_by_text(category, exact=True).click()
+        dialog.locator("#gb-term").fill("paint")
+        dialog.locator("#gb-sort").select_option("MostLiked")
+        dialog.locator("#gb-next").click()
+        expect(dialog.locator("#gb-page")).to_have_text("2 / 2")
+        self.assertIn(dict(action="browse", kind="Mod", category=3, search="paint",
+                           page=2, sort="MostLiked"), requests)
+        expect(dialog.locator(".gb-tile")).to_be_focused()
+        dialog.locator("#gb-term").fill("alternate")
+        dialog.locator("#gb-close").click()
+        page.get_by_role("button", name="Browse GameBanana").click()
+        expect(dialog.locator("#gb-page")).to_have_text("1 / 2")
+        self.assertIn(dict(action="browse", kind="Mod", category=3, search="alternate",
+                           page=1, sort="MostLiked"), requests)
+        dialog.locator("#gb-term").fill("")
+        dialog.locator("#gb-categories").get_by_text("All mods").click()
+        dialog.locator("#gb-categories").get_by_text("Courses").click()
+        dialog.locator("#gb-track").select_option(label="Wii Wario's Gold Mine")
+        expect(dialog.locator("#gb-term")).to_have_value("Wario's Gold Mine")
+        dialog.get_by_role("button", name="Sounds & music").click()
+        dialog.locator("#gb-categories").get_by_text("Soundtrack").click()
+        for _ in range(2):
+            dialog.locator(".gb-tile").click()
+            expect(dialog.locator("#gb-files button")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(dialog.locator(".gb-tile")).to_be_focused()
+        # A running game must not hide the way back to a background transfer.
+        dialog.locator(".gb-tile").click()
+        dialog.get_by_role("button", name="Download", exact=True).click()
+        dialog.locator("#gb-close").click()
+        status = page.evaluate("api('status')")
+        status["game_pid"] = 123
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok":True, "data":status}))
+        page.evaluate("refresh()")
+        expect(page.locator("#install-mod")).to_be_disabled()
+        page.locator("#browse-gamebanana").click()
+        expect(dialog.locator("#gb-cancel")).to_be_focused()
+        dialog.locator("#gb-cancel").click()
+        expect(dialog.locator("#gb-error")).to_contain_text("Canceled")
+        status["game_pid"] = None
+        page.evaluate("refresh()")
+        dialog.locator("#gb-back").click()
+        for suffix in (".zip", ".rar", ".7z"):
+            if suffix != ".zip":
+                archive = archive.with_suffix(suffix)
+                archive.write_bytes(b"mock download")
+                page.get_by_role("button", name="Browse GameBanana").click()
+            dialog.locator(".gb-tile").click()
+            expect(dialog).to_contain_text("ZIP, RAR or 7Z only.")
+            expect(dialog.locator("#gb-files button")).to_have_count(1)
+            dialog.get_by_role("button", name="Download", exact=True).click()
+            expect(dialog.locator("#gb-install")).to_be_visible()
+            self.assertIn(dict(action="download", kind="Sound", id=11, file=9), requests)
+            dialog.locator("#gb-install").click()
+            expect(page.locator("#mod-name")).to_have_value("Test paint")
+            expect(page.locator("#mod-zip")).to_have_value(str(archive))
+            if suffix == ".zip":
+                expect(page.locator("#mod-choices input")).to_have_count(2)
+                expect(page.locator("#mod-edit-submit")).to_be_disabled()
+            page.locator("#mod-edit-cancel").click()
+            self.assertFalse((Path(self.temporary.name) / "0/user-no-mii/mods/Test paint").exists())
+
+    def test_collection_filters_keep_choices_and_check_the_remaining_slots(self):
+        folder = Path(self.temporary.name) / "0"
+        mods = folder / "user-no-mii" / "mods"
+        archive = folder / "collection.zip"
+        with ZipFile(archive, "w") as z:
+            z.writestr("Group A/Test/romfs/Driver/test.szs", b"first")
+            z.writestr("Group B/Test/romfs/Driver/test.szs", b"second")
+            z.writestr("Other/romfs/Audio/unused.bin", b"unselected")
+        for i in range(126):
+            path = mods / ("occupied-%d" % i)
+            path.mkdir(parents=True)
+            self.addCleanup(path.rmdir)
+        page = self.page(viewport={"width": 390, "height": 760})
+        page.locator("#language").select_option("en")
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.locator("#install-mod").click()
+        page.locator("#mod-zip").fill(str(archive))
+        expect(page.locator("#mod-name")).to_be_hidden()
+        expect(page.locator("#mod-variants")).to_be_hidden()
+        expect(page.locator("#mod-count")).to_have_text("0 of 3 selected · 2 available slots")
+        self.assertTrue(page.locator("#mod-edit-dialog").evaluate("d => d.scrollWidth <= d.clientWidth"))
+        submit = page.locator("#mod-edit-submit")
+        expect(submit).to_be_disabled()
+        page.locator("#mod-select").click()
+        expect(submit).to_be_disabled()
+        page.locator("#mod-clear").click()
+        for term in ("Group B", "Group A"):
+            page.locator("#mod-filter").fill(term)
+            page.locator("#mod-select").click()
+        expect(page.locator("#mod-count")).to_have_text("2 of 3 selected · 2 available slots")
+        expect(page.locator("#mod-hidden-count")).to_contain_text("Hidden selections: 1")
+        page.locator("#mod-filter").press("Enter")
+        expect(page.locator("#mod-edit-dialog")).to_be_visible()
+        submit.click()
+        for name, expected in (("Test", b"first"), ("Test (2)", b"second")):
+            switch = page.get_by_role("switch", name=name, exact=True)
+            expect(switch).to_be_enabled(timeout=20000)
+            expect(switch).not_to_be_checked()
+            target = mods / name
+            self.addCleanup(target.rmdir)
+            self.addCleanup((target / "romfs").rmdir)
+            self.addCleanup((target / "romfs/Driver").rmdir)
+            file = target / "romfs/Driver/test.szs"
+            self.addCleanup(file.unlink)
+            self.assertEqual(file.read_bytes(), expected)
+        self.assertFalse((mods / "Other").exists())
+
+    def test_installed_mod_filters_preserve_order_and_track_changes(self):
+        page = self.page(viewport={"width": 900, "height": 660})
+        page.locator("#language").select_option("en")
+        mods = [{"id": f"Pack {i}", "enabled": False} for i in range(120)]
+        mods.append({"id": "Mega Pack", "enabled": True})
+        listing = {"mods": mods, "crashed": [], "recovery": False, "variant_support": True,
+                   "variants": {"Mega Pack": {"active": True, "marker": {"label": "Galáxia"}}}}
+        changes = []
+
+        def respond(route):
+            change = route.request.post_data_json
+            if change:
+                changes.append(change)
+                next(m for m in mods if m["id"] == change["id"])["enabled"] = change["enabled"]
+            route.fulfill(json={"ok": True, "data": listing})
+
+        page.route("**/api/mods", respond)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        query = page.get_by_role("searchbox", name="Search installed mods")
+        enabled = page.get_by_role("checkbox", name="Enabled only")
+        count = page.locator("#mod-list-count")
+        rows = page.locator("#romfs-mods-rows tr:visible")
+        expect(rows).to_have_count(121)
+        query.fill("  pACk 10 ")
+        expect(rows).to_have_count(11)
+        enabled.check()
+        expect(rows).to_have_count(0)
+        expect(page.get_by_text("No mods match these filters.")).to_be_visible()
+        query.fill("GALÁXIA")
+        expect(count).to_have_text("Showing 1 of 121")
+        expect(page.locator("#mod-clear-filters")).to_be_visible()
+        expect(rows.locator(".mod-order span")).to_have_text("121")
+        expect(rows.locator('[data-mod-action="up"]')).to_be_disabled()
+        query.fill("mega")
+        with page.expect_response("**/api/mods"):
+            page.locator("#refresh-mods").click()
+        expect(query).to_have_value("mega")
+        expect(enabled).to_be_checked()
+        expect(rows).to_have_count(1)
+        page.get_by_role("switch", name="Mega Pack").uncheck()
+        expect(count).to_have_text("Showing 0 of 121")
+        expect(query).to_be_focused()
+        page.get_by_role("button", name="Clear filters").click()
+        expect(query).to_be_focused()
+        expect(query).to_have_value("")
+        expect(enabled).not_to_be_checked()
+        expect(rows).to_have_count(121)
+        expect(rows.last.locator('[data-mod-action="up"]')).to_be_enabled()
+        expect(rows.last.locator('[data-mod-action="down"]')).to_be_disabled()
+        self.assertEqual(changes, [{"id": "Mega Pack", "enabled": False}])
+        mods[0]["enabled"] = mods[1]["enabled"] = True
+        page.locator("#refresh-mods").click()
+        enabled.check()
+        expect(rows).to_have_count(2)
+        page.get_by_role("switch", name="Pack 0", exact=True).uncheck()
+        expect(page.get_by_role("switch", name="Pack 1", exact=True)).to_be_focused()
+        page.set_viewport_size({"width":400, "height":560})
+        table = page.locator(".mods-table-scroll")
+        self.assertTrue(table.evaluate("el => el.scrollWidth === el.clientWidth"))
+        expect(rows.get_by_role("button", name="Move up Pack 1", exact=True)).to_be_disabled()
+        expect(rows.get_by_role("button", name="Rename Pack 1", exact=True)).to_be_visible()
+        page.locator("#mod-clear-filters").click()
+        page.set_viewport_size({"width":900, "height":660})
+        page.locator("#install-mod").scroll_into_view_if_needed()
+        page.evaluate("updateModImport({state:'failed',detail:'Invalid archive'})")
+        status = page.locator("#romfs-mod-import-status")
+        expect(status).to_have_text("Invalid archive")
+        expect(status).to_be_in_viewport()
+
     def test_launcher_romfs_mod_switches(self):
         mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
         (mods / "Test Livery" / "romfs").mkdir(parents=True)
@@ -197,11 +436,126 @@ class LauncherTests(unittest.TestCase):
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.evaluate("refresh()")
         expect(mod).to_be_disabled()
+        expect(page.locator("#browse-gamebanana")).to_be_enabled()
+        expect(page.locator("#install-mod")).to_be_disabled()
+        expect(page.locator("#mod-search")).to_be_enabled()
+        expect(page.locator("#mod-enabled-only")).to_be_enabled()
         (mods / "mods.ini").write_text("Test Livery=0\n")
         status["game_pid"] = None
         page.evaluate("refresh()")
         expect(mod).to_be_enabled()
         expect(mod).not_to_be_checked()
+
+    def test_launcher_romfs_variant_settings_and_explicit_links(self):
+        page = self.page(viewport={"width": 850, "height": 620})
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        packs = [{"id": "Paint", "enabled": True}, {"id": "Icons", "enabled": False}]
+        listing = {"mods": packs, "variants": {}, "variant_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {}, "parts": [], "links": [], "extra": False}
+                if change["id"] == "Paint":
+                    data["drivers"] = {"Luigi": "Luigi"}
+                else:
+                    data["links"] = [{"pack": "Paint", "name": "Luigi", "driver": "Luigi",
+                                      "roles": ["Chara", "MapChara"]}]
+            elif change:
+                calls.append(change)
+                if change.get("mode") == "variant":
+                    listing["variants"]["Paint"] = {"active": True, "marker": {"id": "Straße", "label": change["label"]}}
+                elif change.get("mode") == "link":
+                    listing["variants"]["Icons"] = {"active": True, "marker": {
+                        "target": "STRASSE", "driver": "Luigi", "roles": change["roles"]}}
+                    listing["variant_targets"] = {"Icons": "Paint"}
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Replacement Paint").click()
+        dialog = page.get_by_role("dialog", name="Paint")
+        expect(dialog).to_contain_text("Luigi")
+        dialog.get_by_role("radio", name=re.compile("^Variant")).check()
+        dialog.get_by_label("In-game name").fill("Paint <Test>")
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_role("button", name="Variant Paint")).to_be_enabled()
+        expect(page.get_by_text("Paint <Test>", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Replacement Icons").click()
+        dialog = page.get_by_role("dialog", name="Icons")
+        dialog.get_by_role("radio", name=re.compile("^Add-on")).check()
+        save = dialog.get_by_role("button", name="Save")
+        expect(save).to_be_disabled()
+        dialog.get_by_label("Target variant").select_option(label="Paint · Luigi")
+        dialog.get_by_label("Minimap").uncheck()
+        save.click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls, [
+            {"action": "configure", "id": "Paint", "previous": None, "mode": "variant", "label": "Paint <Test>"},
+            {"action": "configure", "id": "Icons", "previous": None, "mode": "link",
+             "target": "Paint", "driver": "Luigi", "roles": ["Chara"]},
+        ])
+        expect(page.get_by_role("switch", name="Icons")).not_to_be_checked()
+        expect(page.get_by_text("→ Paint", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Add-on Icons").click()
+        expect(dialog.get_by_label("Target variant")).to_have_value("0")
+        expect(dialog.get_by_label("Minimap")).not_to_be_checked()
+
+    def test_driver_collection_filter_edit_and_refuse_empty_selection(self):
+        page = self.page(viewport={"width": 860, "height": 620})
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        marker = {"id": "Set", "choices": {"Yoshi:1": {"disabled": True}}}
+        listing = {"mods": [{"id": "Set", "enabled": True}], "variants": {"Set": {"active": True, "marker": marker}},
+                   "variant_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {"Yoshi": "Yoshi"}, "parts": [], "links": [], "extra": False, "choices": [
+                    {"id": "Yoshi:0", "base": "Yoshi", "name": "<Sky>", "status": "active", "portraits": ["Chara"]},
+                    {"id": "Yoshi:1", "base": "Red Yoshi", "name": "Sun", "status": "active", "portraits": []},
+                    {"id": "SplatoonGirl", "base": "Inkling Girl", "status": "requires paired kart", "portraits": []},
+                ]}
+            elif change:
+                calls.append(change)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Variant Set").click()
+        dialog = page.get_by_role("dialog", name="Set")
+        expect(dialog.get_by_text("1 of 2 selected")).to_be_visible()
+        expect(dialog.get_by_text("Requires a matching kart.")).to_be_visible()
+        expect(dialog.get_by_role("checkbox", name="Inkling Girl")).to_be_disabled()
+        expect(dialog.get_by_placeholder("<Sky>")).to_be_enabled()
+        dialog.get_by_role("button", name="Clear visible").click()
+        expect(dialog.get_by_role("button", name="Save")).to_be_disabled()
+        search = dialog.get_by_role("searchbox")
+        search.fill("unmatched")
+        expect(dialog.get_by_text("No matching drivers.")).to_be_visible()
+        search.fill("sun")
+        search.press("Enter")
+        dialog.get_by_role("button", name="Select visible").click()
+        dialog.get_by_label("In-game name for Red Yoshi").fill("New <name>")
+        page.set_viewport_size({"width": 390, "height": 754})
+        self.assertTrue(dialog.evaluate("d => d.clientWidth >= d.scrollWidth"))
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls[0]["choices"], {
+            "Yoshi:0": {"disabled": True}, "Yoshi:1": {"disabled": False, "label": "New <name>"},
+        })
 
     def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
         page = self.page(index=1)
@@ -216,10 +570,10 @@ class LauncherTests(unittest.TestCase):
             archive = Path(self.temporary.name) / (mod_name + ".zip")
             with ZipFile(archive, "w", ZIP_DEFLATED) as package:
                 package.writestr(file_name, b"authored mod fixture")
-            page.get_by_role("button", name="Install from ZIP").click()
-            dialog = page.get_by_role("dialog", name="Install from ZIP")
+            page.get_by_role("button", name="Install from file").click()
+            dialog = page.get_by_role("dialog", name="Install from file")
             dialog.get_by_role("textbox", name="Mod name").fill(mod_name)
-            dialog.get_by_role("textbox", name="ZIP file").fill(str(archive))
+            dialog.get_by_role("textbox", name="Mod (ZIP, RAR or 7Z)").fill(str(archive))
             dialog.get_by_role("button", name="Install", exact=True).click()
             expect(dialog).to_be_hidden()
             switch = page.get_by_role("switch", name=mod_name)
@@ -252,13 +606,14 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((mods / ".crashed").exists())
 
         sounds = table.get_by_role("row", name=re.compile("Louder engine"))
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm = page.get_by_role("dialog", name="Delete mod")
         confirm.get_by_role("button", name="Cancel").click()
         expect(sounds).to_be_visible()
-        sounds.get_by_role("button", name="Delete", exact=True).click()
+        sounds.get_by_role("button", name="Delete Louder engine", exact=True).click()
         confirm.get_by_role("button", name="Delete mod", exact=True).click()
         expect(sounds).to_have_count(0)
+        expect(page.get_by_role("button", name="Delete Track colors")).to_be_focused()
         self.assertFalse((mods / "Louder engine").exists())
         self.assertEqual((mods / "mods.ini").read_text(), "Track colors=1\n")
 
@@ -433,6 +788,7 @@ class LauncherTests(unittest.TestCase):
         try:
             self.show_files(page,ready=True)
             expect(page.locator('#prepare-dlc-package')).to_be_visible()
+            expect(page.locator('#prepare-dlc-hint')).to_contain_text('Jogar → Conteúdo adicional → Booster Course Pass')
             page.locator('#prepare-dlc-package').fill('optional-owned-dlc.nsp')
             page.screenshot(path=str(ROOT/'local/screenshots/optional-dlc-install.png'),full_page=True)
             requests = []
@@ -452,6 +808,7 @@ class LauncherTests(unittest.TestCase):
             page.wait_for_function('() => !busy')
             self.assertEqual(requests[-1], {'dlc_package':''})
             page.route('**/api/mii/active', lambda route: route.fulfill(json={'ok':True,'data':'Piloto'}))
+            page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
             page.locator('[data-tab="session"]').click()
             hosts = []
             def host(route):
@@ -481,6 +838,7 @@ class LauncherTests(unittest.TestCase):
             page.locator('[data-tab="play"]').click()
             page.locator('#play-content').click()
             expect(page.locator('#play').locator('#dlc-card')).to_be_visible()
+            expect(page.locator('#dlc-card [data-log="dlc-log"]')).to_be_visible()
             page.locator('[data-play-addon="ctgp"]').click()
             expect(page.locator('#play').locator('#ctgp-card')).to_be_visible()
             page.locator('[data-play-addon="mods"]').click()
@@ -593,6 +951,8 @@ class LauncherTests(unittest.TestCase):
             self.assertFalse(errors,errors)
         finally:
             if process.poll() is None:process.terminate();process.wait(timeout=10)
+            # WebView2 releases the temporary cache after the manual window exits.
+            time.sleep(2)
 
     def test_console_font_import_and_system_default_persist_without_touching_saves(self):
         source=Path(self.temporary.name)/'font-source'
@@ -827,6 +1187,7 @@ class LauncherTests(unittest.TestCase):
     def test_fsr_terms_precede_the_managed_install(self):
         page = self.page(index=1)
         page.evaluate("() => api('fsr/settings', {upscaling: '3.1.6', provider_lib: '', frame_generation: 'off', dxc: ''})")
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         expect(page.locator('#fsr-upscaling')).to_have_value('3.1.6')
         expect(page.locator('#fsr-provider')).to_be_hidden()
@@ -871,6 +1232,7 @@ class LauncherTests(unittest.TestCase):
             route.fulfill(response=response, json=body)
         page.route('**/api/status', show_picker)
         page.evaluate('() => refresh()')
+        page.locator('[data-tab="settings"]').click()
         page.locator('[data-tab="fsr"]').click()
         provider = page.locator('#fsr-provider')
         picker = page.locator('[data-browse="fsr-provider"]')
@@ -1005,6 +1367,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_multiplayer_uses_the_mii_and_only_steam_rooms(self):
         page = self.page()
+        steam = {'ok':False, 'error':'Offline'}
+        page.route('**/api/steam/friends', lambda route: route.fulfill(json=steam))
         token = page.locator('meta[name="mk8-token"]').get_attribute('content')
         api = lambda path, body=None: (page.request.get(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}) if body is None
                                        else page.request.post(self.urls[0]+"/api/"+path, headers={"X-MK8-Token":token}, data=json.dumps(body))).json()
@@ -1014,6 +1378,12 @@ class LauncherTests(unittest.TestCase):
         for removed in ("#host", "#host-internet", "#invite-input", "#scan-rooms", "#username", "#invite", "#endpoint"):
             expect(page.locator(removed)).to_have_count(0)
         expect(page.get_by_role("button", name="Criar sala", exact=True)).to_be_visible()
+        expect(page.locator("#steam-detail")).to_contain_text("Offline")
+        expect(page.locator("#steam-host")).to_be_disabled()
+        expect(page.locator("#steam-host-manual")).to_be_disabled()
+        steam.update(ok=True, data={})
+        page.evaluate("loadSteam()")
+        expect(page.locator("#steam-host-manual")).to_be_enabled()
         # Without a Mii the backend refuses rooms and the launcher opens the Mii editor.
         refused = api("steam/host", {})
         self.assertFalse(refused["ok"])
@@ -1560,8 +1930,9 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator('#notice')).to_contain_text('Relatório de logs criado')
         reports=list((folder/'reports').glob('mk8-report-*.zip'))
         self.assertEqual(len(reports),1)
-        listing=subprocess.run(['tar','-tf',str(reports[0])],capture_output=True,text=True,check=True).stdout
-        self.assertIn('report.json',listing);self.assertIn('game.log',listing)
+        with ZipFile(reports[0]) as archive:
+            self.assertIn('report.json', archive.namelist())
+            self.assertIn('game.log', archive.namelist())
         # Headless: no Explorer window, and an edition without a configured repository says so.
         expect(page.locator('#open-reports')).to_be_hidden()
         token=page.locator('meta[name="mk8-token"]').get_attribute('content')
@@ -1653,7 +2024,7 @@ class LauncherTests(unittest.TestCase):
 
         page.route("**/api/status", portable_status)
         page.route("**/api/update/check", lambda route: route.fulfill(json={"ok": True, "data": {
-            "available": True, "installable": False, "portable_zip": True, "managed": False,
+            "available": True, "installable": True, "portable_zip": True, "managed": False,
             "message": "Versão v0.7.0 disponível.",
         }}))
         page.route("**/api/update/portable", lambda route: route.fulfill(json={"ok": True, "data": {
@@ -1664,11 +2035,16 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator("#portable-storage")).to_be_visible()
         expect(page.locator("#portable-external-data")).to_be_hidden()
         expect(page.locator("#open-portable")).to_be_hidden()
-        expect(page.locator("#update-install")).to_be_hidden()
+        # (the portable copy updates in place; downloading the ZIP stays as a manual fallback)
+        expect(page.locator("#update-install")).to_be_visible()
+        expect(page.locator("#update-install")).to_be_disabled()
         expect(page.locator("#update-portable")).to_be_disabled()
+        expect(page.locator("#portable-update-help")).to_be_visible()
         page.locator("#update-check").click()
+        expect(page.locator("#update-install")).to_be_enabled()
         page.locator("#language").select_option("en")
         expect(page.locator("#update-portable")).to_have_text("Download portable ZIP")
+        expect(page.locator("#portable-update-help")).to_contain_text("Update now replaces the files of this portable copy")
         expect(page.locator("#update-state")).to_have_text("Version v0.7.0 is available.")
         page.locator("#update-portable").click()
         expect(page.locator("#portable-update-path")).to_have_text(archive)
@@ -1713,6 +2089,9 @@ class LauncherTests(unittest.TestCase):
                 except Exception:time.sleep(.3)
             self.assertIsNotNone(browser,'WebView2 debugging endpoint not reachable')
             page=browser.contexts[0].pages[0]
+            # The Portuguese heading is already in the HTML before the deferred scripts run.
+            expect(page.locator('#version')).to_have_text(re.compile(r'^v\d'), timeout=15000)
+            page.add_locator_handler(page.locator('#online-notice'), lambda: page.locator('#online-notice-ok').click())
             page.locator('#language').select_option('pt-BR')
             expect(page.get_by_role('heading',name='Instalação',exact=True)).to_be_visible(timeout=15000)
             url=json.loads((folder/'launcher.json').read_text())['url']

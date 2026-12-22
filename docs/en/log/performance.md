@@ -2,6 +2,207 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Graphics worker startup
+
+The serial draw-packet test now checks the actual pipeline handle chosen by the prepared renderer (`mk8_gpl_use`). With the old test repaired, running `MK8_DRAW_PACKET_TSAN=1` on Ubuntu exposed two races in the unsynchronized caches for worker priority and usable cores. These queries run at startup, so workers now read the values directly. The worker limits and `MK8_BUILD_PRIORITY=0` behavior are unchanged.
+
+The four-worker test passed 100 rounds under ThreadSanitizer. The serial comparison, address and undefined-behavior checks and `MK8_DRAW_PACKET_VULKAN=1` offscreen test also passed. Windows checked process affinity and pipeline sharing.
+
+## Measuring split-screen
+
+The 4.0.1 scheduler at `main+0xafecc8` reports each occupied view's final decision once per tick. State 1 reuses the image. States 0 and 2 request a fresh image. `[mk8:views]` reports the average per player over at least one second, before presentation and frame generation. The nominal target comes from the game's interval before adaptive skipping. A player count or target change resets the sample. After two seconds without a sample, F1 displays a dash. Older guest libraries lack this measurement.
+
+In Windows Stadium tests with four players, a full-rate sample had 240 fresh views out of 240. At half rate it was 122 of 244. Adaptive skipping at 2× reached 116 of 232 with a 60 Hz target. The three-player count excludes the unused fourth slot. The speed in `[mk8:perf]` remains an estimate based on frame time.
+
+With `LARECOMP_VK_PROF`, the pass histogram uses the final length of the prepared executor and reports any overflow separately. Windows and Ubuntu both recorded pass ends at lines 7307 and 7638, previously beyond the table. A full-rate Windows `LARECOMP_GPUPROF_AT` trace dropped 86 marks after the 511th. The log flags incomplete traces and counts omitted marks. Exclude them from whole-frame GPU totals.
+
+With **Show FPS** on, the rate appears in the corner counter during races. The counter moves clear of the item slots for two to four players and sits between the middle views with seven or eight. With five or six, the output rate moves to a separate line to clear Player 3’s items even with the wider Linux font. During the local multiplayer pause the counters hide so all players can see their controls. Six-player tests at 768×432 on Windows and Ubuntu checked the item slot, pause and resume. F1 still opens the regular pause menu during local multiplayer.
+
+## Local split-screen
+
+### Choosing a recording mode
+
+[PR #430](https://github.com/Vnnc1/MK8-online/pull/430) uses three recording workers for local races with two or more players when no draw batches are active. The existing 5–8 player mode keeps its launch defaults. The renderer uses the local player count already sampled for batching. It changes modes after presentation, outside open submissions and live GPU predicates. It drains outstanding submissions before returning to serial recording and reuses the workers for the next race.
+
+`MK8_PARALLEL_RECORD=0` disables recording on workers. `1` requests it explicitly. DLSS, FSR 4, their frame generation or depth capture, and explicitly enabled GPU conditions still take priority when active. Two-player cameras retain their original 60 Hz target. The host now builds at `-O3`. Linux also requests transparent huge pages for the guest mapping when available.
+
+The [contributor's earlier results](../../../OPTIMIZATION_LOG.md) used a different renderer and experimental flags. The integration keeps the current occlusion result, one frame of queue lead and opt-in pipeline warm-up. The stale-result experiment failed the native occlusion test.
+
+We compared recording off and on in the same build (`d6de8077`), with the same starting cache and save on each PC. MK8 4.0.1, Mario Kart Stadium, 1× at 1920×1080, scripted controllers, bloom on, frame skipping and generation off. Windows used immediate presentation to avoid a 35 FPS limit also seen in menus. Ubuntu used relaxed FIFO.
+
+The table shows **average FPS / 1% low** through frame 5600, including course entry. These values count game frames. Each camera can update at a lower rate.
+
+| System | Players | Camera target | Recording off | Recording on |
+| --- | ---: | ---: | ---: | ---: |
+| Windows, Intel Graphics | 2 | 60 Hz | 56.4 / 36 | 56.8 / 44 |
+| Windows, Intel Graphics | 3 | 60 Hz | 59.6 / 51 | 55.6 / 43 |
+| Windows, Intel Graphics | 4 | 60 Hz | 59.6 / 54 | 55.9–56.2 / 44 |
+| Ubuntu VM, GTX 1650 SUPER | 3 | 60 Hz | 41.4 / 27 | 43.2 / 30 |
+| Ubuntu VM, GTX 1650 SUPER | 4 | 30 Hz | 54.5 / 35 | 55.5 / 38 |
+| Ubuntu VM, GTX 1650 SUPER | 4 | 60 Hz | 45.2 / 29 | 46.0 / 31 |
+
+The extra recording threads slowed down both batched runs on Windows. Disabling batches and keeping the threads reached only 45.2 FPS with four players there. Automatic selection therefore keeps the existing batches for three or four players at 60 Hz. On systems that benefit from both, the launcher’s experimental multithreaded recording option requests both.
+
+### Draw batches
+
+With 60 FPS selected and three or four local players in the race, `chunk_submit.py` starts work every 300 draws. It reads the existing local player count at the start of a command list. Crossing the menu boundary drops any partial batch and keeps vertex cache tags unique. The original 5–8 player setting still selects 300 at launch. An explicit `MK8_SUBMIT_DRAWS` wins in both cases, including 0 to disable batching.
+
+MK8 4.0.1, Mario Kart Stadium, four scripted controllers, native 1920×1080, bloom on, frame skipping and generation off. Each run used a private copy of the same save and warm cache on its machine. The only screenshot was at the end. A was `1f9df8ab`, B changed submission only. The Windows guest code sections matched across builds. Ubuntu used the same guest library in each pair.
+
+| Machine | Median FPS, A → B | Median wait per frame, A → B | Profiled p99 frame time, A → B |
+| --- | ---: | ---: | ---: |
+| Windows, Core Ultra 9 275HX integrated Intel graphics | 45.4 → 59.9 | 10.22 → 0.30 ms | 33.27 → 22.17 ms |
+| Ubuntu 24.04 VM, GeForce GTX 1650 SUPER | 32.3 → 42.0 | 9.24 → 1.00 ms | 50.24 → 34.22 ms |
+
+FPS and wait use complete two-second log intervals inside course frames 406–1016, three runs each in AB BA AB order. The p99 uses a separate profiled BA pair over all 611 frames. These are start-section measurements. They exclude the loading transition and do not measure the race clock or compare against an emulator. Smaller batches also increased temporary upload allocations.
+
+## Submission size and race clock
+
+A second comparison on `9e9b41e7` kept each machine’s executable, save, driver, warm pipeline cache and translation cache fixed. The muted `four-player` test checked the GPU, four fresh cameras and native 1080p in the same Stadium section as above. The three run orders were 0/300/600, 600/0/300 and 300/600/0 draws. Zero disables batching. FPS, wait and upload requests are medians of the unprofiled runs.
+
+| Machine | Draws per batch | FPS | Wait per frame | Upload requests per frame | Copy time | Descriptor setup | Descriptor allocation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows, Intel | 0 | 41.19 | 10.77 ms | 0.87 MiB | 1.90 ms | 2.19 ms | 0.75 ms |
+| | 300 | 55.02 | 3.38 ms | 1.92 MiB | 2.21 ms | 2.28 ms | 0.71 ms |
+| | 600 | 58.03 | 1.27 ms | 1.72 MiB | 2.12 ms | 2.23 ms | 0.76 ms |
+| Ubuntu VM, GTX 1650 SUPER | 0 | 31.63 | 9.41 ms | 0.87 MiB | 3.83 ms | 4.75 ms | 1.74 ms |
+| | 300 | 41.98 | 1.03 ms | 1.88 MiB | 4.65 ms | 5.01 ms | 1.83 ms |
+| | 600 | 42.78 | 1.60 ms | 1.65 MiB | 4.41 ms | 4.81 ms | 1.77 ms |
+
+The upload counter sums requested space. It cannot identify redundant copies or peak memory use. The last three columns are exclusive CPU times per frame over 480 frames between cumulative `MK8_DRAW_PROFILE` samples in separate runs. Tracing itself slows down recording. The upload buffer lifetime checks are unchanged.
+
+For an independent clock check with four players in Battle Stadium, the timer fell by 30 seconds between frames 4300 and 6100. With batching off and at 300 draws respectively, the 1,800 frame times totaled 32.47 and 30.53 seconds on Windows, 41.69 and 39.13 on Ubuntu. Each run included screenshots of the timer. The game clock still ran slow on the Ubuntu machine at this setting.
+
+The 600-draw setting requested less temporary space. Its Stadium FPS range overlapped the automatic setting on both PCs. In an additional four-player Battle Stadium run with the runtime audit and VS fix, the automatic 300-draw setting averaged 58.54 FPS on Windows and 48.67 on Ubuntu. Forcing 600 gave 54.90 and 46.26 FPS over the same 1,798 frames. Three-player Stadium was also faster at 300 on Windows and close on Ubuntu. These single-run checks support keeping 300 as the default.
+
+## Translator in parallel (roadmap item 7): no gain on this PC, not changed — 2026-12-20
+
+Translation runs on one dedicated thread (`g_tq = jobq_create(1)`) and misses take `translate_lock`. An audit of `nvn/maxwell` found it reentrant already: its scratch buffers are per thread (upstream's compile-ahead translated beside the game), its only globals are debug values and `maxwell_gmem_no_import` (set once at device creation), and the pack (`translation_cache.c`) has its own lock. Two threads translating the same first-seen shader would store it twice (no in-flight deduplication).
+
+Measured with the translation pack removed and the SPIR-V and pipeline caches kept (the case right after an update that changes the translator), Mario Kart Stadium, `LARECOMP_VK_PROF=1`, a measurement build with `MK8_XT=2` (two translator threads, no lock), alternated:
+
+| Cold translation pack | Translated | Translation time | Course entry: skipped draws (2 s) | Worst entry frame |
+| --- | --- | --- | --- | --- |
+| 1 thread (`ezmk353_`, `6p_eaf5r`) | 498 / 517 | 1,279 / 1,485 ms | 963 / 995 | 306 / 355 ms |
+| 2 threads (`hvazp38x`, `5vyglnlu`) | 520 / 502 | 1,814 / 1,561 ms | 1,014 / 987 | 294 / 271 ms |
+
+Translation is 3–5 ms a shader; course entry translates about 160 in about 0.9 s on its thread while the build workers create programs and pipelines, which is what holds the draws back. Two threads on two physical cores made each translation slower (more total time) and the entry no better; some shaders were translated twice. With item 4, the pack is cold only after updates that change the translator or on a first run, where GLSL compiles (70–110 ms each) dominate anyway. No code change; with a cold pack the entry is no worse than with a warm one (`6kbp8tuc`: 198–215 ms, about 1,150 skipped draws).
+
+## Pipeline libraries, opt-in (roadmap item 6) — 2026-12-20
+
+On course entry with warm caches, the UHD 620 created about 800 pipelines in two seconds and skipped about 2,000 draws while they built (`h1d06qp0`, `LARECOMP_VK_PROF=1`). `toolchain/pipeline_library.py` adds `VK_EXT_graphics_pipeline_library`, **off by default**: `MK8_PIPELINE_LIBRARY=1` enables it on GPUs that offer the extension and its `graphicsPipelineLibrary` feature.
+
+- A pipeline is split into four parts: vertex input (attributes, streams, topology class), pre-rasterization (the program's vertex and geometry stages, point size, rasterization), fragment shader (fragment stage, multisampling, depth/stencil formats) and fragment output (formats, blending, write masks, multisampling). Each part is built once on the build queue and shared by every pipeline that agrees on it, so variants of one program reuse its two shader parts.
+- Each part is created from `build_pipeline`'s own create info with only its subset's members, so a linked pipeline has the same state as the complete one. A part's key is the pipeline key with the other parts' fields cleared; the patch refuses to apply if `PipeKey` gains a field, if another stage gets a specialization constant, or if the create info starts reading program state beyond stages and layout.
+- A draw whose pipeline is still building links its four parts (no link-time optimization) and draws with that, instead of being skipped or waiting; the complete pipeline keeps building as before and replaces it when ready. A part that fails leaves the draw on its old path.
+- Linked pipelines and parts are kept until exit, like the executor's pipelines.
+
+`game.log` now says whether the GPU offers libraries ("pipeline libraries: off (this GPU has them: MK8_PIPELINE_LIBRARY=1)"), to collect reports from other GPUs. **Not run on a real GPU:** the Intel UHD 620 driver (Vulkan 1.3.215) has no `VK_EXT_graphics_pipeline_library`. Verified here: the build, the prepared sources (with it off, the draw path is the previous one), and a native harness (`tests/test_pipeline_library.py`) over a stub `vkCreateGraphicsPipelines` that checks each part's create info and which parts pipelines differing in one field share. Off, it costs nothing measurable: alternated Stadium races of builds without and with the module ran 51.9 / 52.7 and 52.8 / 52.0 fps (`z7ugmt8y`, `pipbg9nt`, `j9pki0fw`, `1bz9w78i`), and the log reads "off (this GPU has none)", or "unavailable on this GPU" with `MK8_PIPELINE_LIBRARY=1`. Needed before turning it on by default: races on NVIDIA, AMD and the Steam Deck with `MK8_PIPELINE_LIBRARY=0` and `=1`, comparing skipped draws on course entry, worst frames and images.
+
+## Occlusion conditions after a counter reset decided by the GPU — 2026-12-20
+
+The previous section found 9.1 s of occlusion-condition waits per Stadium race on the UHD 620. A measurement build counted the shape of every waiting condition (3,000 of 3,000, races `84qsk922` and `44q2sevo`): `ResetCounter`, one occlusion query, a `SAMPLES_PASSED` report still pending in the submission being recorded, compared in mode 1 ("render if different") with an operand that no report writes and that holds 0. After the reset the report holds exactly that one query's samples, so the condition is "did the query count any samples". `toolchain/conditional_gpu.py` now copies that query's result into the predicate buffer and records the following draws under `VK_EXT_conditional_rendering`, as its opt-in path already did for other shapes. The decision is the same one the CPU made after the wait; the CPU still receives the exact report values when the submission retires.
+
+On by default where the extension exists. `MK8_OCCL_GPU=0` restores the wait. `MK8_OCCL_GPU=1` requests all eligible shapes. The parallel recorder cannot replay these predicates, so it waits for the current result. The log reports GPU conditions as "off (parallel recording)" while that recorder is active.
+
+Same PC, warm caches, same build, alternated (`MK8_OCCL_GPU=0` for off):
+
+| Mario Kart Stadium | Average fps | 1% low | Frames over 33 ms | Worst |
+| --- | --- | --- | --- | --- |
+| On (`koou_afm`, `_krdjx6s`) | 55.0 / 54.6 | 27 / 27 | 248 / 131 | 608 / 708 ms |
+| Off (`l7wfhyys`, `1tu56inp`) | 52.6 / 51.7 | 25 / 24 | 375 / 536 | 999 / 848 ms |
+
+With `LARECOMP_VK_PROF=1` (`h1d06qp0`): 0 conditional waits over the course (1,818 waits / 9.1 s before), 20,000+ conditions decided by the GPU, 53.2 fps against 48.1 in the profiled run before the change. The course-entry frame itself (254–342 ms) did not improve: there it is command execution. Images at frames 6800 and 7200 show distant racers and light glows as before (positions differ between runs, so no pixel comparison). `tests/test_conditional_gpu.py` checks the shape, the defaults and the parallel-recording precedence.
+
+## Textures on course entry (roadmap item 5): not the cost on this PC; occlusion waits are — 2026-12-20
+
+Same PC (i3-10110U, UHD 620), Mario Kart Stadium, warm caches, `LARECOMP_VK_PROF=1` plus a measurement-only build that timed each `vkCreateImageView` (`nfztmg9s`):
+
+| Entry window (2 s) | Cost |
+| --- | --- |
+| Image views created | 2,775 in **7.7 ms** (0.003 ms each) |
+| Texture uploads (132 MB, plain path, no CPU ASTC/BC decode) | ~100 ms |
+| Of that, full hash + deswizzle (native benchmark on this CPU: 9 and 6.5 GB/s) | ~37 ms |
+| Occlusion-condition waits (`conditional samples`) | **5 waits, 202–210 ms** |
+
+So `toolchain/view_batch.py` (parallel view creation, still unported) would save almost nothing on Intel, and spreading the deswizzle over threads at most 10–20 ms spread over several frames; neither was changed. The worst entry frame (291–331 ms) is command execution (draws, pipeline keys, descriptor sets, program builds) plus GPU waits.
+
+**Occlusion-condition waits over the whole race:** 1,818 waits, 9.1 s per Stadium race (of about 85 s). `MK8_OCCL_KNOWN=1` (exact shortcut for a condition whose other report already resolved) left 1,772 waits and 9.2 s; `MK8_OCCL_GPU=1` left 1,897 and 9.6 s (`37kxnxnl`). Their logged shape is different from the eight-player one those were made for: one operand is a report still pending in the current submission, and the other was never written by a report in this session (no slot, no sequence), with 1–8 queries between. This is the largest single wait measured on this PC and the next target for smoothness.
+
+## Translations kept across updates: the translation cache keyed on the translator — 2026-12-20
+
+Roadmap item 4. `cache/xlate.pack` was stamped with the runtime executable's size and time, so every new build, even one that did not touch the shader translator, translated every shader again on its first session (489 translations, 1.25 s of translator time on one Mario Kart Stadium race, while the prefetch waits for them on the frame path). The build now writes `mk8_translator_id()` into its own unit (`toolchain/host.py`, `translator_id`): a hash of the prepared translator sources (`nvn/maxwell/`, `nvn/castle_blur.h`), of `runtime/mk8/graphics/translation_cache.c`, of the compiler and of the flags that change code (not folders). The pack is stamped with that id (format version 4). Only that unit recompiles when the translator changes. A build without the id falls back to the executable's size and time.
+
+On the same PC: one race filled a new pack (489 translated), then the executable was relinked (new SHA-256 and time, same translator), and the next race read it: **26 translated** (new variants), 998 read. Existing packs (version 3) are replaced once, on the first session after this update.
+
+## Shader stutter roadmap, items 1–3: per-course warm-up, built pipelines handed to the game, stages compiled together — 2026-12-20
+
+Same PC (Intel Core i3-10110U, 2 cores / 4 threads, UHD 620, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`, every race started from the same cache.
+
+**Items 1 and 2** (`toolchain/pipeline_warm.py`, `runtime/mk8/graphics/pipeline_warm.c`) replace the old replay (`cache/pipeline_recipes2.bin`, which carried guest shader bytes and destroyed what it built):
+- Every pipeline the game creates is recorded once per course (the folder of the last `Course/<name>/` file read) in `cache/pipeline_recipes3.bin`: the SPIR-V pack identity of each stage and the pipeline key without the program pointer. No guest bytes or shader text; a recipe can only be rebuilt from this machine's own `cache/spirv.pack`.
+- When a course starts loading, lowest-priority threads build that course's recipes from the pack (no translation, no GLSL compile) and keep them in a pool. `build_pipeline` takes the one already built for the same stages and key instead of creating it: same SPIR-V, same key, same create info, so rendering is unchanged. The game never waits for the warm-up; a pipeline it has not finished is the game's to build. Pipelines no draw took are destroyed when the next course loads.
+- Damaged catalog tails are written over; another key size starts the file again.
+
+**Item 3** (`toolchain/stage_compile.py`, `runtime/mk8/graphics/stage_compile.c`): `compile_program` looks every stage up in the SPIR-V cache first; when a new vertex and fragment stage must both be compiled from GLSL (70–110 ms each), the fragment one runs on a helper thread meanwhile (one helper from 3 logical cores up, at the build pool's priority). Same work, same SPIR-V. `MK8_PARALLEL_STAGES=0` turns it off.
+
+Three alternated races each way:
+
+| Runs | Pipelines taken from the warm-up | Worst frame on entry | Skipped draws, first 10 s |
+| --- | --- | --- | --- |
+| Warm-up and stages together (`a_v21cjo`, `qstooxfl`, `loz6wwat`) | 482–516, none built late | 278 / 433 / 459 ms | 3,222 / 4,288 / 980 |
+| Neither (`sw7p8686`, `2_2odv2a`, `tm2ngu7j`) | — | 337 / 353 / 460 ms | 847 / 2,286 / 1,037 |
+
+The warm-up built the course's 526 pipelines in 0.31 s of the loading screen, and the menu's 117 were all taken. It still gave **no measurable gain on this PC**: the entry stall and the skipped draws come from the game's *program* builds (translation lookup, SPIR-V, modules, about 380 programs on entry), which the warm-up cannot make without the game's code, and they vary widely between identical runs. Only 2–4 of the 8–16 programs compiled from GLSL per race had both stages new. So the warm-up is **opt-in** (`MK8_PIPELINE_WARM=1`); parallel stages stay on. No errors in any log; final frames rendered intact.
+
+Next for this stall: make program builds cheaper or earlier (item 4 keeps translations across updates; item 6, pipeline libraries, removes the per-program wait entirely).
+
+## Shader stutter with a warm cache: one SPIR-V pack instead of a file per shader — 2026-12-20
+
+Same PC (Intel UHD 620 laptop, Windows 10), Mario Kart Stadium with `scripts/test-race.py time-trial --last-frame 7200`. A measurement-only build (timers around each step of a program and pipeline build, logged every 2 s) showed where shader work goes once every cache is warm:
+
+| Step (warm caches, per call) | Cost |
+| --- | --- |
+| Reading a shader's SPIR-V file from `cache/spirv/` | 1 ms on entering the course, often 5–50 ms during the race, 1.7–1.9 ms on average |
+| Creating a pipeline from the driver's cache | 0.4–0.7 ms |
+| Creating a shader module | 0.03 ms |
+| Compiling GLSL to SPIR-V (a shader the cache does not have yet) | 70–110 ms |
+| Translating Maxwell to GLSL (`cache/xlate.pack` miss) | 0.9–2 ms |
+
+The upstream cache opens one file per stage of each program and touches it (`utime`) so that its pruning keeps it. Reading those files took more build-thread time than the driver spent creating all the course's pipelines (597 ms for 602 reads against 147 ms for 511 pipelines on entry). During the race a program waiting on such a read makes its draws wait (non-scalable targets) or be skipped for a few frames. The translation cache had already measured the same per-file open cost on Windows and chose one pack file.
+
+`toolchain/spirv_pack.py` with `runtime/mk8/graphics/spirv_pack.c` does the same for SPIR-V. `cache/spirv.pack` is opened once and indexed in memory, and a hit costs a seek and a read. Each record carries the upstream key (stage and GLSL source), a second hash of the source and a hash of the words; a record that does not check out is compiled again and stored as a new one. A shader the pack does not have is still looked for in `cache/spirv/`, so an existing cache moves into the pack as it is used, with nothing compiled again. A tail cut short by a crash is written over. Past 768 MB the pack starts again empty (translator changes leave old records behind). `MK8_SPIRV_PACK=0` keeps the per-file cache.
+
+Alternated warm runs, same course and cache content (the runtimes differ only by the pack):
+
+| Run | SPIR-V reads | Program builds | GLSL compiles (new variants) | Worst frame | Skipped draws on the course |
+| --- | --- | --- | --- | --- | --- |
+| Pack (`ej199kgs`) | 1,093 in 204 ms (0.19 ms each) | 565 in 2,669 ms | 21 in 2,245 ms | 294 ms | 4,391 |
+| Files (`lbm59kwe`) | 1,165 in 2,245 ms (1.93 ms each) | 592 in 5,085 ms | 31 in 2,725 ms | 434 ms | 5,695 |
+| Files (`yywtpdj3`) | 1,102 in 1,824 ms (1.66 ms each) | 557 in 3,566 ms | 22 in 1,595 ms | 593 ms | 6,530 |
+
+Without the GLSL compiles, program builds fall from 2.0–2.4 s to 0.4 s per race. The final frames show the same scene rendered intact, and the logs have no errors. Averages (51–54 FPS) stay limited by this GPU and its 15 W budget, which runs hot after several races in a row.
+
+Other findings on the same runs:
+
+- **The course entry stall with a warm cache is not only shaders.** The worst frame (`LARECOMP_VK_PROF=1`, 456 ms) breaks down into 400 ms of command execution, 108 ms of it waiting on the GPU; that 2 s window spent 135 ms waiting for programs, 52 ms building pipeline keys and 88 ms on textures (100 MB uploaded, 2,565 image views created).
+- **Each race still meets 14–31 shader variants that its cache does not have.** 37 of the 49 new ones in one run had already appeared in other runs: which variants a race shows depends on the run, and a player's cache gathers them over time. Each costs 70–110 ms of GLSL compile on a build thread.
+- **`MK8_PIPELINE_WARM=1` after an update.** The translation cache is tied to the runtime executable (size and time), so every new build translates again. With the translation cache removed and recipes kept, the replay rebuilt 641 recipes in 4 s at the title screen, and course entry stayed the same (369 vs 430 ms): translation is not what this stall waits on.
+
+### Roadmap for shader stutter
+
+In order of expected gain on what was measured:
+
+1. **Per-course warm-up during the loading screen.** Tag each recipe in `cache/pipeline_recipes2.bin` with the course it was recorded on, and when a course starts loading (`mk8_course_folder`) build its programs and pipelines on the build pool before the first frame. This moves the full waits for non-scalable targets (shadow and cube maps, `toolchain/prefetch_nowait.py`) into the loading screen. It only works for courses already played; nothing from the game is shipped.
+2. **Hand replayed pipelines to the game instead of destroying them.** Today the replay fills the driver's cache and destroys the pipeline, so the game still pays a 0.4–0.7 ms creation per pipeline per session. A pool keyed by the pipeline key without its program pointer, plus a hash of each stage's GLSL, would let `build_pipeline` take a ready pipeline (pipeline layouts built from the same SPIR-V are compatible). This costs memory, so it suits PCs with more RAM.
+3. **GLSL compile of new variants (70–110 ms each).** Compile them at a lower priority than reads, and on PCs with many cores in parallel with each other (today they share the build pool). Measure `shaderc` optimization level zero against a direct glslang call.
+4. **Translation cache key.** Key `cache/xlate.pack` on a fingerprint of the translator sources computed at build time, instead of the executable's size and time, so that an update that does not touch the translator keeps the translations.
+5. **Texture uploads on entry (100 MB, 2,565 views).** Spread uploads over the intro flyover or move them to a transfer queue; measure `toolchain/view_batch.py` (not ported) on Intel, where view creation may cost more than the 0.06 ms measured on AMD.
+6. **Long term: `VK_EXT_graphics_pipeline_library`.** Build vertex input, pre-rasterization, fragment and output libraries separately and fast-link them at the draw (as DXVK does), then optimize in the background. No draw would wait or be skipped for a pipeline. A large refactor of `exec.c`, behind a capability check.
+7. **Translator in parallel.** `translate_lock` keeps one translation at a time; a translator without shared state would let cold caches (first course visits) translate on every build worker.
+
+For weaker PCs these lower the build-thread load that competes with the game for 2–4 cores (with `toolchain/build_priority.py`, dynamic resolution and frame skipping). For stronger PCs, items 1, 2 and 6 remove the remaining waits on a warm cache.
+
 ## CPUs with few cores: the shader build pool — 2026-12-07
 
 The pool that builds shaders and pipelines had `logical cores − 4` threads (at least 4) at normal priority. On a 4-thread CPU those 4 competed with the game's threads for the cores; a process limited to 4 cores of a larger CPU even got 16.

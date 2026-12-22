@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import translation_cache
 
 HARNESS = r'''
@@ -31,6 +31,7 @@ long mk8_translate_cache_record(const uint8_t *blob, size_t max_size, int stage,
 void mk8_translate_cache_counts(uint64_t *read, uint64_t *made);
 void rt_log(const char *fmt, ...) { va_list a; va_start(a, fmt); vprintf(fmt, a); va_end(a); }
 bool plat_exe_path(char *buf, size_t size) { snprintf(buf, size, "stamp.bin"); return true; }
+uint64_t mk8_translator_id(void) { const char *e = getenv("TRANSLATOR_ID"); return e ? strtoull(e, NULL, 16) : 0; }
 uint64_t plat_now_ns(void) { struct timespec t; timespec_get(&t, TIME_UTC); return (uint64_t)t.tv_sec * 1000000000ull + t.tv_nsec; }
 
 static int same(const ShaderInfo *a, const ShaderInfo *b) {  // (every field; strings by content)
@@ -155,7 +156,7 @@ class TranslationCacheTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS, encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                             '-I'+str(runtime), '-I'+str(runtime/'nvn'), str(harness),
                             str(runtime/'nvn/maxwell/translate.c'), str(ROOT/'runtime/mk8/graphics/translation_cache.c'),
                             '-o', str(exe)], env=compiler_env(), check=True, capture_output=True)
@@ -188,6 +189,17 @@ class TranslationCacheTests(unittest.TestCase):
             # another runtime build: a new pack, nothing of the old one served
             (work/'stamp.bin').write_bytes(b'runtime, rebuilt')
             self.assertEqual(run(work, 'count').returncode, 100)
+            # with a translator id (every real build): a rebuilt executable with the same translator keeps the pack,
+            # another translator starts a new one
+            keyed = out/'keyed'
+            keyed.mkdir()
+            (keyed/'stamp.bin').write_bytes(b'runtime')
+            same = {'TRANSLATOR_ID': '1234abcd'}
+            self.assertEqual(run(keyed, extra=same).returncode, 104)
+            (keyed/'stamp.bin').write_bytes(b'runtime, an update that left the translator alone')
+            self.assertEqual(run(keyed, 'count', extra=same).returncode, 104)
+            self.assertEqual(run(keyed, 'count', extra={'TRANSLATOR_ID': '1234abce'}).returncode, 100)
+            self.assertEqual(run(keyed, 'count', extra=same).returncode, 100)  # (that one replaced it)
             # off, and a debug variable that changes the output: translated, nothing stored
             for name, extra, text in (('off', {'MK8_TRANSLATION_CACHE': '0'}, 'translation cache off'),
                                       ('debug', {'LARECOMP_NO_BRA_IF': '1'}, 'translation cache on')):
@@ -197,6 +209,34 @@ class TranslationCacheTests(unittest.TestCase):
                 result = run(folder, 'plain', extra=extra)
                 self.assertEqual(result.returncode, 0, result.stdout)
                 self.assertIn(text, result.stdout)
+
+
+class TranslatorIdTests(unittest.TestCase):
+    def test_id_follows_the_translator_only(self):
+        import host
+        with tempfile.TemporaryDirectory() as folder:
+            runtime = Path(folder)
+            (runtime/'nvn/maxwell').mkdir(parents=True)
+            (runtime/'nvn/maxwell/translate.c').write_text('int t;\n', encoding='utf-8')
+            (runtime/'nvn/castle_blur.h').write_text('int b;\n', encoding='utf-8')
+            (runtime/'nvn/vulkan').mkdir()
+            (runtime/'nvn/vulkan/exec.c').write_text('int e;\n', encoding='utf-8')
+            flags = ['-O2', '-I'+folder, '-ffile-prefix-map='+folder+'=host']
+            first = host.translator_id(runtime, flags)
+            # another output folder, another file elsewhere in the runtime, CRLF checkout: the same translator
+            self.assertEqual(host.translator_id(runtime, ['-O2', '-Ielsewhere', '-ffile-prefix-map=x=host']), first)
+            (runtime/'nvn/vulkan/exec.c').write_text('int e2;\n', encoding='utf-8')
+            (runtime/'nvn/maxwell/translate.c').write_bytes(b'int t;\r\n')
+            self.assertEqual(host.translator_id(runtime, flags), first)
+            # the translator, its header or the code flags changed: another id
+            (runtime/'nvn/maxwell/translate.c').write_text('int t2;\n', encoding='utf-8')
+            second = host.translator_id(runtime, flags)
+            self.assertNotEqual(second, first)
+            (runtime/'nvn/castle_blur.h').write_text('int b2;\n', encoding='utf-8')
+            self.assertNotEqual(host.translator_id(runtime, flags), second)
+            self.assertNotEqual(host.translator_id(runtime, ['-O1']), host.translator_id(runtime, ['-O2']))
+            unit = host.write_translator_id(runtime/'id.c', runtime, flags)
+            self.assertIn(f'return 0x{host.translator_id(runtime, flags):016x}ull;', unit.read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

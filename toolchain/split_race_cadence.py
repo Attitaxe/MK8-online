@@ -27,6 +27,8 @@ SCHEDULER_ENTRY = 'void f_7000afecc8(Cpu *c) {\n'
 SCHEDULER_LOOP = 'L_7000afece0:;'
 SCHEDULER_INTERVAL = '    (void)(subs32(c, (uint32_t)c->x[10], 0x2ull));'
 SCHEDULER_PHASE = '    (void)(adds32(c, (uint32_t)c->x[11], 0x1ull));'
+SCHEDULER_STORE = '    { uint64_t ea = c->x[9] + 0x408ull; ST8(ea, (uint32_t)c->x[10]); }'
+SCHEDULER_EXIT = 'L_7000afed38:;'
 
 BLOOM_UNIT = 'main_154.c'
 BLOOM_SHA256 = 'c8617aec96557549cebc7abb879ce5a10eaa2c7fe2075dcb4e432ba0ee5f1449'
@@ -47,11 +49,13 @@ def patch_scheduler(text):
     start = text.index(SCHEDULER_ENTRY)
     end = text.index('\n}\n', start) + 3
     fn = text[start:end]
-    for marker in (SCHEDULER_LOOP, SCHEDULER_INTERVAL, SCHEDULER_PHASE):
+    for marker in (SCHEDULER_LOOP, SCHEDULER_INTERVAL, SCHEDULER_PHASE, SCHEDULER_STORE, SCHEDULER_EXIT):
         if fn.count(marker) != 1:
             raise ValueError('Split-screen view scheduler layout changed')
     fn = fn.replace(SCHEDULER_LOOP, '''    const uint32_t views = (uint32_t)c->x[8];
-    const unsigned adaptive = mk8_frame_skip_cadence(c->x[0], views, LD8(c->x[0] + 0x19));
+    const unsigned interval = LD8(c->x[0] + 0x19);
+    const unsigned adaptive = mk8_frame_skip_cadence(c->x[0], views, interval);
+    unsigned fresh = 0;
 ''' + SCHEDULER_LOOP)
     # Only views with a player take the doubled cadence: an empty view slot (three of them in a solo race) has no
     # cached image and would otherwise be drawn on every off turn.
@@ -62,7 +66,12 @@ def patch_scheduler(text):
     // Preserve each native half-rate group's parity while splitting it across two turns.
     if (adaptive == 4 && c->x[11] <= 1) c->x[11] += view_parity * 2;
 ''' + SCHEDULER_PHASE)
-    declaration = 'unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);\nint mk8_frame_skip_view(uint32_t);\n'
+    # State 1 reuses the previous image. States 0 (always draw) and 2 (refresh cache) draw this turn.
+    fn = fn.replace(SCHEDULER_STORE, SCHEDULER_STORE + '''
+    if (views <= 8 && c->x[10] != 1) fresh |= 1u << (views - (uint32_t)c->x[8]);''')
+    fn = fn.replace(SCHEDULER_EXIT, '    mk8_frame_views(views, interval, fresh);\n' + SCHEDULER_EXIT)
+    declaration = ('unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);\nint mk8_frame_skip_view(uint32_t);\n'
+                   'void mk8_frame_views(uint32_t, unsigned, unsigned);\n')
     return text[:start] + declaration + fn + text[end:]
 
 

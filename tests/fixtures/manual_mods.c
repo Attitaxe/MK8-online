@@ -20,6 +20,7 @@ void mk8_settings_page_build(uint64_t page) { abort(); }
 void mk8_settings_page_tick(uint64_t page,bool open) { abort(); }
 bool mk8_settings_layout_available(void);  // (romfs_overlay.c: the native Menu layout is layered)
 bool mk8_controller_layout_available(void);
+bool mk8_variant_overlay(void);
 
 __attribute__((section(".rst$a"),used)) static const ResetFn resets_start[1];
 __attribute__((section(".rst$z"),used)) static const ResetFn resets_end[1];
@@ -54,6 +55,38 @@ static void read_asset(const char *asset,const char *expected) {
 
 extern bool mk8_active_romfs_mods(void);
 int main(int argc, char **argv) {
+    if (argc==2 && !strcmp(argv[1],"crash-snapshot")) {
+        read_asset("Course/sample.bin","second");
+        assert(usermods_set_enabled(0,true,NULL,0) && usermods_set_enabled(1,false,NULL,0));
+        assert(usermods_move(0,1));
+        usermods_note_crash();
+        return 0;
+    }
+    if (argc==2 && !strcmp(argv[1],"variant-enable")) {
+        read_asset("Course/sample.bin","first");
+        assert(!mk8_variants_changed() && usermods_set_enabled(1,true,NULL,0));
+        assert(mk8_variants_changed());
+        soft_reset();
+        read_asset("Course/sample.bin","first");
+        assert(!mk8_variant_overlay() && mk8_variants_changed());
+        usermods_note_crash();
+        return 0;
+    }
+    if (argc==2 && !strcmp(argv[1],"variant-changes")) {
+        read_asset("Course/sample.bin","first");
+        char name[MK8_PRESET_NAME]="Both";
+        int shared=-1;
+        assert(!mk8_shared_mods(0,&shared,1) && !mk8_shared_mods(1,&shared,1));
+        assert(!mk8_variants_changed() && mk8_mod_preset(0,MK8_PRESET_SAVE,name));
+        assert(usermods_set_enabled(1,false,NULL,0) && mk8_variants_changed());
+        soft_reset();
+        read_asset("Course/sample.bin","first");
+        assert(mk8_variants_changed() && usermods_changed_since_start());
+        usermods_note_crash();
+        assert(mk8_mod_preset(0,MK8_PRESET_LOAD,name) && !mk8_variants_changed());
+        assert(!usermods_changed_since_start());
+        return 0;
+    }
     if (argc==2 && !strcmp(argv[1],"preset")) {
         char name[MK8_PRESET_NAME]="Rain and snow";
         UserMod mod;
@@ -90,6 +123,7 @@ int main(int argc, char **argv) {
         assert(usermods_get(1,&mod) && mod.enabled);
         read_asset("Course/sample.bin","second");
         int shared=-1;
+        assert(mk8_shared_mods(0,&shared,1)==1 && shared==1);
         assert(mk8_shared_mods(0,&shared,1)==1 && shared==1);
         assert(usermods_move(0,1));
         assert(mk8_shared_mods(1,&shared,1)==1 && shared==0);
@@ -132,6 +166,8 @@ int main(int argc, char **argv) {
     }
     assert(argc==4 || argc==6);
     read_asset(argv[2],argv[3]);
+    if (getenv("EXPECT_VARIANTS"))
+        assert(mk8_variant_overlay()==atoi(getenv("EXPECT_VARIANTS")));
     if (argc==6) {
         assert(mk8_settings_layout_available()==atoi(argv[4]));
         assert(mk8_controller_layout_available()==atoi(argv[5]));

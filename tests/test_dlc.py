@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
 import dlc
 import import_dlc
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env
 from test_import_mk8 import package
 
 
@@ -340,9 +340,16 @@ class DlcImportTests(unittest.TestCase):
                 ]:
                     with self.subTest(detail=detail):
                         (authored / "contents.dat").write_bytes(payload)
-                        with self.assertRaises(ValueError) as error:
+                        log = io.StringIO()
+                        with redirect_stdout(log), self.assertRaises(ValueError) as error:
                             import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
                         self.assertEqual(str(error.exception.__cause__), f"DLC: {detail}")
+                        # (#225, #257) The report names what the package held, by size and hash only.
+                        self.assertIn(f"DLC: extraído contents.dat: {len(payload)} bytes, SHA-256 "
+                                      f"{hashlib.sha256(payload).hexdigest()} (diferente do perfil).", log.getvalue())
+                        self.assertIn("DLC: extraído version.txt:", log.getvalue())
+                        self.assertIn("(igual ao perfil).", log.getvalue())
+                        self.assertNotIn(payload.decode(), log.getvalue().replace("bytes", ""))
                         self.assertIn("v65536", str(error.exception))
                         self.assertEqual(before, (local / "candidate.json").read_bytes())
                         import_dlc.validate_installation(local / "dlc")
@@ -484,6 +491,7 @@ class DlcImportTests(unittest.TestCase):
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), "Compilador nativo necessário")
+@unittest.skipUnless(WINDOWS, "Reserves guest memory with VirtualAlloc/VirtualFree")
 class DlcRuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -494,7 +502,7 @@ class DlcRuntimeTests(unittest.TestCase):
         harness.write_text(HARNESS)
         cls.exe = cls.root / "dlc-test.exe"
         base = ROOT / "upstream/smm2recomp/recomp"
-        result = subprocess.run([DEFAULT_COMPILER, "cc", "-target", "x86_64-windows-gnu", "-O1",
+        result = subprocess.run([*cflags(), "-O1",
                                  '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',
                                  "-I" + str(base / "runtime"), "-I" + str(base / "runtime/net"),
                                  "-I" + str(base / "third_party/mbedtls/include"),

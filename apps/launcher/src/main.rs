@@ -3,6 +3,7 @@
 //! `--headless` (or the older `--no-browser`) keeps only the server, for tests.
 mod community_vote;
 mod console;
+mod courses;
 mod debug_options;
 #[cfg(debug_assertions)]
 mod debug_web;
@@ -12,6 +13,7 @@ mod fonts;
 mod fsr;
 mod game_session;
 mod game_settings;
+mod gamebanana;
 mod graphics;
 mod infinity;
 #[cfg(windows)]
@@ -44,6 +46,8 @@ mod startup;
 mod title_art;
 mod update;
 mod vulkan;
+#[cfg(windows)]
+mod wii_pair;
 
 use mk8_manifest::{save, Config};
 use serde_json::json;
@@ -304,6 +308,17 @@ fn main() {
         }
         return;
     }
+    if args
+        .get(1)
+        .is_some_and(|mode| mode == mk8_build_manager::supervisor::SPAWNER_MODE)
+    {
+        let code = mk8_build_manager::supervisor::run_spawner(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+        )
+        .unwrap_or(1);
+        std::process::exit(code);
+    }
     if let Some(mode) = args
         .get(1)
         .filter(|m| *m == "--task-supervisor" || *m == "--game-supervisor")
@@ -321,6 +336,19 @@ fn main() {
             }
         };
         std::process::exit(code);
+    }
+    // The helper of an in-place portable update: a copy of the launcher that downloaded it (update_portable.rs).
+    #[cfg(windows)]
+    if update::is_portable_handoff(&args) {
+        if let Err(error) = update::run_portable_handoff(&args) {
+            if headless {
+                eprintln!("MK8-online: {error}");
+            } else {
+                fatal(&error);
+            }
+            std::process::exit(1);
+        }
+        return;
     }
     #[cfg(windows)]
     if let Some(mode) = installer::mode(&args) {
@@ -422,16 +450,21 @@ pub(crate) fn unpack_payload(base: &Path) -> Result<PathBuf, Error> {
 /// Extracts the payload ZIP into `stage` with Windows' tar. `-m` leaves the extraction time on
 /// the files: the payload's entries carry the ZIP default date (1980-01-01 local time), the
 /// FAT/exFAT minimum, and east of UTC tar's "Can't restore time: Invalid argument" failed the
-/// setup on exFAT drives.
+/// setup on exFAT drives. The archive is named relative to `stage` (its own folder): Windows' tar
+/// reads its arguments in the ANSI code page, so a user folder outside it (Cyrillic or CJK on a
+/// Western Windows) could not be opened, while the working directory reaches it in Unicode.
 #[cfg(windows)]
 #[cfg_attr(not(any(mk8_portable, test)), allow(dead_code))]
 fn extract_payload(archive: &Path, stage: &Path) -> Result<(), Error> {
     use std::{os::windows::process::CommandExt, process::Command};
     let tar = Path::new(&std::env::var_os("SystemRoot").ok_or("SystemRoot ausente")?)
         .join("System32/tar.exe");
+    if archive.parent() != Some(stage) {
+        return Err("O pacote do launcher deve estar na pasta de preparação.".into());
+    }
     let output = Command::new(tar)
         .arg("-xmf")
-        .arg(archive)
+        .arg(archive.file_name().ok_or("Pacote do launcher sem nome")?)
         .current_dir(stage)
         .creation_flags(0x08000000)
         .output()?;
@@ -567,6 +600,8 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
     let local = canonical(&local)?;
     if let Some(home) = &mut portable_home {
         portable::relocate(home, &root, &local)?;
+        #[cfg(windows)]
+        update::tidy_portable();
         *home = canonical(home)?;
     }
     if args.iter().any(|arg| arg == "--prepare") {
@@ -582,6 +617,12 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
         return app
             .prepare_headless(request, &mut stdout.lock())
             .map_err(|error| server::headless_text(&error).into());
+    }
+    // Before anything below can initialise Steam: the game is started through this spawner so that Steam's overlay,
+    // once in the launcher, does not follow it into the game and hide the controllers (supervisor::SPAWNER).
+    #[cfg(windows)]
+    if let Err(error) = mk8_build_manager::supervisor::start_spawner() {
+        eprintln!("MK8-online: {error}");
     }
     let direct = args.iter().any(|arg| arg == "--play");
     let needs_editor = direct
@@ -892,7 +933,7 @@ mod tests {
 
     /// A stored ZIP entry with the DOS date 1980-01-01 00:00, as `ZipInfo(name)` writes the payload.
     #[cfg(windows)]
-    fn zip_1980(name: &str, data: &[u8]) -> Vec<u8> {
+    pub(crate) fn zip_1980(name: &str, data: &[u8]) -> Vec<u8> {
         let crc = data.iter().fold(!0u32, |mut crc, &byte| {
             crc ^= byte as u32;
             for _ in 0..8 {
@@ -954,5 +995,25 @@ mod tests {
             .unwrap_or_default();
         assert!(age < std::time::Duration::from_secs(3600), "{modified:?}");
         std::fs::remove_dir_all(stage).unwrap();
+    }
+
+    /// Windows' tar reads its arguments in the ANSI code page: a user folder outside it (Cyrillic and CJK on a
+    /// Western Windows) used to stop the first start. Only the working directory carries the folder now.
+    #[cfg(windows)]
+    #[test]
+    fn payload_extraction_works_in_a_folder_outside_the_ansi_code_page() {
+        let base = std::env::temp_dir().join(format!(
+            "mk8-payload-Пользователь-日本-{}",
+            std::process::id()
+        ));
+        let stage = base.join("preparando");
+        std::fs::create_dir_all(&stage).unwrap();
+        let archive = stage.join("payload.zip");
+        std::fs::write(&archive, zip_1980("LICENSE", b"payload")).unwrap();
+        super::extract_payload(&archive, &stage).unwrap();
+        assert_eq!(std::fs::read(stage.join("LICENSE")).unwrap(), b"payload");
+        // An archive outside its stage is refused instead of handed to tar with the full path.
+        assert!(super::extract_payload(&archive, &base).is_err());
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

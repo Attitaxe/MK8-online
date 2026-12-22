@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / 'toolchain'))
 
 import fsr
 import fsr_fg
+from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 
 
 def vulkan_upscaler(runtime):
@@ -63,6 +64,41 @@ class FsrFgPatchTests(unittest.TestCase):
         self.assertIn('VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR', device)
         self.assertIn('if (old && !fg_sc && !fg_was) vkDestroySwapchainKHR', device)
         self.assertIn('void mk8_fsr_fg_queue_lock(void) { vk_queue_lock(); }', device)
+        gate = device.index('else if (fg_on && !mk8_fsr_fg_active() &&')
+        self.assertLess(gate, device.index('fgc = vk_framegen_image('))
+        self.assertIn('.enabled = fgc != NULL', device)
+
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+    def test_provider_counts_delayed_frames_and_counter_reset(self):
+        source = (ROOT/'runtime/mk8/graphics/fsr_fg.cpp').read_text(encoding='utf-8')
+        start = source.index('extern "C" bool mk8_fsr_fg_active(')
+        end = source.index('extern "C" VkResult mk8_fsr_fg_get_images', start)
+        out = self.runtime()
+        (out/'frames.cpp').write_text(r'''
+#include <stdint.h>
+#include <assert.h>
+static struct { bool proxied; uint64_t (*present_count)(int); int proxy; uint64_t last_count; } fg;
+bool mk8_dlss_fg_active() { return false; }
+''' + source[start:end] + r'''
+int main() {
+    bool submitted;
+    assert(mk8_output_frame_delta(&submitted)==1 && !submitted);
+    fg.proxied=true;
+    assert(mk8_output_frame_delta(&submitted)==1 && submitted);
+    fg.present_count=[](int n) { return (uint64_t)n; };
+    fg.proxy=2;
+    assert(mk8_output_frame_delta(&submitted)==2 && !submitted);
+    assert(mk8_output_frame_delta(&submitted)==0);
+    fg.proxy=5;
+    assert(mk8_output_frame_delta(&submitted)==3);
+    fg.proxy=1;
+    assert(mk8_output_frame_delta(&submitted)==1);
+}
+''', encoding='utf-8')
+        exe = out/'frames.exe'
+        subprocess.run([*cc(cpp=True), *TARGET_FLAGS, out/'frames.cpp', '-o', exe],
+                       check=True, env=compiler_env())
+        subprocess.run([exe], check=True, timeout=15)
 
     def test_adds_the_extra_present_queue_family(self):
         runtime = self.patched()
@@ -102,11 +138,11 @@ class FsrFgPatchTests(unittest.TestCase):
     def test_enables_the_depth_capture_and_camera_scan_for_frame_generation(self):
         runtime = self.patched()
         exec_c = (runtime / 'nvn/vulkan/exec.c').read_text(encoding='utf-8')
-        self.assertIn('if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_pass_depth', exec_c)
+        self.assertIn('if (g_pass_depth && g_pass_depth->backend && mk8_depth_requested())', exec_c)
         self.assertIn('if (getenv("MK8_FSR4") || getenv("MK8_DLSS") || getenv("MK8_FSR_FG")) {', exec_c)
         # The FG bridge prepares at the swapchain extent, while the game's depth pass is at its own
         # render size; the capture is resampled to the presented size only for FG.
-        self.assertIn('if (getenv("MK8_FSR_FG") && g_vk.sc_extent.width && g_vk.sc_extent.height &&\n'
+        self.assertIn('if (mk8_depth_flag(getenv("MK8_FSR_FG")) && g_vk.sc_extent.width && g_vk.sc_extent.height &&\n'
                       '                db->width * g_vk.sc_extent.height == db->height * g_vk.sc_extent.width)', exec_c)
         self.assertIn('cw = g_vk.sc_extent.width, ch = g_vk.sc_extent.height;', exec_c)
         self.assertIn('post_image(21, cw, ch, VK_FORMAT_R32_SFLOAT)', exec_c)

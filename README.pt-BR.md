@@ -1,134 +1,94 @@
 <div align="center">
 
-<img src="docs/tag-ratone-tend.png" alt="RatOne — criador e mantenedor do MK8-online" width="560">
+<img src="docs/tag-ratone-tend.png" alt="RatOne" width="160">
 
 # MK8-online
 
-### Prepare uma vez. Corra nativamente. Conecte-se com amigos.
-
-**Criado e mantido por [RatOne](https://github.com/Vnnc1)**
-
-[English](README.md) · **Português (Brasil)**
-
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.8.1-ef795d)
-![Estado](https://img.shields.io/badge/Estado-Teste_p%C3%BAblico-e6a23c)
-![Plataformas](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
-![Gráficos](https://img.shields.io/badge/Gr%C3%A1ficos-Vulkan-AC162C)
-[![Licença](https://img.shields.io/badge/Licen%C3%A7a-GPL--3.0--or--later-blue)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-Entrar-5865F2?logo=discord&logoColor=white)](https://discord.gg/Ge6uuhhd7s)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Apoiar-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vnnic)
-
-[Download](https://github.com/Vnnc1/MK8-online/releases) · [Guia do usuário](docs/pt-BR/GUIDE.md) · [Estado](docs/pt-BR/STATUS.md) · [Roteiro](docs/pt-BR/ROADMAP.md) · [Relatar um problema](https://github.com/Vnnc1/MK8-online/issues) · [Discord](https://discord.gg/Ge6uuhhd7s) · [Apoiar no Ko-fi](https://ko-fi.com/vnnic)
+[English](README.md) · **Português (Brasil)** · [Español](README.es.md)
 
 </div>
 
-O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Deluxe 4.0.1** para Windows x64 e Linux amd64. O executável AArch64 do jogo é traduzido para C e compilado no seu PC. Um runtime Vulkan fornece gráficos, áudio, entrada e serviços de sistema. Um launcher em Rust/Tauri cuida da preparação, das builds, das atualizações, dos Miis e do jogo online.
+Jogue **Mario Kart 8 Deluxe 4.0.1** nativamente no Windows ou no Linux. O launcher usa recompilação estática para gerar um executável para PC a partir da sua cópia do jogo. Dá para jogar sozinho, em tela dividida ou online.
 
-> [!IMPORTANT]
-> Use seus próprios arquivos do jogo e as chaves do seu console. O repositório e as releases não incluem ROMs, recursos do jogo, chaves, saves nem código recompilado do jogo. A compilação acontece localmente, a partir dos seus arquivos.
-
-## Recursos
-
-- **Build nativa:** o jogo roda como executável nativo de Windows ou Linux, sem emulador.
-- **Launcher guiado:** instalação, build do jogo, atualizações, desinstalação e relatórios de diagnóstico, em inglês, português do Brasil e espanhol. As ferramentas herdam o idioma selecionado no launcher; idiomas sem suporte usam inglês.
-- A presença opcional no Discord mostra o tempo de jogo, o menu principal e o total de jogadores humanos em todos os PCs nas salas e corridas. As corridas também mostram a pista com a foto e o ícone da copa, o modo e, online, a sala. Cada jogador em tela dividida conta separadamente. A CPU fica de fora.
-- **Criador de Mii:** seu Mii aparece nos retratos, nas roupas, no piloto e no minimapa do jogo. Na prévia, o corpo toca as animações do próprio jogo e mostra a altura e o porte escolhidos. A prévia 3D inicia ao abrir o editor de Mii. No Linux, se o processo da página do WebKit falhar, o launcher recarrega a página uma vez e desativa o WebGL até fechar a janela. Alterações não salvas podem ser perdidas.
-- **Multijogador:** **Iniciar jogo** entra no online do **Infinity**. Escolha **Iniciar offline** pela seta para jogar sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. **Online → Rustendo** joga no nosso próprio servidor, ainda **experimental**. O launcher recomenda o servidor que responde mais rápido da sua conexão; os dois continuam liberados.
-- **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, filtragem anisotrópica até 16x, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial online com um jogador local. A iluminação agora acompanha as mudanças de resolução interna do jogo em Ice Ice Outpost. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS. No Linux, selecione FSR 3 ou 4 na página FSR. As configurações mostram a alternativa e o último método informado pelo jogo.
-- **Seletor de câmera:** Cada jogador local começa em terceira pessoa. Abra as estatísticas do kart ou pause o jogo e incline o analógico direito para um dos lados para escolher terceira pessoa, primeira pessoa (veículo) ou primeira pessoa (personagem). Com um Joy-Con na horizontal, pressione o analógico para avançar para a próxima vista. Clicar no painel de câmera também avança a vista daquele jogador.
-- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. As ações do F1 nativo têm um degradê branco com destaque dourado no centro ao selecionar. O seletor de categoria é mais alto que as opções abaixo dele. O F1 inclui medição da zona morta, câmera do primeiro jogador, taxas de quadros e três perfis de mods. Abra **F1 → Mods** para ativar ou desativar mods RomFS, mudar a ordem e conferir qual tem prioridade nos arquivos em comum. **F1 → Sair** permite reiniciar o jogo, voltar ao launcher aberto ou fechar as duas janelas. Por padrão, Home/Guide abre as configurações. Desative **Botão Home abre as configurações** em Controles para deixar o botão com o sistema. Menos + Mais e F1 continuam funcionando. Alternar do controle para o teclado durante a navegação no menu não dispara mais a asserção de tecla do ImGui.
-- **Pular quadros:** ative em F1 → Ajustes → Avançado para reutilizar vistas quando a renderização da corrida atrasa. Funciona no modo solo e em tela dividida e começa desativado.
-- **F1 nativo:** escolha monitor, apresentação e dispositivo de áudio. No launcher, ative a opção experimental 5.1 Surround em Ajustes → Áudio. O renderizador estéreo original é usado por padrão e quando os seis canais estão indisponíveis. O F1 também oferece Automático, que solicita 5.1 quando a SDL informa seis canais ou mais. Feche e reabra o jogo para aplicar essas opções. Em Interface, reduza as animações do menu.
-- **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica em F1 → Ajustes → Tela.
-- **Música das pistas:** desligue a opção nos ajustes de áudio para silenciar as faixas e a música da Superestrela, mantendo os efeitos sonoros.
-- **Conteúdo extra:** DLC Booster Course Pass opcional e pacote de pistas CTGP Deluxe experimental, ambos a partir dos seus arquivos, além de mods de RomFS que você mesmo instala (texturas, modelos, músicas). Por padrão, o launcher adiciona 16 copas do CTGP com nomes localizados para as pistas e rótulos dos consoles.
-- **DSU:** Controles XInput podem receber movimento de um servidor DSU local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles).
-
-Desde a 0.8.0, o launcher indica os tamanhos encontrado e esperado dos arquivos da DLC ou apontam divergência de SHA-256 quando os tamanhos coincidem.
+> **Use sua própria cópia.** O projeto não inclui arquivos do jogo, chaves do console, saves nem código recompilado do jogo.
 
 ## Download
 
-| Plataforma | Pacote |
+**[Teste público 0.9.0][release]** · [Notas da versão](docs/releases/0.9.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+
+| Sistema | Escolha o pacote |
 | --- | --- |
-| Windows x64 | [Instalador](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-setup.exe) · [ZIP portátil](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz) · [Guia Linux](docs/pt-BR/LINUX.md) |
+| Windows x64 | [Instalador][setup] · [ZIP portátil][portable] |
+| Linux amd64 | [AppImage][appimage] · [tar.gz][tar] |
 
-[Versão pública 0.8.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.1) · [Notas da versão 0.8.1](docs/releases/0.8.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+No **Windows**, execute o instalador. Para usar o modo portátil, extraia o ZIP em uma pasta com permissão de gravação e abra `Launcher.exe`. Mantenha o arquivo `portable.txt` na mesma pasta.
 
-Desde a 0.8.0, no Ubuntu 24.04, **Preparar jogo** pode pedir autorização pelo sistema para instalar os pacotes ausentes. A preparação continua após a verificação.
+O suporte ao Linux é experimental. Siga o [guia de instalação no Linux](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox).
 
-No Linux sem Python 3.12, o launcher da 0.8.0 instala o interpretador privado sem os links simbólicos opcionais que bloqueavam a preparação na 0.7.1.
+<details>
+<summary><strong>Já instalou? Veja como atualizar sem perder os saves</strong></summary>
 
-Se o instalador encontrar outro AppImage de mesmo nome e conteúdo diferente, ele mostra o caminho e preserva o arquivo. Escolha outra pasta do programa. Uma cópia idêntica pode ser reutilizada.
+Mantenha a pasta de dados. Na versão instalada, selecione **Suporte → Atualizar agora**. Se usa a versão portátil do Windows até a 0.8.1, escolha **Baixar ZIP portátil**, feche o jogo e o launcher e substitua apenas o `Launcher.exe`.
 
-**Steam Deck (novo, em testes):** no modo desktop, abra o AppImage e aceite criar o ambiente Ubuntu; ele prepara tudo sozinho e cria a entrada **MK8-online — Jogar** para adicionar à Steam no modo de jogo. [Passo a passo](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox)
+Após a atualização, use **Instalar → Atualizar a build** se o launcher pedir. Mantenha `imports/mk8-4.0.1/extracted` e `dlc` na pasta de dados. Guarde uma cópia dos arquivos originais e das chaves em outro local. [Guia de atualização e backup](docs/pt-BR/GUIDE.md#atualização-modo-portátil-e-desinstalação)
 
-No Bazzite e em outros sistemas OSTree com Distrobox, o pacote de desenvolvimento oferece o ambiente Ubuntu mesmo quando o launcher já abre no sistema.
+</details>
 
-## Requisitos
+## Primeiros passos
 
-- Windows x64 com WebView2, ou Linux amd64 ([detalhes](docs/pt-BR/LINUX.md))
-- GPU e driver com **Vulkan 1.3** ou mais novo
-- Seu próprio jogo base, a **atualização 4.0.1** e o `prod.keys`
-- Cerca de **28 GiB** livres em disco (SSD recomendado) e internet na primeira configuração
+- Placa de vídeo e driver compatíveis com **Vulkan 1.3 ou superior**. No Windows, também é preciso ter o WebView2.
+- Cerca de **28 GiB livres**, além do espaço para ferramentas e cache. Um SSD ajuda na primeira compilação.
+- Acesso à internet para os downloads iniciais.
 
-## Início rápido
+1. Abra **Instalar → Arquivos do jogo**. Em **Pacotes do jogo**, selecione o jogo base, a **atualização 4.0.1** e o arquivo `prod.keys` do seu console. Se você tem uma cópia extraída com a atualização aplicada, escolha [Pasta já extraída](docs/pt-BR/GUIDE.md#instalar-e-jogar).
+2. Escolha **Preparar jogo**. O launcher baixa as ferramentas e compila o jogo no seu PC. Reserve cerca de 30 minutos. Se a preparação parar, **Tentar de novo** aproveita as etapas concluídas.
+3. Em **Perfil Mii**, [crie um Mii ou importe um arquivo `.charinfo`](docs/pt-BR/GUIDE.md#mii). Aguarde a preparação do perfil.
+4. Abra **Jogar**. Para correr sem uma conta, clique na seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**.
 
-O launcher salva automaticamente os caminhos dos pacotes e das chaves em **Arquivos do jogo**.
+## Jogar com amigos
 
-1. Execute o instalador e escolha as pastas do aplicativo e dos dados. Não é preciso ser administrador.
-2. Em **Instalar → Arquivos do jogo**, escolha **Pacotes do jogo** para extrair o jogo base e a atualização 4.0.1 com as chaves do console, ou **Pasta já extraída** para o launcher conferir o executável, os recursos e os metadados da 4.0.1.
-3. Escolha **Preparar jogo**. O launcher baixa as ferramentas que faltam e compila o jogo na mesma operação. A primeira build leva cerca de 30 minutos. O jogo lê os recursos diretamente da pasta de uma nova importação de pacotes.
-4. Crie um Mii ou importe um arquivo `.charinfo` em **Perfil Mii**. **Iniciar jogo** entra no online do Infinity (com login em **Online → Infinity**); **Iniciar offline**, pela seta, joga sem ele. **Online → Steam** e o modo LAN do jogo também servem para jogar com amigos. Ao abrir um perfil salvo com a biblioteca de peças instalada, o launcher prepara os modelos que faltam para o jogo. Se o jogo estiver aberto durante a preparação dos modelos Mii, feche-o e reabra **Perfil Mii** para tentar novamente. Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas.
+- **Tela dividida** — Inicie offline e escolha **Multijogador** no jogo. Veja como [conectar os controles](docs/pt-BR/GUIDE.md#controles) ou ativar o [modo experimental para 5 a 8 jogadores](docs/pt-BR/GUIDE.md#gráficos).
+- **Online** — Em **Jogar**, escolha [Infinity](docs/pt-BR/GUIDE.md#conta-infinity) ou [Rustendo](docs/pt-BR/GUIDE.md#conta-rustendo) (experimental) e clique em **Iniciar jogo**. Entre na sua conta quando o launcher pedir.
+- **Steam ou LAN** — Abra **Online → Steam** para convidar amigos. O [guia de salas](docs/pt-BR/GUIDE.md#salas-steam-com-amigos) também explica como acessar o modo LAN no jogo.
 
-Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicada. O launcher confere o `control.nacp` antes de preparar a build.
+## Personalize o jogo
 
-Em **Configurações → Configurações do jogo → Controles**, ajuste a zona morta e a vibração ou selecione um comando e pressione o novo botão ou tecla.
-Em **Imagem**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. A 0.8.0 também oferece **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).
-As configurações do jogo no launcher incluem descrições curtas, ficam bloqueadas durante a execução e são atualizadas quando o jogo fecha. Para excluir um Mii salvo, selecione-o em **Perfil Mii** e confirme usando o botão da lixeira.
+| Quero… | Onde encontrar |
+| --- | --- |
+| [Importar um save](docs/pt-BR/GUIDE.md#importar-saves) | Jogar → Saves → Importar save |
+| [Ajustar os gráficos](docs/pt-BR/GUIDE.md#gráficos), o áudio ou os controles | [F1 → Ajustes](docs/pt-BR/GUIDE.md#menu-do-jogo-e-configurações) no jogo |
+| Adicionar o [Booster Course Pass](docs/pt-BR/GUIDE.md#dlc-booster-course-pass), o [CTGP Deluxe](docs/pt-BR/GUIDE.md#pacote-de-pistas-ctgp-deluxe) (só offline) ou [mods](docs/pt-BR/GUIDE.md#mods-de-romfs) | Jogar → Conteúdo adicional |
+| Ocultar a [atividade no Discord](docs/pt-BR/GUIDE.md#discord-rich-presence) | Configurações → Configurações do launcher |
 
-Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. Escolha o jogo normal ou o CTGP Deluxe. [Guia de importação](docs/pt-BR/GUIDE.md#importar-saves)
+<details>
+<summary><strong>O que mudou na 0.9.0?</strong></summary>
 
-Use **Jogar → Conteúdo adicional** para importar e ativar o Booster Course Pass ou o CTGP Deluxe, importar fontes do console ou instalar e gerenciar mods RomFS.
+- Em **Mods RomFS → Explorar GameBanana**, procure e instale mods em ZIP, RAR e 7Z. Escolha [Usar como → Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter o piloto ou a peça original ao lado do mod. No jogo, selecione o piloto ou pressione **X** na peça. Os outros PCs veem o original. As variantes aceitam até quatro jogadores locais e ficam desativadas no CTGP.
+- A **tela dividida** ajusta a renderização ao número de jogadores. A [correção do VS para 5 a 8 jogadores](docs/pt-BR/log/controllers.md) evita uma falha ao sair após a troca de pista. Conclua a atualização da compilação para aplicar a correção.
+- Para jogar sem abrir o Spacewar, desative **Integração com a Steam** em **Configurações → Configurações do launcher**. Se a Steam já estiver conectada, reinicie o launcher.
 
-Os pacotes Linux incluem o importador do Booster Course Pass e o runtime .NET. Se uma build de desenvolvimento anterior pedir o SDK .NET 10 durante a importação, abra o launcher corrigido com a pasta de dados existente e tente novamente.
+</details>
 
-Importe novamente o CTGP Deluxe para aplicar as correções de áudio das pistas da 0.7.1, incluindo a seleção das músicas do jogo original reaproveitadas pelas pistas do CTGP. Seu save do CTGP é preservado.
-Após uma falha de inicialização com mods, o launcher verifica quais mods reproduzem a falha e mostra o que desativou. [Recuperação de mods RomFS](docs/pt-BR/GUIDE.md#mods-de-romfs)
-O CTGP Deluxe funciona apenas offline.
+## Precisa de ajuda?
 
-Se uma instalação do Booster Course Pass falhar na verificação, desative-a em **Jogar → Conteúdo adicional** para jogar o jogo base enquanto você repara a importação.
+Consulte o [guia do usuário](docs/pt-BR/GUIDE.md) e a [solução de problemas](docs/pt-BR/GUIDE.md#solução-de-problemas) ou entre no [Discord](https://discord.gg/Ge6uuhhd7s). O projeto está em teste público. Entre os [problemas conhecidos](docs/pt-BR/STATUS.md) estão os engasgos no primeiro uso de shaders e o aumento do consumo de memória de vídeo entre pistas.
 
-**Configurações → Áudio → Áudio dos vídeos** habilita a trilha sonora embutida nos créditos do jogo base.
+**Se o jogo travar, deixe a janela aberta.** No launcher, escolha **Suporte → Gerar relatório**. Confira se o ZIP contém dados pessoais ou capturas de tela que você prefere manter em sigilo. [Abra uma issue](https://github.com/Vnnc1/MK8-online/issues/new) com os passos para reproduzir a falha e anexe o relatório revisado. [Como registrar um problema recorrente com F10](docs/pt-BR/GUIDE.md#relatar-um-problema)
 
-**Usando o ZIP portátil no Windows?** Extraia o ZIP numa pasta gravável e abra `Launcher.exe`. Em **Suporte → Modo portátil**, você encontra a pasta que pode mover e o local dos seus saves. [Guia do modo portátil](docs/pt-BR/GUIDE.md#atualização-modo-portátil-e-desinstalação)
+## Como contribuir
 
-**Atualizando?** Use **Suporte → Atualizar agora** numa instalação comum ou **Baixar ZIP portátil** numa cópia portátil no Windows. Mantenha a pasta de dados e rode **Atualizar a build** se o launcher pedir. O launcher reaproveita uma biblioteca de jogo compatível ou faz a compilação completa automaticamente. Se faltar a chave inglesa com um menu personalizado do CTGP, abra **Instalar → Preparar jogo → Ferramentas**. O [guia do usuário](docs/pt-BR/GUIDE.md) cobre gráficos, controles, jogo online, DLC, CTGP, modo portátil e solução de problemas.
-
-**Resolução interna.** Em 2×, o jogo renderiza em 3840×2160 mesmo em uma janela de 1080p. A última sessão nas configurações mostra os tamanhos de entrada e saída da etapa final de exibição.
-
-## Estado do projeto
-
-O MK8-online está em **teste público**. Ele chega ao menu e completa copas inteiras, e já houve corridas online, mas tem defeitos conhecidos e **não está qualificado**: `gameplay_verified` e `multiplayer_verified` continuam `false`. No PC de referência (RX 580), os trechos de corrida medidos ficam em torno de 60 FPS. Os engasgos de shaders no primeiro uso e o crescimento da VRAM entre pistas continuam em aberto.
-
-[Estado atual](docs/pt-BR/STATUS.md) · [Roteiro](docs/pt-BR/ROADMAP.md)
-
-## Contribuir
-
-Os créditos do projeto estão no fim da página **Suporte**.
-
-Revise o ZIP antes de compartilhá-lo. Desde a 0.8.0, os relatórios incluem os logs de instalação do CTGP e do FSR quando disponíveis. No Linux, o Python 3 pode criar o relatório se faltar o `bsdtar`.
-
-Para investigar um problema recorrente, escolha um perfil em **Suporte → Modo de depuração** antes de iniciar o jogo. Ele vale para uma única execução. Em versões compatíveis, pressione **F10** ao observar o problema e aguarde cinco segundos antes de gerar o relatório. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
-
-Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
-
-Desde a 0.8.0, o launcher identifica violações de acesso no Vulkan da Intel quando o registro situa a instrução da falha em `igvk64.dll`.
+[Compilar o projeto ou enviar uma alteração](docs/pt-BR/CONTRIBUTING.md) · [Roteiro](docs/pt-BR/ROADMAP.md) · [Apoiar o projeto no Ko-fi](https://ko-fi.com/vnnic)
 
 ## Créditos e licença
 
-**O MK8-online é criado e mantido por RatOne.** A base de tradução e de runtime vem do **SMM2Recomp** e do **LASRecomp**, com outros trabalhos creditados de outros projetos e colaboradores. Os autores upstream mantêm o crédito e a autoria das suas contribuições. O criador de Mii desenha os rostos com o [FFL.js](https://github.com/ariankordi/FFL.js) (AGPL-3.0). Veja [fontes de terceiros e licenças](docs/pt-BR/THIRD_PARTY.md) e [docs/licenses](docs/licenses).
+[**RatOne**](https://github.com/Vnnc1) criou e mantém o MK8-online. A base do projeto vem do SMM2Recomp (GPLv3) e do LASRecomp (MIT). O editor de Mii usa o [FFL.js](https://github.com/ariankordi/FFL.js) (AGPL-3.0). O instalador do Windows inclui o FFmpeg (LGPL 2.1). O código-fonte do FFmpeg acompanha cada versão.
 
-O código do projeto é licenciado sob **[GPL-3.0-or-later](LICENSE)**. As dependências mantêm suas próprias licenças: o snapshot do SMM2Recomp inclui GPLv3, o LASRecomp inclui avisos MIT e o setup leva o FFmpeg (LGPL 2.1), com o código-fonte anexado a cada release. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo.
+A [GPL-3.0-or-later](LICENSE) cobre o código do projeto. Os colaboradores mantêm o crédito e os direitos sobre suas contribuições. Os [componentes de terceiros](docs/pt-BR/THIRD_PARTY.md) mantêm suas [próprias licenças](docs/licenses).
 
-O MK8-online é um projeto comunitário independente, sem afiliação nem endosso da Nintendo ou da Valve. Mario Kart e nomes relacionados pertencem aos respectivos donos.
+O projeto é independente, sem afiliação nem endosso da Nintendo ou da Valve. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo. Mario Kart e outros nomes pertencem aos respectivos titulares.
+
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.0
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz

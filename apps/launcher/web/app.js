@@ -83,7 +83,7 @@ $("notice-close").onclick = () => notice("");
 let firstMissingField;
 document.addEventListener("invalid", event => {
   const field = event.target;
-  if (!field.validity.valueMissing) return;
+  if (!field.validity.valueMissing || field.form?.id === "game-settings") return;
   event.preventDefault();
   field.classList.add("missing-field");
   field.setAttribute("aria-invalid", "true");
@@ -205,6 +205,8 @@ document.querySelectorAll("#play .play-shortcuts button").forEach(button => {
       $(option.getAttribute("aria-controls")).hidden = !visible;
     }
     if (expand && section === "play-content-panel" && !$("play-mods").hidden) refreshRomfsMods();
+    if (expand && $(section).getBoundingClientRect().top > main.getBoundingClientRect().bottom - 100)
+      button.scrollIntoView({ block: "start" });
   };
 });
 document
@@ -345,11 +347,15 @@ function updateSettingsLock() {
   const fields = $("settings-fields");
   const disabled = locked || !settingsLoaded;
   if (fields.disabled !== disabled) fields.disabled = disabled;
-  const mode = document.querySelector('[data-key="upscaler"]')?.value;
+  const upscaler = settingInput("upscaler");
+  const mode = upscaler?.value;
   const pendingProvider = mode && mode !== settingsBaseline.upscaler && !graphicsReady(mode);
+  $("settings-provider").hidden = locked || !pendingProvider;
+  $("play-drafts").hidden = !settingsDirty || locked;
   $("settings-save").disabled = locked || !settingsLoaded || !settingsDirty || pendingProvider;
   const pending = gamePid ? "Encerre o jogo para alterar as configurações."
     : settingsSyncPending ? "Sincronizando configurações…"
+    : pendingProvider ? `Instale ${upscaler.selectedOptions[0].textContent} ou escolha outro ampliador.`
     : settingsDirty ? "Alterações não salvas." : "";
   if ($("settings-pending").textContent !== i18n.t(pending)) i18n.text($("settings-pending"), pending);
 }
@@ -362,7 +368,7 @@ function updateRangeValue(input) {
 // Graphics presets over options that already exist. Original is the game as it is. On weak GPUs the pixels drawn per
 // frame set the frame rate (docs/en/log/performance.md: Intel UHD 620, 38 -> 57 FPS at 75%), so Médio draws at 75%
 // and Leve at 50% of the screen, enlarged with FSR 1: the window, fullscreen and the screen's resolution stay as they
-// are. Both skip frames in a race only while the PC falls behind (game speed stays right); Leve also turns bloom off.
+// are. Both allow less frequent camera updates under load. Leve also turns bloom off.
 // Karts, items and the HUD are drawn as always.
 const graphicsPresets = {
   original: { resolution: "match", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
@@ -400,7 +406,7 @@ document.addEventListener("change", (event) => {
 window.addEventListener("gamesettingsloaded", showGraphicsPreset);
 
 function markSettingsDirty() {
-  settingsDirty = true;
+  settingsDirty = Object.keys(changedGameSettings()).length > 0;
   updateSettingsLock();
 }
 function changedGameSettings() {
@@ -460,7 +466,7 @@ async function loadGameSettings(force = false) {
         select.onchange = () => applyGraphicsPreset(select.value);
         const hint = document.createElement("small");
         hint.className = "hint";
-        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.");
+        i18n.text(hint, "Médio usa 75% da resolução da tela e Leve usa 50%. Os dois ampliam a imagem com FSR 1 e podem atualizar as câmeras com menos frequência quando o PC atrasa. Leve também desliga o bloom.");
         preset.append(caption, select, hint);
         card.append(preset);
       }
@@ -866,15 +872,19 @@ async function selectGameFolder() {
 function usingFolder() {
   return $("source-folder").checked;
 }
+function selectedFolder(status) {
+  const path = $("game-folder").value.trim();
+  return path && (status.files.folder || path === status.files.import_folder);
+}
 function gameFilesReady(status) {
   if (installationFilesDirty) return false;
   return usingFolder()
-    ? Boolean($("game-folder").value.trim() && status.files.folder && status.checks.every(check => check.ok))
+    ? Boolean(selectedFolder(status) && status.checks.every(check => check.ok))
     : status.files.ready;
 }
 function renderFolderChecks(status) {
   const panel = $("folder-checks");
-  panel.hidden = !usingFolder() || !status.files.folder || installationFilesDirty;
+  panel.hidden = !usingFolder() || !selectedFolder(status) || installationFilesDirty;
   if (panel.hidden) return;
 
   const byName = (name) => status.checks.find(check => check.name === name);
@@ -897,8 +907,11 @@ function renderFolderChecks(status) {
 }
 $("build").onclick = () =>
   action(async () => {
-    if (usingFolder()) await selectGameFolder();
-    else if (!fieldNames.some((key) => $(key).value.trim()) && !$("game-folder").value.trim())
+    if (usingFolder()) {
+      // Keep the managed import's validation and recovery path until the user edits it.
+      if (installationFilesDirty || $("game-folder").value !== managedFolder || $("prepare-dlc-package").value.trim())
+        await selectGameFolder();
+    } else if (!fieldNames.some((key) => $(key).value.trim()) && !$("game-folder").value.trim())
       await api("config", { ...config(), base_package: "", update_package: "" });
     else await api("config", config());
     samples = [];
@@ -930,10 +943,18 @@ let modsLocked = false;
 let savingMod = false;
 let modsRequest = 0;
 let modsImporting = false;
+let importedMod = null;
+let installedModNames = [];
+let variantSupport = false;
 let modsCrash = false;
 let editModId = null;
 let deleteModId = null;
 const modsList = $("romfs-mods-list");
+function updateModLock() {
+  const locked = modsLocked || savingMod || modsImporting;
+  for (const control of [modsList, $("install-mod"), $("open-mods"), $("recover-mods"), $("gb-install")])
+    control.disabled = locked;
+}
 const modEditDialog = $("mod-edit-dialog");
 const modCrashDialog = $("mod-crash-dialog");
 let crashDialogShown = false;
@@ -989,16 +1010,64 @@ function modButton(label, action, id, onclick, icon) {
   return button;
 }
 
-function focusMod(id, action) {
-  if (!id || document.activeElement !== document.body) return;
-  const controls = [...$("romfs-mods-rows").querySelectorAll("[data-mod-id]")];
-  const available = controls.filter(control => control.dataset.modId === id && !control.matches(":disabled"));
-  (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
+const modSearch = $("mod-search");
+const enabledOnly = $("mod-enabled-only");
+
+function filterInstalledMods() {
+  const query = modSearch.value.trim().toLowerCase();
+  const rows = $("romfs-mods-rows").rows;
+  let shown = 0;
+  for (const row of rows) {
+    row.hidden = !row.dataset.search.includes(query) || enabledOnly.checked && !row.querySelector(".addon-switch").checked;
+    if (!row.hidden) ++shown;
+  }
+  // Moving a mod would otherwise swap it with an invisible neighbor in the full load order.
+  const partial = shown !== rows.length;
+  for (let i = 0; i < rows.length; ++i) {
+    rows[i].querySelector('[data-mod-action="up"]').disabled = partial || i === 0;
+    rows[i].querySelector('[data-mod-action="down"]').disabled = partial || i === rows.length - 1;
+  }
+  $("romfs-mods-order").hidden = !shown;
+  i18n.text($("romfs-mods-order"), partial ? "Limpe os filtros para alterar a ordem dos mods."
+    : "Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.");
+  $("mod-no-matches").hidden = !!shown;
+  $("mod-clear-filters").hidden = !modSearch.value && !enabledOnly.checked;
+  $("romfs-mods-rows").closest("table").hidden = !shown;
+  i18n.text($("mod-list-count"), `Exibindo ${shown} de ${rows.length}`);
 }
 
-function renderRomfsMods({ mods, crashed, recovery }) {
+function clearModFilters() {
+  modSearch.value = "";
+  enabledOnly.checked = false;
+  filterInstalledMods();
+}
+
+modSearch.oninput = enabledOnly.onchange = filterInstalledMods;
+$("mod-clear-filters").onclick = () => { clearModFilters(); modSearch.focus(); };
+
+function visibleMods() {
+  return [...$("romfs-mods-rows").querySelectorAll("tr:not([hidden]) .addon-switch")];
+}
+
+function focusMod(id, action, index = -1) {
+  if (!id || !document.activeElement.matches("body, dialog:not([open]) *")) return;
+  const visible = visibleMods();
+  const toggle = visible.find(input => input.dataset.modId === id) || visible[Math.min(index, visible.length - 1)];
+  const button = toggle?.closest("tr").querySelector(`[data-mod-action="${action}"]:enabled`);
+  const fallback = $("romfs-mods-table").hidden ? $("browse-gamebanana") : modSearch;
+  (button || toggle || fallback).focus();
+}
+
+function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
+  installedModNames = mods.map(mod => mod.id);
+  variantSupport = variant_support;
   const focused = document.activeElement?.dataset;
   const flagged = new Set(crashed);
+  const usage = new Map(Object.entries(variants));
+  const showUsage = variant_support || usage.size > 0;
+  const byId = new Map(mods.map(mod => [mod.id, mod]));
+  $("mod-usage-column").hidden = !showUsage;
+  $("mod-usage-unavailable").hidden = variant_support;
   $("romfs-mods-rows").replaceChildren(...mods.map(({ id, enabled }, index) => {
     const row = document.createElement("tr");
     const orderCell = row.insertCell();
@@ -1008,8 +1077,6 @@ function renderRomfsMods({ mods, crashed, recovery }) {
     position.textContent = String(index + 1);
     const up = modButton("Mover para cima", "up", id, () => updateRomfsMods({ action: "up", id }), "↑");
     const down = modButton("Mover para baixo", "down", id, () => updateRomfsMods({ action: "down", id }), "↓");
-    up.disabled = index === 0;
-    down.disabled = index === mods.length - 1;
     order.append(position, up, down);
     orderCell.append(order);
 
@@ -1028,6 +1095,29 @@ function renderRomfsMods({ mods, crashed, recovery }) {
     }
     row.append(name);
 
+    if (showUsage) {
+      const entry = usage.get(id);
+      const marker = entry?.marker || {};
+      const target = marker.target && byId.get(variant_targets[id]);
+      const mode = !entry?.active ? "replacement" : marker.target ? "link" : "variant";
+      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento" };
+      const button = modButton(entry?.invalid ? "Verificar" : caption[mode], "configure", id,
+        () => openModUsage(id, enabled, mode, entry, target, mods));
+      button.dataset.mode = mode;
+      button.disabled = !variant_support;
+      row.insertCell().append(button);
+      const detail = document.createElement("small");
+      if (mode === "link" && !target?.enabled) {
+        i18n.text(detail, target ? "Variante desativada" : "Variante indisponível");
+        detail.className = "mod-flag";
+      } else if (mode !== "replacement") {
+        detail.dataset.userContent = "";
+        detail.textContent = target ? "→ " + target.id : marker.label !== id ? marker.label || "" : "";
+      }
+      if (detail.textContent) name.append(detail);
+    }
+
+    row.dataset.search = [...name.querySelectorAll("[data-user-content]")].map(el => el.textContent.toLowerCase()).join(" ");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.className = "addon-switch";
@@ -1051,13 +1141,284 @@ function renderRomfsMods({ mods, crashed, recovery }) {
         modDeleteDialog.showModal();
       }));
     row.insertCell().append(actions);
+    for (const button of row.querySelectorAll("button")) {
+      button.id = "mod-" + button.dataset.modAction + "-" + index;
+      button.setAttribute("aria-labelledby", button.id + " " + modName.id);
+    }
     return row;
   }));
   $("mods-recovery").hidden = !recovery;
   $("romfs-mods-table").hidden = !mods.length;
   $("romfs-mods-empty").hidden = mods.length > 0;
-  modsList.disabled = modsLocked || savingMod;
-  focusMod(focused?.modId, focused?.modAction);
+  if (!mods.length || importedMod && !modsImporting) clearModFilters();
+  else filterInstalledMods();
+  updateModLock();
+  if (importedMod && !modsImporting) {
+    focusMod(importedMod, variant_support ? "configure" : "toggle");
+    importedMod = null;
+  } else focusMod(focused?.modId, focused?.modAction);
+}
+
+const usageDialog = $("mod-usage-dialog");
+const usageForm = $("mod-usage-form");
+let inspection = 0;
+$("mod-usage-cancel").onclick = () => { if (!savingMod) usageDialog.close(); };
+usageDialog.addEventListener("cancel", event => { if (savingMod) event.preventDefault(); });
+
+function showModRoles(link, selected) {
+  const labels = {
+    Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados", Name: "Nome no jogo",
+    DriverMenu: "Voz no menu", Driver: "Voz na corrida", paint0: "Emblema",
+    paint: "Cores dos veículos", thumb: "Miniaturas das peças",
+  };
+  const groups = new Map();
+  for (const role of link?.roles || []) {
+    const group = labels[role] ? role : role.replace(/\d+$/, "");
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(role);
+  }
+  $("mod-link-assets").hidden = !link;
+  const list = $("mod-link-roles");
+  list.replaceChildren();
+  for (const [group, roles] of groups) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = group;
+    input.checked = roles.every(role => selected.has(role));
+    input.indeterminate = !input.checked && roles.some(role => selected.has(role));
+    input.onchange = () => {
+      for (const role of roles) input.checked ? selected.add(role) : selected.delete(role);
+    };
+    const text = document.createElement("span");
+    i18n.text(text, labels[group]);
+    label.append(input, text);
+    list.append(label);
+  }
+}
+
+function driverPreferences(choices, marker, title, distinct, refresh) {
+  const list = $("mod-driver-list");
+  const empty = $("mod-driver-empty");
+  const filter = $("mod-driver-filter");
+  const select = $("mod-driver-select");
+  const clear = $("mod-driver-clear");
+  const rows = [];
+  filter.value = "";
+  list.replaceChildren();
+  for (const choice of choices) {
+    const saved = marker.choices?.[choice.id];
+    const active = choice.status === "active";
+    const row = document.createElement("div");
+    const original = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = active && !saved?.disabled;
+    check.disabled = !active;
+    check.setAttribute("aria-label", choice.base);
+    const icon = document.createElement(choice.preview ? "canvas" : "span");
+    icon.setAttribute("aria-hidden", "true");
+    if (choice.preview) {
+      icon.width = icon.height = 48;
+      const pixels = Uint8ClampedArray.from(atob(choice.preview), ch => ch.charCodeAt(0));
+      icon.getContext("2d").putImageData(new ImageData(pixels, 48, 48), 0, 0);
+    } else {
+      icon.className = "missing";
+      icon.textContent = active ? "?" : "–";
+    }
+    const info = document.createElement("span");
+    const base = document.createElement("span");
+    base.dataset.userContent = "";
+    base.textContent = choice.base;
+    info.append(base);
+    original.append(check, icon, info);
+    row.append(original);
+    const label = document.createElement("input");
+    if (active) {
+      const detail = document.createElement("small");
+      i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
+      const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
+      detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      info.append(detail);
+      label.type = "text";
+      label.maxLength = 56;
+      label.spellcheck = false;
+      label.placeholder = (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
+      label.value = saved?.label || "";
+      label.dataset.userContent = "";
+      label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
+      row.append(label);
+    } else {
+      const problem = document.createElement("small");
+      i18n.text(problem, choice.status === "requires paired kart" ? "Requer um kart compatível."
+        : choice.status === "invalid color texture" ? "Textura de cor inválida." : "Modelo incompatível.");
+      row.append(problem);
+    }
+    rows.push({ choice, row, check, label });
+    list.append(row);
+  }
+  const available = rows.filter(r => !r.check.disabled);
+  function mark(checked) {
+    for (const { row, check } of available) if (!row.hidden) check.checked = checked;
+    refresh();
+  }
+  list.append(empty);
+  list.scrollTop = 0;
+  select.onclick = () => mark(true);
+  clear.onclick = () => mark(false);
+  filter.oninput = () => {
+    const text = filter.value.trim().toLowerCase();
+    for (const { choice, row, label } of rows) {
+      row.hidden = ![choice.base, choice.name, label.value, label.placeholder].some(v => v?.toLowerCase().includes(text));
+    }
+    list.scrollTop = 0;
+    refresh();
+  };
+  return {
+    update() {
+      const count = available.filter(r => r.check.checked).length;
+      i18n.text($("mod-driver-count"), `${count} de ${available.length} selecionados`);
+      for (const { check, label } of available) label.disabled = !check.checked;
+      select.disabled = !available.some(r => !r.row.hidden && !r.check.checked);
+      clear.disabled = !available.some(r => !r.row.hidden && r.check.checked);
+      empty.hidden = rows.some(r => !r.row.hidden);
+      return count;
+    },
+    values() {
+      return Object.fromEntries(available.map(({ choice, check, label }) => [choice.id, {
+        disabled: !check.checked, label: label.value.trim() || undefined,
+      }]));
+    },
+  };
+}
+
+async function openModUsage(id, enabled, current, entry, target, mods) {
+  const request = ++inspection;
+  const marker = entry?.marker || {};
+  const previous = entry || null;
+  const options = $("mod-usage-options");
+  const status = $("mod-usage-detected");
+  const help = $("mod-usage-help");
+  const error = $("mod-usage-error");
+  const save = $("mod-usage-save");
+  const label = $("mod-variant-label");
+  const select = $("mod-link-target");
+  $("mod-usage-title").textContent = id;
+  $("mod-drivers").hidden = true;
+  usageDialog.scrollTop = 0;
+  options.hidden = help.hidden = error.hidden = save.disabled = true;
+  usageForm.onsubmit = event => event.preventDefault();
+  i18n.text(status, "Analisando arquivos do mod…");
+  usageDialog.showModal();
+  let result;
+  try {
+    result = await api("mods", { action: "inspect", id, previous });
+  } catch (failure) {
+    if (request !== inspection || !usageDialog.open) return;
+    i18n.text(status, "");
+    i18n.text(error, failure.message);
+    error.hidden = false;
+    return;
+  }
+  if (request !== inspection || !usageDialog.open) return;
+  const { drivers, parts, links, extra, choices = [] } = result;
+  const active = choices.filter(c => c.status === "active");
+  const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
+  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, result.distinct_models, refreshUsage) : null;
+  const detected = [...Object.values(drivers), ...parts];
+  const variant = detected.length > 0;
+  if (variant) {
+    i18n.text(status, multiple ? `${active.length} compatíveis · ${choices.length - active.length} indisponíveis`
+      : `Mod para ${detected.join(" · ")}`);
+    i18n.text($("mod-variant-hint"), !parts.length
+      ? "Selecione o piloto original para escolher a aparência."
+      : parts.length === detected.length
+        ? "Pressione X na peça original para escolher a aparência."
+        : "Selecione o piloto original ou pressione X na peça original para escolher a aparência.");
+  } else if (links.length) i18n.text(status, "Vincule os arquivos a uma variante de piloto.");
+  else if (choices.some(c => c.status === "requires paired kart")) i18n.text(status, "Requer um kart compatível.");
+  else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
+  else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
+  options.hidden = false;
+  options.disabled = false;
+  $("mod-variant-option").hidden = !variant;
+  $("mod-link-option").hidden = !links.length;
+  i18n.text($("mod-variant-name-title"), multiple ? "Nome do pacote" : "Nome no jogo");
+  label.placeholder = !multiple && active[0]?.name || id;
+  label.value = marker.label || "";
+  select.length = 1;
+  select.value = "";
+  for (const [index, link] of links.entries()) {
+    const option = new Option(link.pack + " · " + link.name, String(index));
+    option.dataset.userContent = "";
+    select.add(option);
+    if (link.pack === target?.id && link.driver === marker.driver) select.value = option.value;
+  }
+  let selected;
+  function chooseTarget() {
+    const link = links[select.value];
+    const existing = link && link.pack === target?.id && link.driver === marker.driver;
+    selected = new Set(link?.roles.filter(role => !existing || marker.roles.includes(role)));
+    showModRoles(link, selected);
+  }
+  function refreshUsage() {
+    const mode = usageForm.elements.mode.value;
+    const link = links[select.value];
+    $("mod-variant-name").hidden = label.disabled = mode !== "variant"
+      || multiple && !parts.length && id.length <= 56 && !marker.label;
+    $("mod-drivers").hidden = mode !== "variant" || !multiple;
+    const empty = mode === "variant" && multiple && !preferences.update() && !parts.length;
+    $("mod-link-fields").hidden = select.disabled = mode !== "link";
+    const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
+    const message = empty ? "Selecione pelo menos um piloto."
+      : waiting ? "Ative a variante de destino para usar este complemento."
+      : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
+    i18n.text(help, message);
+    help.hidden = !message;
+    save.disabled = !mode || empty || mode === "replacement" && current === mode
+      || mode === "link" && !selected.size;
+  }
+  // If the installed files no longer match, require an explicit choice before changing how they load.
+  usageForm.elements.mode.value = current;
+  for (const radio of usageForm.elements.mode) {
+    radio.disabled = radio.closest("label").hidden;
+    if (radio.disabled) radio.checked = false;
+  }
+  chooseTarget();
+  select.onchange = chooseTarget;
+  options.onchange = refreshUsage;
+  refreshUsage();
+  usageForm.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled || savingMod) return;
+    if (modsLocked) {
+      i18n.text(error, "Feche o jogo ou aguarde a operação atual.");
+      error.hidden = false;
+      return;
+    }
+    const mode = usageForm.elements.mode.value;
+    const change = { action: "configure", id, mode, previous };
+    if (mode === "variant") {
+      change.label = label.value.trim();
+      if (preferences) change.choices = preferences.values();
+    }
+    if (mode === "link") {
+      const link = links[select.value];
+      Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });
+    }
+    error.hidden = options.disabled = save.disabled = true;
+    i18n.text(save, "Salvando…");
+    const saved = await updateRomfsMods(change, error);
+    i18n.text(save, "Salvar");
+    if (saved) {
+      usageDialog.close();
+      focusMod(id, "configure");
+      notice("Configuração salva. As mudanças serão aplicadas ao iniciar o jogo.");
+    } else {
+      options.disabled = false;
+      refreshUsage();
+    }
+  };
 }
 
 async function refreshRomfsMods() {
@@ -1075,11 +1436,13 @@ async function updateRomfsMods(change, errorField) {
   if (savingMod || modsLocked) return false;
   savingMod = true;
   ++modsRequest;
-  modsList.disabled = true;
+  const index = visibleMods().findIndex(input => input.dataset.modId === change.id);
+  updateModLock();
   renderStartButton();
   try {
     if (change.action === "import") {
-      await api("mods/import", { name: change.name, path: change.path });
+      await api("mods/import", { name: change.name, path: change.path, selection: change.selection });
+      importedMod = change.selection?.items[0][1] || change.name;
       updateModImport({ state: "running" });
     } else {
       renderRomfsMods(await api("mods", change));
@@ -1093,9 +1456,9 @@ async function updateRomfsMods(change, errorField) {
     return false;
   } finally {
     savingMod = false;
-    modsList.disabled = modsLocked || modsImporting;
+    updateModLock();
     renderStartButton();
-    focusMod(change.id, change.action || "toggle");
+    focusMod(change.id, change.action || "toggle", index);
   }
 }
 
@@ -1106,14 +1469,132 @@ function updateModImport(job) {
   const status = $("romfs-mod-import-status");
   status.hidden = !modsImporting && !["done", "failed"].includes(job.state);
   status.classList.toggle("error", job.state === "failed");
-  const message = { running: "Instalando mod RomFS…", done: "Mod instalado. Ative-o na lista para usar.", failed: job.detail };
+  const message = { running: "Instalando mod RomFS…", done: "Instalação concluída. Ative os mods na lista para usá-los.", failed: job.detail };
   i18n.text(status, message[job.state] || "", { translateFields: true });
-  if (wasInstalling && !modsImporting) refreshRomfsMods();
+  if (wasInstalling && !modsImporting) {
+    const bounds = status.getBoundingClientRect();
+    if (job.state === "failed" && (!bounds.height || bounds.top < main.getBoundingClientRect().top || bounds.bottom > main.getBoundingClientRect().bottom))
+      notice(job.detail, true);
+    if (job.state !== "done") importedMod = null;
+    refreshRomfsMods();
+  }
 }
+
+let collection = null;
+let scanRequest = 0;
+let scanning = Promise.resolve();
+const modChoices = $("mod-choices");
+
+function resetCollection() {
+  ++scanRequest;
+  collection = null;
+  modChoices.replaceChildren();
+  $("mod-filter").value = "";
+  $("mod-collection").hidden = $("mod-reading").hidden = $("mod-edit-error").hidden = true;
+  $("mod-name-fields").hidden = $("mod-name").disabled = $("mod-edit-submit").disabled = false;
+  i18n.text($("mod-edit-title"), editModId === null ? "Instalar de um arquivo" : "Renomear mod");
+}
+
+function countChoices() {
+  const count = modChoices.querySelectorAll(":checked").length;
+  const hidden = modChoices.querySelectorAll("label[hidden] :checked").length;
+  $("mod-hidden-count").hidden = !hidden;
+  if (hidden) i18n.text($("mod-hidden-count"), `Pastas marcadas fora do filtro: ${hidden}. A instalação inclui todas as pastas marcadas.`);
+  const full = count > collection.slots;
+  $("mod-count").classList.toggle("error", full);
+  $("mod-edit-submit").disabled = !count || full;
+  $("mod-clear").disabled = !count;
+  i18n.text($("mod-count"), `Selecionadas: ${count} de ${collection.choices.length} · Vagas disponíveis: ${collection.slots}`);
+}
+
+function showCollection(data) {
+  collection = data;
+  $("mod-name-fields").hidden = $("mod-name").disabled = true;
+  $("mod-collection").hidden = false;
+  i18n.text($("mod-edit-title"), "Escolher mods do pacote");
+  $("mod-variants-field").hidden = !(variantSupport && data.choices.some(c => c.driver));
+  $("mod-variants").checked = !$("mod-variants-field").hidden;
+  const used = new Set(installedModNames.map(name => name.toUpperCase()));
+  data.choices.forEach(({ folder }, index) => {
+    const parts = folder.split("/");
+    const leaf = parts.pop();
+    // Leave room for a duplicate suffix in the 56-unit label and 95-byte folder ID.
+    const chars = Array.from(leaf.replace(/[=#\p{C}\p{Z}]/gu, c => c === " " ? c : "-")).slice(0, 49);
+    while (chars.join("").length > 49 || new TextEncoder().encode(chars.join("")).length > 88) chars.pop();
+    const stem = chars.join("").trim().replace(/[\s.]+$/, "") || "Mod";
+    let name = stem;
+    for (let suffix = 2; used.has(name.toUpperCase()); ++suffix) name = stem + " (" + suffix + ")";
+    used.add(name.toUpperCase());
+    const row = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = name;
+    input.dataset.index = index;
+    const title = document.createElement("span");
+    title.textContent = name;
+    const parent = document.createElement("small");
+    parent.textContent = name === leaf ? parts.join(" / ") : folder;
+    if (parent.textContent) title.append(parent);
+    row.append(input, title);
+    modChoices.append(row);
+  });
+  $("mod-select").disabled = false;
+  $("mod-empty").hidden = true;
+  modChoices.hidden = false;
+  countChoices();
+  $("mod-filter").focus();
+  $("mod-zip").scrollLeft = $("mod-zip").scrollWidth;
+}
+
+for (const id of ["mod-filter", "mod-driver-filter"]) {
+  $(id).onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+}
+$("mod-filter").oninput = event => {
+  const query = event.target.value.toLowerCase().trim();
+  for (const row of modChoices.children) row.hidden = !row.textContent.toLowerCase().includes(query);
+  const empty = !modChoices.querySelector("label:not([hidden])");
+  modChoices.hidden = empty;
+  $("mod-empty").hidden = !empty;
+  $("mod-select").disabled = empty;
+  countChoices();
+};
+modChoices.onchange = countChoices;
+$("mod-select").onclick = () => {
+  for (const input of modChoices.querySelectorAll("label:not([hidden]) input")) input.checked = true;
+  countChoices();
+};
+$("mod-clear").onclick = () => {
+  for (const input of modChoices.querySelectorAll(":checked")) input.checked = false;
+  countChoices();
+};
+modEditDialog.addEventListener("close", () => ++scanRequest);
+$("mod-zip").oninput = () => {
+  resetCollection();
+  const path = $("mod-zip").value.trim();
+  if (!/\.(zip|rar|7z)$/i.test(path)) return;
+  const request = scanRequest;
+  $("mod-reading").hidden = false;
+  $("mod-edit-submit").disabled = true;
+  scanning = scanning.then(async () => {
+    if (request !== scanRequest) return;
+    try {
+      const data = await api("mods/inspect", { path });
+      if (request !== scanRequest) return;
+      if (data.choices) showCollection(data);
+      else $("mod-edit-submit").disabled = false;
+    } catch (error) {
+      if (request !== scanRequest) return;
+      $("mod-edit-error").hidden = false;
+      i18n.text($("mod-edit-error"), error.message);
+    } finally {
+      if (request === scanRequest) $("mod-reading").hidden = true;
+    }
+  });
+};
 
 function openModEditor(id = null) {
   editModId = id;
-  $("mod-edit-error").hidden = true;
+  resetCollection();
   $("mod-zip-fields").hidden = id !== null;
   $("mod-zip").disabled = id !== null;
   $("mod-name").value = id || "";
@@ -1122,7 +1603,6 @@ function openModEditor(id = null) {
     field.classList.remove("missing-field");
     field.removeAttribute("aria-invalid");
   }
-  i18n.text($("mod-edit-title"), id === null ? "Instalar de um ZIP" : "Renomear mod");
   i18n.text($("mod-edit-submit"), id === null ? "Instalar" : "Salvar");
   modEditDialog.showModal();
   $("mod-name").focus();
@@ -1140,16 +1620,25 @@ for (const input of ["mod-name", "mod-zip"])
   });
 $("mod-edit-form").onsubmit = async event => {
   event.preventDefault();
+  if ($("mod-edit-submit").disabled) return;
   const name = $("mod-name").value.trim();
   const change = editModId === null ? { action: "import", name, path: $("mod-zip").value.trim() }
     : { action: "rename", id: editModId, name };
+  if (collection) {
+    const items = [...modChoices.querySelectorAll(":checked")].map(input => [Number(input.dataset.index), input.value]);
+    change.selection = { stamp: collection.stamp, items, variants: $("mod-variants").checked };
+  }
   if (await updateRomfsMods(change, $("mod-edit-error"))) {
     modEditDialog.close();
     focusMod(name, "rename");
   }
 };
 $("mod-delete-confirm").onclick = async () => {
-  if (await updateRomfsMods({ action: "delete", id: deleteModId }, $("mod-delete-error"))) modDeleteDialog.close();
+  const index = visibleMods().findIndex(input => input.dataset.modId === deleteModId);
+  if (await updateRomfsMods({ action: "delete", id: deleteModId }, $("mod-delete-error"))) {
+    modDeleteDialog.close();
+    focusMod(deleteModId, "delete", index);
+  }
 };
 $("recover-mods").onclick = async () => {
   if (await updateRomfsMods({ action: "recover" })) {
@@ -1158,6 +1647,7 @@ $("recover-mods").onclick = async () => {
   }
 };
 $("review-crashed-mods").onclick = () => {
+  clearModFilters();
   if ($("play-content-panel").hidden) $("play-content").click();
   addonTabs.find(button => button.dataset.playAddon === "mods").click();
   $("play-mods").scrollIntoView({ block: "nearest" });
@@ -1304,6 +1794,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 
+let managedFolder, firstPackageBuild = false;
 function renderInstall(status) {
   const setup = status.setup;
   const build = status.build;
@@ -1383,6 +1874,19 @@ function renderInstall(status) {
   $("setup-cancel").hidden = !setupRunning;
 
   // 2. Arquivos do jogo
+  if (buildRunning && !status.candidate && !status.installed && !usingFolder())
+    firstPackageBuild = ["base_package", "update_package"].every(key => /\.ns[pz]$/i.test($(key).value.trim()));
+  const completed = previousBuildState === "running" && build.state === "candidate";
+  if ((previousBuildState === undefined || completed) && !installationFilesDirty &&
+      !usingFolder() && files.import_folder && status.checks.every(check => check.ok)) {
+    managedFolder = files.import_folder;
+    $("game-folder").value = managedFolder;
+    $("source-folder").checked = true;
+    showGameSource();
+    if (completed && firstPackageBuild && !status.candidate_stale && files.base_ok && files.update_ok)
+      notice("Jogo pronto. Para liberar espaço, você pode remover os arquivos NSP ou NSZ do jogo base e da atualização. Guarde uma cópia de segurança e mantenha a pasta extraída.");
+  }
+  if (!buildRunning) firstPackageBuild = false;
   const folderMode = usingFolder();
   const filesReady = gameFilesReady(status);
   $("tile-base").dataset.ok = String(files.base_ok);
@@ -1824,6 +2328,7 @@ function steamJoinButtons(lobby, manualLabel = "Entrar") {
 }
 function renderSteam() {
   const data = steamData;
+  $("steam-create").disabled = !data;
   const hosting = !!data?.room && !!previousSession?.hosting;
   $("steam-invites").replaceChildren(...(data?.invites ?? []).map((invite) =>
     listItem(i18n.t("Convite de {0}").replace("{0}", invite.friend), [
@@ -1853,12 +2358,21 @@ function renderSteam() {
     $("steam-friends").replaceChildren(empty);
   }
 }
+function showSteamDisabled() {
+  steamData = null;
+  i18n.text($("steam-state"), "Integração com a Steam desativada.");
+  i18n.text($("steam-detail"), "Ative a integração com a Steam nas configurações do launcher.");
+  $("steam-detail").hidden = false;
+  renderSteam();
+}
 let steamLoading = false;
 async function loadSteam() {
   if ($("session").hidden || onlineService !== "steam" || steamLoading) return;
+  if ($("launcher-steam")?.checked === false) return showSteamDisabled();
   steamLoading = true;
   try {
     steamData = await api("steam/friends");
+    if ($("launcher-steam")?.checked === false) return showSteamDisabled();
     i18n.text($("steam-state"), "Steam em execução.");
     $("steam-detail").hidden = true;
   } catch (error) {
@@ -2194,6 +2708,14 @@ async function refreshStatus() {
   $("debug-incidents").hidden = !profile || !status.incident_capture_supported;
   $("debug-update").hidden = !profile || status.incident_capture_supported || !(status.candidate || status.installed);
   debugPng.checked = !!status.debug_screenshots;
+  i18n.text($("debug-capture-label"), gamePid
+    ? "Capturar imagens com F10 nesta partida. Elas podem mostrar nomes de jogadores."
+    : "Capturar imagens com F10 na próxima partida. Elas podem mostrar nomes de jogadores.");
+  $("report-run").hidden = !status.report_screenshots;
+  i18n.text($("report-source"), gamePid ? "Relatório da partida atual" : "Relatório da última partida");
+  $("report-images").hidden = !status.last_report || status.last_report_images == null;
+  if (!$("report-images").hidden) i18n.text($("report-images"), status.last_report_images
+    ? `Imagens no último ZIP: ${status.last_report_images}. Confira antes de compartilhar.` : "Último ZIP sem imagens do jogo.");
   debugPng.disabled = !!gamePid || !profile || !status.incident_capture_supported;
   i18n.text($("debug-detail"), debugDetails[profile]);
   const scope = gamePid && profile ? "Depuração ativa. Gere o relatório antes de fechar o launcher."
@@ -2203,6 +2725,7 @@ async function refreshStatus() {
   // Windows installs the verified AMD/NVIDIA components (Graphics); Linux builds them on the FSR page.
   const platformChanged = window.mk8Platform !== status.platform;
   window.mk8Platform = status.platform;
+  if ($("wii-pair-row")) $("wii-pair-row").hidden = status.platform !== "windows";
   if (platformChanged) updateGraphics();
   const fsrTab = document.querySelector('[data-tab="fsr"]');
   if (fsrTab) fsrTab.hidden = status.platform !== "linux";
@@ -2229,7 +2752,7 @@ async function refreshStatus() {
     refreshRomfsMods();
   modsCrash = nextModsCrash;
   modsLocked = nextModsLocked;
-  modsList.disabled = modsLocked || savingMod;
+  updateModLock();
   $("save-import-fields").disabled = running || status.setup?.state === "running" || dlcBusy
     || !!status.game_pid || status.session.hosting || status.session.connected || status.session.steam_active;
   i18n.text($("version"), "v" + status.version);
@@ -2242,9 +2765,8 @@ async function refreshStatus() {
   $("portable-dir").textContent = portable?.folder ?? "";
   $("open-portable").hidden = !(portable && status.windowed);
   $("portable-external-data").hidden = !portable?.external_data;
-  $("update-install").hidden = Boolean(portable?.zip_updates);
+  // (the portable ZIP updates in place too; downloading the ZIP stays as a manual fallback)
   $("update-portable").hidden = !portable?.zip_updates;
-  $("update-help").hidden = Boolean(portable?.zip_updates);
   $("portable-update-help").hidden = !portable?.zip_updates;
   $("open-updates").hidden = !(status.windowed && $("portable-update-path").textContent);
   if (status.last_report && status.last_report !== lastReport) {

@@ -394,7 +394,7 @@ class LanguageTests(unittest.TestCase):
                         self.assertIn(messages.translate("Instalação de mod RomFS", code), log)
                         target = folder / "user-no-mii/mods" / name / "romfs"
                         if state == "failed":
-                            expected = messages.translate("Não encontrei arquivos RomFS no ZIP.", code)
+                            expected = messages.translate("Não encontrei arquivos RomFS no pacote.", code)
                             self.assertIn("ValueError: " + expected, log, current)
                             self.assertFalse(target.exists())
                         else:
@@ -538,6 +538,50 @@ class LanguageTests(unittest.TestCase):
         status.update(candidate=False, candidate_stale=False)
         page.evaluate("refresh()")
         expect(rebuild).to_have_text("Prepare game")
+
+        # A primeira compilação com pacotes oferece a limpeza somente depois do sucesso.
+        config.update(base_package="base.nsp", update_package="update.nsz", exefs="")
+        status["files"].update(folder=False, base_ok=True, update_ok=True)
+        page.reload()
+        expect(page.locator("#source-packages")).to_be_checked()
+        status["build"].update(state="running", percent=50)
+        page.evaluate("refresh()")
+        status["build"].update(state="failed")
+        page.evaluate("refresh()")
+        expect(page.locator("#notice")).not_to_contain_text("free up space")
+        status["build"].update(state="running")
+        page.evaluate("refresh()")
+        folder = "C:/fixture/imports/mk8-4.0.1/extracted"
+        status["files"].update(import_folder=folder, imported=True)
+        status.update(candidate=True)
+        status["build"].update(state="candidate", percent=100)
+        page.evaluate("refresh()")
+        expect(page.locator("#source-folder")).to_be_checked()
+        expect(page.locator("#game-folder")).to_have_value(folder)
+        expect(page.locator("#notice")).to_contain_text("free up space")
+        page.locator("#notice-close").click()
+        page.evaluate("refresh()")
+        expect(page.locator("#notice-popup")).to_be_hidden()
+
+        # Após atualizar e remover os pacotes, preservar a validação da importação.
+        status.update(candidate_stale=True, candidate_outdated=True)
+        status["files"].update(base_ok=False, update_ok=False, keys_ok=False)
+        status["build"].update(state="idle")
+        page.reload()
+        expect(page.locator("#source-folder")).to_be_checked()
+        expect(page.locator("#game-folder")).to_have_value(folder)
+        expect(page.locator("#notice")).not_to_contain_text("free up space")
+        expect(rebuild).to_have_text("Update build")
+        requests.clear()
+        page.locator("#flow-step-1").click()
+        rebuild.click()
+        page.wait_for_function("!busy")
+        self.assertEqual([path for path, body in requests if body is not None and
+                          path in ("/api/config", "/api/game-folder", "/api/prepare")], ["/api/prepare"])
+        status["checks"] = [{"name": "RomFS extraído", "ok": False, "detail": "Missing"}]
+        page.reload()
+        page.evaluate("refresh()")
+        expect(page.locator("#source-packages")).to_be_checked()
         self.assertEqual(errors, [])
 
     def test_uninstaller_uses_saved_language_and_requires_full_removal_confirmation(self):
@@ -636,7 +680,11 @@ class LanguageTests(unittest.TestCase):
                 if path == "/api/state":
                     data = {"version": "0.4.0", "app": "C:\\Apps\\MK8-online", "data": "D:\\Games\\MK8-online", "desktop": True, "update": False, "needed_gib": 30}
                 elif path == "/api/space":
-                    data = {"free_gib": 400.0, "hard_disk": False, "file_system": "exFAT", "hard_links": False}
+                    folder = request.request.post_data_json["path"]
+                    if folder.startswith("E:"):
+                        return request.fulfill(json={"ok": False, "error": "Read error"})
+                    supported = folder.startswith("C:")
+                    data = {"free_gib": 400.0, "hard_disk": False, "file_system": "NTFS" if supported else "exFAT", "hard_links": supported}
                 else:
                     data = {}
                 request.fulfill(json={"ok": True, "data": data})
@@ -656,6 +704,16 @@ class LanguageTests(unittest.TestCase):
             expect(page.locator("#space")).to_have_class(re.compile(r"\bbad\b"))
             page.get_by_label("Language", exact=True).select_option("es")
             expect(page.locator("#space")).to_contain_text("unidad exFAT, que no admite enlaces físicos")
+            expect(page.locator("#install")).to_be_disabled()
+            expect(page.locator("#retry")).to_be_disabled()
+            page.locator("#data").fill(r"E:\Games")
+            expect(page.locator("#space-retry")).to_be_visible()
+            expect(page.locator("#install")).to_be_disabled()
+            page.locator("#data").fill(r"C:\Games")
+            expect(page.locator("#install")).to_be_enabled()
+            expect(page.locator("#space-retry")).to_be_hidden()
+            page.locator("#data").fill("invalid")
+            expect(page.locator("#install")).to_be_disabled()
         finally:
             page.close()
 

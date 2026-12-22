@@ -6,6 +6,7 @@
 #include "../ui/menu_play.h"
 #include "../net/social.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 unsigned char memory[32768] __attribute__((aligned(16)));
@@ -83,6 +84,8 @@ unsigned mk8_guest_lan_editor_players(uint64_t manager) { (void)manager; return 
 void mk8_auto_lan_menu_tick(uint64_t manager) { (void)manager; }
 void mk8_title_input_phase(enum Mk8TitlePhase phase) { title_active=phase; }
 static unsigned race_input_players;
+static int eight_enabled;
+int mk8_eight_players(void) { return eight_enabled; }
 void mk8_input_race_players(unsigned players) { race_input_players=players; }
 static uint64_t game_root, root_node, root_context;
 uint64_t kernel_heap_size(void) { return HEAP_MAX; }
@@ -759,7 +762,7 @@ static void check_shared_race(uint64_t manager) {
     // The fallback overlay also needs the guest's latest scene and local-seat count.
     native_style=false;
     static const struct { unsigned scene_id, kind, normal_count, alternate_count; bool shared; } cases[]={
-        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,4,0,true},
+        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,3,0,true}, {4,1,4,0,true},
         {4,2,1,0,false}, {4,3,2,0,true}, {4,4,4,1,false}, {4,4,1,2,true},
         {3,4,1,2,false}, {4,1,0,0,false}, {4,1,5,0,false}
     };
@@ -768,11 +771,23 @@ static void check_shared_race(uint64_t manager) {
         ST32(rules+0x180,12); // AI and remote racers can also occupy the grid.
         ST32(rules+0x188,cases[i].normal_count); ST32(rules+0x19c,cases[i].alternate_count);
         mk8_settings_page_frame(manager);
+        unsigned count=cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count;
+        assert(mk8_settings_race_players()==(cases[i].scene_id==4 && count<=4 ? count : 0));
         assert(mk8_settings_shared_race()==cases[i].shared);
-        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 &&
-               (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count)==1));
-        assert(race_input_players==(cases[i].shared ? (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count) : 0));
+        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 && count==1));
+        assert(race_input_players==(cases[i].shared ? count : 0));
     }
+    eight_enabled=1;
+    for(unsigned n=5;n<=8;n++) {
+        ST32(rules+8,n==8 ? 4 : 1);
+        ST32(rules+0x188,n==8 ? 1 : n); ST32(rules+0x19c,n);
+        mk8_settings_page_frame(manager);
+        assert(mk8_settings_shared_race() && race_input_players==n);
+        assert(!mk8_settings_page_toggle());
+    }
+    ST32(rules+0x19c,9); mk8_settings_page_frame(manager);
+    assert(!mk8_settings_shared_race() && !race_input_players);
+    eight_enabled=0; ST32(rules+8,1);
     ST32(scene+0x184,3); mk8_settings_page_frame(manager);
     native_style=true; available=true;
     assert(mk8_settings_page_toggle() && mk8_settings_page_active());
@@ -797,15 +812,15 @@ static void check_shared_race(uint64_t manager) {
     ST32(scene+0x234,1); ST32(scene+0x238,1); ST32(scene+0x240,3);
     camera_menu_enabled=true;
     // A registered pause page without its native assist layout must not capture input.
-    mk8_settings_page_frame(manager); assert(camera_rows==0);
-    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0);
+    mk8_settings_page_frame(manager); assert(camera_rows==0 && mk8_settings_split_pause());
+    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0 && !mk8_settings_split_pause());
     ST32(hud+0x124,0); ST32(rules+8,3);
     mk8_settings_page_frame(manager); assert(camera_rows==0);
     ST32(scene+0x234,0); ST32(scene+0x238,0); ST32(scene+0x240,0);
     camera_menu_enabled=false;
     ST32(rules+8,3); ST32(manager+0xb50,1);
     ST32(hud+0x120,4); ST32(hud+0xe8,0x70);
-    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());
+    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race() && !mk8_settings_split_pause());
     ST32(manager+0xb50,2); ST64(standings,MAIN_BASE+0x1288c38);
     ST32(standings+0x120,3); ST32(standings+0xe8,0x70);
     mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());
@@ -1242,6 +1257,21 @@ static void check_controller_footer(uint64_t manager) {
         assert(pane_float(panes->action_labels[3],0x30)<pane_float(panes->shown_symbols[3],0x30));
         assert(pane_float(panes->shown_symbols[3],0x30)<pane_float(panes->hint,0x30));
     }
+#ifdef _WIN32
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+#else
+    assert(!setenv("MK8_SETTINGS_LANGUAGE","es",1));
+#endif
+    editor_state=MK8_EDIT_NEED_LEFT;
+    mk8_settings_page_frame(manager);
+    assert(!text16cmp(shown_title,u"Jugador 3 — vincular Joy-Con"));
+    assert(!strcmp(action_strings[3],"Pulsa") && !strcmp(last_hint,"en el otro Joy-Con."));
+    assert(panes->shown_symbols[3]==panes->symbol_parts[3][4]);
+#ifdef _WIN32
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE",""));
+#else
+    assert(!unsetenv("MK8_SETTINGS_LANGUAGE"));
+#endif
     editor_state=MK8_EDIT_READY; edit_row=-1;
     mk8_settings_page_frame(manager);
     assert(panes->shown_symbols[0]==panes->symbol_parts[0][0] && panes->shown_symbols[4]==panes->symbol_parts[4][0]);
