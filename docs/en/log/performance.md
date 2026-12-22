@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Measuring split-screen
+
+The 4.0.1 scheduler at `main+0xafecc8` reports each occupied view's final decision once per tick. State 1 reuses the image. States 0 and 2 request a fresh image. `[mk8:views]` reports the average per player over at least one second, before presentation and frame generation. The nominal target comes from the game's interval before adaptive skipping. A player count or target change resets the sample. After two seconds without a sample, F1 displays a dash. Older guest libraries lack this measurement.
+
+In Windows Stadium tests with four players, a full-rate sample had 240 fresh views out of 240. At half rate it was 122 of 244. Adaptive skipping at 2× reached 116 of 232 with a 60 Hz target. The three-player count excludes the unused fourth slot. The speed in `[mk8:perf]` remains an estimate based on frame time.
+
+With `LARECOMP_VK_PROF`, the pass histogram uses the final length of the prepared executor and reports any overflow separately. Windows and Ubuntu both recorded pass ends at lines 7307 and 7638, previously beyond the table. A full-rate Windows `LARECOMP_GPUPROF_AT` trace dropped 86 marks after the 511th. The log flags incomplete traces and counts omitted marks. Exclude them from whole-frame GPU totals.
+
+With **Show FPS** on, the rate appears in the corner counter during races. The counter moves clear of the item slots for two to four players and sits between the middle views with seven or eight. In five- and six-player races the shorter text fits to the right of the last item slot. F1 still opens the regular pause menu during local multiplayer.
+
 ## Local split-screen
 
 With 60 FPS selected and three or four local players in the race, `chunk_submit.py` starts work every 300 draws. It reads the existing local player count at the start of a command list. Crossing the menu boundary drops any partial batch and keeps vertex cache tags unique. The original 5–8 player setting still selects 300 at launch. An explicit `MK8_SUBMIT_DRAWS` wins in both cases, including 0 to disable batching.

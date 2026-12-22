@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 import split_race_cadence as cadence
 import experimental
+import variant_hooks
 from host import DEPS, LINUX_SDK, prepare_host_sources
 from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
 
@@ -67,6 +68,8 @@ static uint64_t now_ns;
 uint64_t plat_now_ns(void) { return now_ns; }
 unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);
 int mk8_frame_skip_view(uint32_t);
+void mk8_frame_views(uint32_t, unsigned, unsigned);
+unsigned mk8_view_rate(unsigned *, unsigned *);
 const char *const g_tunic_colours[N_TUNIC_COLOURS] = {0};
 const char *const g_heart_colours[N_HEART_COLOURS] = {0};
 void rt_log(const char *fmt, ...) { (void)fmt; }
@@ -209,6 +212,27 @@ int main(int argc, char **argv) {
         for (unsigned view = 0; view < 4; ++view)
             assert(mk8_frame_skip_view(view) == (view < (players <= 4 ? players : 4)));
     }
+    // The fourth (spectator) camera in a three-player race is outside the per-player average.
+    LD32(rules + 0x188) = 3;
+    unsigned tenths, target;
+    for (int period = 1; period <= 2; ++period) {
+        mk8_frame_views(4, period, 0);
+        for (unsigned i = 0; i < 60; ++i) {
+            now_ns += 16666667;
+            mk8_frame_views(4, period, i % 2 ? 0xd : 0xa);
+        }
+        assert(mk8_view_rate(&tenths, &target) == 3 && tenths == 300 && target == 60 / period);
+    }
+    LD32(rules + 0x188) = 8;
+    mk8_frame_views(8, 1, 0);
+    for (unsigned i = 0; i < 60; ++i) {
+        now_ns += 16666667;
+        mk8_frame_views(8, 1, 255);
+    }
+    assert(mk8_view_rate(&tenths, &target) == 8 && tenths == 600 && target == 60);
+    now_ns += 2000000000;
+    assert(!mk8_view_rate(&tenths, &target));
+    LD32(rules + 0x188) = 5;
     eight_players = 1;
     LD32(rules + 0x19c) = 4;
     __atomic_store_n(&g_settings.split_screen_60fps,!enabled,__ATOMIC_RELAXED);
@@ -251,7 +275,9 @@ class SplitRaceCadenceTests(unittest.TestCase):
             bloom.write_text(HEADER + BLOOM_SOURCE, encoding='utf-8')
             bloom_hash = hashlib.sha256(bloom.read_bytes()).hexdigest()
             with patch.object(experimental, 'MII_HEAP_SHA256', fixture_hash), patch.object(cadence, 'SHA256', fixture_hash), \
-                    patch.object(cadence, 'BLOOM_SHA256', bloom_hash):
+                    patch.object(cadence, 'BLOOM_SHA256', bloom_hash), patch.dict(variant_hooks.ORIGINAL):
+                # This synthetic unit has no variant sites. test_optional_guest_patches covers the full chain.
+                del variant_hooks.ORIGINAL[78]
                 stamps, _ = compile_build(job, base / 'cache')
             adapted = job / 'native-optimized/split_race_cadence' / cadence.UNIT
             self.assertEqual(stamps[original.stem]['input']['source'], hashlib.sha256(adapted.read_bytes()).hexdigest())

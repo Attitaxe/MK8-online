@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Medição em tela dividida
+
+O escalonador da 4.0.1 em `main+0xafecc8` informa a decisão final de cada câmera ocupada uma vez por ciclo. O estado 1 reutiliza a imagem. Os estados 0 e 2 pedem uma nova imagem. `[mk8:views]` informa a média por jogador em pelo menos um segundo, antes da apresentação e da geração de quadros. A meta vem do intervalo do jogo antes de pular quadros. Mudar a quantidade de jogadores ou a meta reinicia a amostra. Após dois segundos sem amostra, o F1 mostra um traço. Bibliotecas antigas do jogo não fornecem essa medição.
+
+Em Mario Kart Stadium para quatro no Windows, uma amostra a 60 Hz teve 240 imagens novas em 240. A 30 Hz foram 122 em 244. Com o salto adaptativo em 2×, foram 116 em 232 com meta de 60 Hz. A contagem para três jogadores exclui a quarta tela vazia. A velocidade em `[mk8:perf]` continua sendo uma estimativa baseada no tempo de quadro.
+
+Com `LARECOMP_VK_PROF`, o histograma de passes usa o tamanho final do executor preparado e informa os índices fora da faixa separadamente. Windows e Ubuntu registraram fins de passe nas linhas 7307 e 7638, antes fora da tabela. No Windows, um registro de `LARECOMP_GPUPROF_AT` a 60 Hz perdeu 86 marcas após a 511ª. O log sinaliza os registros incompletos e conta as marcas omitidas. Exclua esses registros do cálculo do tempo total da GPU por quadro.
+
+Com **Mostrar FPS** ativo, a frequência aparece no contador durante a corrida. O contador deixa espaço para os itens de dois a quatro jogadores e fica entre as telas centrais com sete ou oito. Para cinco e seis, o texto mais curto cabe à direita do último item. No multijogador local, o F1 continua abrindo a pausa normal durante a corrida.
+
 ## Tela dividida local
 
 Com os 60 FPS ativados e três ou quatro jogadores locais na corrida, `chunk_submit.py` envia o trabalho a cada 300 desenhos. O código consulta a contagem local já existente no início de cada lista de comandos. Na transição entre menu e corrida, zera a contagem parcial e mantém identificadores únicos na cache de vértices. A opção de 5–8 jogadores continua selecionando 300 na abertura. Um valor explícito de `MK8_SUBMIT_DRAWS` tem prioridade nos dois casos, incluindo 0 para desativar os lotes.

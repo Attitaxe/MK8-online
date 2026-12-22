@@ -554,8 +554,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_vcache_above(runtime)
     from vcache_staged import prepare as prepare_vcache_staged  # (after vcache_above: its guest_direct and vc_flush)
     prepare_vcache_staged(runtime)
-    from gpuprof_idle import prepare as prepare_gpuprof_idle
-    prepare_gpuprof_idle(runtime)
     from snapshot_precise import prepare as prepare_snapshot_precise  # (after texture_lifetime: its mk8_snap_sources)
     prepare_snapshot_precise(runtime)
     from submit_profile import prepare as prepare_submit_profile
@@ -822,6 +820,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_px_tex_fast(runtime)
     from pipeline_library import prepare as prepare_pipeline_library  # (last: the draw's final pipeline lines)
     prepare_pipeline_library(runtime)
+    from gpuprof_idle import prepare as prepare_gpuprof_idle  # size the pass counters from the finished executor
+    prepare_gpuprof_idle(runtime)
     return runtime
 
 
@@ -917,7 +917,8 @@ def build_host(source, output, workers=None, game_library=None):
         # Export only the shared runtime ABI used by the generated game code.
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
-        exported.extend(['mk8_variant_overlay', 'mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view'])
+        exported.extend(['mk8_variant_overlay', 'mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view',
+                         'mk8_frame_views'])
         from eight_players import EXPORTS as eight_player_exports
         exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',

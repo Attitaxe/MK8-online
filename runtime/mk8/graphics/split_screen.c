@@ -26,16 +26,19 @@ static uint64_t race_rules(void) {
     return rules;
 }
 
+static uint32_t race_players(void) {
+    uint64_t rules = race_rules();
+    // Same two count fields as MK8's race-rules accessor at main+0x86f154.
+    return rules ? LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188)) : 0;
+}
+
 bool mk8_split_race_full_speed(void) {
     bool normal_full_rate = mk8_split_screen_60fps_enabled();
     bool eight_players = mk8_eight_players() != 0;
     // 3-8 players: every view at 60 only with the split-screen 60 FPS setting. Off, the game keeps its 30 FPS
     // cadence (5-8 players: views 1-4 and 5-8 alternate), which holds full game speed on slower machines.
     if (!normal_full_rate) return false;
-    uint64_t rules = race_rules();
-    if (!rules) return false;
-    // Same two count fields as MK8's race-rules accessor at main+0x86f154.
-    uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
+    uint32_t players = race_players();
     // 5-8 players follow the same preference as 3-4: the game's own cadence (each view at 30) unless split-screen
     // 60 fps is on. Full rate for 8 views cost the Steam Machine ~45 fps and 75% game speed.
     if (eight_players && normal_full_rate && players >= 5 && players <= 8) {
@@ -56,10 +59,50 @@ bool mk8_split_race_full_speed(void) {
 static uint32_t skip_views;
 
 static uint32_t race_screens(uint32_t views) {
-    uint64_t rules = race_rules();
-    if (!rules) return views;
-    uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
+    uint32_t players = race_players();
     return players && players <= views ? players : views;
+}
+
+static uint64_t sample_ns;
+static unsigned view_players, view_tenths, view_target;
+
+unsigned mk8_view_rate(unsigned *tenths, unsigned *target) {
+    uint64_t when = __atomic_load_n(&sample_ns, __ATOMIC_ACQUIRE);
+    if (!when || plat_now_ns() - when >= 2000000000ull) return 0;
+    *tenths = __atomic_load_n(&view_tenths, __ATOMIC_RELAXED);
+    *target = __atomic_load_n(&view_target, __ATOMIC_RELAXED);
+    return __atomic_load_n(&view_players, __ATOMIC_RELAXED);
+}
+
+// Count the scheduler's final decisions on the game thread, excluding unused view slots.
+void mk8_frame_views(uint32_t views, unsigned interval, unsigned fresh) {
+    static uint64_t start, previous;
+    static unsigned seats, period, ticks, updates;
+    unsigned players = race_players();
+    if (!players || players > views || views > 8 || (interval != 1 && interval != 2)) return;
+    uint64_t now = plat_now_ns();
+    if (players != seats || interval != period || now - previous >= 2000000000ull) {
+        seats = players;
+        period = interval;
+        ticks = updates = 0;
+        start = previous = now;
+        __atomic_store_n(&sample_ns, 0, __ATOMIC_RELEASE);
+        return;
+    }
+    previous = now;
+    updates += __builtin_popcount(fresh & ((1u << players) - 1));
+    ++ticks;
+    if (now - start < 1000000000ull) return;
+    double seconds = (now - start) / 1e9;
+    double hz = updates / (players * seconds);
+    __atomic_store_n(&view_players, players, __ATOMIC_RELAXED);
+    __atomic_store_n(&view_tenths, (unsigned)(10 * hz + 0.5), __ATOMIC_RELAXED);
+    __atomic_store_n(&view_target, 60 / interval, __ATOMIC_RELAXED);
+    __atomic_store_n(&sample_ns, now, __ATOMIC_RELEASE);
+    LOG("[mk8:views] %u players, target %u Hz, %.1f Hz per view, %u/%u fresh in %.3f s\n",
+        players, 60 / interval, hz, updates, ticks * players, seconds);
+    ticks = updates = 0;
+    start = now;
 }
 
 int mk8_frame_skip_view(uint32_t index) {

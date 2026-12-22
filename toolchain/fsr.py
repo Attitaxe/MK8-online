@@ -313,14 +313,29 @@ def prepare_settings(runtime):
     }''')
     replace('nvn/vulkan/exec.c', '    if (smaa) {  // SMAA 1x:', '    mk8_graphics_result(fsr ? "fsr1" : "native", b->width, b->height, ow, oh);\n    if (smaa) {  // SMAA 1x:')
     # Count based on the same wall-clock window. ImGui is also drawn on interpolated frames.
+    replace('ui/menu.mm', 'ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, 16 * scale), 0, ImVec2(1, 0));',
+            '''unsigned tenths, target;
+        unsigned players = mk8_view_rate(&tenths, &target);
+        // Leave the top-right item boxes clear. In the four-column layout the free space is in the middle.
+        float right = io.DisplaySize.x - 16 * scale;
+        if (players >= 2 && players <= 4) right = io.DisplaySize.x * 0.85f;
+        if (players >= 7) ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, 16 * scale), 0, ImVec2(0.5f, 0));
+        else ImGui::SetNextWindowPos(ImVec2(right, 16 * scale), 0, ImVec2(1, 0));''')
     replace('ui/menu.mm', 'static double t0, out_ratio;', 'static double t0, game_fps, present_fps;')
     replace('ui/menu.mm', 'out_ratio = dr ? 1.0 + (double)dg / dr : 1.0;',
             'if (t0 && now > t0) { game_fps = dr / (now - t0); present_fps = (dr + dg) / (now - t0); }')
     replace('ui/menu.mm', 'if (out_ratio > 1.05) ImGui::Text("%.0f fps (%.0f with frame generation)", io.Framerate, io.Framerate * out_ratio);\n            else ImGui::Text("%.0f fps", io.Framerate);',
-            'if (game_fps > 0) ImGui::Text("Game %.0f FPS | Output %.0f FPS | %.1f ms", game_fps, present_fps, 1000.0 / game_fps);')
+            '''if (game_fps > 0) {
+                Mk8MenuLanguage lang = mk8_menu_language();
+                ImGui::Text("%.0f FPS | %s %.0f | %.1f ms", game_fps, mk8_menu_text(lang, "Output", "Saída", "Salida"),
+                            present_fps, 1000.0 / game_fps);
+                if (players) ImGui::Text("%s %.1f / %u Hz", mk8_menu_text(lang, "Per player", "Por jogador", "Por jugador"),
+                                         tenths / 10.0, target);
+            }''')
     # Count real and repeated window submissions separately. A held frame can refresh
     # the display without the game rendering a new frame.
-    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;', 'extern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
+    replace('nvn/framegen.h', 'extern uint64_t g_fg_real, g_fg_generated;',
+            'unsigned mk8_view_rate(unsigned *tenths, unsigned *target);\nextern uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
     replace('nvn/framegen.c', 'uint64_t g_fg_real, g_fg_generated;', 'uint64_t g_fg_real, g_fg_generated, g_mk8_game_frames, g_mk8_output_frames;')
     replace('ui/menu.mm', 'uint64_t dr = g_fg_real - real0, dg = g_fg_generated - gen0;', 'uint64_t dr = g_mk8_game_frames - real0, output = g_mk8_output_frames - gen0;')
     replace('ui/menu.mm', 'present_fps = (dr + dg) / (now - t0);', 'present_fps = output / (now - t0);')

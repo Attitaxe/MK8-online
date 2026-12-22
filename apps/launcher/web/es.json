@@ -2345,7 +2345,7 @@
   "Médio": "Medio",
   "Leve": "Ligero",
   "Personalizado": "Personalizado",
-  "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.": "Medio y Ligero hacen el juego más liviano en PC modestas: dibujan el juego al 75% o al 50% de la resolución y lo amplían con FSR 1, sin cambiar la resolución de la pantalla. También saltan fotogramas en una carrera cuando la PC se atrasa (la velocidad del juego no cambia), y Ligero desactiva el bloom.",
+  "Médio usa 75% da resolução da tela e Leve usa 50%. Os dois ampliam a imagem com FSR 1 e podem atualizar as câmeras com menos frequência quando o PC atrasa. Leve também desliga o bloom.": "Medio usa el 75% de la resolución de la pantalla y Ligero el 50%. Ambos amplían la imagen con FSR 1 y pueden actualizar las cámaras con menos frecuencia si el PC se retrasa. Ligero también desactiva el bloom.",
   "Usar como": "Usar como",
   "Substituição": "Reemplazo",
   "Variante": "Variante",

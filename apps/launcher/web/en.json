@@ -2345,7 +2345,7 @@
   "Médio": "Medium",
   "Leve": "Light",
   "Personalizado": "Custom",
-  "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.": "Medium and Light make the game lighter on weaker PCs: they draw the game at 75% or 50% of the resolution and enlarge it with FSR 1, without changing the screen's resolution. They also skip frames in a race when the PC falls behind (the game's speed does not change), and Light turns bloom off.",
+  "Médio usa 75% da resolução da tela e Leve usa 50%. Os dois ampliam a imagem com FSR 1 e podem atualizar as câmeras com menos frequência quando o PC atrasa. Leve também desliga o bloom.": "Medium targets 75% of the display resolution and Light targets 50%. Both use FSR 1 to upscale the image and can update race cameras less often when the PC falls behind. Light also turns off bloom.",
   "Usar como": "Use as",
   "Substituição": "Replacement",
   "Variante": "Variant",

@@ -22,6 +22,8 @@ class SettingsValuesTests(unittest.TestCase):
             fallback=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
             self.assertNotIn('Controllers start at player 2',fallback)
             self.assertNotIn('Joy-Con mode',fallback)
+            self.assertIn('players = mk8_view_rate(&tenths, &target)',fallback)
+            self.assertIn('if (players) ImGui::Text("%s %.1f / %u Hz"',fallback)
             (root/'test.c').write_text(r'''
 #include "rt.h"
 #include "settings.h"
@@ -37,6 +39,7 @@ const char *const g_tunic_colours[N_TUNIC_COLOURS]={"Default"};
 const char *const g_heart_colours[N_HEART_COLOURS]={"Default"};
 static int windows,reboots,notices;
 uint64_t g_mk8_game_frames, g_mk8_output_frames;
+unsigned mk8_view_rate(unsigned *tenths,unsigned *target) { *tenths=298; *target=60; return 4; }
 static unsigned view;
 bool mk8_camera_menu_enabled(void) { return true; }
 unsigned mk8_camera_menu_choice(unsigned seat) { assert(!seat); return view; }
@@ -54,7 +57,6 @@ int input_pad_family(void) { family_queries++; return 0; }
 void rt_log(const char *fmt,...) { (void)fmt; }
 void mk8_settings_window_changed(void) { windows++; }
 void renderer_get_scale(float *sx,float *sy) { *sx=.75f; *sy=.75f; }
-double output_scale_dynamic_factor(void) { return .75; }
 AheadStatus shader_ahead_status(void) { return (AheadStatus){2,10,10}; }
 void rt_on_reset(void (*fn)(void)) { (void)fn; }
 static Mk8Setting find(unsigned group,const char *label) {
@@ -259,6 +261,7 @@ int main(int argc,char **argv) {
     assert(!find(2,"Controller test").enabled);
     assert(!find(2,"Calibrate sticks").enabled);
     assert(!find(MK8_MENU_ADVANCED,"Game frames").enabled);
+    assert(!strcmp(find(MK8_MENU_ADVANCED,"Per player").value,"29.8 / 60 Hz"));
     assert(!strcmp(find(0,"Presentation").value,"Automatic"));
     assert(!strcmp(find(1,"Audio device").value,"No outputs found"));
     check_tips();
@@ -291,6 +294,12 @@ int main(int argc,char **argv) {
     request(SETTINGS_STEP,find(MK8_MENU_GAMEPLAY,"P1 camera").id,-1);
     assert(!view);
     assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
+    int old_mode=g_settings.res_mode;
+    g_settings.res_mode=RES_DYNAMIC;
+    mk8_settings_values_sync();
+    assert(!strcmp(find(MK8_MENU_GRAPHICS,"Internal resolution").help,"Rendering 1440x810."));
+    g_settings.res_mode=old_mode;
+    mk8_settings_values_sync();
     assert(*find(2,"Mapping device").help);
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++) {
         Mk8Setting shortcut; assert(mk8_settings_values_row(SETTINGS_QUICK,i,&shortcut));

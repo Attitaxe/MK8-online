@@ -127,13 +127,15 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 With 60 FPS enabled, three- and four-player races automatically submit work every 300 draws so the GPU can start earlier. The 5–8 player mode already uses these batches. Leave the experimental option off for automatic selection. Enabling it forces batching even in menus and solo play.
 
-**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. In 0.8.1, which drew fewer pixels at 75%, Medium took a race on an Intel UHD 620 from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both also turn on frame skipping, which in a race draws every other frame only while the PC falls behind, so the game keeps its speed; Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
+**Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. In 0.8.1, which drew fewer pixels at 75%, Medium took a race on an Intel UHD 620 from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both enable adaptive frame skipping. When the PC falls behind, each camera may update half as often to help maintain game speed. Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
 
 **Bloom:** on by default. Turning it off removes the glow around bright surfaces while the lights themselves stay lit.
 
-**Frame generation (experimental, off by default):** interpolates one image between real frames while the game stays at 60 Hz. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.
+**Frame generation (experimental, off by default):** interpolates one image between rendered frames. This increases the output rate without speeding up the simulation. It needs a high-refresh display and GPU headroom, and does not remove shader stutters.
 
 **FPS counter:** shows game FPS, output FPS and milliseconds per game frame.
+
+Turn on **F1 → Settings → Interface → Show FPS** before starting a race. **Per player** shows the average camera updates per second across occupied views and the target. For example, **30.0 / 60 Hz** means about 30 updates per second per camera with a target of 60. Generated frames do not count. During local multiplayer F1 opens the regular pause menu. Advanced also shows the rate when available, or a dash without a recent sample. Rebuild the game if your previous build predates this counter. The Support log estimates game speed from frame times.
 
 ## Controllers
 
