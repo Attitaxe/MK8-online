@@ -136,7 +136,7 @@
     eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',
     parallel_record: 'Grava os comandos Vulkan em threads auxiliares e cria os descriptor sets nelas. Já ativo com 5 a 8 jogadores. Desligado com DLSS ou FSR.',
     prefetch_thread: 'Prepara shaders e pipelines em uma thread própria enquanto o quadro é traduzido. Já ativo com 5 a 8 jogadores.',
-    chunk_submit: 'Envia o quadro à GPU a cada 300 desenhos, para ela começar antes. Já ativo com 5 a 8 jogadores.',
+    chunk_submit: 'Sempre envia o quadro à GPU em lotes de 300 desenhos. Automático no modo de 5 a 8 jogadores e em corridas de 3 ou 4 jogadores com 60 FPS ativados.',
     occlusion_visible: 'Objetos opacos cuja oclusão ainda não foi medida são desenhados em vez de esperar a GPU. Já ativo com 5 a 8 jogadores.',
     occlusion_known: 'Decide sem esperar a GPU quando o resultado da oclusão já é conhecido. Já ativo com 5 a 8 jogadores.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',

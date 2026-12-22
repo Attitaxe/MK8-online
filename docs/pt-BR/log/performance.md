@@ -2,6 +2,19 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Tela dividida local
+
+Com os 60 FPS ativados e três ou quatro jogadores locais na corrida, `chunk_submit.py` envia o trabalho a cada 300 desenhos. O código consulta a contagem local já existente no início de cada lista de comandos. Na transição entre menu e corrida, zera a contagem parcial e mantém identificadores únicos na cache de vértices. A opção de 5–8 jogadores continua selecionando 300 na abertura. Um valor explícito de `MK8_SUBMIT_DRAWS` tem prioridade nos dois casos, incluindo 0 para desativar os lotes.
+
+MK8 4.0.1, Mario Kart Stadium, quatro controles simulados, 1920×1080 nativos, bloom ligado, salto e geração de quadros desligados. Cada execução usou uma cópia privada do mesmo save e da mesma cache aquecida na respectiva máquina. A única captura de tela foi no final. A usou `1f9df8ab`, B mudou apenas o envio. As seções de código do jogo coincidiram no Windows. No Ubuntu cada par usou a mesma biblioteca do jogo.
+
+| Máquina | Mediana de FPS, A → B | Mediana da espera por quadro, A → B | Tempo de quadro p99 com perfil, A → B |
+| --- | ---: | ---: | ---: |
+| Windows, GPU Intel integrada do Core Ultra 9 275HX | 45,4 → 59,9 | 10,22 → 0,30 ms | 33,27 → 22,17 ms |
+| VM Ubuntu 24.04, GeForce GTX 1650 SUPER | 32,3 → 42,0 | 9,24 → 1,00 ms | 50,24 → 34,22 ms |
+
+FPS e espera usam intervalos completos de dois segundos do log entre os quadros 406 e 1016 da pista, com três execuções de cada versão na ordem AB BA AB. O p99 usa um par BA separado com perfil nos 611 quadros. As medições cobrem a largada, excluem a transição de carregamento e não medem o relógio da corrida nem comparam com emuladores. Lotes menores também aumentaram as alocações temporárias de upload.
+
 ## Tradutor em paralelo (item 7 do plano): sem ganho neste PC, não alterado — 2026-12-20
 
 A tradução roda numa thread dedicada (`g_tq = jobq_create(1)`) e as faltas pegam `translate_lock`. Uma auditoria de `nvn/maxwell` mostrou que ele já é reentrante: seus buffers de trabalho são por thread (o compile-ahead do upstream traduzia ao lado do jogo), seus únicos globais são valores de depuração e `maxwell_gmem_no_import` (definido uma vez na criação do dispositivo), e o pacote (`translation_cache.c`) tem lock próprio. Duas threads traduzindo o mesmo shader inédito o gravariam duas vezes (sem deduplicação do que está em andamento).

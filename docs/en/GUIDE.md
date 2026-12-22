@@ -123,7 +123,9 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **5–8 player local split-screen** is off by default. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
 
-**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS updates all views every frame and increases GPU load.
+**60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS targets an update for every view on every frame and increases GPU load. Adaptive frame skipping can still reduce that rate under load.
+
+With 60 FPS enabled, three- and four-player races automatically submit work every 300 draws so the GPU can start earlier. The 5–8 player mode already uses these batches. Leave the experimental option off for automatic selection. Enabling it forces batching even in menus and solo play.
 
 **Graphics quality:** at the top of Video. **Original** is the game as it is (the default). **Medium** draws the game at 75% of the screen and **Light** at 50%, enlarged with AMD FSR 1; the window, fullscreen and the screen's resolution stay as they are. In 0.8.1, which drew fewer pixels at 75%, Medium took a race on an Intel UHD 620 from 38 to 57 FPS; smaller shadows or Bloom off changed nothing there. Both also turn on frame skipping, which in a race draws every other frame only while the PC falls behind, so the game keeps its speed; Light also turns Bloom off. Karts, items and the HUD are drawn as always. Changing one of those options by hand shows **Custom**. Click **Save settings** before starting the game.
 

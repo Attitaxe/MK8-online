@@ -123,7 +123,9 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
 
-**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
+**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS define a meta de atualizar todas as telas a cada quadro e aumenta a carga da GPU. Se o PC atrasar, a opção de pular quadros ainda pode reduzir essa frequência.
+
+Com os 60 FPS ativados, corridas de três ou quatro jogadores enviam o trabalho à GPU a cada 300 desenhos para que ela comece mais cedo. O modo de 5–8 jogadores já usa esses lotes. Deixe a opção experimental desativada para usar a seleção automática. Ativá-la força o envio em lotes até nos menus e no jogo solo.
 
 **Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** desenha o jogo em 75% da tela e **Leve** em 50%, ampliados com AMD FSR 1; janela, tela cheia e a resolução da tela ficam como estão. Na 0.8.1, que desenhava menos pixels em 75%, o Médio levou uma corrida de 38 para 57 FPS numa Intel UHD 620; sombras menores ou Bloom desligado não mudaram nada lá. Os dois também ligam Pular quadros, que numa corrida desenha a cada dois quadros só enquanto o PC atrasa, e o jogo mantém a velocidade; o Leve também desliga o Bloom. Karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
 

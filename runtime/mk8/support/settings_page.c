@@ -359,8 +359,9 @@ static unsigned race_scene_players(uint64_t manager, bool *camera_supported, uin
 
 #include "infinity_race.h"
 
-bool mk8_settings_shared_race(void) { return atomic_load(&race_players) >= 2; }
-bool mk8_settings_solo_race(void) { return atomic_load(&race_players) == 1; }
+unsigned mk8_settings_race_players(void) { return atomic_load(&race_players); }
+bool mk8_settings_shared_race(void) { return mk8_settings_race_players() >= 2; }
+bool mk8_settings_solo_race(void) { return mk8_settings_race_players() == 1; }
 
 // The native 4.0.1 pane tree uses intrusive child links and centers on a 1280×720 canvas.
 static uint64_t camera_pane(uint64_t parent, const char *name, uint64_t end) {

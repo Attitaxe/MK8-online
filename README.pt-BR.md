@@ -91,6 +91,7 @@ Após uma compilação bem-sucedida com pacotes, o launcher seleciona `imports/m
 Em **Configurações → Configurações do jogo → Controles**, ajuste a zona morta e a vibração ou selecione um comando e pressione o novo botão ou tecla.
 Na janela de mapeamento do teclado, **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla. A aba Jogar usa os últimos ajustes salvos e permite revisar as alterações pendentes.
 Em **Imagem**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. A 0.8.0 também oferece **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).
+Com os 60 FPS ativados, corridas de três ou quatro jogadores enviam lotes menores de trabalho à GPU automaticamente. Você pode deixar a opção experimental de envio desativada.
 As configurações do jogo no launcher incluem descrições curtas, ficam bloqueadas durante a execução e são atualizadas quando o jogo fecha. Para excluir um Mii salvo, selecione-o em **Perfil Mii** e confirme usando o botão da lixeira.
 
 Traga seu progresso da versão 4.0.1 por **Jogar → Saves → Importar save**. Escolha o jogo normal ou o CTGP Deluxe. [Guia de importação](docs/pt-BR/GUIDE.md#importar-saves)

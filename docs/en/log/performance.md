@@ -2,6 +2,19 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Local split-screen
+
+With 60 FPS selected and three or four local players in the race, `chunk_submit.py` starts work every 300 draws. It reads the existing local player count at the start of a command list. Crossing the menu boundary drops any partial batch and keeps vertex cache tags unique. The original 5–8 player setting still selects 300 at launch. An explicit `MK8_SUBMIT_DRAWS` wins in both cases, including 0 to disable batching.
+
+MK8 4.0.1, Mario Kart Stadium, four scripted controllers, native 1920×1080, bloom on, frame skipping and generation off. Each run used a private copy of the same save and warm cache on its machine. The only screenshot was at the end. A was `1f9df8ab`, B changed submission only. The Windows guest code sections matched across builds. Ubuntu used the same guest library in each pair.
+
+| Machine | Median FPS, A → B | Median wait per frame, A → B | Profiled p99 frame time, A → B |
+| --- | ---: | ---: | ---: |
+| Windows, Core Ultra 9 275HX integrated Intel graphics | 45.4 → 59.9 | 10.22 → 0.30 ms | 33.27 → 22.17 ms |
+| Ubuntu 24.04 VM, GeForce GTX 1650 SUPER | 32.3 → 42.0 | 9.24 → 1.00 ms | 50.24 → 34.22 ms |
+
+FPS and wait use complete two-second log intervals inside course frames 406–1016, three runs each in AB BA AB order. The p99 uses a separate profiled BA pair over all 611 frames. These are start-section measurements. They exclude the loading transition and do not measure the race clock or compare against an emulator. Smaller batches also increased temporary upload allocations.
+
 ## Translator in parallel (roadmap item 7): no gain on this PC, not changed — 2026-12-20
 
 Translation runs on one dedicated thread (`g_tq = jobq_create(1)`) and misses take `translate_lock`. An audit of `nvn/maxwell` found it reentrant already: its scratch buffers are per thread (upstream's compile-ahead translated beside the game), its only globals are debug values and `maxwell_gmem_no_import` (set once at device creation), and the pack (`translation_cache.c`) has its own lock. Two threads translating the same first-seen shader would store it twice (no in-flight deduplication).

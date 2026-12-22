@@ -1179,7 +1179,7 @@
   "Oclusão já conhecida decidida sem esperar": "Decide known occlusion without waiting",
   "Grava os comandos Vulkan em threads auxiliares e cria os descriptor sets nelas. Já ativo com 5 a 8 jogadores. Desligado com DLSS ou FSR.": "Records Vulkan commands and builds descriptor sets on helper threads. Already on with 5–8 players. Off with DLSS or FSR.",
   "Prepara shaders e pipelines em uma thread própria enquanto o quadro é traduzido. Já ativo com 5 a 8 jogadores.": "Prepares shaders and pipelines on their own thread while the frame is translated. Already on with 5–8 players.",
-  "Envia o quadro à GPU a cada 300 desenhos, para ela começar antes. Já ativo com 5 a 8 jogadores.": "Sends the frame to the GPU every 300 draws so it starts sooner. Already on with 5–8 players.",
+  "Sempre envia o quadro à GPU em lotes de 300 desenhos. Automático no modo de 5 a 8 jogadores e em corridas de 3 ou 4 jogadores com 60 FPS ativados.": "Always sends work to the GPU in batches of 300 draws. Automatic in 5–8 player mode and in 3- or 4-player races with 60 FPS enabled.",
   "Objetos opacos cuja oclusão ainda não foi medida são desenhados em vez de esperar a GPU. Já ativo com 5 a 8 jogadores.": "Opaque objects whose occlusion is not measured yet are drawn instead of waiting for the GPU. Already on with 5–8 players.",
   "Decide sem esperar a GPU quando o resultado da oclusão já é conhecido. Já ativo com 5 a 8 jogadores.": "Decides without waiting for the GPU when the occlusion result is already known. Already on with 5–8 players.",
   "Mapeamento do controle": "Controller bindings",

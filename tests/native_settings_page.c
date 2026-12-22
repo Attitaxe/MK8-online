@@ -759,7 +759,7 @@ static void check_shared_race(uint64_t manager) {
     // The fallback overlay also needs the guest's latest scene and local-seat count.
     native_style=false;
     static const struct { unsigned scene_id, kind, normal_count, alternate_count; bool shared; } cases[]={
-        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,4,0,true},
+        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,3,0,true}, {4,1,4,0,true},
         {4,2,1,0,false}, {4,3,2,0,true}, {4,4,4,1,false}, {4,4,1,2,true},
         {3,4,1,2,false}, {4,1,0,0,false}, {4,1,5,0,false}
     };
@@ -768,10 +768,11 @@ static void check_shared_race(uint64_t manager) {
         ST32(rules+0x180,12); // AI and remote racers can also occupy the grid.
         ST32(rules+0x188,cases[i].normal_count); ST32(rules+0x19c,cases[i].alternate_count);
         mk8_settings_page_frame(manager);
+        unsigned count=cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count;
+        assert(mk8_settings_race_players()==(cases[i].scene_id==4 && count<=4 ? count : 0));
         assert(mk8_settings_shared_race()==cases[i].shared);
-        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 &&
-               (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count)==1));
-        assert(race_input_players==(cases[i].shared ? (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count) : 0));
+        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 && count==1));
+        assert(race_input_players==(cases[i].shared ? count : 0));
     }
     ST32(scene+0x184,3); mk8_settings_page_frame(manager);
     native_style=true; available=true;
