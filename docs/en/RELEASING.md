@@ -67,8 +67,8 @@ To publish already-tested binaries, prepare a draft from the `master` revision w
 - [ ] Browser tests: `python -m unittest discover -s tests -p test_launcher_e2e.py` (with `MK8_TEST_RELAY_EXE` for the relay)
 - [ ] Install the setup into a temporary folder (`setup.exe /SILENT /DIR=... /DATADIR=... /DESKTOP=0 /NOLAUNCH`), open the launcher and uninstall with `Launcher.exe --uninstall /SILENT`; open the setup window and walk through all four screens
 - [ ] `docs/{en,pt-BR}/STATUS.md` and `ROADMAP.md` updated; no personal paths or game data in versioned files
-- [ ] `README.md` and `README.pt-BR.md` in sync, as well as each `docs/en` / `docs/pt-BR` pair; links and images checked
-- [ ] `python -m unittest discover -s tests -p test_launcher_languages.py`; check the launcher and installer in both languages, including persistence after restart
+- [ ] Check the README and contribution guides in English, Brazilian Portuguese and Spanish. Keep the `docs/en` and `docs/pt-BR` guides in sync. Verify images, download links and the versioned commands in both Linux guides.
+- [ ] `python -m unittest discover -s tests -p test_launcher_languages.py`; check the launcher and installer in all three languages and confirm the language survives a restart
 - [ ] Review new files, Git history and authorship metadata before opening the repository; `.gitignore` does not remove information already committed. Setting a public identity and `noreply` email for future commits does not change old ones
 - [ ] Separately review release assets, public logs and GitHub settings/secrets; the local scan does not cover those services
 - [ ] Use `scripts/package-launcher.py` for the public executable: packaging remaps Rust paths and enables `tauri/custom-protocol` so the development config directory is not embedded. Also check the binary's bytes and payload; the development executable in `target/release` contains the checkout path and is not a distribution package

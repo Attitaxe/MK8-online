@@ -1,32 +1,34 @@
-# Linux amd64 · 0.5.0 (experimental)
+# Linux amd64 · 0.8.1 (experimental)
 
-**English** · [Português](../pt-BR/LINUX.md) · [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.5.0/MK8-online-0.5.0-linux-x86_64.AppImage) · [SHA-256](https://github.com/Vnnc1/MK8-online/releases/download/v0.5.0/MK8-online-0.5.0-linux-x86_64.AppImage.sha256)
+[Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/LINUX.md)
 
-The AppImage contains the native Linux launcher, the importer and the sources used to build the game on your PC. The 0.5.0 Linux edition is based on mitch030504's port in PR #83.
+Download the [AppImage][appimage] and its [SHA-256 file][checksum] to the same folder. The AppImage includes the launcher, importer and sources for building the game on your PC. The Linux version builds on [mitch030504’s port](https://github.com/Vnnc1/MK8-online/pull/83).
 
-| | |
+| Requirement | What you need |
 | --- | --- |
-| CPU / OS | 64-bit Intel or AMD, Linux amd64 |
-| GPU | Vulkan 1.3 driver |
-| Reference distro | Ubuntu 24.04 LTS amd64 (build environment) |
-| Minimum | glibc 2.39 and WebKitGTK 4.1: Ubuntu 24.04, Debian 13, Fedora 40, current Arch/CachyOS. Ubuntu 22.04, Debian 12 and Mint 21 need a Distrobox with Ubuntu 24.04; the AppImage explains this in a window instead of closing silently. |
-| Tested hardware | Intel Iris Xe (gameplay evidence from the port) |
-| Steam Deck | Automatic setup by the AppImage (new in 0.7.1, in testing), Desktop Mode and a Game Mode shortcut; awaiting a race on physical hardware |
-
-[Port and hardware results](https://github.com/Vnnc1/MK8-online/pull/83)
+| CPU and GPU | 64-bit Intel or AMD CPU and a GPU with a Vulkan 1.3 driver |
+| System | glibc 2.39 or newer and WebKitGTK 4.1. We build on Ubuntu 24.04 LTS. |
+| Older systems | For Ubuntu 22.04, Debian 12 or Mint 21, use Ubuntu 24.04 in [Distrobox](#steam-deck-ubuntu-via-distrobox). |
 
 ## Install
 
-1. **Ubuntu 24.04** — install the [packages](#ubuntu-2404-packages) below. They supply the desktop libraries, Python 3.12 and the compiler that builds your own game. Keep the Vulkan driver for your GPU installed.
-2. **Steam Deck** — in Desktop Mode, download the AppImage and open it (double-click; if it does not open, *Properties → Permissions → Is executable*). SteamOS lacks the launcher's libraries, so the AppImage offers to create an Ubuntu 24.04 environment ([Distrobox](#steam-deck-ubuntu-via-distrobox), built into SteamOS 3.5+) in your home folder: accept, and a terminal window shows its preparation (about 2 GB, 5 to 15 minutes, once). The launcher then opens inside it, now and on every later launch, without changing the system partition.
-3. Download **both** the AppImage and its checksum to the same folder, then [launch it](#launch). The tar.gz in Releases also opens via `MK8-online/AppRun`.
-4. In **Install → Game files**, select your own base game, 4.0.1 update and console keys. DLC is optional. Choose **Prepare game** to install missing tools and build the game, then **Play now**.
+Choose the instructions for your system.
 
-Data defaults to `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-online`. Keep the launcher and its data in writable locations. When reporting an issue, include the distro, GPU/driver, mode and the report from **Support**.
+- **Ubuntu 24.04** — [Verify and open the AppImage](#launch). If WebKitGTK is missing, install `libwebkit2gtk-4.1-0` first. The launcher can request permission to install build tools later.
+- **Steam Deck** — Start in Desktop Mode and follow the [Distrobox instructions](#steam-deck-ubuntu-via-distrobox). The first setup takes about 2 GB and 5–15 minutes.
+- **Other distributions** — Check the [libraries for your distribution](#other-distributions-arch-cachyos-fedora), then [launch the AppImage](#launch).
+
+Prefer the [tar.gz archive][tar]? Download its [checksum][tarsum] too and follow the [tar.gz steps](#tarball).
+
+Once the launcher opens, follow [Quick start](../../README.md#quick-start) to prepare your game and Mii. If the installer finds a different AppImage with the same name, choose another program folder. It can reuse an identical copy.
+
+The default data folder is `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-online`. Keep the launcher and data in writable locations. For help, include the distribution, GPU, driver, game mode and [launcher report](GUIDE.md#reporting-a-problem).
 
 ### Ubuntu 24.04 packages
 
-In development builds on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. If you cancel, retry when ready. If desktop authorization is unavailable or APT fails, run the command shown in the setup error and retry. The full list for manual setup follows.
+**Prepare game** can ask for desktop approval to install missing packages. Preparation resumes after the checks pass. If you cancel, try again when ready. If the prompt is unavailable or APT fails, run the command shown in the error and retry.
+
+For a manual setup or a build from source, install the full list below. Keep your GPU’s Vulkan driver installed.
 
 ```sh
 sudo apt update
@@ -68,7 +70,7 @@ The game uses the libraries (FFmpeg, SDL) of the environment it was built in. On
 3. In the launcher, choose the game files, **Prepare game** and **Start game**.
 4. For Game Mode, in Steam: *Add a Game → Add a Non-Steam Game → MK8-online — Play*.
 
-On Bazzite and other OSTree systems with Distrobox, the development package offers the Ubuntu environment even when the launcher can already open on the host. WebKitGTK lets the launcher open, but preparing the game also requires compilers.
+On Bazzite and other OSTree systems with Distrobox, the AppImage offers the Ubuntu environment even when the launcher can already open on the host. WebKitGTK lets the launcher open, but preparing the game also requires compilers.
 
 Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
@@ -83,23 +85,25 @@ A box created by hand with the old instructions (`distrobox create --name mk8-ub
 
 ### Launch
 
+Open a terminal in the download folder. If the checksum fails, stop and download both files again.
+
 ```sh
-sha256sum -c MK8-online-0.5.0-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.5.0-linux-x86_64.AppImage &&
-./MK8-online-0.5.0-linux-x86_64.AppImage
+sha256sum -c MK8-online-0.8.1-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.8.1-linux-x86_64.AppImage &&
+./MK8-online-0.8.1-linux-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```sh
-./MK8-online-0.5.0-linux-x86_64.AppImage --appimage-extract-and-run
+./MK8-online-0.8.1-linux-x86_64.AppImage --appimage-extract-and-run
 ```
 
-[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.5.0 source](https://github.com/Vnnc1/MK8-online/tree/edfc423697977594b49db64b67c433c73086664f)
+[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.8.1 source](https://github.com/Vnnc1/MK8-online/tree/v0.8.1)
 
 ### Containers with a noexec /tmp
 
-The Fedora 44 image used by the Unraid Steam Headless 2 template can extract the 0.6.3 AppImage and then exit with code 127 because `libwebkit2gtk-4.1.so.0` is missing. The launcher also uses `bsdtar` to unpack its files on first use. From a root shell **inside the Fedora container**, install both packages. Include this command in your derived image if you recreate the container regularly. [Steam Headless template](https://steamheadless.com/docs/installation/deployment/unraid-template/)
+The Fedora 44 image used by the Unraid Steam Headless 2 template can extract the 0.6.3 AppImage and then exit with code 127 because `libwebkit2gtk-4.1.so.0` is missing. Version 0.6.3 also needed `bsdtar` to unpack the launcher. Version 0.8.1 can open without it. From a root shell **inside the Fedora container**, install both packages. Include this command in your derived image if you recreate the container regularly. [Steam Headless template](https://steamheadless.com/docs/installation/deployment/unraid-template/)
 
 ```sh
 dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
@@ -108,20 +112,27 @@ dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
 From the container desktop, as your usual user, run the following in the download directory. Use a home directory on a filesystem that allows execution.
 
 ```sh
-sha256sum -c MK8-online-0.6.3-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.6.3-linux-x86_64.AppImage &&
+sha256sum -c MK8-online-0.8.1-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.8.1-linux-x86_64.AppImage &&
 mkdir -p -m 700 "$HOME/tmp" &&
-TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.6.3-linux-x86_64.AppImage
+TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.8.1-linux-x86_64.AppImage
 ```
 
-With those packages installed, the released AppImage opened its setup window and served the launcher interface in Steam Headless 2.44.20261019.1 while `/tmp` remained `noexec`. The test used a virtual display. [Steam Headless verification](https://github.com/PlugNChug/MK8-online/actions/runs/46038695417)
+With those packages installed, the 0.6.3 AppImage opened its setup window and served the launcher interface in Steam Headless 2.44.20261019.1 while `/tmp` remained `noexec`. The test used a virtual display. [Steam Headless verification](https://github.com/PlugNChug/MK8-online/actions/runs/46038695417)
 
-You can also use the tarball on a writable filesystem that allows execution. It needs the same libraries and `bsdtar` (`libarchive-tools` on Ubuntu).
+### Tarball
+
+From the download folder, verify and extract the archive on a filesystem that allows writing and execution. Use the same libraries as the AppImage.
 
 ```sh
-sha256sum -c MK8-online-0.6.3-linux-x86_64.tar.gz.sha256 &&
-tar -xzf MK8-online-0.6.3-linux-x86_64.tar.gz &&
+sha256sum -c MK8-online-0.8.1-linux-x86_64.tar.gz.sha256 &&
+tar -xzf MK8-online-0.8.1-linux-x86_64.tar.gz &&
 ./MK8-online/AppRun
 ```
 
-The tarball and the AppImage with TMPDIR on an executable filesystem both served the launcher and ran its importer in an Ubuntu 24.04 container with a noexec /tmp. The AppImage also opened a desktop window with APPIMAGE_EXTRACT_AND_RUN=1. If startup fails, run the entry point from a terminal and keep its first error line. [Container verification](https://github.com/PlugNChug/MK8-online/actions/runs/46033999648)
+In the 0.6.3 container test, the tarball and the AppImage with TMPDIR on an executable filesystem both served the launcher and ran its importer in an Ubuntu 24.04 container with a noexec /tmp. The AppImage also opened a desktop window with APPIMAGE_EXTRACT_AND_RUN=1. If startup fails, run the entry point from a terminal and keep its first error line. [Container verification](https://github.com/PlugNChug/MK8-online/actions/runs/46033999648)
+
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage
+[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage.sha256
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz
+[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz.sha256

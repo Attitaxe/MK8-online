@@ -1,126 +1,187 @@
-# Contributing
+# Contributing to MK8-online
 
-**English** · [Português](docs/pt-BR/CONTRIBUTING.md)
+**English** · [Português (Brasil)](docs/pt-BR/CONTRIBUTING.md) · [Español](docs/es/CONTRIBUTING.md)
 
-Thanks for helping. This page covers building from source, the repository layout, testing and documentation. AI agents should also read [AGENTS.md](AGENTS.md), which holds the project's hard rules.
+[Just want to play? Download the launcher.](README.md#download)
 
-## Ground rules
+You can report a bug, improve a translation or test the launcher interface without building the game. For code changes, start with the [roadmap](docs/en/ROADMAP.md) and [open issues](https://github.com/Vnnc1/MK8-online/issues).
 
-- Bring your own game files. Never commit or attach ROMs, console keys, saves, generated game code or game assets, including in tests and fixtures.
-- Keep MK8 adaptations in `runtime/mk8` and `toolchain`. Preparation applies them to a verified build copy. Do not edit `upstream/` snapshots or generated code directly.
-- Keep each change small and complete, and run the tests for the area you change.
-- Credit external sources in [docs/en/THIRD_PARTY.md](docs/en/THIRD_PARTY.md) and its Portuguese pair, and keep dependency license notices intact.
+- [Report a bug](#report-a-bug)
+- [Edit the docs](#edit-the-docs)
+- [Run the launcher](#run-the-launcher)
+- [Find the right files](#find-the-right-files)
+- [Test your change](#test-your-change)
+- [Open a pull request](#open-a-pull-request)
 
-## Requirements
+> **Keep game data private.** Never commit or attach game files, console keys, saves, assets or generated game code. This includes test fixtures. Use a separate copy of your data for tests that write to it.
 
-- Windows x64
-- Rust (stable, with `rustfmt` and `clippy`)
-- Python 3.12 x64
-- PowerShell 7
-- .NET 10 x64 (for the importer)
+## Report a bug
 
-For the Linux port, see [docs/en/LINUX.md](docs/en/LINUX.md) and the `platforms/linux` submodule.
+1. [Search for the problem](https://github.com/Vnnc1/MK8-online/issues) first. Include the launcher version, OS, CPU, GPU and driver.
+2. List the steps, what you expected and what happened. Name the mode, course, player count and any active mods.
+3. **If the game freezes, leave it open.** Select **Support → Create report**. Check the ZIP for private information and screenshots before attaching it. For multiplayer, collect a report from each PC.
 
-## Getting started
+[Capture a recurring problem with F10](docs/en/GUIDE.md#reporting-a-problem) · [Open an issue](https://github.com/Vnnc1/MK8-online/issues/new)
 
-Development happens on the `fix-chore` branch. From the repository root:
+## Edit the docs
+
+You can edit Markdown directly on GitHub. Start on [`fix-chore`](https://github.com/Vnnc1/MK8-online/tree/fix-chore), preview the page and check its links. No compiler needed.
+
+- Update the README and contribution guides in English, Brazilian Portuguese and Spanish together. Keep [English](docs/en) and [Portuguese](docs/pt-BR) technical guides in sync.
+- Replace outdated information in [STATUS](docs/en/STATUS.md). Put dated findings in the [technical log](docs/en/log/README.md), one section per topic, newest first. Use [release notes](docs/releases) for version history.
+- Keep `docs/STATUS.md` and `docs/THIRD_PARTY.md` as redirects. Code comments link to them.
+
+## Run the launcher
+
+Fork and clone the repository. From the root of your clone, start a branch from the latest `fix-chore`. Replace `my-change` with a short name.
+
+```sh
+git fetch https://github.com/Vnnc1/MK8-online.git fix-chore
+git switch -c my-change FETCH_HEAD
+```
+
+Use stable Rust with `rustfmt` and Clippy, and 64-bit Python 3.12. On Linux, use `python3.12` wherever a command says `python` unless you have activated a 3.12 virtual environment. The importer needs the .NET 10 SDK.
+
+<details>
+<summary><strong>Windows x64 · PowerShell 7</strong></summary>
+
+Install the Visual Studio C++ build tools, Windows SDK and WebView2 runtime. Run this from the repository root.
 
 ```powershell
 .\scripts\start-launcher.ps1
 ```
 
-This downloads the pinned upstream sources, verifies their hashes, builds the launcher and opens it.
+The script downloads and verifies pinned sources, builds the release launcher and opens it.
 
-## Repository layout
+</details>
 
-| Location | Responsibility |
+<details>
+<summary><strong>Linux amd64 · Ubuntu 24.04</strong></summary>
+
+Install the [Ubuntu packages](docs/en/LINUX.md#ubuntu-2404-packages). Run these commands from the repository root.
+
+```sh
+python3.12 scripts/fetch-upstream.py
+cargo build --release --locked -p mk8-online
+./target/release/Launcher --data-dir "$PWD/local/launcher-test"
+```
+
+</details>
+
+<details>
+<summary><strong>Preview the interface with sample data</strong></summary>
+
+With the build tools for your OS installed, run this from the repository root.
+
+```sh
+python scripts/preview-launcher.py
+```
+
+The preview builds a debug launcher and opens your browser. Edit [the web files](apps/launcher/web) and reload. The script sets `MK8_WEB_ROOT` and keeps data in `local/design-preview`. Press **Ctrl+C** to stop.
+
+- Append `/?storyboard=1#install` to the server address to simulate installation without running it.
+- Use `--no-build` to reuse a debug build or `--target-dir PATH` to select a Cargo folder.
+
+Release builds embed the interface. Rebuild them before testing a change.
+
+</details>
+
+## Find the right files
+
+| Area | Where to start |
 | --- | --- |
-| `apps/launcher` | Native launcher, web interface, installer, updates and reports |
-| `crates/installer`, `crates/manifest`, `crates/build-manager` | Installation, validation, Miis and build supervision |
-| `crates/session`, `crates/transport` | Rooms, Steam, relay and authenticated transport |
-| `toolchain`, `runtime/mk8` | Recompilation pipeline and MK8 runtime adaptations |
-| `games/mk8d` | Version profiles, symbols and game configuration |
-| `scripts`, `tests` | Preparation, packaging and regression checks |
-| `upstream/manifests` | Pinned source manifests; downloaded snapshots stay outside Git |
-| `platforms/linux` | Linux port (submodule) |
-| `docs/en`, `docs/pt-BR` | Documentation, one copy per language |
-| `docs/releases` | Bilingual release notes, read by `scripts/release.py` |
-| `local`, `target`, `prebuilt` | Private data and generated artifacts, ignored by Git |
+| Launcher | [Interface and translations](apps/launcher/web) · [Rust backend](apps/launcher/src) |
+| Installation and Miis | [Installer](crates/installer) · [Validation](crates/manifest) · [Build progress](crates/build-manager) |
+| Online play | [Rooms and Steam](crates/session) · [Transport](crates/transport) |
+| Game | [Profiles and symbols](games/mk8d) · [Recompiler](toolchain) · [Runtime](runtime/mk8) |
+| Automation | [Scripts](scripts) · [Tests](tests) · [Source manifests](upstream/manifests) |
 
-## Building
+Keep MK8 changes in `toolchain` or `runtime/mk8`. Leave downloaded snapshots and generated files untouched. `local/`, `target/` and `prebuilt/` hold private or generated files.
 
-| What changed | What to rebuild |
-| --- | --- |
-| Launcher (Rust, web UI) | `cargo build` / `.\scripts\start-launcher.ps1` |
-| Runtime only, guest unchanged | `toolchain/build.py ... --runtime-only` |
-| Guest hooks or generated units | Regenerate and recompile the affected units with a full game build |
-| ABI or shared structures | Every consumer of that structure |
+The internal LAN, relay and P2P transports and the static Mii head converter are API-only tools. See the [technical log](docs/en/log/README.md). Coding agents should read [AGENTS.md](AGENTS.md).
 
-Example runtime-only rebuild against an isolated, already prepared data folder:
+## Test your change
+
+Choose the checks that cover your change. The [Windows](.github/workflows/ci.yml) and [Linux](.github/workflows/linux.yml) workflows list the dependencies and tests for each system.
+
+<details>
+<summary><strong>Rust</strong></summary>
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+</details>
+
+<details>
+<summary><strong>Launcher interface and translations</strong></summary>
+
+Use a Python 3.12 virtual environment. The tests expect `target/release/Launcher.exe` on Windows. On Linux, run `export MK8_LAUNCHER_EXE="$PWD/target/release/Launcher"` first. Set the same variable for a custom build path.
+
+```sh
+cargo build --release --locked -p mk8-online
+python -m pip install playwright
+python -m playwright install chromium
+python -m unittest discover -s tests -p test_launcher_languages.py
+python -m unittest discover -s tests -p test_launcher_e2e.py
+```
+
+Set `MK8_TEST_RELAY_EXE` to the relay executable to include the relay test.
+
+</details>
+
+<details>
+<summary><strong>Game builds and regression tests</strong></summary>
+
+After fetching the pinned sources, run `.\scripts\setup-tools.ps1` on Windows or `python3.12 scripts/setup-linux.py` on Linux for the private Python environment. Follow the workflow for your OS to set up native dependencies.
+
+- **Host only** — Reuse a prepared copy if its guest code is still valid. Replace the example folder with your test copy.
+- **Guest or generator** — Regenerate and compile the affected units.
+- **Shared structures or ABI** — Rebuild every consumer.
 
 ```powershell
 .\local\python\Scripts\python.exe toolchain/build.py --config 'E:\MK8-TEST\config.json' --local 'E:\MK8-TEST' --runtime-only
 ```
 
-Reuse existing build folders. Builds run for a long time; starting one is not the same as finishing it.
+Wait for the build to finish and exercise the changed behavior in that build. Run the relevant Python tests. Full discovery (`python -m unittest discover -s tests`) also needs the browser and platform dependencies above.
 
-**Packaging:**
-
-- Portable launcher: `python scripts/package-launcher.py` (output: `target/portable/Launcher.exe`).
-- Local test installer: `python scripts/release.py` (output: `<Cargo target>/dist/MK8-online-<version>-setup.exe`). Install same-version test builds manually; the updater only offers newer versions.
-- Publishing: see [docs/en/RELEASING.md](docs/en/RELEASING.md).
-
-## Testing
-
-```powershell
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-python -m unittest discover -s tests
-python -m unittest discover -s tests -p test_launcher_e2e.py        # browser tests (MK8_TEST_RELAY_EXE for the relay)
-python -m unittest discover -s tests -p test_launcher_languages.py  # launcher/installer translations
-```
-
-- Rust changes need formatting, Clippy and tests.
-- Interface changes need the browser tests.
-- A native test must exercise the behaviour, not just search the source for text.
-
-**Four-player performance.** Use a prepared 4.0.1 build with the view counter. Supply the exact device name from `[vk] using` in the game log.
-
-```powershell
-python scripts/test-race.py four-player --expect-gpu "Intel(R) Graphics"
-```
-
-This muted test copies the save, INI and Mii profile from `local` and drives four controllers into Mario Kart Stadium at native 1080p. It checks the device, course, seats, batch size and full-rate views. Compare `benchmark` in each `run.json` with the same `--cache-from PATH` and alternate run order. Use `--env MK8_SUBMIT_DRAWS=0` for the unbatched control. The measurement covers the start of the race. [Measurement details](docs/en/log/performance.md#local-split-screen)
-
-**DLC import from the command line**, against an isolated prepared data folder:
+For a DLC import test, use your own files and an isolated folder.
 
 ```powershell
 .\local\python\Scripts\python.exe toolchain/import_dlc.py --package 'D:\Switch\BoosterCoursePass.nsp' --keys 'D:\Switch\prod.keys' --local 'E:\MK8-TEST'
 ```
 
-## Launcher interface development
+</details>
 
-`python scripts/preview-launcher.py` compiles a debug build and opens the real interface with separate data under `local/design-preview`.
+<details>
+<summary><strong>Four-player performance</strong></summary>
 
-- `--target-dir D:/path/to/target` reuses a Cargo folder; `--no-build` skips compilation.
-- Setting `MK8_WEB_ROOT` serves live interface files in debug builds only. Edit the HTML/CSS/JS and reload.
-- `/?storyboard=1#install` shows a labeled installation simulation with sample data. It calls no installation or build API.
+Use a prepared 4.0.1 build with the view counter. Substitute the exact device name from `[vk] using` in the game log.
 
-Release builds use embedded assets and omit these debug controls. The preview does not reuse installed profiles, resources or saves, and does not qualify gameplay.
+```sh
+python scripts/test-race.py four-player --expect-gpu "Intel(R) Graphics"
+```
 
-## Developer-only paths
+This muted test copies your save, INI and Mii profile from `local/`. It measures the start of Mario Kart Stadium at native 1080p and checks the GPU, course, seats, batch size and full-rate views.
 
-These paths are reachable only through the API and are not public features: LAN, relay and P2P transports, and the static Mii head converter. See the [technical log](docs/en/log/README.md).
+Compare `benchmark` in each `run.json`. Use the same `--cache-from PATH`, alternate run order and pass `--env MK8_SUBMIT_DRAWS=0` for the unbatched baseline. [Measurement details](docs/en/log/performance.md#local-split-screen)
 
-## Documentation
+</details>
 
-- Every document exists in English (`docs/en/`) and Portuguese (`docs/pt-BR/`). Update both in the same change. Root files (`README.md`, `AGENTS.md`, this file) are English, with Portuguese pairs (`README.pt-BR.md`, `docs/pt-BR/AGENTS.md`, `docs/pt-BR/CONTRIBUTING.md`).
-- `docs/*/STATUS.md` is a short current-state summary. Replace outdated lines; don't append.
-- Dated investigation detail goes in [docs/en/log/README.md](docs/en/log/README.md). Add one section per topic, newest first, not one per attempt.
-- Per-version changes go in `docs/releases/<version>.md`, not in the README.
-- `docs/STATUS.md` and `docs/THIRD_PARTY.md` are redirect stubs kept for code comments that cite them. Do not delete them.
+<details>
+<summary><strong>Windows packages</strong></summary>
 
-## Reporting bugs
+- `python scripts/package-launcher.py` creates `target/portable/Launcher.exe`.
+- `python scripts/release.py` builds the test installer in the Cargo target’s `dist/` folder. Install same-version builds manually. The updater only offers newer versions.
 
-See [Reporting a problem](docs/en/GUIDE.md#reporting-a-problem) in the user guide.
+See the [release guide](docs/en/RELEASING.md) for prerequisites and packaging checks.
+
+</details>
+
+## Open a pull request
+
+- Target [`Vnnc1/MK8-online`](https://github.com/Vnnc1/MK8-online) → **`fix-chore`**. Keep each change focused. Review the staged diff and run `git diff --cached --check` before committing locally.
+- Explain the problem and the fix. Include test results, anything you couldn’t check and before/after screenshots for visible changes.
+- Credit outside work in [THIRD_PARTY](docs/en/THIRD_PARTY.md) and its Portuguese counterpart. Preserve license notices.
