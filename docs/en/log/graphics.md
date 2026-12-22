@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Dynamic resolution
+
+`dynres_median.py` uses the final renderer's texture cap and rounding on both axes when choosing the next step. Only a different size starts the 1.5-second cooldown. The median, nominal 50–100% bounds, fixed scales and probes for spare capacity are unchanged.
+
+In four-player Mario Kart Stadium at 1080p, the Windows Intel run changed its requested factor eight times for two size changes. With the fix, all four changes affected the target (1080 → 864 → 648 → 864 → 1080 lines). Ubuntu on a GTX 1650 SUPER reached the same 432-line minimum in three steps instead of six. These runs used Dynamic and are separate from the native-resolution FPS comparison.
+
 ## Depth capture and parallel recording
 
 On Windows the launcher's depth request follows the current temporal upscaler in F1. Switching to the fallback stops copying depth. Standalone capture and frame generation still request their own copies. Linux keeps the launcher selection. The compiled render-pass test counts copies across a switch away and back for FSR 3, FSR 4 and DLSS. With FSR 3 launch flags and the fallback selected, a four-player Stadium run on Intel stopped logging captures. The Ubuntu GTX 1650 SUPER still logged them. This check did not load provider SDKs.

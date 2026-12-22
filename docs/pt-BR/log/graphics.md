@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Resolução dinâmica
+
+`dynres_median.py` aplica o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
+
+Em Mario Kart Stadium para quatro em 1080p, a Intel no Windows mudou o fator pedido oito vezes para duas mudanças de tamanho. Com a correção, os quatro ajustes mudaram o tamanho (1080 → 864 → 648 → 864 → 1080 linhas). O Ubuntu com a GTX 1650 SUPER chegou ao mesmo mínimo de 432 linhas em três passos em vez de seis. Essas corridas usaram a resolução dinâmica e são separadas da comparação de FPS na resolução nativa.
+
 ## Captura de profundidade e gravação paralela
 
 No Windows o pedido de profundidade do launcher acompanha o ampliador temporal selecionado no F1. Ao voltar ao filtro de reserva, a cópia para. A captura avulsa e a geração de quadros continuam pedindo suas próprias cópias. O Linux mantém a seleção do launcher. O teste compilado do passe de renderização conta as cópias ao sair e voltar ao FSR 3, FSR 4 e DLSS. Com as variáveis do FSR 3 e o filtro de reserva selecionado, uma corrida para quatro em Mario Kart Stadium na Intel deixou de registrar capturas. A GTX 1650 SUPER no Ubuntu continuou registrando. A verificação não carregou os SDKs dos provedores.
