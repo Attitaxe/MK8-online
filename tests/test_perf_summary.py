@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import perf_summary  # noqa: E402
 from host import prepare_host_sources  # noqa: E402
-from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env  # noqa: E402
+from native import DEFAULT_COMPILER, cflags, compiler_env  # noqa: E402
 
 DRIVER = r'''
 #include <stdatomic.h>
@@ -58,7 +58,7 @@ class PerfSummaryTests(unittest.TestCase):
             (out/'rt.h').write_text('#include <stdio.h>\n#define LOG(...) printf(__VA_ARGS__)\n', encoding='utf-8')
             (out/'driver.c').write_text(DRIVER, encoding='utf-8')
             exe = out/'perf.exe'
-            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-I' + str(out),
+            subprocess.run([*cflags(), '-O1', '-I' + str(out),
                             str(ROOT/'runtime/mk8/graphics/perf_summary.c'), str(out/'driver.c'), '-o', str(exe)],
                            env=compiler_env(), check=True)
             lines = subprocess.run([str(exe)], capture_output=True, text=True, check=True, timeout=20).stdout.splitlines()
@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
 }
 """, encoding='utf-8')
             exe = out/'incident.exe'
-            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             str(out/'driver.c'),'-o',str(exe)], env=compiler_env(), check=True)
             env = compiler_env()
             for key in ('MK8_INCIDENT_DIR','MK8_INCIDENT_PNG'):

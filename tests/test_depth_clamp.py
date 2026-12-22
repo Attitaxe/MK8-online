@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import pipeline_library
 import pipeline_warm
 
@@ -307,10 +307,7 @@ class DepthClampTests(unittest.TestCase):
                     .replace(pipeline_library.LIBRARY, '').replace(pipeline_library.HOOK, '').replace(pipeline_library.DECL, ''),
                 'KEY': between(text,'static float fixed_point_key(','static void pipe_key(')
                     +between(text,'static void pipe_key(','\n}\n')+'\n}\n',
-                # (px_thread_state.py's phase seeding sits ahead of exec_list: not part of the state applied)
-                'APPLY': between(text,'static bool apply_state(',
-                                 "// MK8 (toolchain/px_thread_state.py): the per-thread state at a phase's start"
-                                 if 'toolchain/px_thread_state.py' in text else 'static void exec_list('),
+                'APPLY': between(text,'static bool apply_state(','\n}\n')+'\n}\n',
                 'PREFETCH': between(text,'static void scan_list(','// LARECOMP_PREFETCH_VERIFY=1:'),
             }
             source=PREFIX
@@ -318,7 +315,7 @@ class DepthClampTests(unittest.TestCase):
                 source=source.replace('/*'+name+'*/',chunk)
             path,exe=out/'depth_clamp.c',out/'depth_clamp.exe'
             path.write_text(source+CHECKS,encoding='utf-8')
-            built=subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            built=subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',
                 '-I'+str(runtime),'-I'+str(DEPS/'include'),str(path),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True,timeout=120)
             self.assertEqual(built.returncode,0,built.stderr)

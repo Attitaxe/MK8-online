@@ -45,6 +45,48 @@ def cc(compiler=DEFAULT_COMPILER, cpp=False):
     return [shutil.which('clang++') or 'clang++'] if cpp else [compiler]
 
 
+def cflags(cpp=False):
+    """Compiler and target for harnesses that run on the build host."""
+    return [*cc(cpp=cpp), *TARGET_FLAGS]
+
+
+def dep_include():
+    """Pinned headers such as VulkanMemoryAllocator."""
+    return TOOLS / ('deps/packages/ucrt64/include' if WINDOWS else 'deps/linux/include')
+
+
+def _pkg_config(*args):
+    import shlex
+    env = os.environ.copy()
+    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
+    if env.get('PKG_CONFIG_PATH'):
+        pkg += os.pathsep + env['PKG_CONFIG_PATH']
+    env['PKG_CONFIG_PATH'] = pkg
+    return shlex.split(subprocess.check_output(['pkg-config', *args], text=True, env=env))
+
+
+def has_native_package(package, windows_file):
+    if WINDOWS:
+        return (TOOLS / 'deps/packages/ucrt64' / windows_file).is_file()
+    try:
+        _pkg_config('--exists', package)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return False
+    return True
+
+
+def sdl3_flags():
+    if WINDOWS:
+        return ['-I' + str(dep_include()), str(TOOLS / 'deps/packages/ucrt64/lib/libSDL3.dll.a')]
+    return _pkg_config('--cflags', '--libs', 'sdl3')
+
+
+def shaderc_link():
+    if WINDOWS:
+        return [str(TOOLS / 'deps/packages/ucrt64/lib/libshaderc_shared.dll.a')]
+    return _pkg_config('--cflags', '--libs', 'shaderc')
+
+
 def archiver(compiler=DEFAULT_COMPILER):
     """Zig is a multicall binary; the Linux build uses the system LLVM archiver."""
     return [str(Path(compiler).absolute()), 'ar'] if WINDOWS else [shutil.which('llvm-ar') or 'llvm-ar']
