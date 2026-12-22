@@ -6,6 +6,13 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use · **[next]** planned after this release.
 
+## 0.9.0 release
+
+- **[validation] Network variants.** A live Infinity Worldwide race with variants passed on Windows. Check a live Rustendo race and extend Windows–Linux coverage. Up to four local players can use the [selector](GUIDE.md#native-cosmetic-variants).
+- **[validation] Controllers and split-screen.** Repeat the two-course pause and quit sequence with five to eight physical controllers. The [six-player regression](log/controllers.md) passed with scripted inputs on both platforms.
+- **[validation] Performance.** Compare per-player refresh and race speed on more GPUs. [Parallel command recording](log/performance.md#local-split-screen) depends on player count and camera target.
+- **[validation] Online flow.** Check sign-in, room discovery and returning to offline play on both services. In 0.9.0, **Start offline** remains under the arrow next to **Start game**.
+
 ## 0.8.1 release
 
 - **[validation] Rustendo between homes.** Sign-in and play from the launcher work; a friend's room doesn't reach the game yet.
@@ -16,7 +23,7 @@ Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but c
 
 ## 0.8.0 release
 
-- **[validation] Infinity between two homes.** **Start game** plays online on Infinity (beta). Two instances on one PC raced on a local server, directly and through its relay. Still needed: a race between two homes through the official server, Room ID and friends across homes, the relay over the internet and Linux.
+- **[validation] Infinity between two homes.** Infinity is available on **Play**. Two instances on one PC raced on a local server, directly and through its relay. Still needed: a race between two homes through the official server, Room ID and friends across homes, the relay over the internet and Linux.
 - **[validation] DualSense HD Rumble over USB and DSU motion** (#377). Confirm on physical controllers outside the authors' setups.
 - **[validation] 5–8 player split-screen.** Scripted inputs reached an eight-player race; physical controllers are still pending.
 - **[visible] Dolphin Shoals shader pauses.** The first build of the water shaders can pause the race for 2–5 s on a cold cache.

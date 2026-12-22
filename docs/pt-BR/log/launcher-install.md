@@ -1,5 +1,11 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Atualização para 0.9.0
+
+A versão portátil do Windows até a 0.8.1 requer a troca manual de `Launcher.exe`. A partir da 0.9.0, **Atualizar agora** pode atualizar os arquivos no lugar. Preserve `portable.txt` e `portable/`. Os [passos de atualização](../GUIDE.md#atualização-modo-portátil-e-desinstalação) valem também para quem já preparou o jogo.
+
+Em uma cópia nova do repositório no Windows, os testes de tradução da importação, seleção de pastas e instalação pelo GameBanana falharam sem `local/python`. Com o Python 3.12 e as dependências fixadas, os três passaram sem alterar o launcher. Os guias de contribuição agora explicam o pré-requisito.
+
 ## Interação e disposição dos controles do launcher
 
 O instalador desativa Instalar enquanto verifica a pasta de dados e descarta resultados de caminhos anteriores. Um sistema de arquivos incompatível impede a instalação. Pouco espaço e uso de HD continuam como avisos. A criação de salas exige a Steam disponível. Configurações volta ao primeiro campo inválido e explica quando falta um ampliador. O mapeamento do teclado separa a navegação na janela da captura de teclas. Cada alteração de FSR parte dos últimos valores aceitos para evitar que uma escolha rejeitada seja salva depois.

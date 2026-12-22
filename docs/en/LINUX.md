@@ -1,4 +1,4 @@
-# Linux amd64 · 0.8.1 (experimental)
+# Linux amd64 · 0.9.0 (experimental)
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/LINUX.md)
 
@@ -88,22 +88,22 @@ A box created by hand with the old instructions (`distrobox create --name mk8-ub
 Open a terminal in the download folder. If the checksum fails, stop and download both files again.
 
 ```sh
-sha256sum -c MK8-online-0.8.1-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.8.1-linux-x86_64.AppImage &&
-./MK8-online-0.8.1-linux-x86_64.AppImage
+sha256sum -c MK8-online-0.9.0-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.0-linux-x86_64.AppImage &&
+./MK8-online-0.9.0-linux-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```sh
-./MK8-online-0.8.1-linux-x86_64.AppImage --appimage-extract-and-run
+./MK8-online-0.9.0-linux-x86_64.AppImage --appimage-extract-and-run
 ```
 
-[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.8.1 source](https://github.com/Vnnc1/MK8-online/tree/v0.8.1)
+[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.9.0 source](https://github.com/Vnnc1/MK8-online/tree/v0.9.0)
 
 ### Containers with a noexec /tmp
 
-The Fedora 44 image used by the Unraid Steam Headless 2 template can extract the 0.6.3 AppImage and then exit with code 127 because `libwebkit2gtk-4.1.so.0` is missing. Version 0.6.3 also needed `bsdtar` to unpack the launcher. Version 0.8.1 can open without it. From a root shell **inside the Fedora container**, install both packages. Include this command in your derived image if you recreate the container regularly. [Steam Headless template](https://steamheadless.com/docs/installation/deployment/unraid-template/)
+The Fedora 44 image used by the Unraid Steam Headless 2 template can extract the 0.6.3 AppImage and then exit with code 127 because `libwebkit2gtk-4.1.so.0` is missing. Version 0.6.3 also needed `bsdtar` to unpack the launcher. Version 0.9.0 can open without it. From a root shell **inside the Fedora container**, install both packages. Include this command in your derived image if you recreate the container regularly. [Steam Headless template](https://steamheadless.com/docs/installation/deployment/unraid-template/)
 
 ```sh
 dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
@@ -112,10 +112,10 @@ dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
 From the container desktop, as your usual user, run the following in the download directory. Use a home directory on a filesystem that allows execution.
 
 ```sh
-sha256sum -c MK8-online-0.8.1-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.8.1-linux-x86_64.AppImage &&
+sha256sum -c MK8-online-0.9.0-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.0-linux-x86_64.AppImage &&
 mkdir -p -m 700 "$HOME/tmp" &&
-TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.8.1-linux-x86_64.AppImage
+TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.9.0-linux-x86_64.AppImage
 ```
 
 With those packages installed, the 0.6.3 AppImage opened its setup window and served the launcher interface in Steam Headless 2.44.20261019.1 while `/tmp` remained `noexec`. The test used a virtual display. [Steam Headless verification](https://github.com/PlugNChug/MK8-online/actions/runs/46038695417)
@@ -125,14 +125,14 @@ With those packages installed, the 0.6.3 AppImage opened its setup window and se
 From the download folder, verify and extract the archive on a filesystem that allows writing and execution. Use the same libraries as the AppImage.
 
 ```sh
-sha256sum -c MK8-online-0.8.1-linux-x86_64.tar.gz.sha256 &&
-tar -xzf MK8-online-0.8.1-linux-x86_64.tar.gz &&
+sha256sum -c MK8-online-0.9.0-linux-x86_64.tar.gz.sha256 &&
+tar -xzf MK8-online-0.9.0-linux-x86_64.tar.gz &&
 ./MK8-online/AppRun
 ```
 
 In the 0.6.3 container test, the tarball and the AppImage with TMPDIR on an executable filesystem both served the launcher and ran its importer in an Ubuntu 24.04 container with a noexec /tmp. The AppImage also opened a desktop window with APPIMAGE_EXTRACT_AND_RUN=1. If startup fails, run the entry point from a terminal and keep its first error line. [Container verification](https://github.com/PlugNChug/MK8-online/actions/runs/46033999648)
 
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage
-[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage.sha256
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz
-[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz.sha256
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
+[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage.sha256
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz
+[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz.sha256

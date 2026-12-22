@@ -1,5 +1,11 @@
 # Technical log — Launcher, installation and tools
 
+## Updating to 0.9.0
+
+Windows portable versions through 0.8.1 need a manual `Launcher.exe` replacement. From 0.9.0 onward, **Update now** can replace the files in place. Keep `portable.txt` and `portable/`. The [update instructions](../GUIDE.md#updating-portable-mode-and-uninstalling) also apply to an already prepared game.
+
+On a fresh Windows checkout, the import translation, collection selection and GameBanana installation tests failed without `local/python`. With Python 3.12 and the pinned dependencies installed, all three passed without changing the launcher. The contribution guides now document this prerequisite.
+
 ## Launcher interaction and layout checks
 
 The installer disables Install while checking the data folder and discards outdated drive checks. An incompatible file system blocks installation. Low disk space and hard disk notices remain advisory. The Steam room controls require an available client. Settings returns to the first invalid field and explains a missing upscaler. Keyboard remapping keeps dialog navigation separate from key capture. Each FSR edit uses the last accepted settings so a failed choice cannot leak into a later save.

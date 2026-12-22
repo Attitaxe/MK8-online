@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md)
 
-New here? [Download the launcher](../../README.md#download) or start with the [Linux instructions](LINUX.md). This guide also covers features in `fix-chore` that came after the 0.8.1 public test. See the [technical status](STATUS.md) for what’s been tested.
+New here? [Download the launcher](../../README.md#download) or start with the [Linux instructions](LINUX.md). This guide covers the [0.9.0 public test](../releases/0.9.0.md). See the [technical status](STATUS.md) for what’s been tested.
 
 - **Get started** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Saves](#importing-save-data) · [Updates and portable mode](#updating-portable-mode-and-uninstalling)
 - **Settings** — [Graphics](#graphics) · [Controllers](#controllers) · [F1 menu and audio](#in-game-menu-and-settings) · [Discord](#discord-rich-presence)
@@ -56,13 +56,13 @@ Discord Rich Presence is on by default: while you play, Discord shows **Playing 
 **Update a Windows portable copy.** Keep `portable.txt` and `portable/` in place. The folder contains your saves, settings and builds.
 
 - **Through 0.8.1** — Choose **Support → Download portable ZIP** or [download the new ZIP](https://github.com/Vnnc1/MK8-online/releases). Close the game and launcher and replace only `Launcher.exe` with the copy from the new ZIP.
-- **When Update now is available** — In **Support**, choose **Update now**. The launcher verifies the ZIP against the release checksum, replaces its files and reopens. It restores the previous launcher if the new one fails to open.
+- **From 0.9.0 onward** — In **Support**, choose **Update now**. The launcher verifies the ZIP against the release checksum, replaces its files and reopens. It restores the previous launcher if the new one fails to open.
 
 After either update, choose **Update build** if prompted.
 
 **Move or back up a portable copy.** Open the launcher once before moving it. In **Support → Portable mode**, choose **Open portable folder**. Close the game and launcher, then copy or move the whole folder, including `Launcher.exe`, `portable.txt`, and `portable/`. Restart from the new location to repair internal paths and the Python environment. The launcher keeps the previous metadata in `portable/.relocation-backups/`. Update any desktop or Steam shortcuts to point to the new executable. Files selected outside `portable/` stay at their original paths. If you use `--data-dir` outside the portable folder, back up that folder separately and keep the shortcut pointed to it.
 
-**Disk usage on Windows.** On `fix-chore`, a fresh import of the base game and 4.0.1 update stores the playable assets once, in `portable/data/imports/mk8-4.0.1/extracted/romfs` when using the default portable data folder. One NTFS installation used **12.83 GiB on disk** after preparation. Adding the file sizes by path gave **12.93 GiB**. This includes the launcher, tools and build caches, with the source packages stored elsewhere and no DLC installed. Allow the 28 GiB of free space listed above for extraction and preparation.
+**Disk usage on Windows.** In 0.9.0, a fresh import of the base game and 4.0.1 update stores the playable assets once, in `portable/data/imports/mk8-4.0.1/extracted/romfs` when using the default portable data folder. One NTFS installation used **12.83 GiB on disk** after preparation. Adding the file sizes by path gave **12.93 GiB**. This includes the launcher, tools and build caches, with the source packages stored elsewhere and no DLC installed. Allow the 28 GiB of free space listed above for extraction and preparation.
 
 **Existing installations.** You can keep playing without reimporting. Older installs can show a RomFS under both `imports` and `game-data`. In our previous measurement, those paths shared 11.31 GiB of game assets through NTFS hard links. Keep both folders. When copying an older install to another drive, use a tool that preserves hard links to avoid duplicating the assets.
 
@@ -119,7 +119,7 @@ On Linux, the temporal upscalers and FSR 3 frame generation are built on your PC
 
 **5–8 player local split-screen** is off by default. Enable it under **Experimental**, save and restart the game. Choose the player count in Multiplayer. This setting affects local play only.
 
-On `fix-chore`, run **Prepare game** again if your build predates the [5–8 player VS fix](log/controllers.md). This keeps players five through eight registered between races and fixes a crash when quitting from pause after a course change.
+When upgrading from 0.8.1, complete **Install → Update build** for the [5–8 player VS fix](log/controllers.md). This keeps players five through eight registered between races and fixes a crash when quitting from pause after a course change.
 
 **60 FPS in 3–8 player split-screen** controls how often each view updates. With the default setting off, each view targets 30 FPS. Races with five to eight players alternate between views 1–4 and 5–8. Enabling 60 FPS targets an update for every view on every frame and increases GPU load. Adaptive frame skipping can still reduce that rate under load.
 
@@ -139,7 +139,7 @@ Turn on **F1 → Settings → Interface → Show FPS** before starting a race. *
 
 SDL-compatible controllers, the keyboard and Switch controllers are supported. Steam Input can stay enabled for Spacewar when playing solo or in a Steam room; an idle virtual Steam controller leaves the player slot free for a physical controller detected through Windows GameInput.
 
-**Wii controllers on Windows (development builds).** Press the controller’s red **SYNC** button, then choose **Settings → Launcher settings → Pair controller**. Rumble is disabled on Wii Remote and Wii U Pro Controller. Release any buttons held during reconnection before pressing them again. Hold the [Wii Remote Plus](log/controllers.md#wii-remote-plus) sideways with the D-pad on the left. Press **2** to confirm and **1** to go back.
+**Wii controllers on Windows.** Press the controller’s red **SYNC** button, then choose **Settings → Launcher settings → Pair controller**. Rumble is disabled on Wii Remote and Wii U Pro Controller. Release any buttons held during reconnection before pressing them again. Hold the [Wii Remote Plus](log/controllers.md#wii-remote-plus) sideways with the D-pad on the left. Press **2** to confirm and **1** to go back.
 
 Under **Controls → Stick dead zone**, choose 0–50% to ignore small movements near the center of both sticks. The setting applies to all controllers and defaults to 10%. You can change it in the launcher or in the F1 menu during play.
 
@@ -195,7 +195,7 @@ The main menu's **Info** button opens a local **How to Play** window covering co
 
 In the launcher, **In-game settings** covers video, audio, button icons, and input bindings. Select a binding and press the new input on the corresponding device. **Launcher settings** lets you change the color scheme or enable **Rounded corners**. In-game settings share `user-no-mii/mk8d.ini` with the F1 menu. **Play → Language** offers separate choices for Spanish (Spain), Spanish (Latin America), and Portuguese (Portugal). **Save settings** applies changes on the next start. **Reload from game** reads values saved by the F1 menu. Settings cannot be saved while the game or a preparation is using the data.
 
-To rebind a key, open **Settings → In-game settings → Controls** in the launcher and select a binding. On `fix-chore`, **Tab** moves between buttons and **Esc** cancels. Choose **Bind Tab** to assign that key.
+To rebind a key, open **Settings → In-game settings → Controls** in the launcher and select a binding. **Tab** moves between buttons and **Esc** cancels. Choose **Bind Tab** to assign that key.
 
 In native **F1 → Settings**, choose the monitor and presentation mode under **Display** and the output under **Audio**. Close the game and reopen it from the launcher to apply these preferences and **Graphics → Anisotropic filtering**. Monitor numbers follow SDL enumeration and can change on reconnection. Audio devices with identical names share an entry. If a selected output is unavailable, the game tries the system default. Automatic presentation prefers Mailbox. VSync uses FIFO. Immediate can tear. Unsupported explicit modes fall back to FIFO. `LARECOMP_VK_PRESENT` takes precedence.
 
@@ -252,7 +252,7 @@ The measurement only opens a connection to each game server; it sends no data ab
 
 ## Steam rooms with friends
 
-On `fix-chore`, you can play without opening Spacewar. Turn off **Settings → Launcher settings → Steam integration**. If Steam is already connected, restart the launcher. Turn integration back on to use Steam rooms.
+You can play without opening Spacewar. Turn off **Settings → Launcher settings → Steam integration**. If Steam is already connected, restart the launcher. Turn integration back on to use Steam rooms.
 
 Each player needs their own prepared game (same 4.0.1 version and DLC setting, with CTGP Deluxe off), a Mii and Steam open. Open **Online → Steam** for invites and rooms. Steam shows the launcher as **Spacewar** (AppID 480, Steam's test app). The launcher lists marked MK8-online rooms from friends as their Steam presence becomes available. Choose **Join** or accept an invite to connect to that Steam room before its host appears in the game's LAN list.
 
@@ -289,9 +289,7 @@ If you imported the pack before 0.7.1, choose the same extracted CTGP folder wit
 
 ## RomFS mods
 
-**Using 0.8.1?** Open **Play → Additional content → RomFS mods**. Choose **Install from ZIP**, name the mod and select the file. You can also use **Open mods folder** to install it manually under `<mod name>/romfs/`. Enable the mod before starting the game.
-
-**On `fix-chore`**, you can also browse GameBanana, install RAR and 7Z files and use [native variants](#native-cosmetic-variants).
+In 0.9.0 you can browse GameBanana, install RAR and 7Z files and use [native variants](#native-cosmetic-variants).
 
 **Browse GameBanana** opens the public MK8 Deluxe catalog from **Play → Additional content → RomFS mods**. Opening it contacts GameBanana for listings and previews. Searches send the title and filters. You can still use local mods offline.
 
@@ -322,7 +320,7 @@ Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable p
 
 ### Native cosmetic variants
 
-On development builds with selector support, a character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
+A character or vehicle skin can share its original slot and stats. Prepare MK8 Deluxe 4.0.1 once with a compatible launcher. If your game library predates the selector, choose **Install → Update build** for a full preparation. Existing replacements keep their behavior until you change **Use as**. You can then change packs and restart the game without compiling it again.
 
 1. Open **Play → Additional content → RomFS mods**. Install a trusted ZIP, RAR or 7Z, or use an existing folder. New imports start disabled. The **Enabled** switch and load order are independent of **Use as**.
 2. Select the button under **Use as** to inspect the pack. **Replacement** applies its files across the game. Choose **Variant** for a supported driver, kart, tire or glider. Under **Drivers in this pack**, select drivers or colors and edit their names. **Select visible** and **Clear visible** apply only to filtered rows. Unavailable rows explain what is missing. Save and enable the pack.
@@ -378,7 +376,7 @@ If the game freezes, leave its window open and switch back to the launcher with 
 | --- | --- |
 | Build stopped with the RomFS `MAX_PATH` message | Install 0.5.0 or later, keep the same data folder and retry **Install → Prepare game**. Completed work is reused. |
 | Game exits unexpectedly | The launcher shows the last fatal runtime message and saves a diagnostic ZIP under **Support**. Attach it to an issue. |
-| The launcher opens to a blank window on Ubuntu | Development builds include a [startup fix](STATUS.md) that requires no game rebuild. |
+| The launcher opens to a blank window on Ubuntu | Version 0.9.0 includes a [startup fix](STATUS.md) that requires no game rebuild. |
 | A fix from a new version does not appear | Choose **Update build** under **Install → Prepare game**. Most runtime fixes need a rebuild. |
 | Stutter the first time an effect appears | Expected with a cold shader cache; the disk cache helps on later races. |
 | Steam friends list is empty or `SteamAPI_SteamFriends_v017` is missing | See [Steam DLL](#steam-rooms-with-friends). |
