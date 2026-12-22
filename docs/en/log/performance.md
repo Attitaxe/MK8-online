@@ -31,6 +31,25 @@ MK8 4.0.1, Mario Kart Stadium, four scripted controllers, native 1920×1080, blo
 
 FPS and wait use complete two-second log intervals inside course frames 406–1016, three runs each in AB BA AB order. The p99 uses a separate profiled BA pair over all 611 frames. These are start-section measurements. They exclude the loading transition and do not measure the race clock or compare against an emulator. Smaller batches also increased temporary upload allocations.
 
+## Submission size and race clock
+
+A second comparison on `9e9b41e7` kept each machine’s executable, save, driver, warm pipeline cache and translation cache fixed. The muted `four-player` test checked the GPU, four fresh cameras and native 1080p in the same Stadium section as above. The three run orders were 0/300/600, 600/0/300 and 300/600/0 draws. Zero disables batching. FPS, wait and upload requests are medians of the unprofiled runs.
+
+| Machine | Draws per batch | FPS | Wait per frame | Upload requests per frame | Copy time | Descriptor setup | Descriptor allocation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows, Intel | 0 | 41.19 | 10.77 ms | 0.87 MiB | 1.90 ms | 2.19 ms | 0.75 ms |
+| | 300 | 55.02 | 3.38 ms | 1.92 MiB | 2.21 ms | 2.28 ms | 0.71 ms |
+| | 600 | 58.03 | 1.27 ms | 1.72 MiB | 2.12 ms | 2.23 ms | 0.76 ms |
+| Ubuntu VM, GTX 1650 SUPER | 0 | 31.63 | 9.41 ms | 0.87 MiB | 3.83 ms | 4.75 ms | 1.74 ms |
+| | 300 | 41.98 | 1.03 ms | 1.88 MiB | 4.65 ms | 5.01 ms | 1.83 ms |
+| | 600 | 42.78 | 1.60 ms | 1.65 MiB | 4.41 ms | 4.81 ms | 1.77 ms |
+
+The upload counter sums requested space. It cannot identify redundant copies or peak memory use. The last three columns are exclusive CPU times per frame over 480 frames between cumulative `MK8_DRAW_PROFILE` samples in separate runs. Tracing itself slows down recording. The upload buffer lifetime checks are unchanged.
+
+For an independent clock check with four players in Battle Stadium, the timer fell by 30 seconds between frames 4300 and 6100. With batching off and at 300 draws respectively, the 1,800 frame times totaled 32.47 and 30.53 seconds on Windows, 41.69 and 39.13 on Ubuntu. Each run included screenshots of the timer. The game clock still ran slow on the Ubuntu machine at this setting.
+
+The 600-draw setting requested less temporary space. Its Stadium FPS range overlapped the automatic setting on both PCs. In an additional four-player Battle Stadium run with the runtime audit and VS fix, the automatic 300-draw setting averaged 58.54 FPS on Windows and 48.67 on Ubuntu. Forcing 600 gave 54.90 and 46.26 FPS over the same 1,798 frames. Three-player Stadium was also faster at 300 on Windows and close on Ubuntu. These single-run checks support keeping 300 as the default.
+
 ## Translator in parallel (roadmap item 7): no gain on this PC, not changed — 2026-12-20
 
 Translation runs on one dedicated thread (`g_tq = jobq_create(1)`) and misses take `translate_lock`. An audit of `nvn/maxwell` found it reentrant already: its scratch buffers are per thread (upstream's compile-ahead translated beside the game), its only globals are debug values and `maxwell_gmem_no_import` (set once at device creation), and the pack (`translation_cache.c`) has its own lock. Two threads translating the same first-seen shader would store it twice (no in-flight deduplication).
