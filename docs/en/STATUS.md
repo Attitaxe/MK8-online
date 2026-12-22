@@ -1,5 +1,7 @@
 # Project status
 
+To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher if Steam is already connected.
+
 **Local split-screen.** Two-player races and three- or four-player races at the original camera rate can record graphics commands on several threads. With three or four players at 60 FPS, the renderer keeps the [smaller batches](log/performance.md#local-split-screen) that reduced GPU waits on both test systems. The FPS counter shows the average camera update rate per player alongside game and output FPS. Performance depends on the hardware and course.
 
 **Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. The launcher recognizes all eight numbered DLC drivers and associates loose portraits with their driver and color. Large sets can use smaller selection icons to stay within the menu budget. In grids of four or seven, press Down from the middle column to select the centered last option. Choose **Install → Update build** for the minimap fix and portrait scaling.

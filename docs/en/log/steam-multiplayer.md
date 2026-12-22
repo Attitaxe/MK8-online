@@ -1,5 +1,9 @@
 # Technical log — Steam and multiplayer
 
+## Optional Steam integration (#446)
+
+To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher if Steam is already connected. The switch defaults to on. Turning it off blocks automatic connections, friend queries, rooms and invites even when the steam-enabled marker exists.
+
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
 ## Community vote on the default online server; where the servers are — 2026-12-17

@@ -1,5 +1,9 @@
 # Registro técnico — Steam e multijogador
 
+## Integração opcional com a Steam (#446)
+
+Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Se a Steam já estiver conectada, reinicie o launcher. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.
+
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
 ## Votação da comunidade sobre o servidor online padrão; onde ficam os servidores — 17/12/2026

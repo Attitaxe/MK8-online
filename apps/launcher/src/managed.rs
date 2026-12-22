@@ -384,6 +384,7 @@ pub fn remove_data(base: &Path) -> Result<(), Error> {
                 "username.json",
                 "steam-enabled",
                 "steam-navigation.json",
+                "steam-integration.json",
                 "language.json",
                 "launcher.json",
                 "steam_appid.txt",
