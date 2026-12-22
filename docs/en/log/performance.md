@@ -20,6 +20,31 @@ With **Show FPS** on, the rate appears in the corner counter during races. The c
 
 ## Local split-screen
 
+### Choosing a recording mode
+
+[PR #430](https://github.com/Vnnc1/MK8-online/pull/430) uses three recording workers for local races with two or more players when no draw batches are active. The existing 5–8 player mode keeps its launch defaults. The renderer uses the local player count already sampled for batching. It changes modes after presentation, outside open submissions and live GPU predicates. It drains outstanding submissions before returning to serial recording and reuses the workers for the next race.
+
+`MK8_PARALLEL_RECORD=0` disables recording on workers. `1` requests it explicitly. DLSS, FSR 4, their frame generation or depth capture, and explicitly enabled GPU conditions still take priority when active. Two-player cameras retain their original 60 Hz target. The host now builds at `-O3`. Linux also requests transparent huge pages for the guest mapping when available.
+
+The [contributor's earlier results](../../../OPTIMIZATION_LOG.md) used a different renderer and experimental flags. The integration keeps the current occlusion result, one frame of queue lead and opt-in pipeline warm-up. The stale-result experiment failed the native occlusion test.
+
+We compared recording off and on in the same build (`d6de8077`), with the same starting cache and save on each PC. MK8 4.0.1, Mario Kart Stadium, 1× at 1920×1080, scripted controllers, bloom on, frame skipping and generation off. Windows used immediate presentation to avoid a 35 FPS limit also seen in menus. Ubuntu used relaxed FIFO.
+
+The table shows **average FPS / 1% low** through frame 5600, including course entry. These values count game frames. Each camera can update at a lower rate.
+
+| System | Players | Camera target | Recording off | Recording on |
+| --- | ---: | ---: | ---: | ---: |
+| Windows, Intel Graphics | 2 | 60 Hz | 56.4 / 36 | 56.8 / 44 |
+| Windows, Intel Graphics | 3 | 60 Hz | 59.6 / 51 | 55.6 / 43 |
+| Windows, Intel Graphics | 4 | 60 Hz | 59.6 / 54 | 55.9–56.2 / 44 |
+| Ubuntu VM, GTX 1650 SUPER | 3 | 60 Hz | 41.4 / 27 | 43.2 / 30 |
+| Ubuntu VM, GTX 1650 SUPER | 4 | 30 Hz | 54.5 / 35 | 55.5 / 38 |
+| Ubuntu VM, GTX 1650 SUPER | 4 | 60 Hz | 45.2 / 29 | 46.0 / 31 |
+
+The extra recording threads slowed down both batched runs on Windows. Disabling batches and keeping the threads reached only 45.2 FPS with four players there. Automatic selection therefore keeps the existing batches for three or four players at 60 Hz. On systems that benefit from both, the launcher’s experimental multithreaded recording option requests both.
+
+### Draw batches
+
 With 60 FPS selected and three or four local players in the race, `chunk_submit.py` starts work every 300 draws. It reads the existing local player count at the start of a command list. Crossing the menu boundary drops any partial batch and keeps vertex cache tags unique. The original 5–8 player setting still selects 300 at launch. An explicit `MK8_SUBMIT_DRAWS` wins in both cases, including 0 to disable batching.
 
 MK8 4.0.1, Mario Kart Stadium, four scripted controllers, native 1920×1080, bloom on, frame skipping and generation off. Each run used a private copy of the same save and warm cache on its machine. The only screenshot was at the end. A was `1f9df8ab`, B changed submission only. The Windows guest code sections matched across builds. Ubuntu used the same guest library in each pair.
@@ -78,7 +103,7 @@ On course entry with warm caches, the UHD 620 created about 800 pipelines in two
 
 The previous section found 9.1 s of occlusion-condition waits per Stadium race on the UHD 620. A measurement build counted the shape of every waiting condition (3,000 of 3,000, races `84qsk922` and `44q2sevo`): `ResetCounter`, one occlusion query, a `SAMPLES_PASSED` report still pending in the submission being recorded, compared in mode 1 ("render if different") with an operand that no report writes and that holds 0. After the reset the report holds exactly that one query's samples, so the condition is "did the query count any samples". `toolchain/conditional_gpu.py` now copies that query's result into the predicate buffer and records the following draws under `VK_EXT_conditional_rendering`, as its opt-in path already did for other shapes. The decision is the same one the CPU made after the wait; the CPU still receives the exact report values when the submission retires.
 
-On by default where the extension exists. `MK8_OCCL_GPU=0` restores the wait; `MK8_OCCL_GPU=1` keeps its meaning (all eligible shapes). Where parallel command recording is requested (eight players, `MK8_PARALLEL_RECORD`), the wait stays by default, because that recorder cannot replay these predicates and would turn itself off (checked: with `MK8_PARALLEL_RECORD=1` the log shows recording on and the GPU conditions "off (parallel recording)").
+On by default where the extension exists. `MK8_OCCL_GPU=0` restores the wait. `MK8_OCCL_GPU=1` requests all eligible shapes. The parallel recorder cannot replay these predicates, so it waits for the current result. The log reports GPU conditions as "off (parallel recording)" while that recorder is active.
 
 Same PC, warm caches, same build, alternated (`MK8_OCCL_GPU=0` for off):
 

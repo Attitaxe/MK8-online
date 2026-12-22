@@ -703,6 +703,14 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     if (fstat(STDERR_FILENO, &log) == 0 &&
         (S_ISREG(log.st_mode) || S_ISFIFO(log.st_mode) || S_ISSOCK(log.st_mode))) return;'''),
                             encoding='utf-8')
+    if not WINDOWS:
+        platform = runtime/'platform/linux.c'
+        text = platform.read_text(encoding='utf-8')
+        guest = '    if (p != (void *)(uintptr_t)lo) { munmap(p, hi - lo); return false; }  // (kernels before 4.17: just a hint)\n'
+        if text.count(guest) != 1:
+            raise ValueError('Guest memory reservation boundary changed')
+        # The mapping is valid even if the kernel declines transparent huge pages.
+        platform.write_text(text.replace(guest, guest + '    (void)madvise(p, hi - lo, MADV_HUGEPAGE);\n'), encoding='utf-8')
     main = runtime/'main.c'
     text = main.read_text(encoding='utf-8')
     boundary = 'int main(int argc, char **argv) {'
@@ -764,7 +772,7 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_chunk_submit(runtime)
     from prefetch_thread import prepare as prepare_prefetch_thread  # (eight-player scan alongside execution)
     prepare_prefetch_thread(runtime)
-    from parallel_record import prepare as prepare_parallel_record  # (eight-player command recording threads)
+    from parallel_record import prepare as prepare_parallel_record  # (split-screen command recording threads)
     prepare_parallel_record(runtime)
     from occlusion_visible import prepare as prepare_occlusion_visible  # (eight-player pending conditions draw)
     prepare_occlusion_visible(runtime)
@@ -929,7 +937,7 @@ def build_host(source, output, workers=None, game_library=None):
         directives = ''.join(' -export:'+name.replace(' DATA', ',data') for name in exported)
         export_source.write_text('__asm__(".section .drectve\\n.ascii \\"'+directives+'\\"\\n.text\\n");\n', encoding='utf-8')
     malloc_sites = os.environ.get('MK8_MALLOC_SITES') == '1'
-    common = [*TARGET_FLAGS, '-O2', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
+    common = [*TARGET_FLAGS, '-O3', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
               *(['-D_POSIX_THREAD_SAFE_FUNCTIONS', '-D_CRT_RAND_S', '-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX', '-DMK8_DUALSENSE_USB']
                 if WINDOWS else ['-Wno-format', '-pthread', '-DGAMELIB_ID="'+GAME_ABI_ID+'"', *linux_pkg_config('--cflags')]),
               '-DGAME_ID="mk8d"',

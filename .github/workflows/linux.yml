@@ -63,6 +63,7 @@ jobs:
           local/python/bin/python -m unittest tests.test_aspect_ratio tests.test_bc_output tests.test_bc_render \
             tests.test_bloom_mask tests.test_build_priority tests.test_castle_bloom tests.test_castle_blur \
             tests.test_compact_commands tests.test_compute_flush tests.test_compute_gpu tests.test_core_preempt \
+            tests.test_chunk_submit tests.test_conditional_gpu tests.test_pipeline_warm tests.test_split_race_cadence \
             tests.test_depth_bias tests.test_depth_clamp tests.test_dynres_median tests.test_entry_trace \
             tests.test_frame_capture tests.test_hot_paths tests.test_maxwell_gather tests.test_maxwell_interpolation \
             tests.test_maxwell_mip_query tests.test_occlusion tests.test_occlusion_capacity tests.test_output_aspect \
