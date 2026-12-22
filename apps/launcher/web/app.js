@@ -368,7 +368,7 @@ function updateRangeValue(input) {
 // Graphics presets over options that already exist. Original is the game as it is. On weak GPUs the pixels drawn per
 // frame set the frame rate (docs/en/log/performance.md: Intel UHD 620, 38 -> 57 FPS at 75%), so Médio draws at 75%
 // and Leve at 50% of the screen, enlarged with FSR 1: the window, fullscreen and the screen's resolution stay as they
-// are. Both skip frames in a race only while the PC falls behind (game speed stays right); Leve also turns bloom off.
+// are. Both allow less frequent camera updates under load. Leve also turns bloom off.
 // Karts, items and the HUD are drawn as always.
 const graphicsPresets = {
   original: { resolution: "match", upscaler: "fsr1", bloom: "1", antialias: "off", anisotropy: "0", frame_skipping: "0" },
@@ -466,7 +466,7 @@ async function loadGameSettings(force = false) {
         select.onchange = () => applyGraphicsPreset(select.value);
         const hint = document.createElement("small");
         hint.className = "hint";
-        i18n.text(hint, "Médio e Leve deixam o jogo mais leve em PCs fracos: desenham o jogo em 75% ou 50% da resolução e ampliam com FSR 1, sem mudar a resolução da tela. Também pulam quadros numa corrida quando o PC atrasa (a velocidade do jogo não muda), e o Leve desliga o bloom.");
+        i18n.text(hint, "Médio usa 75% da resolução da tela e Leve usa 50%. Os dois ampliam a imagem com FSR 1 e podem atualizar as câmeras com menos frequência quando o PC atrasa. Leve também desliga o bloom.");
         preset.append(caption, select, hint);
         card.append(preset);
       }

@@ -221,8 +221,7 @@ pub fn configure_eight_players(local: &Path, build: MenuBuild) -> Result<()> {
     } else {
         std::env::remove_var("MK8_EIGHT_PLAYERS");
     }
-    // Eight-player performance work, forced on for any player count. Off leaves the runtime's own default
-    // (on with 5-8 players).
+    // Off leaves the runtime's automatic policy in control. On forces the option for all player counts.
     for (key, variable, on) in EXPERIMENTAL_ENV {
         if settings["values"][key].as_str() == Some("1") {
             std::env::set_var(variable, on);

@@ -2,6 +2,54 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Graphics worker startup
+
+The serial draw-packet test now checks the actual pipeline handle chosen by the prepared renderer (`mk8_gpl_use`). With the old test repaired, running `MK8_DRAW_PACKET_TSAN=1` on Ubuntu exposed two races in the unsynchronized caches for worker priority and usable cores. These queries run at startup, so workers now read the values directly. The worker limits and `MK8_BUILD_PRIORITY=0` behavior are unchanged.
+
+The four-worker test passed 100 rounds under ThreadSanitizer. The serial comparison, address and undefined-behavior checks and `MK8_DRAW_PACKET_VULKAN=1` offscreen test also passed. Windows checked process affinity and pipeline sharing.
+
+## Measuring split-screen
+
+The 4.0.1 scheduler at `main+0xafecc8` reports each occupied view's final decision once per tick. State 1 reuses the image. States 0 and 2 request a fresh image. `[mk8:views]` reports the average per player over at least one second, before presentation and frame generation. The nominal target comes from the game's interval before adaptive skipping. A player count or target change resets the sample. After two seconds without a sample, F1 displays a dash. Older guest libraries lack this measurement.
+
+In Windows Stadium tests with four players, a full-rate sample had 240 fresh views out of 240. At half rate it was 122 of 244. Adaptive skipping at 2× reached 116 of 232 with a 60 Hz target. The three-player count excludes the unused fourth slot. The speed in `[mk8:perf]` remains an estimate based on frame time.
+
+With `LARECOMP_VK_PROF`, the pass histogram uses the final length of the prepared executor and reports any overflow separately. Windows and Ubuntu both recorded pass ends at lines 7307 and 7638, previously beyond the table. A full-rate Windows `LARECOMP_GPUPROF_AT` trace dropped 86 marks after the 511th. The log flags incomplete traces and counts omitted marks. Exclude them from whole-frame GPU totals.
+
+With **Show FPS** on, the rate appears in the corner counter during races. The counter moves clear of the item slots for two to four players and sits between the middle views with seven or eight. With five or six, the output rate moves to a separate line to clear Player 3’s items even with the wider Linux font. During the local multiplayer pause the counters hide so all players can see their controls. Six-player tests at 768×432 on Windows and Ubuntu checked the item slot, pause and resume. F1 still opens the regular pause menu during local multiplayer.
+
+## Local split-screen
+
+With 60 FPS selected and three or four local players in the race, `chunk_submit.py` starts work every 300 draws. It reads the existing local player count at the start of a command list. Crossing the menu boundary drops any partial batch and keeps vertex cache tags unique. The original 5–8 player setting still selects 300 at launch. An explicit `MK8_SUBMIT_DRAWS` wins in both cases, including 0 to disable batching.
+
+MK8 4.0.1, Mario Kart Stadium, four scripted controllers, native 1920×1080, bloom on, frame skipping and generation off. Each run used a private copy of the same save and warm cache on its machine. The only screenshot was at the end. A was `1f9df8ab`, B changed submission only. The Windows guest code sections matched across builds. Ubuntu used the same guest library in each pair.
+
+| Machine | Median FPS, A → B | Median wait per frame, A → B | Profiled p99 frame time, A → B |
+| --- | ---: | ---: | ---: |
+| Windows, Core Ultra 9 275HX integrated Intel graphics | 45.4 → 59.9 | 10.22 → 0.30 ms | 33.27 → 22.17 ms |
+| Ubuntu 24.04 VM, GeForce GTX 1650 SUPER | 32.3 → 42.0 | 9.24 → 1.00 ms | 50.24 → 34.22 ms |
+
+FPS and wait use complete two-second log intervals inside course frames 406–1016, three runs each in AB BA AB order. The p99 uses a separate profiled BA pair over all 611 frames. These are start-section measurements. They exclude the loading transition and do not measure the race clock or compare against an emulator. Smaller batches also increased temporary upload allocations.
+
+## Submission size and race clock
+
+A second comparison on `9e9b41e7` kept each machine’s executable, save, driver, warm pipeline cache and translation cache fixed. The muted `four-player` test checked the GPU, four fresh cameras and native 1080p in the same Stadium section as above. The three run orders were 0/300/600, 600/0/300 and 300/600/0 draws. Zero disables batching. FPS, wait and upload requests are medians of the unprofiled runs.
+
+| Machine | Draws per batch | FPS | Wait per frame | Upload requests per frame | Copy time | Descriptor setup | Descriptor allocation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows, Intel | 0 | 41.19 | 10.77 ms | 0.87 MiB | 1.90 ms | 2.19 ms | 0.75 ms |
+| | 300 | 55.02 | 3.38 ms | 1.92 MiB | 2.21 ms | 2.28 ms | 0.71 ms |
+| | 600 | 58.03 | 1.27 ms | 1.72 MiB | 2.12 ms | 2.23 ms | 0.76 ms |
+| Ubuntu VM, GTX 1650 SUPER | 0 | 31.63 | 9.41 ms | 0.87 MiB | 3.83 ms | 4.75 ms | 1.74 ms |
+| | 300 | 41.98 | 1.03 ms | 1.88 MiB | 4.65 ms | 5.01 ms | 1.83 ms |
+| | 600 | 42.78 | 1.60 ms | 1.65 MiB | 4.41 ms | 4.81 ms | 1.77 ms |
+
+The upload counter sums requested space. It cannot identify redundant copies or peak memory use. The last three columns are exclusive CPU times per frame over 480 frames between cumulative `MK8_DRAW_PROFILE` samples in separate runs. Tracing itself slows down recording. The upload buffer lifetime checks are unchanged.
+
+For an independent clock check with four players in Battle Stadium, the timer fell by 30 seconds between frames 4300 and 6100. With batching off and at 300 draws respectively, the 1,800 frame times totaled 32.47 and 30.53 seconds on Windows, 41.69 and 39.13 on Ubuntu. Each run included screenshots of the timer. The game clock still ran slow on the Ubuntu machine at this setting.
+
+The 600-draw setting requested less temporary space. Its Stadium FPS range overlapped the automatic setting on both PCs. In an additional four-player Battle Stadium run with the runtime audit and VS fix, the automatic 300-draw setting averaged 58.54 FPS on Windows and 48.67 on Ubuntu. Forcing 600 gave 54.90 and 46.26 FPS over the same 1,798 frames. Three-player Stadium was also faster at 300 on Windows and close on Ubuntu. These single-run checks support keeping 300 as the default.
+
 ## Translator in parallel (roadmap item 7): no gain on this PC, not changed — 2026-12-20
 
 Translation runs on one dedicated thread (`g_tq = jobq_create(1)`) and misses take `translate_lock`. An audit of `nvn/maxwell` found it reentrant already: its scratch buffers are per thread (upstream's compile-ahead translated beside the game), its only globals are debug values and `maxwell_gmem_no_import` (set once at device creation), and the pack (`translation_cache.c`) has its own lock. Two threads translating the same first-seen shader would store it twice (no in-flight deduplication).

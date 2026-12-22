@@ -1,5 +1,7 @@
 # Project status
 
+**Local split-screen.** When three or four players select 60 FPS, the renderer submits work in smaller batches automatically. This reduced GPU waits on both [test systems](log/performance.md#local-split-screen). The resulting frame rate still depends on the hardware and course. With a rebuilt game, the FPS counter shows the average camera update rate per player alongside game and output FPS.
+
 **Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. The launcher recognizes all eight numbered DLC drivers and associates loose portraits with their driver and color. Large sets can use smaller selection icons to stay within the menu budget. In grids of four or seven, press Down from the middle column to select the centered last option. Choose **Install → Update build** for the minimap fix and portrait scaling.
 
 **Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)

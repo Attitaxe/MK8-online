@@ -33,8 +33,8 @@ the slot being recorded, compared with an operand that no report writes and that
 different"). After the reset the pending report holds exactly that one query's samples, so the condition is that
 query's result against zero: the predicate above, with the same mode mapping. Those waits cost 1,818 stalls and
 9.1 s per race (game.log "conditional samples"). Without VK_EXT_conditional_rendering, with MK8_OCCL_GPU=0, or where
-parallel command recording is requested (eight players, MK8_PARALLEL_RECORD: it cannot replay these predicates and
-would turn itself off), the exact wait stays; MK8_OCCL_GPU=1 adds the opt-in shapes above.
+parallel command recording can run (it cannot replay these predicates), the exact wait stays.
+MK8_OCCL_GPU=1 adds the opt-in shapes above.
 """
 
 # Before mk8_oq_resolve (toolchain/occlusion.py): the values this executor wrote, to recognise a final operand.
@@ -85,17 +85,15 @@ static void mk8_cr_stats(const char *why) {
         (unsigned long long)mk8_cr_why[1], (unsigned long long)mk8_cr_why[2], (unsigned long long)mk8_cr_why[3],
         (unsigned long long)mk8_cr_why[4], (unsigned long long)mk8_cr_clear_wait, (unsigned long long)mk8_cr_carried);
 }
+static bool mk8r_eligible(const char **why);
 static bool mk8_cr_enabled(void) {
     if (mk8_cr_state >= 0) return mk8_cr_state;
     const char *mode = getenv("MK8_OCCL_GPU");
     // The reset shape (one query after ResetCounter, compared with 0) by default. The other shapes are opt-in:
     // eight-player report 1796646898 waited as often with them, while recording the draws the CPU used to skip.
     mk8_cr_all = mode && *mode && strcmp(mode, "0") != 0;
-    // Parallel recording (runtime/mk8/graphics/parallel_record.inc) replays commands on other threads and turns
-    // itself off when this is on; by default it keeps priority wherever it is requested (eight players, or
-    // MK8_PARALLEL_RECORD), as before this default existed.
-    const char *rec = getenv("MK8_PARALLEL_RECORD"), *eight = getenv("MK8_EIGHT_PLAYERS");
-    bool recording = rec ? strcmp(rec, "0") != 0 : eight && *eight && strcmp(eight, "0") != 0;
+    // Only give the recorder priority when it can start. Calling mk8r_on here would recurse.
+    bool recording = mk8r_eligible(NULL);
     bool want = mk8_cr_all || (!mode && !recording);
     if (want && mk8_cond_render) {
         mk8_cr_pbegin = (PFN_vkCmdBeginConditionalRenderingEXT)vkGetDeviceProcAddr(g_vk.dev, "vkCmdBeginConditionalRenderingEXT");

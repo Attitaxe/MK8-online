@@ -37,7 +37,6 @@ static int seen_binding=-1;
 bool mk8_settings_save_checked(void);
 void mk8_settings_window_changed(void);
 void renderer_get_scale(float *,float *);
-double output_scale_dynamic_factor(void);
 static _Atomic int native_theme = THEME_NATIVE;
 bool mk8_settings_input_native(void) { return g_settings.theme == THEME_NATIVE || g_settings.theme >= THEME_NEON; }
 bool mk8_settings_style_active(void) { return native_theme == THEME_NATIVE || native_theme >= THEME_NEON; }
@@ -49,7 +48,7 @@ void menu_notice(const char *,double);
 
 // SDL display queries belong on the window thread. Keep launch preferences
 // separate from edits so a swapchain rebuild or new movie cannot apply half a change.
-enum { MONITOR=BINDING+2*BIND_KEY_COUNT, PRESENTATION, OUTPUT, MOTION, CAMERA_VIEW, CALIBRATE, PAD_TEST, GAME_RATE, OUTPUT_RATE };
+enum { MONITOR=BINDING+2*BIND_KEY_COUNT, PRESENTATION, OUTPUT, MOTION, CAMERA_VIEW, CALIBRATE, PAD_TEST, GAME_RATE, OUTPUT_RATE, VIEW_RATE };
 bool mk8_camera_menu_enabled(void);
 unsigned mk8_camera_menu_choice(unsigned seat);
 void mk8_camera_f1_step(int direction);
@@ -190,6 +189,12 @@ static void performance_rows(Mk8Setting *v,uint64_t now,Mk8MenuLanguage lang) {
            g_mk8_submitted_only ?
            mk8_menu_text(lang,"Provider output count unavailable.","Sem contagem de saída do provedor.","Sin recuento de salida del proveedor.") :
            mk8_menu_text(lang,"Includes generated frames.","Inclui quadros gerados.","Incluye cuadros generados."));
+    pc_row(v+2,VIEW_RATE,0,0,mk8_menu_text(lang,"Per player","Por jogador","Por jugador"),"—",
+           mk8_menu_text(lang,"Camera updates per second / target.",
+                         "Atualizações por segundo / meta.",
+                         "Actualizaciones por segundo / meta."));
+    unsigned tenths, target;
+    if(mk8_view_rate(&tenths,&target)) snprintf(v[2].value,sizeof v[2].value,"%.1f / %u Hz",tenths/10.0,target);
     if(rates.fps>0) snprintf(v->value,sizeof v->value,"%.0f FPS  %.1f ms",rates.fps,1000/rates.fps);
     if(rates.presented>0) snprintf(v[1].value,sizeof v[1].value,"%.0f FPS",rates.presented);
 }
@@ -235,7 +240,7 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
            mk8_menu_text(lang,"Skip F1 slides and selection pulses.","Sem deslizes e pulsos no F1.","Sin transiciones ni pulsos en F1."));
     uint64_t now=SDL_GetTicks();
     performance_rows(&next[MK8_MENU_ADVANCED][sizes[MK8_MENU_ADVANCED]],now,lang);
-    sizes[MK8_MENU_ADVANCED]+=2;
+    sizes[MK8_MENU_ADVANCED]+=3;
     const char *views[]={mk8_menu_text(lang,"Third person","Terceira pessoa","Tercera persona"),
                          mk8_menu_text(lang,"Vehicle","Veículo","Vehículo"),
                          mk8_menu_text(lang,"Character","Personagem","Personaje")};
@@ -576,10 +581,8 @@ void mk8_settings_values_sync(void) {
         }
         if (v->id==MK8_MENU_RESOLUTION && opened) {
             float sx,sy; renderer_get_scale(&sx,&sy);
-            if (g_settings.res_mode==RES_DYNAMIC)
-                snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f (%.0f%%).",
-                    "Renderizando %.0fx%.0f (%.0f%%).","Renderizado a %.0fx%.0f (%.0f%%)."),1920.f*sx,1080.f*sy,100.0*output_scale_dynamic_factor());
-            else snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f.",
+            // The requested dynamic factor can differ from the aligned target size.
+            snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f.",
                     "Renderizando %.0fx%.0f.","Renderizado a %.0fx%.0f."),1920.f*sx,1080.f*sy);
         }
         if(!v->enabled && o->availability!=MK8_MENU_ALWAYS) {

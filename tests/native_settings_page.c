@@ -762,7 +762,7 @@ static void check_shared_race(uint64_t manager) {
     // The fallback overlay also needs the guest's latest scene and local-seat count.
     native_style=false;
     static const struct { unsigned scene_id, kind, normal_count, alternate_count; bool shared; } cases[]={
-        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,4,0,true},
+        {3,1,4,0,false}, {4,1,1,0,false}, {4,1,2,0,true}, {4,1,3,0,true}, {4,1,4,0,true},
         {4,2,1,0,false}, {4,3,2,0,true}, {4,4,4,1,false}, {4,4,1,2,true},
         {3,4,1,2,false}, {4,1,0,0,false}, {4,1,5,0,false}
     };
@@ -771,10 +771,11 @@ static void check_shared_race(uint64_t manager) {
         ST32(rules+0x180,12); // AI and remote racers can also occupy the grid.
         ST32(rules+0x188,cases[i].normal_count); ST32(rules+0x19c,cases[i].alternate_count);
         mk8_settings_page_frame(manager);
+        unsigned count=cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count;
+        assert(mk8_settings_race_players()==(cases[i].scene_id==4 && count<=4 ? count : 0));
         assert(mk8_settings_shared_race()==cases[i].shared);
-        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 &&
-               (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count)==1));
-        assert(race_input_players==(cases[i].shared ? (cases[i].kind==4 ? cases[i].alternate_count : cases[i].normal_count) : 0));
+        assert(mk8_settings_solo_race()==(cases[i].scene_id==4 && count==1));
+        assert(race_input_players==(cases[i].shared ? count : 0));
     }
     eight_enabled=1;
     for(unsigned n=5;n<=8;n++) {
@@ -811,15 +812,15 @@ static void check_shared_race(uint64_t manager) {
     ST32(scene+0x234,1); ST32(scene+0x238,1); ST32(scene+0x240,3);
     camera_menu_enabled=true;
     // A registered pause page without its native assist layout must not capture input.
-    mk8_settings_page_frame(manager); assert(camera_rows==0);
-    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0);
+    mk8_settings_page_frame(manager); assert(camera_rows==0 && mk8_settings_split_pause());
+    ST32(hud+0x124,1); mk8_settings_page_frame(manager); assert(camera_rows==0 && !mk8_settings_split_pause());
     ST32(hud+0x124,0); ST32(rules+8,3);
     mk8_settings_page_frame(manager); assert(camera_rows==0);
     ST32(scene+0x234,0); ST32(scene+0x238,0); ST32(scene+0x240,0);
     camera_menu_enabled=false;
     ST32(rules+8,3); ST32(manager+0xb50,1);
     ST32(hud+0x120,4); ST32(hud+0xe8,0x70);
-    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());
+    mk8_settings_page_frame(manager); assert(mk8_settings_shared_race() && !mk8_settings_split_pause());
     ST32(manager+0xb50,2); ST64(standings,MAIN_BASE+0x1288c38);
     ST32(standings+0x120,3); ST32(standings+0xe8,0x70);
     mk8_settings_page_frame(manager); assert(mk8_settings_shared_race());

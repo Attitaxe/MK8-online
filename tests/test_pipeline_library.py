@@ -16,11 +16,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, TOOLS, compiler_env
 import pipeline_library
 
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
-VULKAN_INCLUDE = ROOT/'local/native-tools/deps/packages/ucrt64/include'
+VULKAN_INCLUDE = TOOLS/'deps/packages/ucrt64/include'
 
 HARNESS_HEAD = r'''
 #include <pthread.h>

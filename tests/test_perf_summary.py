@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import perf_summary  # noqa: E402
 from host import prepare_host_sources  # noqa: E402
-from native import DEFAULT_COMPILER, compiler_env  # noqa: E402
+from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env  # noqa: E402
 
 DRIVER = r'''
 #include <stdatomic.h>
@@ -58,7 +58,7 @@ class PerfSummaryTests(unittest.TestCase):
             (out/'rt.h').write_text('#include <stdio.h>\n#define LOG(...) printf(__VA_ARGS__)\n', encoding='utf-8')
             (out/'driver.c').write_text(DRIVER, encoding='utf-8')
             exe = out/'perf.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I' + str(out),
+            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-I' + str(out),
                             str(ROOT/'runtime/mk8/graphics/perf_summary.c'), str(out/'driver.c'), '-o', str(exe)],
                            env=compiler_env(), check=True)
             lines = subprocess.run([str(exe)], capture_output=True, text=True, check=True, timeout=20).stdout.splitlines()
@@ -73,8 +73,8 @@ class PerfSummaryTests(unittest.TestCase):
         self.assertIn('1% low 61 fps, 0.1% low 4 fps', first)
         self.assertTrue(second.startswith('[mk8:perf] course Gu_MarioCircuit: 600 frames, 30.'), second)
         # MK8 steps its world once per frame: 30 FPS is the game at half speed
-        self.assertIn('fps average (game speed 50%)', second)
-        self.assertIn('fps average (game speed 9', first)
+        self.assertIn('fps average (estimated game speed 50%)', second)
+        self.assertIn('fps average (estimated game speed 9', first)
         self.assertTrue(session.startswith('[mk8:perf] session: 1603 frames'), session)
         average = float(re.search(r'([\d.]+) fps average', session).group(1))
         self.assertTrue(40 < average < 50, session)
@@ -96,6 +96,9 @@ static uint64_t ticks;
 #define SDL_GetTicks() ticks
 #define LOG(...) printf(__VA_ARGS__)
 #include "nvn/vulkan/incident.h"
+#ifndef _WIN32
+#define _putenv_s(key, value) setenv(key, value, 1)
+#endif
 _Atomic uint64_t mk8_perf_compiles;
 int main(int argc, char **argv) {
     char path[128] = "";
@@ -147,7 +150,7 @@ int main(int argc, char **argv) {
 }
 """, encoding='utf-8')
             exe = out/'incident.exe'
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-UNDEBUG',
                             str(out/'driver.c'),'-o',str(exe)], env=compiler_env(), check=True)
             env = compiler_env()
             for key in ('MK8_INCIDENT_DIR','MK8_INCIDENT_PNG'):

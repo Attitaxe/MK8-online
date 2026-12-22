@@ -123,15 +123,19 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
 
-**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS atualiza todas as telas a cada quadro e aumenta a carga da GPU.
+**60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS define a meta de atualizar todas as telas a cada quadro e aumenta a carga da GPU. Se o PC atrasar, a opção de pular quadros ainda pode reduzir essa frequência.
 
-**Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** desenha o jogo em 75% da tela e **Leve** em 50%, ampliados com AMD FSR 1; janela, tela cheia e a resolução da tela ficam como estão. Na 0.8.1, que desenhava menos pixels em 75%, o Médio levou uma corrida de 38 para 57 FPS numa Intel UHD 620; sombras menores ou Bloom desligado não mudaram nada lá. Os dois também ligam Pular quadros, que numa corrida desenha a cada dois quadros só enquanto o PC atrasa, e o jogo mantém a velocidade; o Leve também desliga o Bloom. Karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
+Com os 60 FPS ativados, corridas de três ou quatro jogadores enviam o trabalho à GPU a cada 300 desenhos para que ela comece mais cedo. O modo de 5–8 jogadores já usa esses lotes. Deixe a opção experimental desativada para usar a seleção automática. Ativá-la força o envio em lotes até nos menus e no jogo solo.
+
+**Qualidade gráfica:** no topo de Vídeo. **Original** é o jogo como ele é (o padrão). **Médio** desenha o jogo em 75% da tela e **Leve** em 50%, ampliados com AMD FSR 1; janela, tela cheia e a resolução da tela ficam como estão. Na 0.8.1, que desenhava menos pixels em 75%, o Médio levou uma corrida de 38 para 57 FPS numa Intel UHD 620; sombras menores ou Bloom desligado não mudaram nada lá. Os dois ativam a opção de pular quadros. Se o PC atrasar, cada câmera pode ser atualizada com metade da frequência para ajudar a manter a velocidade do jogo. O Leve também desliga o Bloom. Karts, itens e HUD são desenhados como sempre. Mudar uma dessas opções à mão mostra **Personalizado**. Clique em **Salvar configurações** antes de iniciar o jogo.
 
 **Bloom:** ligado por padrão. Desligado, remove o halo em torno das superfícies luminosas; as próprias luzes continuam acesas.
 
-**Geração de quadros (experimental, desligada por padrão):** interpola uma imagem entre quadros reais, mantendo o jogo a 60 Hz. Exige monitor de alta frequência e folga na GPU, e não elimina engasgos de shaders.
+**Geração de quadros (experimental, desligada por padrão):** interpola uma imagem entre quadros renderizados. Isso aumenta a taxa de saída sem acelerar a simulação. Exige monitor de alta frequência e folga na GPU, e não elimina engasgos de shaders.
 
 **Contador de FPS:** mostra os FPS do jogo, os FPS de saída e os milissegundos por quadro do jogo.
+
+Ative **F1 → Ajustes → Interface → Mostrar FPS** antes de iniciar uma corrida. **Por jogador** mostra a média de atualizações por segundo das câmeras ocupadas e a meta. Por exemplo, **30.0 / 60 Hz** indica cerca de 30 atualizações por segundo por câmera com meta de 60. Quadros gerados ficam fora da contagem. No multijogador local, o F1 abre a pausa normal durante a corrida. Avançado também mostra a frequência quando disponível, ou um traço sem amostra recente. Recompile o jogo se a sua build for anterior ao contador. O log do Suporte estima a velocidade do jogo a partir dos tempos de quadro.
 
 ## Controles
 

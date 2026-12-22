@@ -79,9 +79,9 @@ static double low_fps(const Mk8PerfSpan *s, double fraction) {
 
 static void report(const char *what, const Mk8PerfSpan *s) {
     if (s->frames < 120) return;  // (a menu glimpse or a course left at once)
-    // MK8 advances its world one step per frame: below 60 FPS the game itself runs slower (slow motion).
+    // The present rate estimates simulation speed. It does not read the in-game clock.
     double fps = 1000.0 * s->frames / s->total_ms, speed = fps >= 59.5 ? 100.0 : 100.0 * fps / 60.0;
-    LOG("[mk8:perf] %s%s%s: %llu frames, %.1f fps average (game speed %.0f%%), 1%% low %.0f fps, 0.1%% low %.0f fps; "
+    LOG("[mk8:perf] %s%s%s: %llu frames, %.1f fps average (estimated game speed %.0f%%), 1%% low %.0f fps, 0.1%% low %.0f fps; "
         "over 33 ms %llu, over 50 ms %llu, over 100 ms %llu (%llu with shader compiles, %llu at course entry); "
         "worst %.0f ms; pauses over 2 s %llu\n",
         what, s->level[0] ? " " : "", s->level, (unsigned long long)s->frames, fps, speed,

@@ -2,6 +2,18 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Resolução dinâmica
+
+`dynres_median.py` aplica o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
+
+Em Mario Kart Stadium para quatro em 1080p, a Intel no Windows mudou o fator pedido oito vezes para duas mudanças de tamanho. Com a correção, os quatro ajustes mudaram o tamanho (1080 → 864 → 648 → 864 → 1080 linhas). O Ubuntu com a GTX 1650 SUPER chegou ao mesmo mínimo de 432 linhas em três passos em vez de seis. Essas corridas usaram a resolução dinâmica e são separadas da comparação de FPS na resolução nativa.
+
+## Captura de profundidade e gravação paralela
+
+No Windows o pedido de profundidade do launcher acompanha o ampliador temporal selecionado no F1. Ao voltar ao filtro de reserva, a cópia para. A captura avulsa e a geração de quadros continuam pedindo suas próprias cópias. O Linux mantém a seleção do launcher. O teste compilado do passe de renderização conta as cópias ao sair e voltar ao FSR 3, FSR 4 e DLSS. Com as variáveis do FSR 3 e o filtro de reserva selecionado, uma corrida para quatro em Mario Kart Stadium na Intel deixou de registrar capturas. A GTX 1650 SUPER no Ubuntu continuou registrando. A verificação não carregou os SDKs dos provedores.
+
+A gravação e os testes de visibilidade na GPU agora compartilham a verificação de opções gráficas incompatíveis. Com `MK8_PARALLEL_RECORD=1` e `MK8_FSR4_CAPTURE=1` juntos, Windows e Ubuntu usaram a condição de uma única consulta após zerar o contador onde antes os dois caminhos ficavam desligados. Sem captura, a gravação continuou iniciando três threads. `MK8_OCCL_GPU=0` ainda força a espera.
+
 ## Resolução interna de 75% e 50% desenhava em 60% e 40% — 21/12/2026
 
 Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava toda escala de renderização para baixo, em múltiplos de 0,2, e desde o #390 a imagem apresentada também é desenhada nessa escala. As porcentagens (`toolchain/percent_resolution.py`) agora vão para o múltiplo de 0,1 mais próximo; no empate, para o menor:
