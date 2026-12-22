@@ -161,5 +161,13 @@ int main() {
         if(frame(dev==BIND_DEV_PAD ? "Reset controller to defaults" : "Reset keyboard to defaults")) return 1;
         assert(bind_is_default(dev));
     }
+    assert(!_putenv_s("MK8_SETTINGS_LANGUAGE","es"));
+    g_bind_key[BIND_B]=SDL_SCANCODE_F10;
+    click="Restaurar teclado";
+    ImGui::NewFrame();
+    ImGui::Begin("catalog");
+    controls_bindings_draw(1);
+    ImGui::End(); ImGui::Render();
+    assert(bind_is_default(BIND_DEV_KEY));
     ImGui::DestroyContext();
 }

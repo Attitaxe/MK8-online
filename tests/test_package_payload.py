@@ -31,6 +31,8 @@ class PackagePayloadTests(unittest.TestCase):
                 'toolchain/import_mod.py',
                 'runtime/mk8/support/settings_values.h',
                 'runtime/mk8/support/wii_input.h',
+                'runtime/mk8/support/paired_input.h',
+                'runtime/mk8/support/race_rules.h',
                 'runtime/mk8/support/settings_values.c',
                 'runtime/mk8/support/mod_presets.inc',
                 'runtime/mk8/support/settings_page.c',
