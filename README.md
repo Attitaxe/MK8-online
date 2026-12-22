@@ -88,11 +88,11 @@ If you select an already extracted game folder, use one with the 4.0.1 update ap
 
 After a successful package build, the launcher selects `imports/mk8-4.0.1/extracted` in your data folder for future rebuilds. Keep that folder. You can remove local copies of the base and update packages if you have backups. Installed DLC is reused separately from `dlc`. Keep the DLC package and keys backed up for a fresh import or repair.
 
+If you prepared the game before the [5–8 player VS Race fix](docs/en/log/controllers.md), run **Prepare game** again to update the game library. The fix keeps players five through eight registered between races and prevents a crash when quitting from pause.
+
 Under **Settings → In-game settings → Controls**, adjust the stick dead zone and rumble intensity or select a binding and press the new input.
 In the keyboard dialog, **Tab** moves between buttons and **Esc** cancels. Choose **Bind Tab** to assign that key. Play uses your last saved settings and offers a link to review any edits.
 Under **Image**, preview bloom on N64 Rainbow Road or enable 60 FPS for three to eight local players. 0.8.0 also offers **Experimental → 5–8 player local split-screen**. Save the setting and restart the game. This mode enables parallel draw recording by default on compatible configurations. See the [graphics guide](docs/en/GUIDE.md#graphics).
-
-If you prepared the game before the [5–8 player VS Race fix](docs/en/log/controllers.md), run **Prepare game** again to update the game library. The fix keeps players five through eight registered between races and prevents a crash when quitting from pause.
 Launcher game settings include short descriptions, lock while the game runs, and refresh from the game when it closes. To delete a saved Mii, select it in **Mii Profile** and confirm using the trash button.
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
