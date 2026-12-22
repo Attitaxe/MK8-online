@@ -20,7 +20,7 @@ Optional Discord Rich Presence shows elapsed time, menu status and human player 
 
 Launcher debug mode offers four profiles for one launch. Manual and crash reports include available hardware details and the requested traces. [How to use it](GUIDE.md#reporting-a-problem). With an updated runtime, **F10** marks up to three incidents per launch. Screenshots require opt-in before launching. Each manual report can omit them, and Support shows the number included in the latest ZIP. Debug mode also logs the first qualifying frame hitch automatically, without an image.
 
-0.8.0 includes experimental local split-screen for five to eight players. Scripted inputs reached an eight-player race. [Physical controller testing](log/controllers.md) is still pending.
+Local split-screen for five to eight players remains experimental. [The VS Race fix](log/controllers.md) keeps the full group through course selection and fixes a crash when quitting from pause in a later race. Prepare the game again to update the game library. A physical controller retest is pending.
 
 The runtime enables the SDL Wii driver for the Wii U Pro Controller and [Wii Remote Plus](log/controllers.md#wii-remote-plus) by default. Both models ignore buttons held at wake and have rumble disabled. With raw HID access, the Wii U Pro recovers stick center on release. On Windows, **Settings → Launcher settings → Pair controller** pairs one new controller at a time. Set `SDL_JOYSTICK_HIDAPI_WII=0` to opt out, for example when using a DolphinBar. [Test coverage](log/controllers.md#wii-u-pro-controller)
 

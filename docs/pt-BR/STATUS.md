@@ -20,7 +20,7 @@ A presença opcional no Discord mostra o tempo de jogo, o menu principal e o tot
 
 O modo de depuração do launcher oferece quatro perfis para uma execução. Os relatórios manuais e de falha incluem os dados de hardware disponíveis e os diagnósticos solicitados. [Como usar](GUIDE.md#relatar-um-problema). Com o runtime atualizado, **F10** registra até três incidentes por execução. A captura de imagens exige autorização antes de jogar. Cada relatório manual pode omiti-las, e a aba Suporte mostra quantas imagens entraram no último ZIP. O primeiro intervalo longo entre quadros que atende aos critérios também gera um registro automático sem imagem.
 
-A 0.8.0 inclui tela dividida local experimental para cinco a oito jogadores. Comandos simulados chegaram a uma corrida com oito jogadores. Ainda falta [testar com controles físicos](log/controllers.md).
+A tela dividida local para cinco a oito jogadores continua experimental. [A correção do modo VS](log/controllers.md) mantém o grupo inteiro na escolha de pista e evita uma falha ao sair pelo menu de pausa em uma corrida posterior. Prepare o jogo novamente para atualizar a biblioteca do jogo. Ainda falta repetir o teste com controles físicos.
 
 O runtime ativa por padrão o driver da SDL para o Wii U Pro Controller e o [Wii Remote Plus](log/controllers.md#wii-remote-plus). Os dois modelos ignoram os botões mantidos ao ligar e ficam com a vibração desativada. Com acesso aos dados HID brutos, o Wii U Pro recupera o centro dos analógicos ao soltá-los. No Windows, **Configurações → Configurações do launcher → Parear controle** pareia um controle novo por vez. Use `SDL_JOYSTICK_HIDAPI_WII=0` para desativá-lo, por exemplo ao usar uma DolphinBar. [Testes](log/controllers.md#wii-u-pro-controller)
 

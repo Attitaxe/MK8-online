@@ -5,6 +5,8 @@ by a build (toolchain/eight_players.py stops at any site another adapter changed
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -54,6 +56,19 @@ class EightPlayerTests(unittest.TestCase):
 
 
 class EightPlayerSiteTests(unittest.TestCase):
+    def test_race_record_count_site(self):
+        data = json.loads(eight_players.SITES.read_text(encoding='utf-8'))
+        self.assertIn({'addr': '0x7000551b70', 'kind': 'inline'}, data['sites'])
+
+    @unittest.skipUnless(sys.platform == 'linux' and shutil.which('clang++'), 'Linux clang++ required')
+    def test_next_course_and_quit_keep_separate_player_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder)/'records'
+            subprocess.run(['clang++', '-std=c++17', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
+                            '-I', ROOT/'runtime/mk8/eight_players', ROOT/'tests/fixtures/eight_player_records.cpp',
+                            '-o', binary], check=True)
+            subprocess.run([binary], check=True)
+
     def test_site_list_matches_the_vendored_source(self):
         sys.path.insert(0, str(ROOT/'tools'))
         import eight_players_sites
