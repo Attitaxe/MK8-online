@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Depth capture and parallel recording
+
+On Windows the launcher's depth request follows the current temporal upscaler in F1. Switching to the fallback stops copying depth. Standalone capture and frame generation still request their own copies. Linux keeps the launcher selection. The compiled render-pass test counts copies across a switch away and back for FSR 3, FSR 4 and DLSS. With FSR 3 launch flags and the fallback selected, a four-player Stadium run on Intel stopped logging captures. The Ubuntu GTX 1650 SUPER still logged them. This check did not load provider SDKs.
+
+The recorder and GPU visibility tests now share the same check for incompatible graphics options. With both `MK8_PARALLEL_RECORD=1` and `MK8_FSR4_CAPTURE=1`, Windows and Ubuntu used the single-query condition after a reset where both paths used to be off. Without capture the recorder still started three workers. `MK8_OCCL_GPU=0` still forces the wait.
+
 ## 75% and 50% internal resolution drew at 60% and 40% — 2026-12-21
 
 A player reported a very pixelated image with FSR 1. The runtime rounded every render scale down to a multiple of 0.2, and since #390 the presented image is drawn at that scale too. The percentages (`toolchain/percent_resolution.py`) now go to the nearest multiple of 0.1, a tie to the lower one:

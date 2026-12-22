@@ -27,9 +27,7 @@ CALL = ANCHOR + """    if (mk8_temporal_requested()) { extern VkImageView mk8_fs
       if (fsr4) { vk_full_barrier(cb); vk_frame_resume(); return fsr4; } }
 """
 
-# (toolchain/fsr_fg.py and dlss_fg.py extend this exact condition. The Windows launcher sets
-# MK8_FSR4_CAPTURE with a temporal provider: apps/launcher/src/graphics.rs.)
-CAPTURE = """    if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_pass_depth && g_pass_depth->backend) {
+CAPTURE = """    if (g_pass_depth && g_pass_depth->backend && mk8_depth_requested()) {
         TexBackend *db = (TexBackend *)g_pass_depth->backend;
         if (db->image && db->width >= 640 && db->height >= 360 && db->width * 9 == db->height * 16) {
             // Frame generation consumes the depth at the presented size: its FFX context is created
@@ -38,7 +36,7 @@ CAPTURE = """    if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_p
             // depth_copy pass the upscaler uses. Only for FG, and only when the aspects match;
             // FG off keeps the render-size capture unchanged.
             uint32_t cw = db->width, ch = db->height;
-            if (getenv("MK8_FSR_FG") && g_vk.sc_extent.width && g_vk.sc_extent.height &&
+            if (mk8_depth_flag(getenv("MK8_FSR_FG")) && g_vk.sc_extent.width && g_vk.sc_extent.height &&
                 db->width * g_vk.sc_extent.height == db->height * g_vk.sc_extent.width)
                 cw = g_vk.sc_extent.width, ch = g_vk.sc_extent.height;
             static int cap_log;
@@ -133,6 +131,15 @@ static bool mk8_temporal_requested(void) {
     // Linux selects the provider on the launcher's FSR page (apps/launcher/src/fsr), not in the game menu.
     return requested != 0;
 #endif
+}
+static bool mk8_depth_flag(const char *value) {
+    return value && *value && strcmp(value, "0") != 0;
+}
+static bool mk8_depth_requested(void) {
+    if (mk8_depth_flag(getenv("MK8_FSR_FG")) || mk8_depth_flag(getenv("MK8_DLSS_FG"))) return true;
+    if (!mk8_depth_flag(getenv("MK8_FSR4_CAPTURE"))) return false;
+    // Standalone depth diagnostics have no provider. Launcher requests follow the live upscaler.
+    return (!getenv("MK8_FSR4") && !getenv("MK8_DLSS")) || mk8_temporal_requested();
 }
 ''', 1)
     old = 'static NvnTexture *g_pass_depth;'

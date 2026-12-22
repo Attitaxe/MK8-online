@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Captura de profundidade e gravação paralela
+
+No Windows o pedido de profundidade do launcher acompanha o ampliador temporal selecionado no F1. Ao voltar ao filtro de reserva, a cópia para. A captura avulsa e a geração de quadros continuam pedindo suas próprias cópias. O Linux mantém a seleção do launcher. O teste compilado do passe de renderização conta as cópias ao sair e voltar ao FSR 3, FSR 4 e DLSS. Com as variáveis do FSR 3 e o filtro de reserva selecionado, uma corrida para quatro em Mario Kart Stadium na Intel deixou de registrar capturas. A GTX 1650 SUPER no Ubuntu continuou registrando. A verificação não carregou os SDKs dos provedores.
+
+A gravação e os testes de visibilidade na GPU agora compartilham a verificação de opções gráficas incompatíveis. Com `MK8_PARALLEL_RECORD=1` e `MK8_FSR4_CAPTURE=1` juntos, Windows e Ubuntu usaram a condição de uma única consulta após zerar o contador onde antes os dois caminhos ficavam desligados. Sem captura, a gravação continuou iniciando três threads. `MK8_OCCL_GPU=0` ainda força a espera.
+
 ## Resolução interna de 75% e 50% desenhava em 60% e 40% — 21/12/2026
 
 Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava toda escala de renderização para baixo, em múltiplos de 0,2, e desde o #390 a imagem apresentada também é desenhada nessa escala. As porcentagens (`toolchain/percent_resolution.py`) agora vão para o múltiplo de 0,1 mais próximo; no empate, para o menor:

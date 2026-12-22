@@ -95,8 +95,8 @@ class DlssFgPatchTests(unittest.TestCase):
         self.assertIn('strcmp(value, "0")', helper)
         self.assertIn('MK8_FSR_FG', helper)
         # The main-draw matrix scan and depth capture must also run for DLSS-G alone.
-        self.assertIn('MK8_DLSS_FG', self.exec_c)
-        self.assertEqual(self.exec_c.count('MK8_DLSS_FG'), 5)
+        self.assertIn('mk8_depth_flag(getenv("MK8_DLSS_FG"))', self.exec_c)
+        self.assertIn('getenv("MK8_FSR_FG") || (getenv("MK8_DLSS_FG")', self.exec_c)
 
     def test_ngx_extensions_are_only_in_the_gated_blocks(self):
         device = self.device
