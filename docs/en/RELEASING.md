@@ -16,12 +16,7 @@ The version lives in `Cargo.toml` (`[workspace.package]`) and in `apps/launcher/
 
 ## Through GitHub Actions (recommended)
 
-```powershell
-python scripts/release.py --bump 0.5.0   # updates Cargo.toml, tauri.conf.json and Cargo.lock
-git commit -am "Release 0.5.0"
-git tag v0.5.0
-git push origin master v0.5.0
-```
+Run `python scripts/release.py --bump 0.9.0` with the new version number. Review `Cargo.toml`, `apps/launcher/tauri.conf.json` and `Cargo.lock`. Include the notes and guides in the same change. Merge into `fix-chore`, then promote it to `master`. Check the remote URL, the exact `master` commit and the CI results before pushing the matching tag. A successful tagged workflow publishes the packages automatically.
 
 The tag triggers `.github/workflows/release.yml`:
 
@@ -52,7 +47,7 @@ python scripts/release.py --skip-package   # only re-copies target/portable/Laun
 
 The scripts resolve the output folder through `cargo metadata`: `target/` above means the configured `target_directory`, including when it is on another drive. Do not move or clean builds to match a literal example path.
 
-To publish already-tested binaries, prepare a draft from the `master` revision with the title and bilingual notes. Attach the setup, portable ZIP, amd64 AppImage and tar.gz, each with its SHA-256, plus the FFmpeg source and build script. Check the draft's hashes before making it public. When the tag already has a published release, the workflow checks the existing assets and keeps the tested binaries.
+To publish already-tested binaries, prepare a draft from the `master` revision with the title and notes in all three languages. Attach the setup, portable ZIP, amd64 AppImage and tar.gz, each with its SHA-256, plus the FFmpeg source and build script. Check the draft's hashes before making it public. When the tag already has a published release, the workflow checks the existing assets and keeps the tested binaries.
 
 ## What goes into the installer
 

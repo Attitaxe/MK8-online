@@ -14,12 +14,7 @@ O projeto usa `MAJOR.MINOR.PATCH`, com sufixo quando a publicação for uma pré
 
 ## Pelo GitHub Actions (recomendado)
 
-```powershell
-python scripts/release.py --bump 0.5.0   # altera Cargo.toml, tauri.conf.json e Cargo.lock
-git commit -am "Release 0.5.0"
-git tag v0.5.0
-git push origin master v0.5.0
-```
+Use `python scripts/release.py --bump 0.9.0` com o número da nova versão. Confira `Cargo.toml`, `apps/launcher/tauri.conf.json` e `Cargo.lock`. Inclua as notas e os guias na mesma mudança. Integre essa revisão em `fix-chore` e depois em `master`. Antes de enviar a tag, confira a URL do remoto, o commit de `master` e os resultados da CI. A tag publica os pacotes assim que o fluxo de release termina com sucesso.
 
 A tag dispara `.github/workflows/release.yml`. O Windows compila o FFmpeg em um runner Linux, monta o instalador e o ZIP no Windows e abre a edição portátil para verificar a chave do runtime extraído. O job Linux compila o AppImage e o tar.gz, inicia o launcher e exercita o importador e a recuperação do atualizador. O job de publicação depende das duas plataformas e verifica os arquivos SHA-256. Uma tag com sufixo ou a tag histórica `v0.3.0` é publicada como pré-release.
 
@@ -41,7 +36,7 @@ python scripts/release.py --skip-package   # só copia de novo target/portable/L
 
 Os scripts resolvem a pasta de saída por `cargo metadata`: `target/` nos comandos acima significa o `target_directory` configurado, inclusive quando fica em outro disco. Não mova nem limpe builds para seguir um caminho literal de exemplo.
 
-Para publicar os binários já testados, prepare um rascunho com a revisão de `master`, o título e as notas bilíngues. Anexe o setup, o ZIP portátil, o AppImage amd64 e o tar.gz, cada um com seu SHA-256, além do código-fonte e do script de compilação do FFmpeg. Confira os hashes do rascunho antes de torná-lo público. Quando a tag já tem uma release publicada, o workflow confere os anexos existentes e preserva os binários testados.
+Para publicar os binários já testados, prepare um rascunho com a revisão de `master`, o título e as notas nos três idiomas. Anexe o setup, o ZIP portátil, o AppImage amd64 e o tar.gz, cada um com seu SHA-256, além do código-fonte e do script de compilação do FFmpeg. Confira os hashes do rascunho antes de torná-lo público. Quando a tag já tem uma release publicada, o workflow confere os anexos existentes e preserva os binários testados.
 
 ## O que vai no instalador
 

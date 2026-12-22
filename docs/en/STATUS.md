@@ -1,12 +1,18 @@
 # Project status
 
+**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-22 · [0.9.0 release notes](../releases/0.9.0.md)
+
+## Public test 0.9.0
+
+When upgrading from 0.8.1, keep your data folder and complete **Install → Update build**. The selector and the 5–8 player VS quit fix require the updated game code. In the [six-player test](log/controllers.md), players five and six kept their controls on the second course and quitting from pause returned to the menu on Windows and Ubuntu.
+
 To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher if Steam is already connected.
 
 **Local split-screen.** Two-player races and three- or four-player races at the original camera rate can record graphics commands on several threads. With three or four players at 60 FPS, the renderer keeps the [smaller batches](log/performance.md#local-split-screen) that reduced GPU waits on both test systems. The FPS counter shows the average camera update rate per player alongside game and output FPS. Performance depends on the hardware and course.
 
 **Large driver collections.** The game now reserves room for the extra portraits and kart thumbnails at startup. The launcher recognizes all eight numbered DLC drivers and associates loose portraits with their driver and color. Large sets can use smaller selection icons to stay within the menu budget. In grids of four or seven, press Down from the middle column to select the centered last option. Choose **Install → Update build** for the minimap fix and portrait scaling.
 
-**Native cosmetic variants (development).** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
+**Native cosmetic variants.** A full MK8 4.0.1 preparation includes the selector on Windows and Linux. [RomFS mods](GUIDE.md#native-cosmetic-variants) now manages replacements, variants, in-game names and linked assets. The existing order and enable switches still apply. Packaged upgrades from Windows launcher 0.8.0 and Ubuntu 24.04 launcher 0.7.1 preserved saves, settings and existing replacements. Four-player play and audio were confirmed manually on the preceding selector build. [Launcher checks and limits](log/launcher-install.md#native-cosmetic-variants)
 
 **Several drivers in one mod.** A single `romfs/` folder can now offer individual drivers and colors. Under **Use as → Variant**, filter, enable or rename each choice. The selector reads changed names and portraits from supported 4.0.1 menu archives. With both test collections enabled, it registered 238 choices and preserved the original portraits.
 
@@ -16,7 +22,7 @@ Infinity and Rustendo launches now allow local variants. Both use the same race 
 
 **Game data cleanup.** Full builds now check for redundant `game-data` mirrors after publishing the new installation. Runtime-only updates leave them alone. The [installation log](log/launcher-install.md) describes the checks and test limits.
 
-0.8.1 is the current public release ([notes](../releases/0.8.1.md)). The **Play** page picks **Infinity** or **Rustendo (Experimental)** next to **Start game**, with each server's ping, and the launcher recommends the one that answers faster. **Settings → Video → Graphics quality** offers Original (the default), Medium (75% internal resolution, FSR 1, frame skipping) and Light (50%, bloom off); the window and screen resolution never change. Frame skipping in solo races now skips only views with a player: on an Intel UHD 620 at 1080p it took Mario Kart Stadium from 30.5 to 37.4 FPS, and Medium holds 58 FPS at 97% game speed ([performance log](log/performance.md)). At 1x that GPU cannot hold full game speed: the race advances one step per frame.
+**Online and graphics.** Choose **Infinity** or **Rustendo (Experimental)** on **Play**. The launcher measures both servers’ ping and recommends the faster one. Under **Settings → In-game settings → Image**, Medium and Light use a lower internal resolution, FSR 1 and adaptive frame skipping. Version 0.9.0 renders closer to the displayed 25%, 50% and 75% settings. Earlier [performance results](log/performance.md) are specific to the build and hardware.
 
 The launcher can [browse GameBanana](GUIDE.md#romfs-mods) by category and title, including soundtracks. Downloads stay separate from installed mods. The RomFS importer accepts ZIP, RAR and 7Z files. Collections offer individual folder selection and optional driver variants. Each folder starts disabled and counts toward the 128-mod limit.
 
@@ -34,17 +40,15 @@ Home/Guide opens settings by default. Turn off **Home opens settings** under Con
 
 F1 preserves the launcher’s 5–8 player and rendering switches, recognizes shared races through eight players and uses both paired Joy-Cons for navigation and calibration. Settings help, values and multiplayer notices follow the launcher language. Crash recovery tracks the mods loaded for the run. [Runtime checks](log/integration.md#settings-controllers-mods-and-presentation)
 
-Development builds offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. The launcher offers an experimental 5.1 Surround switch, off by default. The original stereo renderer handles both default playback and fallback. F1 also offers Auto. Physical speaker routing remains unverified. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)
+The in-game menus offer Resume, Online, Settings, Mods and Quit in F1 and hide Nextendo unless enabled for testing. In the native menu, actionable rows have a white gradient and the selected action has a gold center. A divider marks the start of the list below the category selector. Read-only details have no fill or divider. Mods shows load order and priority for shared files. Back returns to the same mod after reordering. The launcher offers an experimental 5.1 Surround switch, off by default. The original stereo renderer handles both default playback and fallback. F1 also offers Auto. Physical speaker routing remains unverified. Native F1 adds monitor, Vulkan presentation and audio output preferences, a live first-controller readout and reduced menu motion. F1 also offers three mod presets, stick calibration, P1 camera selection and separate game and output frame rates. Restart Game releases the translation threads’ graphics bindings before rebooting. Return to Launcher is available on windowed launcher sessions. Quit to Desktop also closes the launcher. [F1 checks](log/launcher-install.md)
 
-Development builds fix a [launcher startup stall](log/launcher-install.md#concurrent-requests-at-launcher-startup) when the webview requests several files at once. Building the launcher from source now requires Rust 1.98.1 or newer.
+Version 0.9.0 fixes a [launcher startup stall](log/launcher-install.md#concurrent-requests-at-launcher-startup) when the webview requests several files at once. Building the launcher from source now requires Rust 1.98.1 or newer.
 
 0.8.0 translates more tool and game preparation messages, checks for updates in the background and skips repeated reads of hidden logs after jobs finish.
 
 XInput users can add motion from one local DSU server. See the [controller guide](GUIDE.md#controllers).
 
-The Linux development packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
-
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-18 · Public release 0.8.1 · [0.8.1 release notes](../releases/0.8.1.md)
+The Linux packages reuse the bundled DLC importer even when assembled from a Windows checkout. Import and reinstallation passed on Ubuntu 24.04 under WSL without a system .NET SDK on PATH.
 
 Since 0.8.0, on Ubuntu 24.04, **Prepare game** can ask the desktop to authorize installing missing packages. Preparation resumes after the checks pass. Desktop authorization still needs a live test.
 
@@ -52,7 +56,7 @@ On Linux without Python 3.12, the 0.8.0 launcher installs its private interprete
 
 If the installer finds a different AppImage with the same name, it shows the path and leaves the file untouched. Choose another program folder. An identical copy can be reused. [#344](https://github.com/Vnnc1/MK8-online/issues/344)
 
-In 0.8.0, the previous public release, **Start game** played online on Infinity, in **beta**: the launcher signs in with Discord, takes a place on the chosen server (or in its line) and opens the game; **Start offline** stays under the arrow. Nextendo, whose service is offline, is removed; **Rustendo** appears under Online as coming soon. The release also brings optional Discord Rich Presence, DualSense HD Rumble over USB on Windows, DSU motion for XInput controllers (#377), a Home toggle for Steam, the F1 keyboard crash fix (#368), clearer Intel driver, Booster Course Pass and incomplete package errors (#340, #225) and experimental 5–8 player split-screen. Graphics, stability and FPS on older PCs were a main focus: on an Intel UHD 620 laptop, vertex data comes from the GPU cache, compute results stay on the GPU and courses no longer flash corrupted frames at entry. Rustendo, our own server, is in development as a possible alternative; both services are in beta. Play between two homes on Infinity is still being tested. The game remains experimental and is not 100% finished. [Full notes](../releases/0.8.0.md)
+The [0.8.0 release notes](../releases/0.8.0.md) cover the move from Nextendo to Infinity and early performance work for integrated GPUs.
 
 0.7.1 brought the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
@@ -87,7 +91,7 @@ Game settings use a fixed save bar, a single volume slider and controller diagra
 
 In the packaged Windows 0.7.0 preview, a [synthetic amiibo scan](log/mii.md#amiibo-suit-unlock-and-save-persistence-in-070) unlocked the Mario racing suit and the unlock persisted after restarting the game.
 
-On Bazzite and other OSTree systems with Distrobox, the development package offers the Ubuntu environment even when the launcher can already open on the host. [#330](https://github.com/Vnnc1/MK8-online/issues/330)
+On Bazzite and other OSTree systems with Distrobox, the package offers the Ubuntu environment even when the launcher can already open on the host. [#330](https://github.com/Vnnc1/MK8-online/issues/330)
 
 ## Qualification
 
@@ -100,7 +104,7 @@ On Bazzite and other OSTree systems with Distrobox, the development package offe
 | Diagnostics | Since 0.8.0, the launcher identifies Intel Vulkan access violations when the crash log places the faulting instruction in `igvk64.dll`. Support ZIPs capture launch failure context, recent Vulkan submissions on device loss, and guest thread snapshots from a running game | Reports from affected hardware |
 | Solo racing | Full Mushroom Cup with replays and cup progress persisting across a restart; battles, MKTV and Time Trial reached; all 160 courses (48 base, 48 DLC, 64 CTGP) loaded in Time Trial | Full image, audio, controller and restart/save qualification |
 | Mii | Creator with numbered options when the 3D preview is unavailable, automatic game-model preparation and retry when reopening a saved profile, transferable `.charinfo` profiles and the game's own Mii renderer (portraits, suits, driver, minimap) | Mii in LAN lobbies, comparison with console resources |
-| Multiplayer | Earlier builds only. An online Worldwide VS race completed. Camera distance and ultrawide follow the local driver in Worldwide VS. The account country flag was verified in the pre-race roster. Steam rooms support invites and local LAN tests have run. | A full Steam race between two PCs |
+| Multiplayer | A live Infinity Worldwide race with variants completed on Windows. Camera distance and ultrawide follow the local driver in Worldwide VS. The account country flag was verified in the pre-race roster. Steam rooms support invites and local LAN tests have run. | A full Steam race between two PCs |
 | Graphics | Vulkan runtime with scaled bloom correction for Vancouver Velocity and verified MKTV lighting after VS races; FSR 1, FSR 3.1.6 (run on RX 580), FSR 4 / DLSS (capability-tested only); experimental ultrawide with frame generation. The 0.7.0 preview extends the single-driver camera to local Team VS and all five local battle modes and preserves the original framing in two-player split-screen. On Linux, select FSR 3 or 4 on the FSR page. Settings shows the fallback and the last method reported by the game. | DLSS on RTX, FSR 4 on RDNA 4; more courses and GPUs |
 | Camera selector | Normal launches start each local player in Third Person. Open kart stats or pause to change each player's view using the stick or their Camera panel. Physical controller checks cover solo, two-player split-screen, and the sideways Joy-Con shortcut. The rebuilt 4.0.1 guest provides the camera and input hooks. | Physical checks with three or four players and additional track combinations |
 | Performance | Around 60 FPS in measured race windows on the test PC | VRAM stability over repeated cups, cold-cache stutters, more hardware |

@@ -14,7 +14,7 @@ Jogue **Mario Kart 8 Deluxe 4.0.1** nativamente no Windows ou no Linux. O launch
 
 ## Download
 
-**[Teste público 0.8.1][release]** · [Notas da versão](docs/releases/0.8.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+**[Teste público 0.9.0][release]** · [Notas da versão](docs/releases/0.9.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Escolha o pacote |
 | --- | --- |
@@ -61,12 +61,10 @@ Após a atualização, use **Instalar → Atualizar a build** se o launcher pedi
 | Ocultar a [atividade no Discord](docs/pt-BR/GUIDE.md#discord-rich-presence) | Configurações → Configurações do launcher |
 
 <details>
-<summary><strong>Você usa uma versão de desenvolvimento da branch fix-chore?</strong></summary>
+<summary><strong>O que mudou na 0.9.0?</strong></summary>
 
-Estas mudanças chegaram depois da 0.8.1.
-
-- Se você preparou o jogo antes da [correção do VS para 5 a 8 jogadores](docs/pt-BR/log/controllers.md), use **Preparar jogo** de novo. Isso corrige uma falha ao sair pelo menu de pausa após a troca de pista.
-- Em **Mods RomFS → Explorar GameBanana**, procure e instale mods. Escolha [Usar como → Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter o piloto ou a peça original ao lado do mod. Os jogadores em outros PCs veem o original. As variantes ficam desativadas no CTGP e no modo para 5 a 8 jogadores.
+- Em **Mods RomFS → Explorar GameBanana**, procure e instale mods em ZIP, RAR e 7Z. Escolha [Usar como → Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter o piloto ou a peça original ao lado do mod. No jogo, selecione o piloto ou pressione **X** na peça. Os outros PCs veem o original. As variantes aceitam até quatro jogadores locais e ficam desativadas no CTGP.
+- A **tela dividida** ajusta a renderização ao número de jogadores. A [correção do VS para 5 a 8 jogadores](docs/pt-BR/log/controllers.md) evita uma falha ao sair após a troca de pista. Conclua a atualização da compilação para aplicar a correção.
 - Para jogar sem abrir o Spacewar, desative **Integração com a Steam** em **Configurações → Configurações do launcher**. Se a Steam já estiver conectada, reinicie o launcher.
 
 </details>
@@ -89,8 +87,8 @@ A [GPL-3.0-or-later](LICENSE) cobre o código do projeto. Os colaboradores mant�
 
 O projeto é independente, sem afiliação nem endosso da Nintendo ou da Valve. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo. Mario Kart e outros nomes pertencem aos respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.8.1
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.8.1/MK8-online-0.8.1-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.0
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz

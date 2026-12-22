@@ -120,6 +120,8 @@ cargo test --workspace --locked
 
 Use um ambiente virtual com Python 3.12. No Windows, os testes procuram `target/release/Launcher.exe`. No Linux, execute antes `export MK8_LAUNCHER_EXE="$PWD/target/release/Launcher"`. Para usar outro caminho, ajuste a mesma variável.
 
+Os testes de importação de mods também exigem o ambiente Python do projeto em `local/python`. Baixe as versões fixadas com `python scripts/fetch-upstream.py` e execute `.\scripts\setup-tools.ps1` no Windows ou `python3.12 scripts/setup-linux.py` no Linux. Rode os comandos do navegador abaixo em um ambiente de desenvolvimento separado.
+
 ```sh
 cargo build --release --locked -p mk8-online
 python -m pip install playwright

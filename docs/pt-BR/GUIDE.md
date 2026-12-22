@@ -2,7 +2,7 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)**
 
-Primeira vez aqui? [Baixe o launcher](../../README.pt-BR.md#download) ou siga as [instruções para Linux](LINUX.md). Este guia também cobre recursos da branch `fix-chore` que chegaram depois do teste público 0.8.1. Consulte o [estado técnico](STATUS.md) para saber o que já foi testado.
+Primeira vez aqui? [Baixe o launcher](../../README.pt-BR.md#download) ou siga as [instruções para Linux](LINUX.md). Este guia cobre o [teste público da versão 0.9.0](../releases/0.9.0.md). Consulte o [estado técnico](STATUS.md) para saber o que já foi testado.
 
 - **Primeiros passos** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Saves](#importar-saves) · [Atualização e modo portátil](#atualização-modo-portátil-e-desinstalação)
 - **Configurações** — [Gráficos](#gráficos) · [Controles](#controles) · [Menu F1 e áudio](#menu-do-jogo-e-configurações) · [Discord](#discord-rich-presence)
@@ -56,13 +56,13 @@ O Discord Rich Presence vem ativado: enquanto você joga, o Discord mostra **Jog
 **Atualizar uma cópia portátil do Windows.** Mantenha `portable.txt` e `portable/` no lugar. A pasta contém seus saves, configurações e compilações.
 
 - **Até a versão 0.8.1** — Escolha **Suporte → Baixar ZIP portátil** ou [baixe o novo ZIP](https://github.com/Vnnc1/MK8-online/releases). Feche o jogo e o launcher e substitua apenas o `Launcher.exe` pelo arquivo do novo ZIP.
-- **Quando a opção Atualizar agora estiver disponível** — Em **Suporte**, selecione **Atualizar agora**. O launcher confere o SHA-256 do ZIP, substitui os arquivos e abre de novo. Se a nova versão não abrir, ele restaura a anterior.
+- **A partir da 0.9.0** — Em **Suporte**, selecione **Atualizar agora**. O launcher confere o SHA-256 do ZIP, substitui os arquivos e abre de novo. Se a nova versão não abrir, ele restaura a anterior.
 
 Depois de atualizar, escolha **Atualizar a build** se o launcher pedir.
 
 **Mover ou fazer backup de uma cópia portátil.** Abra o launcher uma vez antes de movê-lo. Em **Suporte → Modo portátil**, escolha **Abrir pasta portátil**. Feche o jogo e o launcher e copie ou mova a pasta inteira, incluindo `Launcher.exe`, `portable.txt` e `portable/`. Abra a cópia no novo local para corrigir os caminhos internos e o ambiente Python. O launcher guarda os metadados anteriores em `portable/.relocation-backups/`. Aponte os atalhos da área de trabalho ou da Steam para o novo executável. Arquivos selecionados fora de `portable/` continuam nos caminhos originais. Se usar `--data-dir` fora da pasta portátil, faça backup dessa pasta separadamente e mantenha o atalho apontando para ela.
 
-**Espaço em disco no Windows.** Na `fix-chore`, uma nova importação do jogo base e da atualização 4.0.1 guarda os recursos usados pelo jogo em uma única pasta. No modo portátil com a pasta de dados padrão, ela fica em `portable/data/imports/mk8-4.0.1/extracted/romfs`. Uma instalação em NTFS ocupou **12,83 GiB em disco** após a preparação. A soma dos tamanhos dos arquivos por caminho foi **12,93 GiB**. A medição inclui o launcher, as ferramentas e os caches de compilação. Os pacotes de origem estavam em outra pasta e não havia DLC instalada. Reserve os 28 GiB livres indicados acima para a extração e a preparação.
+**Espaço em disco no Windows.** Na 0.9.0, uma nova importação do jogo base e da atualização 4.0.1 guarda os recursos usados pelo jogo em uma única pasta. No modo portátil com a pasta de dados padrão, ela fica em `portable/data/imports/mk8-4.0.1/extracted/romfs`. Uma instalação em NTFS ocupou **12,83 GiB em disco** após a preparação. A soma dos tamanhos dos arquivos por caminho foi **12,93 GiB**. A medição inclui o launcher, as ferramentas e os caches de compilação. Os pacotes de origem estavam em outra pasta e não havia DLC instalada. Reserve os 28 GiB livres indicados acima para a extração e a preparação.
 
 **Instalações existentes.** Você pode continuar jogando sem reimportar. Instalações antigas podem mostrar um RomFS em `imports` e outro em `game-data`. Na medição anterior, os dois caminhos compartilhavam 11,31 GiB de recursos do jogo por meio de links físicos do NTFS. Mantenha as duas pastas. Ao copiar uma instalação antiga para outra unidade, use uma ferramenta que preserve os links físicos para evitar a duplicação dos arquivos.
 
@@ -119,7 +119,7 @@ No Linux, os ampliadores temporais e a geração de quadros FSR 3 são compilado
 
 **Tela dividida local para 5–8 jogadores** vem desativada. Ative a opção em **Experimental**, salve e reinicie o jogo. Escolha o número de jogadores no menu multijogador. A opção só afeta partidas locais.
 
-Na branch `fix-chore`, use **Preparar jogo** de novo se a sua compilação for anterior à [correção do VS para 5 a 8 jogadores](log/controllers.md). Assim o jogo mantém os jogadores 5 a 8 registrados entre corridas e evita uma falha ao sair pelo menu de pausa após a troca de pista.
+Ao migrar da versão 0.8.1, conclua **Instalar → Atualizar a build** para aplicar a [correção do VS para 5 a 8 jogadores](log/controllers.md). Assim o jogo mantém os jogadores 5 a 8 registrados entre corridas e evita uma falha ao sair pelo menu de pausa após a troca de pista.
 
 **60 FPS em tela dividida com 3 a 8 jogadores** controla a frequência de atualização de cada tela. Com a opção desativada por padrão, a meta é de 30 FPS por tela. Com cinco a oito jogadores, o jogo alterna entre as telas 1–4 e 5–8. Ativar os 60 FPS define a meta de atualizar todas as telas a cada quadro e aumenta a carga da GPU. Se o PC atrasar, a opção de pular quadros ainda pode reduzir essa frequência.
 
@@ -139,7 +139,7 @@ Ative **F1 → Ajustes → Interface → Mostrar FPS** antes de iniciar uma corr
 
 Controles compatíveis com a SDL, teclado e controles do Switch são suportados. A Entrada Steam pode ficar ativada para o Spacewar no solo ou numa sala Steam; um controle virtual inativo da Steam deixa a vaga livre para o controle físico detectado pelo GameInput do Windows.
 
-**Controles do Wii no Windows (versões de desenvolvimento).** Pressione o botão vermelho **SYNC** do controle e escolha **Configurações → Configurações do launcher → Parear controle**. A vibração fica desativada no Wii Remote e no Wii U Pro Controller. Solte os botões que estavam pressionados durante a reconexão antes de usá-los de novo. Segure o [Wii Remote Plus](log/controllers.md#wii-remote-plus) na horizontal, com o direcional à esquerda. Pressione **2** para confirmar e **1** para voltar.
+**Controles do Wii no Windows.** Pressione o botão vermelho **SYNC** do controle e escolha **Configurações → Configurações do launcher → Parear controle**. A vibração fica desativada no Wii Remote e no Wii U Pro Controller. Solte os botões que estavam pressionados durante a reconexão antes de usá-los de novo. Segure o [Wii Remote Plus](log/controllers.md#wii-remote-plus) na horizontal, com o direcional à esquerda. Pressione **2** para confirmar e **1** para voltar.
 
 Em **Controles → Zona morta dos analógicos**, escolha de 0 a 50% para ignorar movimentos pequenos perto do centro dos dois analógicos. O ajuste vale para todos os controles e o padrão é 10%. A opção fica no launcher e no menu F1 durante o jogo.
 
@@ -195,7 +195,7 @@ O botão **Info** do menu principal abre a janela local **How to Play**, com con
 
 No launcher, **Configurações** reúne vídeo, áudio, ícones dos botões, ordem dos controles e mapeamento de teclado e controle. O arquivo `user-no-mii/mk8d.ini` é o mesmo do menu F1. **Jogar → Idioma** oferece as opções Espanhol (Espanha), Espanhol (América Latina) e Português (Portugal). **Salvar configurações** aplica as alterações no próximo início. **Recarregar do jogo** lê os valores gravados pelo menu F1. Não é possível salvar enquanto o jogo ou uma preparação usa os dados.
 
-Para trocar uma tecla, abra **Configurações → Configurações do jogo → Controles** no launcher e selecione um comando. Na branch `fix-chore`, **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla.
+Para trocar uma tecla, abra **Configurações → Configurações do jogo → Controles** no launcher e selecione um comando. **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla.
 
 No **F1 → Ajustes** nativo, escolha o monitor e a apresentação em **Tela** e a saída em **Áudio**. Feche o jogo e reabra pelo launcher para aplicar essas opções e o filtro anisotrópico em **Gráficos**. O número do monitor segue a ordem do SDL e pode mudar ao reconectar as telas. Saídas de áudio com nomes iguais compartilham uma opção. Se a saída não estiver disponível, o jogo tenta a padrão. A apresentação automática preserva a preferência por Mailbox. VSync usa FIFO. Imediato pode causar cortes na imagem. Modos indisponíveis usam FIFO. `LARECOMP_VK_PRESENT` tem prioridade.
 
@@ -254,7 +254,7 @@ A medição só abre uma conexão com cada servidor de jogo e não envia dados s
 
 ## Salas Steam com amigos
 
-Na branch `fix-chore`, você pode jogar sem abrir o Spacewar. Desative **Configurações → Configurações do launcher → Integração com a Steam**. Se a Steam já estiver conectada, reinicie o launcher. Para usar as salas Steam, ative a integração de novo.
+Você pode jogar sem abrir o Spacewar. Desative **Configurações → Configurações do launcher → Integração com a Steam**. Se a Steam já estiver conectada, reinicie o launcher. Para usar as salas Steam, ative a integração de novo.
 
 Cada jogador precisa do próprio jogo preparado (mesma versão 4.0.1 e configuração de DLC, com CTGP Deluxe desativado), de um Mii e da Steam aberta. Abra **Online → Steam** para ver convites e salas. A Steam mostra o launcher como **Spacewar** (AppID 480, o aplicativo de testes da Steam). O launcher lista as salas de MK8-online de amigos conforme a presença deles na Steam fica disponível. Escolha **Entrar** ou aceite um convite para se conectar à sala Steam antes de o anfitrião aparecer na lista LAN do jogo.
 
@@ -291,9 +291,7 @@ Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do 
 
 ## Mods de RomFS
 
-**Usa a versão 0.8.1?** Abra **Jogar → Conteúdo adicional → Mods RomFS**. Escolha **Instalar de um ZIP**, dê um nome ao mod e selecione o arquivo. Você também pode usar **Abrir pasta de mods** para instalar manualmente em `<nome do mod>/romfs/`. Ative o mod antes de iniciar o jogo.
-
-**Na branch `fix-chore`**, você também pode explorar o GameBanana, instalar arquivos RAR e 7Z e usar [variantes nativas](#variantes-cosméticas-nativas).
+Na versão 0.9.0, você pode explorar o GameBanana, instalar arquivos RAR e 7Z e usar [variantes nativas](#variantes-cosméticas-nativas).
 
 **Explorar GameBanana** abre o catálogo público de MK8 Deluxe em **Jogar → Conteúdo adicional → Mods RomFS**. Ao abrir o catálogo, o launcher consulta o GameBanana para obter a lista e as imagens. A pesquisa envia o título e os filtros. Os mods locais continuam disponíveis sem internet.
 
@@ -324,7 +322,7 @@ Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e p
 
 ### Variantes cosméticas nativas
 
-Nas compilações de desenvolvimento com o seletor, uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
+Uma aparência alternativa de personagem ou veículo usa a posição e os atributos do original. Prepare o MK8 Deluxe 4.0.1 uma vez com um launcher compatível. Se a biblioteca do jogo for anterior ao seletor, escolha **Instalar → Atualizar a build** para fazer uma preparação completa. As substituições mantêm o comportamento anterior até você mudar a opção **Usar como**. Depois, basta trocar os mods e reiniciar o jogo.
 
 1. Abra **Jogar → Conteúdo adicional → Mods RomFS**. Instale um ZIP, RAR ou 7Z de confiança ou use uma pasta existente. Os mods importados começam desativados. A coluna **Ativo** e a ordem de carregamento independem de **Usar como**.
 2. Clique no botão em **Usar como** para analisar o mod. **Substituição** aplica os arquivos em todo o jogo. Para um piloto, kart, pneu ou planador compatível, escolha **Variante**. Em **Pilotos do pacote**, escolha os pilotos ou as cores e edite os nomes. **Selecionar visíveis** e **Desmarcar visíveis** afetam só as linhas exibidas pelo filtro. As linhas indisponíveis explicam o motivo. Salve e ative o mod.
@@ -380,7 +378,7 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | --- | --- |
 | A build parou com a mensagem `MAX_PATH` do RomFS | Instale a 0.5.0 ou mais nova, mantenha a mesma pasta de dados e tente de novo em **Instalar → Preparar jogo**. O trabalho concluído é reaproveitado. |
 | O jogo fecha inesperadamente | O launcher mostra a última mensagem fatal do runtime e guarda um ZIP de diagnóstico em **Suporte**. Anexe-o a uma issue. |
-| O launcher abre com a janela em branco no Ubuntu | As versões de desenvolvimento incluem uma [correção na inicialização](STATUS.md) que dispensa recompilar o jogo. |
+| O launcher abre com a janela em branco no Ubuntu | A versão 0.9.0 inclui uma [correção na inicialização](STATUS.md) que dispensa recompilar o jogo. |
 | Uma correção da versão nova não aparece | Escolha **Atualizar a build** em **Instalar → Preparar jogo**. A maioria das correções do runtime exige recompilação. |
 | Engasgo na primeira vez que um efeito aparece | Esperado com cache de shaders frio; o cache em disco ajuda nas corridas seguintes. |
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
