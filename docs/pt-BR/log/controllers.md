@@ -2,6 +2,14 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Saída da segunda corrida VS com cinco a oito jogadores — 21/12/2026
+
+Com seis jogadores locais na 4.0.1, conclua Wii Mushroom Gorge, escolha Wii Rainbow Road e saia pelo menu de pausa normal. No Windows, tanto `1f9df8ab` quanto `9c73a2d8` falharam em `main+0x552240` ao ler o endereço `0x50` para o quinto jogador. A primeira corrida isolada não provocou a falha. A reprodução com comandos simulados deu o mesmo resultado.
+
+A volta à seleção de pista chamava `main+0x869180` com quatro jogadores. O quinto e o sexto já estavam sem entradas antes da pausa. O adaptador agora usa a quantidade selecionada (5–8) nessa chamada em `main+0x4fa260`. Uma cópia separada em `main+0x551b70` só comporta quatro registros. O limite nessa cópia impede que os índices seguintes sobrescrevam o registro do primeiro jogador. A corrida mantém todos os jogadores. É preciso preparar o jogo de novo para aplicar as duas mudanças.
+
+Após a correção, a mesma sequência com seis jogadores voltou ao menu no Windows e no Ubuntu. O quinto e o sexto jogadores continuaram controlando karts distintos na segunda pista. O Ubuntu também passou de Thwomp Ruins a N64 Yoshi Valley. No Windows, o quinto jogador conseguiu pausar e sair em Mario Kart Stadium pelo launcher offline. O teste compilado dos hooks cobre contagens de 0 a 9 e a seleção explícita de quatro jogadores. Ainda falta repetir o teste com controles físicos.
+
 ## Controles escondidos pelo Steam Input no online — 21/12/2026
 
 Na 0.8.1, o controle de um jogador funcionava offline, mas no online o jogo só respondia ao teclado. O log offline dele mostrava o controle (3537:1010) apenas como dispositivo do GameInput do Windows. Desde a 0.8.1, o launcher remove `SteamAppId` e `SteamGameId` dos jogos do Infinity e do Rustendo no Windows, para manter fora o gravador de shaders da Steam, e o runtime só iniciava a leitura pelo GameInput quando um deles existia.

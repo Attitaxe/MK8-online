@@ -165,14 +165,20 @@ static int mk8r_flag(const char *name) {
     const char *v = getenv(name);
     return v && *v && strcmp(v, "0") != 0;
 }
-static bool mk8r_on(void) {
-    if (mk8r_state >= 0) return mk8r_state;
+static bool mk8r_eligible(const char **why) {
     const char *v = getenv("MK8_PARALLEL_RECORD");
     bool want = v ? strcmp(v, "0") != 0 : mk8r_flag("MK8_EIGHT_PLAYERS");
-    const char *why = NULL;
     if (want && (mk8r_flag("MK8_DLSS") || mk8r_flag("MK8_DLSS_FG") || mk8r_flag("MK8_FSR4") || mk8r_flag("MK8_FSR_FG") ||
-                 mk8r_flag("MK8_FSR4_CAPTURE")))
-        want = false, why = " (DLSS / FSR on)";
+                 mk8r_flag("MK8_FSR4_CAPTURE"))) {
+        if (why) *why = " (DLSS / FSR or depth capture)";
+        return false;
+    }
+    return want;
+}
+static bool mk8r_on(void) {
+    if (mk8r_state >= 0) return mk8r_state;
+    const char *why = NULL;
+    bool want = mk8r_eligible(&why);
     if (want && mk8_cr_enabled()) want = false, why = " (MK8_OCCL_GPU on)";
     if (want) {
         const char *t = getenv("MK8_RECORD_THREADS"), *s = getenv("MK8_RECORD_SEG");

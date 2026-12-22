@@ -2,6 +2,54 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Inicialização das threads gráficas
+
+O teste serial dos pacotes de desenho passou a conferir o pipeline escolhido pelo renderizador preparado (`mk8_gpl_use`). Depois da correção do teste, `MK8_DRAW_PACKET_TSAN=1` no Ubuntu mostrou duas condições de corrida nas caches sem sincronização da prioridade e do número de núcleos disponíveis. Como as consultas ocorrem na inicialização, cada thread agora lê os valores diretamente. Os limites das threads e o comportamento de `MK8_BUILD_PRIORITY=0` continuam iguais.
+
+O teste com quatro threads passou por 100 rodadas com o ThreadSanitizer. A comparação serial, as verificações de memória e comportamento indefinido e o teste sem janela com `MK8_DRAW_PACKET_VULKAN=1` também passaram. No Windows foram verificadas a afinidade do processo e a reutilização de pipelines.
+
+## Medição em tela dividida
+
+O escalonador da 4.0.1 em `main+0xafecc8` informa a decisão final de cada câmera ocupada uma vez por ciclo. O estado 1 reutiliza a imagem. Os estados 0 e 2 pedem uma nova imagem. `[mk8:views]` informa a média por jogador em pelo menos um segundo, antes da apresentação e da geração de quadros. A meta vem do intervalo do jogo antes de pular quadros. Mudar a quantidade de jogadores ou a meta reinicia a amostra. Após dois segundos sem amostra, o F1 mostra um traço. Bibliotecas antigas do jogo não fornecem essa medição.
+
+Em Mario Kart Stadium para quatro no Windows, uma amostra a 60 Hz teve 240 imagens novas em 240. A 30 Hz foram 122 em 244. Com o salto adaptativo em 2×, foram 116 em 232 com meta de 60 Hz. A contagem para três jogadores exclui a quarta tela vazia. A velocidade em `[mk8:perf]` continua sendo uma estimativa baseada no tempo de quadro.
+
+Com `LARECOMP_VK_PROF`, o histograma de passes usa o tamanho final do executor preparado e informa os índices fora da faixa separadamente. Windows e Ubuntu registraram fins de passe nas linhas 7307 e 7638, antes fora da tabela. No Windows, um registro de `LARECOMP_GPUPROF_AT` a 60 Hz perdeu 86 marcas após a 511ª. O log sinaliza os registros incompletos e conta as marcas omitidas. Exclua esses registros do cálculo do tempo total da GPU por quadro.
+
+Com **Mostrar FPS** ativo, a frequência aparece no contador durante a corrida. O contador deixa espaço para os itens de dois a quatro jogadores e fica entre as telas centrais com sete ou oito. Com cinco ou seis jogadores, a taxa de saída fica em uma linha separada para deixar visíveis os itens do jogador 3 mesmo com a fonte mais larga do Linux. Na pausa do multijogador local, os contadores ficam ocultos para que todos vejam seus controles. Testes com seis jogadores em 768×432 no Windows e no Ubuntu conferiram os itens, a pausa e a retomada. O F1 continua abrindo a pausa normal durante a corrida.
+
+## Tela dividida local
+
+Com os 60 FPS ativados e três ou quatro jogadores locais na corrida, `chunk_submit.py` envia o trabalho a cada 300 desenhos. O código consulta a contagem local já existente no início de cada lista de comandos. Na transição entre menu e corrida, zera a contagem parcial e mantém identificadores únicos na cache de vértices. A opção de 5–8 jogadores continua selecionando 300 na abertura. Um valor explícito de `MK8_SUBMIT_DRAWS` tem prioridade nos dois casos, incluindo 0 para desativar os lotes.
+
+MK8 4.0.1, Mario Kart Stadium, quatro controles simulados, 1920×1080 nativos, bloom ligado, salto e geração de quadros desligados. Cada execução usou uma cópia privada do mesmo save e da mesma cache aquecida na respectiva máquina. A única captura de tela foi no final. A usou `1f9df8ab`, B mudou apenas o envio. As seções de código do jogo coincidiram no Windows. No Ubuntu cada par usou a mesma biblioteca do jogo.
+
+| Máquina | Mediana de FPS, A → B | Mediana da espera por quadro, A → B | Tempo de quadro p99 com perfil, A → B |
+| --- | ---: | ---: | ---: |
+| Windows, GPU Intel integrada do Core Ultra 9 275HX | 45,4 → 59,9 | 10,22 → 0,30 ms | 33,27 → 22,17 ms |
+| VM Ubuntu 24.04, GeForce GTX 1650 SUPER | 32,3 → 42,0 | 9,24 → 1,00 ms | 50,24 → 34,22 ms |
+
+FPS e espera usam intervalos completos de dois segundos do log entre os quadros 406 e 1016 da pista, com três execuções de cada versão na ordem AB BA AB. O p99 usa um par BA separado com perfil nos 611 quadros. As medições cobrem a largada, excluem a transição de carregamento e não medem o relógio da corrida nem comparam com emuladores. Lotes menores também aumentaram as alocações temporárias de upload.
+
+## Tamanho dos lotes e relógio da corrida
+
+Uma segunda comparação em `9e9b41e7` manteve em cada máquina o executável, o save, o driver e as caches aquecidas de pipelines e de tradução. O teste silencioso `four-player` confirmou a GPU, as quatro câmeras atualizadas e a resolução nativa de 1080p no mesmo trecho de Mario Kart Stadium descrito acima. As três ordens foram 0/300/600, 600/0/300 e 300/600/0 desenhos. Zero desativa os lotes. FPS, espera e pedidos de upload são medianas das execuções sem perfil.
+
+| Máquina | Desenhos por lote | FPS | Espera por quadro | Pedidos de upload por quadro | Cópia | Preparação dos descritores | Alocação dos descritores |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows, Intel | 0 | 41,19 | 10,77 ms | 0,87 MiB | 1,90 ms | 2,19 ms | 0,75 ms |
+| | 300 | 55,02 | 3,38 ms | 1,92 MiB | 2,21 ms | 2,28 ms | 0,71 ms |
+| | 600 | 58,03 | 1,27 ms | 1,72 MiB | 2,12 ms | 2,23 ms | 0,76 ms |
+| VM Ubuntu, GTX 1650 SUPER | 0 | 31,63 | 9,41 ms | 0,87 MiB | 3,83 ms | 4,75 ms | 1,74 ms |
+| | 300 | 41,98 | 1,03 ms | 1,88 MiB | 4,65 ms | 5,01 ms | 1,83 ms |
+| | 600 | 42,78 | 1,60 ms | 1,65 MiB | 4,41 ms | 4,81 ms | 1,77 ms |
+
+O contador de upload soma o espaço solicitado. Ele não identifica cópias redundantes nem o pico de uso de memória. As últimas três colunas mostram tempos exclusivos de CPU por quadro em intervalos de 480 quadros entre amostras cumulativas de `MK8_DRAW_PROFILE`, em execuções separadas. A instrumentação aumenta o tempo de gravação dos comandos. As verificações de vida útil dos buffers de upload foram mantidas.
+
+Para conferir o relógio de forma independente, com quatro jogadores em Battle Stadium, o cronômetro caiu 30 segundos entre os quadros 4300 e 6100. Sem lotes e com lotes de 300 desenhos, respectivamente, a soma dos tempos de 1.800 quadros foi de 32,47 e 30,53 segundos no Windows, 41,69 e 39,13 no Ubuntu. Cada execução incluiu capturas do cronômetro. Na máquina com Ubuntu o relógio do jogo ainda ficou lento nessa configuração.
+
+Com 600 desenhos houve menos pedidos de espaço temporário. As faixas de FPS em Mario Kart Stadium se sobrepuseram às da opção automática nos dois PCs. Em uma verificação adicional em Battle Stadium com quatro jogadores, os ajustes do runtime e a correção do VS, o envio automático a cada 300 desenhos atingiu 58,54 FPS no Windows e 48,67 no Ubuntu. Forçar 600 desenhos rendeu 54,90 e 46,26 FPS nos mesmos 1.798 quadros. Com três jogadores em Mario Kart Stadium, 300 também foi mais rápido no Windows e o resultado foi próximo no Ubuntu. Essas verificações de uma execução por opção favorecem manter 300 como padrão.
+
 ## Tradutor em paralelo (item 7 do plano): sem ganho neste PC, não alterado — 2026-12-20
 
 A tradução roda numa thread dedicada (`g_tq = jobq_create(1)`) e as faltas pegam `translate_lock`. Uma auditoria de `nvn/maxwell` mostrou que ele já é reentrante: seus buffers de trabalho são por thread (o compile-ahead do upstream traduzia ao lado do jogo), seus únicos globais são valores de depuração e `maxwell_gmem_no_import` (definido uma vez na criação do dispositivo), e o pacote (`translation_cache.c`) tem lock próprio. Duas threads traduzindo o mesmo shader inédito o gravariam duas vezes (sem deduplicação do que está em andamento).

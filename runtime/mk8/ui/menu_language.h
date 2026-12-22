@@ -24,6 +24,7 @@ static inline const char *mk8_menu_label(Mk8MenuLanguage language, Mk8MenuLabel 
 static inline const char *mk8_setting_title(Mk8MenuLanguage lang, const char *label) {
     if (lang==MK8_MENU_EN) return label;
     static const Mk8MenuLabel titles[]={
+        {"Menu theme","Tema do menu","Tema del menú"},
         {"Aspect ratio","Proporção da imagem","Relación de aspecto"},
         {"Driving camera distance","Distância da câmera","Distancia de cámara"},
         {"Split-screen 60 FPS","Tela dividida a 60 FPS","Pantalla dividida 60 FPS"},
@@ -56,6 +57,8 @@ static inline const char *mk8_setting_title(Mk8MenuLanguage lang, const char *la
         {"Reset these bindings","Redefinir comandos","Restablecer controles"},
         {"Sound","Som","Sonido"}, {"System language","Idioma do sistema","Idioma del sistema"},
         {"Button prompts","Ícones dos botões","Iconos de botones"},
+        {"Display","Tela","Pantalla"}, {"Rendering","Renderização","Renderizado"},
+        {"Game","Jogo","Juego"},
         {"Controls","Controles","Controles"}, {"Menu","Menu","Menú"},
     };
     for(unsigned i=0;i<sizeof titles/sizeof *titles;i++)
@@ -69,8 +72,49 @@ static inline const char *const *mk8_theme_labels(Mk8MenuLanguage language) {
     };
     return labels[language];
 }
-static const Mk8MenuLabel mk8_theme_title={"Menu theme","Tema do menu","Tema del menú"};
-static const Mk8MenuLabel mk8_theme_help={"Changes the menu and notifications.","Altera o menu e as notificações.","Cambia el menú y las notificaciones."};
+static inline const char *mk8_setting_value(Mk8MenuLanguage lang, const char *value) {
+    if (lang==MK8_MENU_EN) return value;
+    static const Mk8MenuLabel values[]={
+        {"On","Sim","Sí"}, {"Off","Não","No"}, {"Auto","Automático","Automático"},
+        {"Stereo","Estéreo","Estéreo"}, {"5.1 Surround","Surround 5.1","Envolvente 5.1"},
+        {"Stretch","Esticar","Estirar"},
+        {"Ultrawide (experimental)","Ultrapanorâmico (experimental)","Ultrapanorámico (experimental)"},
+        {"Match display","Igual à tela","Igual a la pantalla"}, {"Dynamic","Dinâmica","Dinámica"},
+        {"Game default","Padrão do jogo","Por defecto del juego"},
+        {"Japanese","Japonês","Japonés"}, {"English","Inglês","Inglés"}, {"Spanish","Espanhol","Español"},
+        {"French","Francês","Francés"}, {"German","Alemão","Alemán"}, {"Italian","Italiano","Italiano"},
+        {"Dutch","Holandês","Neerlandés"}, {"Russian","Russo","Ruso"}, {"Korean","Coreano","Coreano"},
+        {"Chinese (Simplified)","Chinês simplificado","Chino simplificado"},
+        {"Chinese (Traditional)","Chinês tradicional","Chino tradicional"},
+        {"(none)","(nenhum)","(ninguno)"}, {"(unnamed key)","(tecla sem nome)","(tecla sin nombre)"},
+        {"Controller","Controle","Mando"}, {"Keyboard","Teclado","Teclado"},
+        {"Left stick","Analógico esquerdo","Palanca izquierda"},
+        {"Right stick","Analógico direito","Palanca derecha"},
+        {"Left stick press","Pressionar analógico E","Pulsar palanca izq."},
+        {"Right stick press","Pressionar analógico D","Pulsar palanca der."},
+        {"D-pad Up","Direcional para cima","Cruceta arriba"},
+        {"D-pad Down","Direcional para baixo","Cruceta abajo"},
+        {"D-pad Left","Direcional à esquerda","Cruceta izquierda"},
+        {"D-pad Right","Direcional à direita","Cruceta derecha"},
+        {"Left stick Up","Analógico E para cima","Palanca izq. arriba"},
+        {"Left stick Down","Analógico E para baixo","Palanca izq. abajo"},
+        {"Left stick Left","Analógico E à esquerda","Palanca izq. izquierda"},
+        {"Left stick Right","Analógico E à direita","Palanca izq. derecha"},
+        {"Right stick Up","Analógico D para cima","Palanca der. arriba"},
+        {"Right stick Down","Analógico D para baixo","Palanca der. abajo"},
+        {"Right stick Left","Analógico D à esquerda","Palanca der. izquierda"},
+        {"Right stick Right","Analógico D à direita","Palanca der. derecha"},
+    };
+    for(unsigned i=0;i<sizeof values/sizeof *values;i++)
+        if(!strcmp(value,values[i].en)) return mk8_menu_label(lang,values[i]);
+    return value;
+}
+
+static inline const char *mk8_shader_status(Mk8MenuLanguage lang, int state) {
+    if (state==2) return mk8_menu_text(lang,"Prepared","Pronto","Listo");
+    if (state==1) return mk8_menu_text(lang,"Preparing (%d)","Preparando (%d)","Preparando (%d)");
+    return mk8_menu_text(lang,"Starts with the game","Inicia com o jogo","Empieza con el juego");
+}
 
 enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_INSTALLED, MENU_RESUME, MENU_ONLINE, MENU_PAGE_COUNT };
 static const Mk8MenuLabel mk8_menu_pages[MENU_PAGE_COUNT] = {

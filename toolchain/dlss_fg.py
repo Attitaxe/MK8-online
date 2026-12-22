@@ -35,11 +35,6 @@ def prepare_exec(runtime):
     gate = _mk8_dlss_fg_enabled()
     text = _replace(
         text,
-        'if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG")) && g_pass_depth',
-        f'if ((getenv("MK8_FSR4_CAPTURE") || getenv("MK8_FSR_FG") || {gate}) && g_pass_depth',
-        'DLSS-G depth capture condition')
-    text = _replace(
-        text,
         'if (getenv("MK8_FSR4") || getenv("MK8_DLSS") || getenv("MK8_FSR_FG")) {',
         f'if (getenv("MK8_FSR4") || getenv("MK8_DLSS") || getenv("MK8_FSR_FG") || {gate}) {{',
         'DLSS-G main-draw matrix scan condition')

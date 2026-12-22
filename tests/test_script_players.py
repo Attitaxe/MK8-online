@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'toolchain'))
 import script_players  # noqa: E402
+from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
 
 # The upstream fragments the patch replaces, in the order they appear in runtime/hle/input.c.
 UPSTREAM = ('#define EXTRA_PADS 3\n' + script_players.DECLARED +
@@ -58,14 +59,15 @@ class PatchTests(unittest.TestCase):
             script_players.patch(UPSTREAM.replace('(i == 0 && script2_on())', '(i == 0 && other())'))
 
 
-@unittest.skipUnless(shutil.which('cc'), 'needs a C compiler')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() if WINDOWS else shutil.which('cc'), 'needs a C compiler')
 class ParserTests(unittest.TestCase):
     def run_frame(self, frame, env):
         with tempfile.TemporaryDirectory() as folder:
-            source, exe = Path(folder) / 'h.c', Path(folder) / 'h'
+            source, exe = Path(folder) / 'h.c', Path(folder) / 'h.exe'
             source.write_text(HARNESS % script_players.SCRIPTED, encoding='utf-8')
-            subprocess.run(['cc', '-std=c11', '-D_POSIX_C_SOURCE=200809L', '-Wall', '-Werror', '-o', exe, source],
-                           check=True)
+            compiler = [*cc(), *TARGET_FLAGS] if WINDOWS else ['cc']
+            subprocess.run([*compiler, '-std=c11', '-D_POSIX_C_SOURCE=200809L', '-Wall', '-Werror', '-o', exe, source],
+                           env=compiler_env(), check=True)
             clean = {k: v for k, v in os.environ.items() if not k.startswith('LARECOMP_INPUT')}
             out = subprocess.run([exe, str(frame)], env={**clean, **env}, capture_output=True, text=True, check=True)
         return out.stdout.splitlines()

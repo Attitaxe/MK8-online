@@ -7,10 +7,9 @@
 #include "settings_values.h"
 #include "mk8_upscaler_choices.h"
 #include <math.h>
-#include "../ui/menu_language.h"
 #include <stdatomic.h>
 #include <SDL3/SDL.h>
-#include "wii_input.h"
+#include "paired_input.h"
 #include <string.h>
 
 #include "settings_catalog.h"
@@ -38,7 +37,6 @@ static int seen_binding=-1;
 bool mk8_settings_save_checked(void);
 void mk8_settings_window_changed(void);
 void renderer_get_scale(float *,float *);
-double output_scale_dynamic_factor(void);
 static _Atomic int native_theme = THEME_NATIVE;
 bool mk8_settings_input_native(void) { return g_settings.theme == THEME_NATIVE || g_settings.theme >= THEME_NEON; }
 bool mk8_settings_style_active(void) { return native_theme == THEME_NATIVE || native_theme >= THEME_NEON; }
@@ -50,13 +48,13 @@ void menu_notice(const char *,double);
 
 // SDL display queries belong on the window thread. Keep launch preferences
 // separate from edits so a swapchain rebuild or new movie cannot apply half a change.
-enum { MONITOR=BINDING+2*BIND_KEY_COUNT, PRESENTATION, OUTPUT, MOTION, CAMERA_VIEW, CALIBRATE, PAD_TEST, GAME_RATE, OUTPUT_RATE };
+enum { MONITOR=BINDING+2*BIND_KEY_COUNT, PRESENTATION, OUTPUT, MOTION, CAMERA_VIEW, CALIBRATE, PAD_TEST, GAME_RATE, OUTPUT_RATE, VIEW_RATE };
 bool mk8_camera_menu_enabled(void);
 unsigned mk8_camera_menu_choice(unsigned seat);
 void mk8_camera_f1_step(int direction);
 
 static struct DriftSample {
-    SDL_JoystickID pad;
+    SDL_JoystickID pad, partner;
     uint64_t start;
     float peak;
     int samples, result;
@@ -185,20 +183,30 @@ static void performance_rows(Mk8Setting *v,uint64_t now,Mk8MenuLanguage lang) {
     }
     pc_row(v,GAME_RATE,0,0,mk8_menu_text(lang,"Game frames","Quadros do jogo","Cuadros del juego"),"...",
            mk8_menu_text(lang,"Rendered FPS and mean frame time.","FPS e tempo médio por quadro.","FPS y tiempo medio por cuadro."));
-    pc_row(v+1,OUTPUT_RATE,0,0,mk8_menu_text(lang,"Output frames","Quadros de saída","Cuadros de salida"),"...",
+    pc_row(v+1,OUTPUT_RATE,0,0,g_mk8_submitted_only ?
+           mk8_menu_text(lang,"Submitted frames","Quadros enviados","Cuadros enviados") :
+           mk8_menu_text(lang,"Output frames","Quadros de saída","Cuadros de salida"),"...",
+           g_mk8_submitted_only ?
+           mk8_menu_text(lang,"Provider output count unavailable.","Sem contagem de saída do provedor.","Sin recuento de salida del proveedor.") :
            mk8_menu_text(lang,"Includes generated frames.","Inclui quadros gerados.","Incluye cuadros generados."));
+    pc_row(v+2,VIEW_RATE,0,0,mk8_menu_text(lang,"Per player","Por jogador","Por jugador"),"—",
+           mk8_menu_text(lang,"Camera updates per second / target.",
+                         "Atualizações por segundo / meta.",
+                         "Actualizaciones por segundo / meta."));
+    unsigned tenths, target;
+    if(mk8_view_rate(&tenths,&target)) snprintf(v[2].value,sizeof v[2].value,"%.1f / %u Hz",tenths/10.0,target);
     if(rates.fps>0) snprintf(v->value,sizeof v->value,"%.0f FPS  %.1f ms",rates.fps,1000/rates.fps);
     if(rates.presented>0) snprintf(v[1].value,sizeof v[1].value,"%.0f FPS",rates.presented);
 }
 
 // Measure both sticks radially, just as the shared gameplay dead zone does.
-static void measure_drift(SDL_Gamepad *g,uint64_t now) {
+static void measure_drift(SDL_Gamepad *g,SDL_Gamepad *right,uint64_t now) {
     if(!drift.start || drift.result) return;
     uint64_t elapsed=now-drift.start;
     if(elapsed<500) return;
     for(int i=0;i<4;i+=2) {
-        float x=mk8_stick_axis(g,(SDL_GamepadAxis)i);
-        float y=mk8_stick_axis(g,(SDL_GamepadAxis)(i+1));
+        float x=mk8_gamepad_axis(g,right,(SDL_GamepadAxis)i);
+        float y=mk8_gamepad_axis(g,right,(SDL_GamepadAxis)(i+1));
         drift.peak=fmaxf(drift.peak,sqrtf(x*x+y*y));
     }
     drift.samples++;
@@ -232,7 +240,7 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
            mk8_menu_text(lang,"Skip F1 slides and selection pulses.","Sem deslizes e pulsos no F1.","Sin transiciones ni pulsos en F1."));
     uint64_t now=SDL_GetTicks();
     performance_rows(&next[MK8_MENU_ADVANCED][sizes[MK8_MENU_ADVANCED]],now,lang);
-    sizes[MK8_MENU_ADVANCED]+=2;
+    sizes[MK8_MENU_ADVANCED]+=3;
     const char *views[]={mk8_menu_text(lang,"Third person","Terceira pessoa","Tercera persona"),
                          mk8_menu_text(lang,"Vehicle","Veículo","Vehículo"),
                          mk8_menu_text(lang,"Character","Personagem","Personaje")};
@@ -249,14 +257,18 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
     pc_row(v,PAD_TEST,0,0,mk8_menu_text(lang,"Controller test","Teste de controle","Probar mando"),
            mk8_menu_text(lang,"Not connected","Desconectado","Desconectado"),
            mk8_menu_text(lang,"First pad. Menu inputs still work.","1º. O menu continua ativo.","1º. El menú sigue activo."));
-    if(!pad || pad!=drift.pad) drift=(struct DriftSample){0};
-    if(!pad) return;
+    if(!pad) { drift=(struct DriftSample){0}; return; }
     SDL_LockJoysticks();
     SDL_Gamepad *g=SDL_GetGamepadFromID(pad);
     if(!g) drift=(struct DriftSample){0};
     else {
-        drift.pad=pad;
-        measure_drift(g,now);
+        SDL_Gamepad *left=mk8_pair_side(g,"mk8.pair.left");
+        SDL_Gamepad *right=left ? g : mk8_pair_side(g,"mk8.pair.right");
+        if(left) g=left;
+        SDL_JoystickID partner=right ? SDL_GetGamepadID(left ? left : right) : 0;
+        if(pad!=drift.pad || partner!=drift.partner)
+            drift=(struct DriftSample){.pad=pad,.partner=partner};
+        measure_drift(g,right,now);
         cal->enabled=true; cal->kind=SETTING_ACTION;
         if(drift.result>0) {
             snprintf(cal->value,sizeof cal->value,"%s %d%%",mk8_menu_text(lang,"Apply","Aplicar","Aplicar"),drift.result);
@@ -266,16 +278,17 @@ static void pc_rows(Mk8Setting next[][MAX_ROWS],int *sizes,SDL_JoystickID pad) {
             snprintf(cal->help,sizeof cal->help,"%s",mk8_menu_text(lang,"Keep sticks still. Select to cancel.","Não mova. Selecione para cancelar.","No muevas. Selecciona para cancelar."));
         } else snprintf(cal->value,sizeof cal->value,"%s",drift.result<0 ?
             mk8_menu_text(lang,"Retry","Tentar de novo","Reintentar") : mk8_menu_text(lang,"Start","Iniciar","Iniciar"));
+        uint32_t buttons=right ? mk8_pair_buttons(g,right) : 0;
         int b=0;
-        while(b<SDL_GAMEPAD_BUTTON_COUNT && !SDL_GetGamepadButton(g,(SDL_GamepadButton)b)) b++;
+        while(b<SDL_GAMEPAD_BUTTON_COUNT && !(right ? buttons & (1u<<b) : SDL_GetGamepadButton(g,(SDL_GamepadButton)b))) b++;
         const char *button=b<SDL_GAMEPAD_BUTTON_COUNT ? SDL_GetGamepadStringForButton((SDL_GamepadButton)b) : NULL;
-        int lt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)*100/32767;
-        int rt=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)*100/32767;
+        int lt=right ? (buttons & (1u<<PADB_LTRIGGER) ? 100 : 0) : SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)*100/32767;
+        int rt=right ? (buttons & (1u<<PADB_RTRIGGER) ? 100 : 0) : SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)*100/32767;
         if(button) snprintf(v->value,sizeof v->value,"%s",button);
         else if(lt || rt) snprintf(v->value,sizeof v->value,"LT %d%%  RT %d%%",lt,rt);
         else snprintf(v->value,sizeof v->value,"L %d,%d  R %d,%d",
-            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
-            mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,mk8_stick_axis(g,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
+            mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_LEFTX)*100/32767,mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_LEFTY)*100/32767,
+            mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_RIGHTX)*100/32767,mk8_gamepad_axis(g,right,SDL_GAMEPAD_AXIS_RIGHTY)*100/32767);
     }
     SDL_UnlockJoysticks();
 }
@@ -370,13 +383,13 @@ static void apply(Request r) {
     if(!opened) return;
     if(r.id<BINDING && !mk8_menu_option_enabled(r.id,main_menu)) return;
     if(r.id==CALIBRATE) {
-        if(!drift.pad || !SDL_GetGamepadFromID(drift.pad)) return;
+        if(!drift.pad || !SDL_GetGamepadFromID(drift.pad) || (drift.partner && !SDL_GetGamepadFromID(drift.partner))) return;
         if(drift.result>0) {
             mk8_set_stick_deadzone(drift.result);
             dirty=true;
         }
         bool start=!drift.start || drift.result<0;
-        drift=(struct DriftSample){.pad=drift.pad,.start=start ? SDL_GetTicks() : 0};
+        drift=(struct DriftSample){.pad=drift.pad,.partner=drift.partner,.start=start ? SDL_GetTicks() : 0};
         return;
     }
     if(r.id>=MONITOR) {
@@ -471,6 +484,7 @@ void mk8_settings_values_sync(void) {
     int binding_count=mapping_device==BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT;
     int family=mapping_device==BIND_DEV_PAD ? bind_label_family() : 0;
     static SDL_JoystickID pad;
+    Mk8MenuLanguage lang=mk8_menu_language();
     static char device[41];
     static uint64_t refresh_device;
     uint64_t now=SDL_GetTicks();
@@ -479,7 +493,7 @@ void mk8_settings_values_sync(void) {
         SDL_JoystickID *ids=SDL_GetGamepads(&count);
         pad=ids && count ? ids[0] : 0;
         const char *name=ids && count ? SDL_GetGamepadNameForID(ids[0]) : NULL;
-        SDL_utf8strlcpy(device,name ? name : "No controller connected",sizeof device);
+        SDL_utf8strlcpy(device,name ? name : "",sizeof device);
         SDL_free(ids);
         refresh_device=now+1000;
     }
@@ -494,33 +508,37 @@ void mk8_settings_values_sync(void) {
         v->enabled=!o || mk8_menu_option_enabled(i,main_menu);
         if(!o) {
             int slot=mk8_menu_bind_order[i-BINDING]; v->id=BINDING+mapping_device*BIND_KEY_COUNT+slot; v->kind=SETTING_BINDING;
-            snprintf(v->label,sizeof v->label,"%s",bind_input_name(slot));
-            if(capturing && cd==mapping_device && cs==slot) snprintf(v->value,sizeof v->value,"Press %s... %d",mapping_device==BIND_DEV_PAD ? "a button" : "a key",(ms+999)/1000);
-            else snprintf(v->value,sizeof v->value,"%s",mapping_device==BIND_DEV_PAD ? bind_pad_label(g_bind_pad[slot],family) : bind_key_label(g_bind_key[slot]));
-            snprintf(v->help,sizeof v->help,"%s binding. Conflicts swap.",
-                     bind_is_default_slot(mapping_device,slot) ? "Default" : "Custom");
+            snprintf(v->label,sizeof v->label,"%s",mk8_setting_value(lang,bind_input_name(slot)));
+            if(capturing && cd==mapping_device && cs==slot) {
+                const char *prompt=mapping_device==BIND_DEV_PAD ?
+                    mk8_menu_text(lang,"Press a button... %d","Pressione um botão... %d","Pulsa un botón... %d") :
+                    mk8_menu_text(lang,"Press a key... %d","Pressione uma tecla... %d","Pulsa una tecla... %d");
+                snprintf(v->value,sizeof v->value,prompt,(ms+999)/1000);
+            } else {
+                const char *name=mapping_device==BIND_DEV_PAD ? bind_pad_label(g_bind_pad[slot],family) : bind_key_label(g_bind_key[slot]);
+                snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,name));
+            }
+            snprintf(v->help,sizeof v->help,"%s",bind_is_default_slot(mapping_device,slot) ?
+                mk8_menu_text(lang,"Default binding. Conflicts swap.","Padrão. Conflitos trocam os comandos.","Original. Los conflictos se permutan.") :
+                mk8_menu_text(lang,"Custom binding. Conflicts swap.","Alterado. Conflitos trocam os comandos.","Personalizado. Se permutan conflictos."));
             continue;
         }
-        snprintf(v->label,sizeof v->label,"%s",mk8_setting_title(mk8_menu_language(),o->label)); snprintf(v->help,sizeof v->help,"%s",o->help);
-        if (v->id==MK8_MENU_THEME) {
-            Mk8MenuLanguage lang=mk8_menu_language();
-            snprintf(v->label,sizeof v->label,"%s",mk8_menu_label(lang,mk8_theme_title));
-            snprintf(v->help,sizeof v->help,"%s",mk8_menu_label(lang,mk8_theme_help));
-        }
+        snprintf(v->label,sizeof v->label,"%s",mk8_setting_title(lang,o->label));
+        snprintf(v->help,sizeof v->help,"%s",mk8_menu_label(lang,o->help));
         if(v->id==SHADERS) {
             AheadStatus a=shader_ahead_status(); v->kind=SETTING_INFO; v->enabled=false;
-            snprintf(v->value,sizeof v->value,a.state==2 ? "Prepared" : a.state==1 ? "Preparing (%d)" : "Starts with the game",a.items);
+            snprintf(v->value,sizeof v->value,mk8_shader_status(lang,a.state),a.items);
         } else if(v->id==MK8_MENU_UPSCALER) {
             Mk8Upscalers list=mk8_upscaler_choices(g_settings.upscaler);
             v->maximum=list.count-1; v->current=list.selected;
             snprintf(v->value,sizeof v->value,"%s",list.names[list.selected]);
             if (list.linux_fsr) {
-                Mk8MenuLanguage lang=mk8_menu_language();
                 snprintf(v->label,sizeof v->label,"%s",mk8_menu_text(lang,
                     "Fallback upscaler","Ampliação alternativa","Escalado alternativo"));
                 snprintf(v->help,sizeof v->help,"%s %s",mk8_menu_text(lang,
                     "Launcher requested FSR","O launcher solicitou FSR","El lanzador solicitó FSR"),list.linux_fsr);
-            } else if (list.count>2) snprintf(v->help,sizeof v->help,"Reopen game to load a new provider.");
+            } else if (list.count>2) snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(lang,
+                "Reopen game to load a new provider.","Reabra o jogo para trocar o provedor.","Reabre el juego para cambiar proveedor."));
         } else if(v->id==VOLUME) {
             v->kind=SETTING_NUMBER; v->current=mk8_settings_volume_percent(); v->minimum=MK8_VOLUME_MIN; v->maximum=MK8_VOLUME_MAX;
             snprintf(v->value,sizeof v->value,"%d%%",v->current);
@@ -537,14 +555,14 @@ void mk8_settings_values_sync(void) {
             snprintf(v->value,sizeof v->value,"%d%%",v->current);
         } else if(v->id==DEVICE) {
             v->current=mapping_device; v->maximum=1;
-            if (*device) snprintf(v->help,sizeof v->help,"%s",device);
-            snprintf(v->value,sizeof v->value,"%s",mapping_device==BIND_DEV_PAD ? "Controller" : "Keyboard");
+            if (opened) snprintf(v->help,sizeof v->help,"%s",*device ? device :
+                mk8_menu_text(lang,"No controller connected","Nenhum controle conectado","Ningún mando conectado"));
+            snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,mapping_device==BIND_DEV_PAD ? "Controller" : "Keyboard"));
         } else if(v->id==RESET) {
-            v->kind=SETTING_RESET; snprintf(v->value,sizeof v->value,"Restore defaults");
+            v->kind=SETTING_RESET; snprintf(v->value,sizeof v->value,"%s",mk8_menu_text(lang,"Restore defaults","Restaurar padrão","Restaurar valores"));
         } else if(o->toggle) {
             v->maximum=1; v->current=__atomic_load_n(o->toggle,__ATOMIC_RELAXED);
-            snprintf(v->value,sizeof v->value,"%s",v->current ? mk8_menu_text(mk8_menu_language(),"On","Sim","Sí") :
-                     mk8_menu_text(mk8_menu_language(),"Off","Não","No"));
+            snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,v->current ? "On" : "Off"));
 #ifdef _WIN32
             if (v->id==MK8_MENU_DUALSENSE_HD) {
                 bool verified=g_settings.dualsense_verified;
@@ -556,19 +574,19 @@ void mk8_settings_values_sync(void) {
             int index=mk8_menu_choice_index(v->id);
             v->maximum=o->count-1;
             if(index>=0) {
-                const char *const *names=v->id==MK8_MENU_THEME ? mk8_theme_labels(mk8_menu_language()) : o->names;
-                v->current=index; snprintf(v->value,sizeof v->value,"%s",names[index]);
+                const char *const *names=v->id==MK8_MENU_THEME ? mk8_theme_labels(lang) : o->names;
+                v->current=index; snprintf(v->value,sizeof v->value,"%s",mk8_setting_value(lang,names[index]));
             }
-            else snprintf(v->value,sizeof v->value,"Custom (%d)",*o->choice);
+            else snprintf(v->value,sizeof v->value,mk8_menu_text(lang,"Custom (%d)","Personalizado (%d)","Personalizado (%d)"),*o->choice);
         }
         if (v->id==MK8_MENU_RESOLUTION && opened) {
             float sx,sy; renderer_get_scale(&sx,&sy);
-            if (g_settings.res_mode==RES_DYNAMIC)
-                snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f (%.0f%%).",1920.f*sx,1080.f*sy,100.0*output_scale_dynamic_factor());
-            else snprintf(v->help,sizeof v->help,"Rendering %.0fx%.0f.",1920.f*sx,1080.f*sy);
+            // The requested dynamic factor can differ from the aligned target size.
+            snprintf(v->help,sizeof v->help,mk8_menu_text(lang,"Rendering %.0fx%.0f.",
+                    "Renderizando %.0fx%.0f.","Renderizado a %.0fx%.0f."),1920.f*sx,1080.f*sy);
         }
-        if(!v->enabled && o->availability==MK8_MENU_ON_RESTART) {
-            snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(mk8_menu_language(),"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
+        if(!v->enabled && o->availability!=MK8_MENU_ALWAYS) {
+            snprintf(v->help,sizeof v->help,"%s",mk8_menu_text(lang,"Exit the race to modify.","Saia da corrida para alterar.","Sal de la carrera para cambiarlo."));
         }
     }
     for (unsigned i=0;i<sizeof mk8_menu_quick/sizeof *mk8_menu_quick;i++)

@@ -1,4 +1,4 @@
-#include "wii_input.h"
+#include "paired_input.h"
 extern "C" void mk8_settings_values_sync(void);
 extern "C" void mk8_publish_settings(bool overlay,uint64_t ticks);
 extern "C" void mk8_settings_page_fixed(uint64_t);
@@ -17,14 +17,19 @@ static void mk8_settings_poll(bool overlay) {
     bool swap=menu_ab_swapped();
     for(int i=0;i<count;i++) {
         SDL_Gamepad *pad=SDL_GetGamepadFromID(ids[i]);
-        if(!pad) continue;
-        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_EAST)) held|=swap ? 2 : 1;
-        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_SOUTH)) held|=swap ? 1 : 2;
-        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) held|=1ull<<6;
-        if(mk8_menu_button(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) held|=1ull<<7;
+        if(!pad || mk8_pair_side(pad,"mk8.pair.left")) continue;
+        SDL_Gamepad *right=mk8_pair_side(pad,"mk8.pair.right");
+        uint32_t pair=right ? mk8_pair_buttons(pad,right) : 0;
+        auto pressed=[&](SDL_GamepadButton button) {
+            return right ? (pair & (1u<<button))!=0 : mk8_menu_button(pad,button);
+        };
+        if(pressed(SDL_GAMEPAD_BUTTON_EAST)) held|=swap ? 2 : 1;
+        if(pressed(SDL_GAMEPAD_BUTTON_SOUTH)) held|=swap ? 1 : 2;
+        if(pressed(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) held|=1ull<<6;
+        if(pressed(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) held|=1ull<<7;
         const SDL_GamepadButton directions[]={SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,SDL_GAMEPAD_BUTTON_DPAD_DOWN};
-        for(unsigned d=0;d<4;d++) if(mk8_menu_button(pad,directions[d])) held|=1ull<<(12+d);
-        int x=mk8_stick_axis(pad,SDL_GAMEPAD_AXIS_LEFTX), y=mk8_stick_axis(pad,SDL_GAMEPAD_AXIS_LEFTY);
+        for(unsigned d=0;d<4;d++) if(pressed(directions[d])) held|=1ull<<(12+d);
+        int x=mk8_gamepad_axis(pad,right,SDL_GAMEPAD_AXIS_LEFTX), y=mk8_gamepad_axis(pad,right,SDL_GAMEPAD_AXIS_LEFTY);
         if(x<-16000) held|=1ull<<12;
         if(x>16000) held|=1ull<<14;
         if(y<-16000) held|=1ull<<13;

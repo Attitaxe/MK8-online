@@ -41,6 +41,7 @@ void mk8_suppress_settings_buttons(SDL_JoystickID id, uint32_t buttons) {
 static void mk8_release_slot(unsigned player) {
     SDL_Gamepad **primary = mk8_primary_slot(player);
     mk8_reset_pause(player);
+    if (mk8_partner[player]) mk8_link_pair(*primary, mk8_partner[player], false);
     if (*primary) mk8_rumble_close(player, *primary);
     if (mk8_partner[player]) mk8_rumble_close(player + 1 + EXTRA_PADS, mk8_partner[player]);
     *primary = mk8_partner[player] = NULL;
@@ -88,6 +89,7 @@ static bool mk8_assign_layout(const SDL_JoystickID slots[1 + EXTRA_PADS][2], int
         *mk8_primary_slot(i) = staged[i][0];
         mk8_partner[i] = staged[i][1];
         mk8_paired_slot[i] = staged[i][1] != NULL;
+        if (staged[i][1]) mk8_link_pair(staged[i][0], staged[i][1], true);
         if (staged[i][0]) mk8_rumble_attach(i, staged[i][0]);
         if (staged[i][1]) mk8_rumble_attach(i + 1 + EXTRA_PADS, staged[i][1]);
     }
@@ -250,6 +252,7 @@ static void mk8_restore_seat(unsigned p) {
     *mk8_primary_slot(p) = handles[0];
     mk8_partner[p] = handles[1];
     mk8_paired_slot[p] = handles[1] != NULL;
+    if (handles[1]) mk8_link_pair(handles[0], handles[1], true);
     for (int side=0; side<2 && handles[side]; ++side) {
         mk8_fix_wii_mapping(handles[side]);
         grips[side].attached = SDL_GetGamepadID(handles[side]);

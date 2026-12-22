@@ -21,7 +21,8 @@ COMPILER = shutil.which('clang')
 COMPILERXX = shutil.which('clang++')
 sys.path.insert(0, str(ROOT / 'toolchain'))
 
-from host import linux_pkg_config, prepare_host_sources  # noqa: E402
+from host import LINUX_SDK, linux_pkg_config, prepare_host_sources  # noqa: E402
+from native import TOOLS  # noqa: E402
 import dlss  # noqa: E402
 import dlss_fg  # noqa: E402
 import env_cache  # noqa: E402
@@ -95,8 +96,8 @@ class DlssFgPatchTests(unittest.TestCase):
         self.assertIn('strcmp(value, "0")', helper)
         self.assertIn('MK8_FSR_FG', helper)
         # The main-draw matrix scan and depth capture must also run for DLSS-G alone.
-        self.assertIn('MK8_DLSS_FG', self.exec_c)
-        self.assertEqual(self.exec_c.count('MK8_DLSS_FG'), 5)
+        self.assertIn('mk8_depth_flag(getenv("MK8_DLSS_FG"))', self.exec_c)
+        self.assertIn('getenv("MK8_FSR_FG") || (getenv("MK8_DLSS_FG")', self.exec_c)
 
     def test_ngx_extensions_are_only_in_the_gated_blocks(self):
         device = self.device
@@ -183,7 +184,7 @@ class DlssFgPatchTests(unittest.TestCase):
     def test_patched_device_and_exec_compile(self):
         if not COMPILER:
             self.skipTest('clang is not available')
-        vma = ROOT / 'local/native-tools/deps/linux/include/vk_mem_alloc.h'
+        vma = TOOLS / 'deps/linux/include/vk_mem_alloc.h'
         if not vma.is_file():
             self.skipTest('vk_mem_alloc.h is not available')
         try:
@@ -201,15 +202,15 @@ class DlssFgPatchTests(unittest.TestCase):
     def test_fsr_fg_integration_compiles(self):
         if not COMPILERXX:
             self.skipTest('clang++ is not available')
-        vma = ROOT / 'local/native-tools/deps/linux/include/vk_mem_alloc.h'
+        vma = TOOLS / 'deps/linux/include/vk_mem_alloc.h'
         if not vma.is_file():
             self.skipTest('vk_mem_alloc.h is not available')
         pkg = subprocess.run(['pkg-config', '--cflags', 'sdl3'], capture_output=True, text=True)
-        if pkg.returncode:
+        if pkg.returncode and not (LINUX_SDK / 'include/SDL3/SDL.h').is_file():
             self.skipTest('SDL3 pkg-config is not available')
         result = subprocess.run(
             [COMPILERXX, '-std=c++17', '-fsyntax-only', '-I', str(GRAPHICS), '-I', str(self.runtime),
-             '-I', str(self.runtime / 'nvn'), '-I', str(vma.parent), *pkg.stdout.split(),
+             '-I', str(self.runtime / 'nvn'), '-I', str(vma.parent), '-I', str(LINUX_SDK / 'include'), *pkg.stdout.split(),
              str(FSR_FG_CPP)],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr[-8000:])

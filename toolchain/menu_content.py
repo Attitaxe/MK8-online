@@ -33,6 +33,9 @@ def prepare_stock_rows(runtime):
     # Keep the original ID for focus and text entry, and never translate user mod names.
     marker = '    ImGui::PushID(label);'
     text = text.replace(marker,marker+'\n    if (upper) label=mk8_setting_title(mk8_menu_language(),label);',1)
+    text = replace(text, 'row(label, names[cur],', 'row(label, mk8_setting_value(mk8_menu_language(),names[cur]),')
+    text = replace(text, 'row(label, *v ? "On" : "Off",',
+                   'row(label, mk8_setting_value(mk8_menu_language(),*v ? "On" : "Off"),')
     rows.write_text(text,encoding='utf-8')
 
     menu = ui/'menu.mm'
@@ -72,6 +75,9 @@ def prepare_stock_rows(runtime):
     start = text.index('    opt_heading("System language");')
     end = text.index('    opt_heading("Controls");',start)
     language = text[start:end].replace('choice(language.label,', 'choice(mk8_setting_title(mk8_menu_language(),language.label),')
+    language = replace(language, '    hint("The game', '''    if (mk8_menu_language()!=MK8_MENU_EN)
+        hint(mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_LANGUAGE)->help));
+    else hint("The game''')
     text = replace(text,text[start:end],'')
     marker = 'static void tab_display(int section = -1) {'
     text = replace(text, marker, 'static void mk8_language_options() {\n' + language + '}\n' + marker)

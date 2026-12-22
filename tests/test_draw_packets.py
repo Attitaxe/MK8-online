@@ -74,7 +74,7 @@ static void serial_draw(VkDevice device, VkCommandBuffer cb, VkDescriptorPool po
     VkCompareOp dop = dynamic->depth_compare;
 '''
     for name, substitutions in (
-        ('vkCmdBindPipeline', [('pp->pipe', 'd->pipeline')]),
+        ('vkCmdBindPipeline', [('mk8_gpl_use', 'd->pipeline')]),
         ('vkCmdSetDepthTestEnable', []), ('vkCmdSetDepthWriteEnable', []),
         ('vkCmdSetDepthCompareOp', []), ('vkCmdSetStencilTestEnable', []),
     ):
@@ -191,6 +191,8 @@ class DrawPacketTests(unittest.TestCase):
         exe = self.compile('offscreen', ['-DMK8_DP_REAL_VULKAN=1'], libs, optional=True)
         env = compiler_env()
         icd = Path('/usr/share/vulkan/icd.d/lvp_icd.x86_64.json')
+        if not icd.is_file():
+            icd = icd.with_name('lvp_icd.json')
         if icd.is_file():
             env['VK_ICD_FILENAMES'] = str(icd)
         result = subprocess.run([exe], env=env, capture_output=True, text=True, timeout=180)

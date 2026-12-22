@@ -12,9 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import conditional_gpu
 from host import prepare_host_sources
+from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 
 CLANG = shutil.which('clang-18') or shutil.which('clang')
 LAVAPIPE = Path('/usr/share/vulkan/icd.d/lvp_icd.x86_64.json')
+if not LAVAPIPE.is_file():
+    LAVAPIPE = LAVAPIPE.with_name('lvp_icd.json')
 UPSTREAM = ROOT/'upstream/smm2recomp/recomp'
 TOOLS = Path(os.environ.get('MK8_NATIVE_TOOLS') or ROOT/'local/native-tools')  # (a worktree may use the main checkout's)
 
@@ -74,8 +77,7 @@ class PreparedSourceTests(unittest.TestCase):
     def test_reset_shape_by_default_and_others_opt_in(self):
         body = self.exec[self.exec.index('static bool mk8_cr_enabled(void)'):]
         self.assertIn('bool want = mk8_cr_all || (!mode && !recording);', body)
-        # Parallel recording keeps priority where it is requested (it turns itself off when this is on).
-        self.assertIn('bool recording = rec ? strcmp(rec, "0") != 0 : eight && *eight && strcmp(eight, "0") != 0;', body)
+        self.assertIn('bool recording = mk8r_eligible(NULL);', body)
         self.assertIn('mk8_cr_all = mode && *mode && strcmp(mode, "0") != 0;', body)
         try_ = self.exec[self.exec.index('static bool mk8_cr_try('):self.exec.index('static bool mk8_cr_draw_begin(')]
         # The reset shape: ResetCounter right before the pending report, one query since, the other operand 0.
@@ -92,6 +94,41 @@ class PreparedSourceTests(unittest.TestCase):
         # (24 entries or more: later patches, such as pipeline_library.py, may enlarge it again)
         size = re.search(r'const char \*ext\[(\d+)\];\n    uint32_t n_ext = 0;\n    ext\[n_ext\+\+\] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;', self.device)
         self.assertGreaterEqual(int(size.group(1)), 24)
+
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+    def test_gpu_conditions_when_recording_cannot_start(self):
+        folder = self.runtime/'nvn/vulkan'
+        rec = (folder/'mk8_parallel_record.inc').read_text(encoding='utf-8')
+        src, exe = folder/'eligible.c', folder/'eligible.exe'
+        src.write_text('''
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+#define LOG(...) ((void)0)
+#define vkGetDeviceProcAddr(dev, name) ((void *)&mk8_cond_render)
+typedef void *PFN_vkCmdBeginConditionalRenderingEXT, *PFN_vkCmdEndConditionalRenderingEXT;
+static void *mk8_cr_pbegin, *mk8_cr_pend;
+static bool mk8_cr_all, mk8_cond_render;
+static int mk8_cr_state = -1;
+''' + rec[rec.index('static int mk8r_flag('):rec.index('static bool mk8r_on(void) {')] +
+            self.exec[self.exec.index('static bool mk8_cr_enabled(void) {'):self.exec.index('static bool mk8_cr_slot_buffer(')] + '''
+int main(int argc, char **argv) {
+    mk8_cond_render = atoi(argv[1]);
+    int mode = mk8_cr_enabled() ? (mk8_cr_all ? 2 : 1) : (mk8r_eligible(NULL) ? 3 : 0);
+    return mode != atoi(argv[2]);
+}
+''', encoding='utf-8')
+        subprocess.run([*cc(), *TARGET_FLAGS, src, '-o', exe], env=compiler_env(), check=True)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith('MK8_')}
+        rec = dict(MK8_PARALLEL_RECORD='1')
+        both = dict(rec, MK8_FSR4_CAPTURE='1')
+        for flags, extension, expected in (
+            ({}, 1, 1), (rec, 1, 3), (both, 1, 1), (both, 0, 0),
+            (dict(MK8_EIGHT_PLAYERS='1', MK8_DLSS_FG='1'), 1, 1),
+            (dict(both, MK8_OCCL_GPU='0'), 1, 0), (dict(rec, MK8_OCCL_GPU='1'), 1, 2),
+        ):
+            with self.subTest(flags=flags, extension=extension):
+                subprocess.run([exe, str(extension), str(expected)], env=dict(clean, **flags), check=True)
 
     def test_prepare_refuses_twice(self):
         with self.assertRaises(ValueError):
