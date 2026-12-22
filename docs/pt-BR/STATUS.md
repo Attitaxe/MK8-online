@@ -1,5 +1,7 @@
 # Estado do projeto
 
+Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Se a Steam já estiver conectada, reinicie o launcher.
+
 **Tela dividida local.** Com três ou quatro jogadores e os 60 FPS ativados, o renderizador envia o trabalho em lotes menores automaticamente. Isso reduziu a espera pela GPU nas duas [máquinas de teste](log/performance.md#tela-dividida-local). A taxa de quadros ainda depende do hardware e da pista. Com o jogo recompilado, o contador de FPS mostra a frequência média de atualização das câmeras por jogador junto com os FPS do jogo e da saída.
 
 **Coleções grandes de pilotos.** O jogo agora reserva espaço para os retratos e as miniaturas de kart adicionais na inicialização. O launcher reconhece os oito pilotos de DLC com arquivos numerados e associa retratos avulsos ao piloto e à cor. Conjuntos grandes podem usar ícones menores na seleção para respeitar o limite do menu. Em grades com quatro ou sete opções, pressione para baixo na coluna do meio para selecionar a última opção centralizada. Escolha **Instalar → Atualizar a build** para aplicar a correção do minimapa e o redimensionamento dos retratos.

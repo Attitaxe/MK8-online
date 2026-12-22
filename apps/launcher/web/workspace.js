@@ -20,6 +20,25 @@
   launcher.className = 'config-module-panel';
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
+  const steamRow = document.createElement('div');
+  i18n.html(steamRow, '<label class="launcher-color-row" for="launcher-steam">Integração com a Steam<input id="launcher-steam" type="checkbox" role="switch" aria-describedby="steam-hint" disabled></label><p class="hint" id="steam-hint">Permite salas e convites da Steam. Se Spacewar já estiver em execução, reinicie o launcher após desativar esta opção.</p>');
+  launcher.append(steamRow);
+  const steam = get('launcher-steam');
+  api('steam-integration').then(({ enabled }) => {
+    steam.checked = enabled;
+    steam.disabled = false;
+    steam.onchange = async () => {
+      steam.disabled = true;
+      try {
+        await api('steam-integration', { enabled: steam.checked });
+        if (!steam.checked) showSteamDisabled();
+      } catch (error) {
+        steam.checked = !steam.checked;
+        notice(error.message, true);
+      } finally { steam.disabled = false; }
+    };
+  }).catch(error => notice(error.message, true));
+
   const presenceRow = document.createElement('div');
   i18n.html(presenceRow, '<label class="launcher-color-row" for="launcher-discord">Discord Rich Presence<input id="launcher-discord" type="checkbox" role="switch" aria-describedby="discord-hint" disabled></label><p class="hint" id="discord-hint"></p>');
   launcher.append(presenceRow);
