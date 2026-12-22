@@ -88,6 +88,8 @@ Ao selecionar uma pasta já extraída, use uma com a atualização 4.0.1 aplicad
 
 Após uma compilação bem-sucedida com pacotes, o launcher seleciona `imports/mk8-4.0.1/extracted` na pasta de dados para recompilações futuras. Mantenha essa pasta. Você pode remover as cópias locais dos pacotes do jogo base e da atualização se tiver cópias de segurança. O launcher reutiliza o DLC instalado em `dlc` separadamente. Guarde o pacote do DLC e as chaves para uma nova importação ou reparo.
 
+Se você preparou o jogo antes da [correção do modo VS para 5–8 jogadores](docs/pt-BR/log/controllers.md), use **Preparar jogo** novamente para atualizar a biblioteca do jogo. A correção mantém os jogadores 5 a 8 registrados entre corridas e evita uma falha ao sair pelo menu de pausa.
+
 Em **Configurações → Configurações do jogo → Controles**, ajuste a zona morta e a vibração ou selecione um comando e pressione o novo botão ou tecla.
 Na janela de mapeamento do teclado, **Tab** navega pelos botões e **Esc** cancela. Escolha **Usar Tab** para atribuir essa tecla. A aba Jogar usa os últimos ajustes salvos e permite revisar as alterações pendentes.
 Em **Imagem**, compare o bloom na N64 Rainbow Road ou ative os 60 FPS para três a oito jogadores locais. A 0.8.0 também oferece **Experimental → Tela dividida local para 5–8 jogadores**. Salve a configuração e reinicie o jogo. Esse modo ativa por padrão a gravação paralela de comandos em configurações compatíveis. Veja o [guia de gráficos](docs/pt-BR/GUIDE.md#gráficos).

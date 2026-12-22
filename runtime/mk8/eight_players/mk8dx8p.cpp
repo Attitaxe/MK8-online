@@ -1742,9 +1742,13 @@ HOOK_DEFINE_TRAMPOLINE(RebindFlagClrHook) {            /* 0x86ad18(rm): gp+0x76d
         Orig(rm);
     }
 };
-/* Log: dopo il riempimento del menu (0x869180(rm, N, 1, 0)) */
+/* MK8-online: the course picker rebuilds four local entries even between races in a larger VS set. */
 HOOK_DEFINE_TRAMPOLINE(RaceCfgSetupHook) {
     static void Callback(uint8_t* rm, int32_t n, uint32_t a, uint32_t b) {
+        if (n == 4 && a == 1 && b == 0 && (uintptr_t)MK8_GUEST_LR() == mk8dx::Base() + 0x4fa264) {
+            int players = menu8::LocalCount();
+            if (players > 4 && players <= 8) n = players;
+        }
         { static int k; if (k++ < 20) Logging.Log("[mk8dx-8p] B 0x869180(N=%d, %u, %u) da main+%lx tipoScena=%d", n, a, b,
                                                     (uintptr_t)MK8_GUEST_LR() - mk8dx::Base(), rlm::sceneType); }
         Orig(rm, n, a, b);
@@ -4667,6 +4671,14 @@ HOOK_DEFINE_TRAMPOLINE(LayerSubDrawJobHook) {            /* 0x684148(display, ct
     static void Callback(uint8_t* disp, void* ctx, uint8_t* ly, int id) { Orig(disp, ctx, ly, order8::Id(ly, id)); }
 };
 
+/* MK8-online: the race keeps all players, but this snapshot has four records at +0x10..+0x2f.
+   Larger indices alias P1 and can outlive their race entries when quitting from pause. */
+HOOK_DEFINE_INLINE(RaceRecordCountHook) {
+    static void Callback(exl::hook::InlineCtx* ctx) {
+        if (ctx->W[8] > 4) ctx->W[8] = 4;
+    }
+};
+
 /* ---- step 7: pausa a 8 (report/step7_plan.md §1) ------------------------------------------------------------------------
  * P1 layout rc_Page_RacePause_SgOunce (RomFS 4.0.1, parte interna esposta come rc_Pause_Sg_00); P2 pannelli L_SwitchBtns8pl_00..07;
  * P3 frame 2/3 (6P/8P) di G_SingleMultiChange_00; P4 assegnazione dei pulsanti della pausa anche ai giocatori 4..7;
@@ -5348,7 +5360,10 @@ extern "C" void exl_main(void* x0, void* x1) {
     uint32_t i1 = *reinterpret_cast<uint32_t*>(base + mk8dx::MenuEventHandler);
     uint32_t i2 = *reinterpret_cast<uint32_t*>(base + mk8dx::SceneInitRace);
     Logging.Log("[mk8dx-8p] step2A loaded: base=%lx insn@4d92e8=%08x insn@7e76b8=%08x", base, i1, i2);
-    if (i1 != mk8dx::MenuEventHandlerInsn || i2 != mk8dx::SceneInitRaceInsn) {
+    /* MK8-online: the 4.0.1 menu call and the load/store of the race record count. */
+    if (i1 != mk8dx::MenuEventHandlerInsn || i2 != mk8dx::SceneInitRaceInsn
+        || *reinterpret_cast<uint32_t*>(base + 0x4fa254) != 0x321e03e1 || *reinterpret_cast<uint32_t*>(base + 0x4fa260) != 0x940dbbc8
+        || *reinterpret_cast<uint32_t*>(base + 0x551b6c) != 0xb9417808 || *reinterpret_cast<uint32_t*>(base + 0x551b70) != 0xb9003268) {
         Logging.Log("[mk8dx-8p] versione main non riconosciuta: nessun hook installato");
         return;
     }
@@ -5745,6 +5760,7 @@ extern "C" void exl_main(void* x0, void* x1) {
         ItemBoxSideHook::InstallAtOffset(0x510a68);
         ItemBoxSideRestoreHook::InstallAtOffset(0x510e38);
     } else Logging.Log("[mk8dx-8p] ibox: parole inattese, lato del riquadro oggetti NON corretto");
+    RaceRecordCountHook::InstallAtOffset(0x551b70);
     /* step 7: pausa a 8 (tutto o niente) */
     if (*reinterpret_cast<uint32_t*>(base + 0x53c818) == 0xa9bf7bfd && *reinterpret_cast<uint32_t*>(base + 0x53d68c) == 0x710012ff
         && *reinterpret_cast<uint32_t*>(base + 0x53d3a8) == 0xa90ba3fc && *reinterpret_cast<uint32_t*>(base + 0x53d678) == 0xf90063e8
