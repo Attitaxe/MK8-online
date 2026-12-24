@@ -1323,7 +1323,7 @@ static uint64_t button_animations(Cpu *c,uint64_t component) {
 
 // The stock automatic applet establishes the player count before character selection.
 void mk8_controller_applet_result(int min,int max,int players) {
-    controller_applet_players=min>=2 && min<=4 && min==max && min==players ? (unsigned)min : 0;
+    controller_applet_players=min>=2 && min<=8 && min==max && min==players ? (unsigned)min : 0;
 }
 
 bool mk8_controller_layout_active(void) { return !controller_detached && (controller_preview || controller_visible); }
@@ -2690,10 +2690,11 @@ void mk8_settings_page_frame(uint64_t manager) {
     available=layout && (present || mount) && mk8_settings_values_count(0)>0;
     unsigned edit_players=0;
     if(present && !shared_race) {
-        if(parts==0x16 && drivers==4) edit_players=atomic_load(&controller_applet_players);
+        if((parts==0x16 || (parts==0 && atomic_load(&controller_applet_players)>4)) && drivers==4) edit_players=atomic_load(&controller_applet_players);
         if(parts==0x15 && drivers==2) edit_players=2;
     }
     // The LAN layout hides the on-screen shortcut. Plus still opens the editor.
+    { static unsigned hold_n, hold_v; if(edit_players){hold_n=20;hold_v=edit_players;} else if(hold_n && present){hold_n--;edit_players=hold_v;} else hold_n=0; }
     controller_character_shortcut=parts==0x16 && edit_players!=0;
     if(present && !shared_race && !edit_players) edit_players=mk8_guest_lan_editor_players(manager);
     controller_entry_players=edit_players;
