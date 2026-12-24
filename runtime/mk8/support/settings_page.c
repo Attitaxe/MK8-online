@@ -2689,12 +2689,19 @@ void mk8_settings_page_frame(uint64_t manager) {
     selector_absent=!present;
     available=layout && (present || mount) && mk8_settings_values_count(0)>0;
     unsigned edit_players=0;
+    static unsigned held_players;
+    static bool held_missed;
     if(present && !shared_race) {
-        if((parts==0x16 || (parts==0 && atomic_load(&controller_applet_players)>4)) && drivers==4) edit_players=atomic_load(&controller_applet_players);
+        const unsigned applet=atomic_load(&controller_applet_players);
+        if(parts==0x16 && drivers==4) edit_players=applet;
+        // With 5-8 players the character page has no CharaParts id, and its driver layout can be missing for a frame.
+        else if(parts==0 && drivers==4 && applet>4) edit_players=applet;
         if(parts==0x15 && drivers==2) edit_players=2;
-    }
+        if(edit_players>4) { held_players=edit_players; held_missed=false; }
+        else if(!edit_players && held_players && applet==held_players && !held_missed) { edit_players=held_players; held_missed=true; }
+        else { held_players=0; held_missed=false; }
+    } else { held_players=0; held_missed=false; }
     // The LAN layout hides the on-screen shortcut. Plus still opens the editor.
-    { static unsigned hold_n, hold_v; if(edit_players){hold_n=20;hold_v=edit_players;} else if(hold_n && present){hold_n--;edit_players=hold_v;} else hold_n=0; }
     controller_character_shortcut=parts==0x16 && edit_players!=0;
     if(present && !shared_race && !edit_players) edit_players=mk8_guest_lan_editor_players(manager);
     controller_entry_players=edit_players;
