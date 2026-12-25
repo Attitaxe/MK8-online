@@ -1160,6 +1160,22 @@ static void check_controller_footer(uint64_t manager) {
         assert(!controller_entry_players);
         ST32(manager+0xb50,3);
     }
+
+    // Returning from 5-8 to 3-4 local players can reuse the pads without another applet.
+    const uint64_t services=HEAP_BASE+28800, service=HEAP_BASE+28904, state=HEAP_BASE+21920;
+    rpc_root=HEAP_BASE+28600;
+    ST64(rpc_root+8,services); ST64(rpc_root+0x10,manager);
+    ST64(services+0x30,service); ST64(service,MAIN_BASE+0x1265cf0); ST64(service+0x30,state);
+    ST32(layout+0xe8,0x16); ST32(drivers+0xe8,0x2e);
+    for(unsigned n=3;n<=4;n++) {
+        unsigned prior=n==3 ? 5 : 7;
+        mk8_controller_applet_result(prior,prior,prior);
+        ST32(state+0x1fa4,n); mk8_settings_page_frame(manager);
+        popup_open(manager);
+        assert(controller_rows==n);
+        popup_key(manager,2);
+    }
+    rpc_root=0;
     ST32(layout+0xe8,0x16); ST32(drivers+0xe8,0x2d); mk8_settings_page_frame(manager); assert(!controller_entry_players);
     // A press on the local shortcut must not open the editor if released on the LAN layout.
     ST32(layout+0xe8,0x15); ST64(drivers,MAIN_BASE+0x1278648);
