@@ -202,7 +202,7 @@ enum { RPC_MENU=4, RPC_FRIEND=5, RPC_WORLD=6 };
 
 // 4.0.1 main+0x8b3e90 and +0x8bdc8c share the root at the relocation
 // +0x1306e70 -> +0x135bb20. Service 3 is the same one used by auto_lan_menu.
-static unsigned online_presence(uint64_t manager,uint64_t end) {
+static uint64_t menu_state(uint64_t manager,uint64_t end) {
     uint64_t root=LD64(MAIN_BASE+0x135bb20);
     if(!race_heap(root,0x18,end) || LD64(root+0x10)!=manager) return 0;
     uint64_t services=LD64(root+8);
@@ -210,7 +210,21 @@ static unsigned online_presence(uint64_t manager,uint64_t end) {
     uint64_t service=LD64(services+0x30);
     if(!race_heap(service,0x38,end) || LD64(service)!=MAIN_BASE+0x1265cf0) return 0;
     uint64_t state=LD64(service+0x30);
-    if(!race_heap(state,0x1fb0,end) || LD8(state+0x1f99)) return 0;
+    return race_heap(state,0x1fb0,end) ? state : 0;
+}
+
+// On returning to fewer players 4.0.1 can reuse the connected pads without another applet.
+static unsigned local_menu_players(uint64_t manager,uint64_t end) {
+    unsigned prior=atomic_load(&controller_applet_players);
+    if(!prior) return 0;
+    uint64_t state=menu_state(manager,end);
+    unsigned current=state ? LD32(state+0x1fa4) : 0;
+    return current>=2 && current<=4 ? current : prior;
+}
+
+static unsigned online_presence(uint64_t manager,uint64_t end) {
+    uint64_t state=menu_state(manager,end);
+    if(!state || LD8(state+0x1f99)) return 0;
     // Native InternetMode labels at main+0x38671c..0x386978.
     unsigned mode=LD32(state+0x1fac);
     if(mode==1) return RPC_FRIEND;
@@ -496,7 +510,8 @@ static bool update_camera_menu(uint64_t manager,unsigned players,uint64_t end) {
         uint64_t layout=LD64(page+0x28);
         if (!race_heap(layout,0x20,end)) continue;
         uint64_t root=LD64(layout+0x18);
-        unsigned seats=pause ? players : id==0x14 ? 1 : atomic_load(&controller_applet_players);
+        unsigned seats=pause ? players : id==0x14 ? 1 :
+                       id==0x16 ? local_menu_players(manager,end) : atomic_load(&controller_applet_players);
         if (!seats || seats>4) continue;
         const char *name=pause ? "rc_Pause_Sg_00" : id==0x14 ? "mn_CharaKartSlct_Single" :
                          id==0x15 ? "mn_CharaKartSlct_WiFi" : "mn_CharaKartSlct_Multi";
@@ -2693,7 +2708,7 @@ void mk8_settings_page_frame(uint64_t manager) {
     static bool held_missed;
     if(present && !shared_race) {
         const unsigned applet=atomic_load(&controller_applet_players);
-        if(parts==0x16 && drivers==4) edit_players=applet;
+        if(parts==0x16 && drivers==4) edit_players=local_menu_players(manager,end);
         // With 5-8 players the character page has no CharaParts id, and its driver layout can be missing for a frame.
         else if(parts==0 && drivers==4 && applet>4) edit_players=applet;
         if(parts==0x15 && drivers==2) edit_players=2;
